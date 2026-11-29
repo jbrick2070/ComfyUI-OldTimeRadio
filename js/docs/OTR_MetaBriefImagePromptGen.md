@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Meta-Brief Image Prompt Gen
+# Image Prompt Writer
 
 Writes the prompts the image model paints from, one per character and scene, from the episode's creative brief and visual style.
 

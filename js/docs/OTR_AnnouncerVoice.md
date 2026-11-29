@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Announcer Voice (v2)
+# Announcer Voice
 
 Speaks the announcer's lines: the opening, the title, the bookends and the closing. The engine comes from Cast Lock.
 

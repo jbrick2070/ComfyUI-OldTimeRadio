@@ -948,5 +948,5 @@ class WorkflowValidator:
 
 NODE_CLASS_MAPPINGS = {"OTR_WorkflowValidator": WorkflowValidator}
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "OTR_WorkflowValidator": "OTR Workflow Validator (opt-in, S14.2)",
+    "OTR_WorkflowValidator": " Workflow Validator",
 }

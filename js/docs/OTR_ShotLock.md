@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Shot Lock (video plan authority)
+# Shot Lock
 
 Turns the frozen audio timeline into a shot plan: which beat is filmed by which lane, for how many frames, from which still. It is the video authority every render node reads.
 

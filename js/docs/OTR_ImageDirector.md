@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# ImageDirector (image policy)
+# Image Director
 
 Decides how the still pictures are made: which image model draws each role, and the character photos that portraits are painted from.
 

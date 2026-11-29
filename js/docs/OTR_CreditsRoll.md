@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# CreditsRoll (late unified viewer credits, silent tail)
+# Credits Roll
 
 Appends the credit roll, naming the models and voices that made the episode, to the tail of the silent video.
 

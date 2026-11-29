@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Cast Lock (v2 ledger authority)
+# Cast Lock
 
 Gives each character and the announcer a voice, and locks that cast for the whole episode. The voice engines are chosen here; the voices themselves follow the character's stated gender and the bank's pools.
 

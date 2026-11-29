@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# MasterAudioMux (terminal mux-LAST, -c:a copy)
+# Final Audio Mux
 
 The last node: it lays the master audio under the finished video and publishes the episode to your output folder. The finished .mp4 is its result.
 

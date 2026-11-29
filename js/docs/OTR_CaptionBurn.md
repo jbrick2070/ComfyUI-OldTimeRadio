@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# CaptionBurn (SDH open captions on the silent video; default-OFF)
+# Captions
 
 Burns open captions and the title card onto the silent video, when it is switched on.
 

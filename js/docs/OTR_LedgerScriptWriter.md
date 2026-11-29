@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# LPL Script Writer (v2.0)
+# Script Writer
 
 The first node of every episode. It picks or takes the story bank, writes the outline, the cast and every line of dialogue with the writer models, and hands the rest of the workflow a script ledger to perform. The My Story rows on this node are where your own story goes.
 

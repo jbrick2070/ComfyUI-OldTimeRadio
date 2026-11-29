@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Image Gen Dispatcher (cache + ledger + image_done)
+# Image Generator
 
 Paints the stills: the character portraits and the scene pictures, with the models Image Director chose, and records each one in the ledger so a repeat run paints only what changed.
 

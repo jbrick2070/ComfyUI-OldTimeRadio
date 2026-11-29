@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Workflow Validator (opt-in, S14.2)
+# Workflow Validator
 
 An optional first node that checks the workflow against what this machine can run before anything heavy loads, and names what would fail.
 

@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# SilentComposite (render -> one always-silent video)
+# Video Composite
 
 Cuts the rendered clips and the procedural base into one silent video at a fixed frame rate, and runs the optional upscaler on each clip.
 

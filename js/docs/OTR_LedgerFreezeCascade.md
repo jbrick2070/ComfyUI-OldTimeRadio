@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# LFC Ledger Freeze Cascade (v2.0)
+# Script Review and Freeze
 
 Checks the script ledger the writer produced and freezes it, so every node after it performs one fixed script. Nothing here is a creative choice; it refuses a ledger that would break downstream.
 

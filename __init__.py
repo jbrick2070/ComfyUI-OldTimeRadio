@@ -176,12 +176,12 @@ if _otr_dup is not None:
 _NODE_MODULES = {
     # key = NODE_CLASS_MAPPINGS key (permanent public ID — never rename)
     # value = (module_path, class_name, display_name)
-    "OTR_LedgerScriptWriter": (".nodes.OTR_LedgerScriptWriter", "OTR_LedgerScriptWriter", " LPL Script Writer (v2.0)"),
+    "OTR_LedgerScriptWriter": (".nodes.OTR_LedgerScriptWriter", "OTR_LedgerScriptWriter", " Script Writer"),
     # Ledger Freeze Cascade: wires AFTER OTR_LedgerScriptWriter, BEFORE
     # OTR_SceneSequencer. The 3-pass cast-gated reviewer (Phases 1, 2, 9) is
     # wrapped by Phase 0 (gap_audit_pre) at entry and Phase 10 (gap_audit_post +
     # freeze) at exit.
-    "OTR_LedgerFreezeCascade": (".nodes.OTR_LedgerFreezeCascade", "OTR_LedgerFreezeCascade", " LFC Ledger Freeze Cascade (v2.0)"),
+    "OTR_LedgerFreezeCascade": (".nodes.OTR_LedgerFreezeCascade", "OTR_LedgerFreezeCascade", " Script Review and Freeze"),
     "OTR_SceneSequencer":     (".nodes.scene_sequencer",     "SceneSequencer",       " Scene Sequencer"),
     "OTR_EpisodeAssembler":   (".nodes.scene_sequencer",     "EpisodeAssembler",     " Episode Assembler"),
     "OTR_AudioEnhance":       (".nodes.audio_enhance",       "AudioEnhance",         " Spatial Audio Enhance"),
@@ -191,7 +191,7 @@ _NODE_MODULES = {
     # validate_workflow_contract check the S16.6 CI test runs. Place
     # as the first node in a workflow to catch contract drift at queue
     # time.
-    "OTR_WorkflowValidator":       (".nodes._otr_workflow_validator", "WorkflowValidator", " Workflow Validator (opt-in, S14.2)"),
+    "OTR_WorkflowValidator":       (".nodes._otr_workflow_validator", "WorkflowValidator", " Workflow Validator"),
     # Plan 0k (2026-09-26): the ONE node that receives the queue's Comfy API
     # key. A V1 node declaring the hidden key writes it into /history when it
     # raises; this one cannot raise. Wired into the validator, the root.
@@ -205,8 +205,8 @@ _NODE_MODULES = {
     # DAG-validated execution_groups + M4 per-beat creative derivation). The
     # engine adapters and the render path live in nodes/_otr_video_engines/.
     # =========================================================================
-    "OTR_VideoDirector":           (".nodes.otr_video_director", "OTRVideoDirector", " VideoDirector (per-role model select)"),
-    "OTR_ShotLock":                (".nodes.otr_shot_lock",      "OTRShotLock",      " Shot Lock (video plan authority)"),
+    "OTR_VideoDirector":           (".nodes.otr_video_director", "OTRVideoDirector", " Video Director"),
+    "OTR_ShotLock":                (".nodes.otr_shot_lock",      "OTRShotLock",      " Shot Lock"),
 
     # =========================================================================
     # v2.0 Image platform (Subproject C1) -- model-agnostic image-gen adapters,
@@ -216,10 +216,10 @@ _NODE_MODULES = {
     # "Flux" is just gen 1 (nodes/_otr_image_engines/flux_gen1.py); swap it and
     # nothing downstream changes. Cold-import clean; the live render is GPU.
     # =========================================================================
-    "OTR_ImageDirector":           (".nodes.otr_image_director",          "OTRImageDirector",           " ImageDirector (image policy)"),
+    "OTR_ImageDirector":           (".nodes.otr_image_director",          "OTRImageDirector",           " Image Director"),
     "OTR_CharacterPhoto":          (".nodes.otr_character_photo",         "OTRCharacterPhoto",          " Character Photo"),
-    "OTR_MetaBriefImagePromptGen": (".nodes.otr_meta_brief_image_prompt", "OTRMetaBriefImagePromptGen", " Meta-Brief Image Prompt Gen"),
-    "OTR_ImageGenDispatcher":      (".nodes.otr_image_gen_dispatcher",    "OTRImageGenDispatcher",      " Image Gen Dispatcher (cache + ledger + image_done)"),
+    "OTR_MetaBriefImagePromptGen": (".nodes.otr_meta_brief_image_prompt", "OTRMetaBriefImagePromptGen", " Image Prompt Writer"),
+    "OTR_ImageGenDispatcher":      (".nodes.otr_image_gen_dispatcher",    "OTRImageGenDispatcher",      " Image Generator"),
 
     # =========================================================================
     # v2.0 Video render path (A-S3 / CW-4) -- M1 first watchable episode.
@@ -230,9 +230,9 @@ _NODE_MODULES = {
     # nodes/_otr_video_engines/cheap_families.py. The live episode render is an
     # interactive ComfyUI smoke.
     # =========================================================================
-    "OTR_SilentComposite":         (".nodes.otr_silent_composite",   "OTRSilentComposite",   " SilentComposite (render -> one always-silent video)"),
-    "OTR_CaptionBurn":             (".nodes.otr_caption_burn",       "OTRCaptionBurn",       " CaptionBurn (SDH open captions on the silent video; default-OFF)"),
-    "OTR_MasterAudioMux":          (".nodes.otr_master_audio_mux",   "OTRMasterAudioMux",    " MasterAudioMux (terminal mux-LAST, -c:a copy)"),
+    "OTR_SilentComposite":         (".nodes.otr_silent_composite",   "OTRSilentComposite",   " Video Composite"),
+    "OTR_CaptionBurn":             (".nodes.otr_caption_burn",       "OTRCaptionBurn",       " Captions"),
+    "OTR_MasterAudioMux":          (".nodes.otr_master_audio_mux",   "OTRMasterAudioMux",    " Final Audio Mux"),
 
     # =========================================================================
     # v2.0 in-process render driver (A-S7.5) -- the model-agnostic render entry
@@ -243,7 +243,7 @@ _NODE_MODULES = {
     # engine's in-process forward. No model is "primary". See
     # nodes/_otr_video_engines/render_driver.py.
     # =========================================================================
-    "OTR_VideoRenderBatch":        (".nodes.otr_video_render_batch", "OTRVideoRenderBatch", " Video Render Batch (A-S7.5 in-process render)"),
+    "OTR_VideoRenderBatch":        (".nodes.otr_video_render_batch", "OTRVideoRenderBatch", " Video Render"),
 
     # =========================================================================
     # v2.0 late viewer-credits surface (credits enrichment 2026-07-03). Renders
@@ -253,7 +253,7 @@ _NODE_MODULES = {
     # mux (credits-aware guard). Wired 86 -> OTR_CreditsRoll -> 85; no fallbacks
     # (a missing receipt RAISES). See nodes/otr_credits_roll.py + GO_FORWARD_CREDITS.md.
     # =========================================================================
-    "OTR_CreditsRoll":             (".nodes.otr_credits_roll",       "OTRCreditsRoll",       " CreditsRoll (late unified viewer credits, silent tail)"),
+    "OTR_CreditsRoll":             (".nodes.otr_credits_roll",       "OTRCreditsRoll",       " Credits Roll"),
 
 
 }

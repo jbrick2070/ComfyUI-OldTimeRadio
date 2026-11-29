@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Stable Audio Theme (v2)
+# Theme Music
 
 Composes the opening and closing theme cues to fit the episode's setting and mood, with the composer engine chosen here. My Story episodes can ask for their music in words.
 

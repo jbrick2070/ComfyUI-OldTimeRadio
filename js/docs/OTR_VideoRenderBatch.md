@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Video Render Batch (A-S7.5 in-process render)
+# Video Render
 
 Films every planned shot with the chosen video lanes, one clip per beat, inside the ComfyUI process.
 

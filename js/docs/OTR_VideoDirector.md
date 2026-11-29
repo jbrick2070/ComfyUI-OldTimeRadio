@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# VideoDirector (per-role model select)
+# Video Director
 
 Chooses the video lane for each role, the announcer, the characters and the music beats, and the still each lane starts from. The randomize switches draw one local lane for the whole episode instead.
 

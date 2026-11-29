@@ -1,5 +1,5 @@
 <!-- Written by scripts/build_node_docs.py from config/node_docs.json and the node's own definition. Edit those, then run the script. -->
-# Batch Character Voices (v2)
+# Character Voices
 
 Speaks every character line in the script with the cast that Cast Lock fixed, one audio clip per line.
 
