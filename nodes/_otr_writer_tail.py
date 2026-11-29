@@ -33,7 +33,8 @@ UTF-8, no BOM, ASCII source.
 """
 from __future__ import annotations
 
-import unicodedata
+import re
+
 
 try:
     from ._otr_shared import cast_text as _CAST_TEXT
@@ -809,24 +810,26 @@ def _stamp_story_style_receipt(meta: dict, *, contract,
 
 
 def _is_station_name(title: str, meta: Any) -> bool:
-    """Is a written title only the show's own name? The language rows tell the
-    writer how to spell the station, and a news episode once took that spelling
-    as its title (Hindi, 2026-11-28). A title the user typed is never asked."""
     try:
         from . import _otr_episode_languages as _EPLANG
     except ImportError:  # pragma: no cover -- flat/standalone load
         import _otr_episode_languages as _EPLANG  # type: ignore
+    return _EPLANG.is_station_name(title, meta)
 
-    def bare(text):
-        return "".join(ch for ch in str(text or "").casefold()
-                       if unicodedata.category(ch)[0] in "LMN")
 
-    names = {"SIGNAL LOST"}
-    try:
-        names.add(_EPLANG.row_from_meta(meta).spoken.get("station_name") or "")
-    except Exception:  # noqa: BLE001 -- a title check may never cost an episode
-        pass
-    return bool(bare(title)) and bare(title) in {bare(name) for name in names}
+def _fallback_title(outline: Any, meta: Any) -> str:
+    """The title when the title pass gave nothing usable: the outline's, unless
+    that is only the station name, in which case the opening of the premise.
+    Never empty when the outline had a title."""
+    title = str(getattr(outline, "title", "") or "")
+    if not _is_station_name(title, meta):
+        return title
+    premise = str(getattr(outline, "premise", "") or "").strip()
+    clause = re.split(r"[.!?,;:\u0964\u3002\uff0c\uff1f\uff01]", premise)[0]
+    opening = " ".join(clause.split()[:6])[:40].strip()
+    if opening and not _is_station_name(opening, meta):
+        return opening
+    return title
 
 
 def _title_source_for_custom_override(source_bank_row: Any) -> str:
@@ -1063,8 +1066,8 @@ class WriterTailMixin:
             # scratchpad + the parsed TITLE: line. Routed through the
             # writer's creative_writing_model slot; no widget.
             # Sprint 0 (v4 plan): helper_context attribution.
-            with slot_scheduler.helper_context("generate_title"):
-                regen_title = _generate_title_from_script(
+            def _title_pass():
+                return _generate_title_from_script(
                     creative_generate_fn,
                     assembled_script,
                     # The creative model's own baseline (None for a cloud
@@ -1087,16 +1090,24 @@ class WriterTailMixin:
                     # separate method, not a closure over run().
                     language_instruction=_title_language_instruction(meta),
                 )
+
+            with slot_scheduler.helper_context("generate_title"):
+                regen_title = _title_pass()
+                if regen_title and _is_station_name(regen_title, meta):
+                    log.warning(
+                        "[OTR_LedgerScriptWriter] title regen answered the "
+                        "station name; asking once more")
+                    regen_title = _title_pass()
             if regen_title and not _is_station_name(regen_title, meta):
                 final_title = regen_title
                 title_source = "llm_post_composition"
             else:
-                final_title = outline.title
+                final_title = _fallback_title(outline, meta)
                 title_source = "outline_fallback"
                 log.warning(
                     "[OTR_LedgerScriptWriter] title regen returned no usable title; "
-                    "falling back to outline.title=%r",
-                    outline.title,
+                    "falling back to %r",
+                    final_title,
                 )
 
         # Update canon with the final title and write to disk. canon.title
@@ -1716,9 +1727,7 @@ class WriterTailMixin:
         # Read after reconciliation so rollback, canon and delivery agree.
         meta = led.data.setdefault("meta", {})
         cleaned_title = str(meta.get("episode_title") or "")
-        if (cleaned_title and cleaned_title != final_title
-                and not (title_source != "user"
-                         and _is_station_name(cleaned_title, meta))):
+        if cleaned_title and cleaned_title != final_title:
             final_title = cleaned_title
             title_source = "ledger_cleanup"
             meta["title_source"] = title_source

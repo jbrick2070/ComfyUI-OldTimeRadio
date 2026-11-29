@@ -37,7 +37,12 @@ _SHAPED_RANGES = ((0x0900, 0x0DFF),)
 #: One atlas page. A page is a single ffmpeg frame, so its size is bounded.
 _PAGE_W = 2048
 _PAGE_H = 2048
-_PAD = 4
+_MIN_PAD = 4
+
+
+def _pad(size: int) -> int:
+    """Room around a word's cell, so a neighbour's overhang stays out of it."""
+    return max(_MIN_PAD, size // 4)
 
 
 def needs_shaping(text: str) -> bool:
@@ -97,9 +102,10 @@ class ShapedWords:
             except Exception as exc:  # noqa: BLE001 -- the card still ships
                 self._broken = True
                 log.warning(
-                    "[OTR_CreditsRoll] complex-script text cannot be shaped on "
-                    "this machine (%s); the credits draw it letter by letter. "
-                    "An ffmpeg built with libass fixes it.", type(exc).__name__)
+                    "[OTR_CreditsRoll] complex-script text could not be shaped "
+                    "(%s); the credits draw it letter by letter. Shaping needs "
+                    "an ffmpeg with libass and a short enough output path.",
+                    type(exc).__name__)
                 return None
         return cache.get(word)
 
@@ -107,8 +113,9 @@ class ShapedWords:
         ascent_em, descent_em = _line_metrics(font.path)
         size = font.size
         ass_size = size * (ascent_em + descent_em)
-        cell_h = int(math.ceil(ass_size)) + 2 * _PAD
-        dy = int(round(font.getmetrics()[0] - size * ascent_em)) - _PAD
+        pad = _pad(size)
+        cell_h = int(math.ceil(ass_size)) + 2 * pad
+        dy = int(round(font.getmetrics()[0] - size * ascent_em)) - pad
         pages, page, x, y = [], [], 0, 0
         for word in words:
             # Shaping usually narrows a word; the margin covers the rest.
@@ -129,8 +136,8 @@ class ShapedWords:
                 ink = mask.getbbox()
                 if ink is None:
                     raise RuntimeError("shaped word drew nothing")
-                advance = ink[2] - _PAD + max(1, size // 20)
-                cache[word] = (mask.crop((0, 0, ink[2], cell_h)), -_PAD, dy,
+                advance = ink[2] - pad + max(1, size // 20)
+                cache[word] = (mask.crop((0, 0, ink[2], cell_h)), -pad, dy,
                                advance)
 
     def _draw_page(self, cells, font, ass_size, cell_h):
@@ -167,7 +174,7 @@ class ShapedWords:
         ) % (_PAGE_W, height, family, ass_size)
         body = "".join(
             "Dialogue: 0,0:00:00.00,0:00:10.00,W,{\\pos(%d,%d)}%s\n"
-            % (cx + _PAD, cy + _PAD, _ass_escape(word))
+            % (cx + _pad(font.size), cy + _pad(font.size), _ass_escape(word))
             for word, cx, cy, _cw in cells)
         with open(script, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(head + body)

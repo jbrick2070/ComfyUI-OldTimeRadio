@@ -20,6 +20,8 @@ today's behaviour byte for byte.
 """
 from __future__ import annotations
 
+import unicodedata
+
 import hashlib
 import json
 import logging
@@ -756,6 +758,23 @@ def lead_system(system: str, language_instruction: str) -> str:
     if not language_instruction:
         return system
     return language_instruction + "\n\n" + system
+
+
+def is_station_name(title: str, meta) -> bool:
+    """Is a generated title only the show's own name? The language rows tell
+    the writer how to spell the station, and a news episode once took that
+    spelling as its title (Hindi, 2026-11-28). A title the user typed is never
+    asked."""
+    def bare(text):
+        return "".join(ch for ch in str(text or "").casefold()
+                       if unicodedata.category(ch)[0] in "LMN")
+
+    names = {"SIGNAL LOST"}
+    try:
+        names.add(row_from_meta(meta).spoken.get("station_name") or "")
+    except Exception:  # noqa: BLE001 -- a title check may never cost an episode
+        pass
+    return bool(bare(title)) and bare(title) in {bare(name) for name in names}
 
 
 def title_instruction(row: Optional[LanguageRow]) -> str:

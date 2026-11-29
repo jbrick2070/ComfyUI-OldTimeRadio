@@ -143,3 +143,29 @@ def test_without_a_shaper_the_text_is_still_drawn(tmp_path):
     ST.ShapedDraw(ImageDraw.Draw(image), words).text(
         (5, 5), "किताब", font=font, fill=(255, 255, 255, 255))
     assert image.getbbox() is not None
+
+
+def test_a_vowel_sign_stays_with_its_consonant():
+    from nodes import _otr_captions as CAP
+    assert CAP._grapheme_clusters("\u0915\u093f\u0924\u093e\u092c") == [
+        "\u0915\u093f", "\u0924\u093e", "\u092c"]
+
+
+@pytest.mark.parametrize("left", ["(pause), .", "[fade] ...", ", (\u0939\u0901\u0938\u0940) ,"])
+def test_a_direction_plus_punctuation_says_nothing(left):
+    assert not LC._says_something(left)
+
+
+def test_a_station_name_everywhere_still_yields_another_title():
+    from types import SimpleNamespace
+    outline = SimpleNamespace(title="Signal Lost",
+                              premise="A keeper hides the last record, and waits.")
+    assert WT._fallback_title(outline, {}) == "A keeper hides the last record"
+
+
+def test_a_large_cast_stays_above_the_footer():
+    h = 720
+    rows = [{"name": "C%d" % i, "line": "kokoro \u00b7 af_heart", "sig": ""}
+            for i in range(12)]
+    compact = CR._draw_cast_rows(CR._scratch_draw(1280, h), 495, 80, rows, h, -1)
+    assert compact < h - 250

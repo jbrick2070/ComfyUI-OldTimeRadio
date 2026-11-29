@@ -240,6 +240,12 @@ def _has_speech(text: str) -> bool:
     return any(unicodedata.category(ch)[0] in "LN" for ch in str(text or ""))
 
 
+def _says_something(text: str) -> bool:
+    """Would a repaired line still be heard? Directions are stripped before
+    delivery, so "(pause), ." says nothing."""
+    return _has_speech(clean_spoken_text(str(text or "")))
+
+
 def _whole_spoken_row(text: str, interval: tuple[int, int]) -> bool:
     start, end = interval
     return not _has_speech(text[:start] + text[end:])
@@ -669,7 +675,7 @@ def _splice_replacements(text: str, spans: Sequence[_RepairSpan], replacements: 
             "what takes each span's place -- an empty replacement removes a "
             "direction.")
     candidate = "".join(pieces)
-    if not _has_speech(candidate):
+    if not _says_something(candidate):
         raise ValueError("The final spoken row must contain speech")
     # THE ANSWER THAT CHANGES NOTHING: every marked piece still stands, word
     # for word, inside its own replacement -- handed back as it was, or kept
@@ -702,10 +708,12 @@ def _is_exhausted_clean_response(exc: BaseException) -> bool:
 try:
     from . import _otr_episode_languages as _EPLANG
     from . import _otr_spoken_text_policy as _POLICY
+    from ._otr_script_prep import clean_spoken_text
     from ._otr_text_metrics import set_line_text_metrics
 except ImportError:  # pragma: no cover -- flat test/standalone load
     import _otr_episode_languages as _EPLANG  # type: ignore
     import _otr_spoken_text_policy as _POLICY  # type: ignore
+    from _otr_script_prep import clean_spoken_text  # type: ignore
     from _otr_text_metrics import set_line_text_metrics  # type: ignore
 
 log = logging.getLogger("OTR.ledger_clean")
@@ -1581,7 +1589,7 @@ def _f2_fix(
         )
         return ""
     fixed = " ".join(str(result.text or "").split())
-    return fixed if _has_speech(fixed) else ""
+    return fixed if _says_something(fixed) else ""
 
 
 def _judge_votes(**kwargs) -> "tuple[list[dict[str, str]], bool]":
@@ -2403,7 +2411,7 @@ def _call_repair(
             if scope_mode == "partial":
                 _splice_replacements(text, authorized_spans,
                                      [item.model_dump() for item in result.replacements])
-            elif not _has_speech(result.text):
+            elif not _says_something(result.text):
                 return "The spoken row is empty"
         except ValueError as exc:
             return str(exc)
@@ -2878,7 +2886,7 @@ def _repair_row(
                 original, authorized_spans, proposal.get("replacements", ()),
             ) != candidate:
                 raise ValueError("Candidate differs from the authorized original-slice construction")
-            if not _has_speech(candidate):
+            if not _says_something(candidate):
                 raise ValueError("Candidate has no spoken text")
         except ValueError as exc:
             attempts.append({"attempt": attempt, "outcome": "scope_rejected",

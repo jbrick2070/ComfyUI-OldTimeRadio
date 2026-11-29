@@ -1482,13 +1482,15 @@ def _draw_col2(d, x, top, layout, w, h):
         fill=_rgba(_TEAL), font=fh1)
     y += _fh(fh1)
     ftag = _load_font(_sc(_PT_TAG, h))
-    d.text((x, y), "DELIVERED VOICE · PERSISTENT", fill=_rgba(_GREEN, _A_TAG),
-           font=ftag)
+    d.text((x, y), _fit_text(d, "DELIVERED VOICE · PERSISTENT", ftag,
+                             int(_COL2_W * sx)),
+           fill=_rgba(_GREEN, _A_TAG), font=ftag)
     y += _fh(ftag) + _sc(18, h)
     # This column never scrolls, so the voice notes get as many lines as leave
     # room for the writer grid above the footer.
     floor_y = h - _sc(72, h)
-    for sig_lines in range(_SIG_LINES_MAX, -1, -1):
+    # -1 is the last resort for a large cast or a tiny canvas: one line each.
+    for sig_lines in range(_SIG_LINES_MAX, -2, -1):
         scratch = _scratch_draw(w, h)
         cast_end = _draw_cast_rows(scratch, x, y, col2["cast_rows"], h, sig_lines)
         if _draw_writer_block(scratch, x, cast_end, layout, h) <= floor_y:
@@ -1515,6 +1517,12 @@ def _draw_cast_rows(d, x, y, cast_rows, h, sig_lines):
     fname = _load_font(_sc(_PT_NAME, h))
     fline = _load_font(_sc(_PT_SPEAKER, h))
     for c in cast_rows:
+        if sig_lines < 0:
+            d.text((x, y), _fit_text(d, "%s · %s" % (c["name"], c["line"]),
+                                     fline, col_w),
+                   fill=_rgba(_BRIGHT), font=fline)
+            y += _fh(fline)
+            continue
         for ln in _clip_lines(d, c["name"], fname, col_w, 2):
             d.text((x, y), ln, fill=_rgba(_BRIGHT), font=fname)
             y += _fh(fname)
@@ -1595,8 +1603,12 @@ def _scroll_render_ops(d, flow, col_w, h, *, measure):
         elif kind == "transcript":
             T(0, y, block["header"], fh1, _rgba(_TEAL))
             y += _fh(fh1)
-            T(0, y, block["tag"], ftag, _rgba(_GREEN, _A_TAG))
-            y += _fh(ftag) + _sc(18, h)
+            for tl in ([block["tag"]]
+                       if _fw(d, block["tag"], ftag) <= col_w
+                       else _wrap(d, block["tag"], ftag, col_w)):
+                T(0, y, tl, ftag, _rgba(_GREEN, _A_TAG))
+                y += _fh(ftag)
+            y += _sc(18, h)
             for ln in block["lines"]:
                 head = ln["speaker"] + (
                     "  [%s]" % ln["voice"] if ln["voice"] else "")
@@ -1873,16 +1885,16 @@ def _credits_shaper(layout: dict, out_path: str):
         return None
     try:
         from ._otr_paths import confine_to_output_tree
-        from ._otr_shared.ffmpeg import caption_support_gap, resolve_caption_ffmpeg
+        from ._otr_shared.ffmpeg import resolve_caption_ffmpeg
     except ImportError:  # pragma: no cover -- flat (sys.path) load
         from _otr_paths import confine_to_output_tree  # type: ignore
-        from _otr_shared.ffmpeg import (  # type: ignore
-            caption_support_gap, resolve_caption_ffmpeg)
+        from _otr_shared.ffmpeg import resolve_caption_ffmpeg  # type: ignore
+    # Only libass is needed here (no video encoder), so the shaper is simply
+    # tried; it warns and falls back if this ffmpeg cannot draw.
     ffmpeg = resolve_caption_ffmpeg()
-    gap = caption_support_gap(ffmpeg) if ffmpeg else "ffmpeg not found"
-    if gap:
+    if not ffmpeg:
         log.warning("[OTR_CreditsRoll] complex-script text draws letter by "
-                    "letter on this machine: %s", gap)
+                    "letter on this machine: ffmpeg not found")
         return None
     work = confine_to_output_tree(
         os.path.join(os.path.dirname(os.path.abspath(out_path)),

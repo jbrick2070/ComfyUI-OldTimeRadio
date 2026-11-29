@@ -296,9 +296,12 @@ def _skip_if_unsayable(row: dict, role: str) -> bool:
     EXPLICIT (with its reason) is completion; leaving it as a silent hole is
     what breaks slicing and captions downstream -- and the freeze refuses it.
     """
-    if (bool(row.get("skip")) or role not in _SPOKEN_ROLES
-            or _clean_spoken_text(
-                _text_of(row), keep_parentheticals=_row_is_verbatim(row)).strip()):
+    if bool(row.get("skip")) or role not in _SPOKEN_ROLES:
+        return False
+    sayable = _clean_spoken_text(
+        _text_of(row), keep_parentheticals=_row_is_verbatim(row))
+    # Punctuation alone (", ," or "...") is nothing a voice can say.
+    if any(ch.isalnum() for ch in sayable):
         return False
     try:
         from ._otr_text_metrics import set_line_text_metrics
@@ -361,7 +364,8 @@ def _source_title_backstop(ledger_data: Mapping[str, Any]) -> str:
         node: Any = meta
         for key in path:
             node = node.get(key) if isinstance(node, Mapping) else None
-        if isinstance(node, str) and node.strip():
+        if (isinstance(node, str) and node.strip()
+                and not _EPLANG.is_station_name(node, meta)):
             return " ".join(node.split())[:120]
     return ""
 
@@ -482,6 +486,9 @@ def _llm_episode_title(
         candidate = " ".join(str(result.episode_title or "").split())
         if not candidate:
             return "episode_title is empty after whitespace normalization"
+        if _EPLANG.is_station_name(candidate, ledger_data.get("meta") or {}):
+            return ("episode_title is only the station's name; title the "
+                    "story in this script")
         return None
 
     try:

@@ -359,10 +359,12 @@ def _grapheme_clusters(text: str) -> list[str]:
         if not buf:
             buf = ch
             continue
-        if unicodedata.combining(ch) or ch == virama:
+        # Category M, not combining(): most Devanagari vowel signs have a
+        # combining class of 0 and must stay with their consonant.
+        if unicodedata.category(ch).startswith("M") or ch in "\u200c\u200d":
             buf += ch
             continue
-        if buf.endswith(virama):
+        if buf.endswith(virama) or buf.endswith("\u200d"):
             buf += ch
             continue
         clusters.append(buf)
