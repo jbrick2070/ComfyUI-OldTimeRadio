@@ -3730,6 +3730,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
         import random as _random
         from . import _otr_outline as _OTRO
         from . import _otr_canon as _OTRC
+        from . import _otr_compose_exchange as _OTRCX
         from . import _otr_line_composer as _OTRLC
         from . import _otr_model_loader as _OTRML
         from . import _otr_ledger as _OTRL
@@ -5922,6 +5923,8 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
         # The node's own bar, one step per beat (plan 0f item 2): this
         # compose loop is the writer's longest stretch with nothing moving.
         _beat_progress = NodeProgress(len(outline.beats), "writer beats")
+        #: Every character line committed so far, for the repeat check.
+        _spoken_lines: "list[str]" = []
         for _beat_index, beat in enumerate(outline.beats):
             _beat_progress.at(_beat_index)
             traits = (beat.mood or "").strip() or DEFAULT_TRAITS
@@ -6008,16 +6011,23 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                     # ("text non-empty OR skip=True with a reason") is met by
                     # its existing owner, not by a second one invented here.
                     try:
-                        with slot_scheduler.helper_context("compose_line"):
-                            line_res = _OTRLC.compose_line(
-                                creative_fn=creative_generate_fn,
-                                req=line_req,
-                                base_temperature=base_temp,
-                                max_new_tokens_cap=resolved["max_new_tokens_cap"],
-                                creative_repo_id=resolved["creative_writing_model"],
-                                source_bank_id=resolved["source_bank"],  # 2C
-                                **_w1b_s3_kwargs,
-                            )
+                        def _write_line(request):
+                            with slot_scheduler.helper_context("compose_line"):
+                                return _OTRLC.compose_line(
+                                    creative_fn=creative_generate_fn,
+                                    req=request,
+                                    base_temperature=base_temp,
+                                    max_new_tokens_cap=resolved["max_new_tokens_cap"],
+                                    creative_repo_id=resolved["creative_writing_model"],
+                                    source_bank_id=resolved["source_bank"],  # 2C
+                                    **_w1b_s3_kwargs,
+                                )
+
+                        first_res = _write_line(line_req)
+                        line_res = _OTRCX.unrepeated(
+                            first_res, _spoken_lines,
+                            lambda: _write_line(_OTRCX.told_not_to_repeat(
+                                line_req, first_res.text)))
                     except _OTRLC.LineCompositionFailedError as _line_exc:
                         log.error(
                             "[OTR_LedgerScriptWriter] beat %s (%s) produced no "
@@ -6054,6 +6064,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                 # "previous line" is worse than no previous line for every beat
                 # composed after it.
                 if cleaned:
+                    _spoken_lines.append(f"{beat.speaker}: {cleaned}")
                     last_lines.append((beat.speaker, cleaned))
                     if len(last_lines) > LAST_LINES_WINDOW:
                         last_lines.pop(0)

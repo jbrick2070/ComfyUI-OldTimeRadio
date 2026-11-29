@@ -60,7 +60,7 @@ def test_the_english_sign_off_is_unchanged(meta):
     assert LC.fallback_announcer_outro("", episode_meta=meta) == (
         "This has been SIGNAL LOST. Good night.")
     assert LC.fallback_announcer_outro("from the archive", episode_meta=meta) == (
-        "This has been SIGNAL LOST. from the archive Good night.")
+        "This has been SIGNAL LOST. from the archive. Good night.")
 
 
 @pytest.mark.parametrize("meta", UNSTAMPED)

@@ -190,7 +190,10 @@ def english_spans(text: str, iso: str) -> "list[tuple[int, int]]":
     # Latin runs, not words: Japanese and Chinese put no space around them.
     spans = []
     for index, ch in enumerate(text):
-        if not unicodedata.name(ch, "").startswith("LATIN"):
+        # An accent typed as its own mark belongs to the letter before it.
+        accent = (spans and spans[-1][1] == index
+                  and unicodedata.name(ch, "").startswith("COMBINING"))
+        if not (accent or unicodedata.name(ch, "").startswith("LATIN")):
             continue
         if spans and spans[-1][1] == index:
             spans[-1] = (spans[-1][0], index + 1)
@@ -359,7 +362,13 @@ def repair(led_data: MutableMapping[str, Any], *,
                  if spoken and not keeps_english else [])
         return _merged(stray_spans(line, iso) + extra)
 
-    for row in led_data.get("lines") or []:
+    # Wrong-alphabet rows ask first, so English words cannot use up the asks.
+    rows = sorted(
+        led_data.get("lines") or [],
+        key=lambda r: not (isinstance(r, MutableMapping)
+                           and isinstance(r.get("text"), str)
+                           and stray_spans(r["text"], iso)))
+    for row in rows:
         if not isinstance(row, MutableMapping):
             continue
         # The source's own words and Python's own facts are not the writer's.

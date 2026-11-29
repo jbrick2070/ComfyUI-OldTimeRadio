@@ -217,3 +217,14 @@ def test_an_english_word_holding_a_foreign_letter_is_replaced_once():
     led = _led("hi", line)
     STRAY.repair(led, slot_fn=_answers(NIGHTS + "क"))
     assert led["lines"][0]["text"] == "रात " + NIGHTS + "क है"
+
+
+def test_a_decomposed_accent_stays_with_its_word():
+    assert STRAY.english_spans("\u0935\u0939 cafe\u0301 \u0917\u092f\u093e", "hi") == []
+
+
+def test_wrong_alphabet_rows_are_asked_before_english_ones():
+    led = _led("hi", *[ENGLISH_LINE.replace("nights", "word" + c) for c in "abcdefg"],
+               HINDI_LINE)
+    STRAY.repair(led, slot_fn=_answers(GRIFFIN))
+    assert led["lines"][-1]["text"] == HINDI_LINE.replace(MIXED, GRIFFIN)

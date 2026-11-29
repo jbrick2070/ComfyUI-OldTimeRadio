@@ -52,3 +52,62 @@ def test_a_hindi_line_that_changes_only_its_vowel_signs_is_new():
     prior = ["d002|MIRA: \u0924\u0941\u092e \u0935\u0939\u093e\u0901 \u091c\u093e\u0924\u0947 \u0925\u0947\u0964"]
     assert CE.repeated_lines(
         {"d004": "\u0924\u0941\u092e \u0935\u0939\u093e\u0901 \u091c\u093e\u0924\u0940 \u0925\u0940\u0964"}, prior) == []
+
+
+class _Line:
+    def __init__(self, text):
+        self.text = text
+
+
+def test_a_single_line_that_repeats_is_asked_for_again():
+    heard = ["KENJI: " + FIRST]
+    kept = CE.unrepeated(_Line(FIRST), heard, lambda: _Line(NEXT))
+    assert kept.text == NEXT
+    assert CE.unrepeated(_Line(NEXT), heard, lambda: 1 / 0).text == NEXT
+
+
+def test_the_first_line_stands_when_the_second_is_no_better():
+    heard = ["KENJI: " + FIRST]
+    first = _Line(FIRST)
+    assert CE.unrepeated(first, heard, lambda: _Line(FIRST)) is first
+    assert CE.unrepeated(first, heard, lambda: 1 / 0) is first
+
+
+def test_an_exchange_is_judged_against_lines_older_than_its_prompt_window():
+    result = CE.compose_exchange(
+        [CE.VoicedSlot("d008", "KENJI", "press"),
+         CE.VoicedSlot("d009", "SUNAN", "resist")],
+        {}, ["d007|SUNAN: " + NEXT],
+        [], generate_fn=lambda *_a, **_k: (
+            "d008|KENJI: " + FIRST + "\nd009|SUNAN: A different answer entirely."),
+        tier_a_check=lambda *_: type("Ok", (), {"ok": True, "reasons": []})(),
+        system_prompt="Write the scene.",
+        heard_lines=["d002|KENJI: " + FIRST, "d007|SUNAN: " + NEXT])
+    assert result.status == "fail"
+
+
+def test_the_writer_checks_its_single_lines():
+    import inspect
+
+    from nodes import OTR_LedgerScriptWriter as W
+
+    source = inspect.getsource(W)
+    assert "_OTRCX.unrepeated(" in source
+    assert "_OTRCX.told_not_to_repeat(" in source
+
+
+def test_the_second_ask_changes_the_prompt_not_the_temperature():
+    from nodes import _otr_line_composer as LC
+
+    request = LC.LineRequest(speaker="KENJI", intent="press", mood="tense",
+                             canon_header="", last_lines=[],
+                             continuity_slice="Keep the key.")
+    again = CE.told_not_to_repeat(request, FIRST)
+    assert again.continuity_slice.startswith("Keep the key.\n")
+    assert FIRST in again.continuity_slice and request.continuity_slice == "Keep the key."
+
+
+def test_everyday_replies_may_recur():
+    heard = ["KENJI: What do you mean?", "SUNAN: I don't know."]
+    assert CE.repeated_lines(
+        {"d004": "What do you mean?", "d005": "I don't know."}, heard) == []

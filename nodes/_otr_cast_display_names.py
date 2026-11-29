@@ -160,8 +160,9 @@ def judge_display_name(name: str, display: str, iso: str = "") -> str | None:
         return "empty"
     # Letters, not code points: a Hindi vowel sign or virama sits on its
     # consonant and takes no room of its own.
-    if sum(not unicodedata.category(c).startswith("M")
-           for c in value) > MAX_CHARS:
+    letters_wide = sum(
+        not unicodedata.category(c).startswith("M") for c in value)
+    if letters_wide > MAX_CHARS or len(value) > 3 * MAX_CHARS:
         return "too long"
     marks = _ALLOWED_MARKS.get(str(iso or ""), set())
     if any(c in _FORBIDDEN for c in value) or any(

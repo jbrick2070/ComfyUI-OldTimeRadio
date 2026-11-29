@@ -1366,10 +1366,16 @@ _STATION_PUNCTUATION = {
     "zh": ("\u3002", "", "\uff0c", "\uff1a"),
 }
 _LATIN_PUNCTUATION = (".", " ", ", ", ": ")
+#: Marks that already end a sentence, so no stop is added after one.
+_SENTENCE_ENDS = ".!?\u3002\uff01\uff1f\u0964"
+#: Quotes and brackets that may follow the end mark.
+_CLOSERS = "\"'\u201d\u2019\u300d\u300f\uff09)"
 #: A character line that is at least this much of a closing IS the closing.
 _QUOTED_LINE_SHARE = 0.5
 #: Fewer letters than this, cut from a character's line, is ordinary speech.
+#: Chinese and Japanese say as much in fewer characters.
 _QUOTED_CUT_LETTERS = 12
+_QUOTED_CUT_WIDE_LETTERS = 8
 #: How alike a closing and the opening must be to count as the same line.
 #: "Signing off" against "signing on" is a closing, so only near-copies count.
 _REPEATED_LINE_RATIO = 0.9
@@ -1418,6 +1424,12 @@ def _punctuation(episode_meta=None) -> "tuple[str, str, str, str]":
     return _STATION_PUNCTUATION.get(iso, _LATIN_PUNCTUATION)
 
 
+def _ended(sentence: str, stop: str) -> str:
+    """``sentence`` with ``stop``, unless it already ends itself."""
+    last = sentence.rstrip(_CLOSERS)[-1:]
+    return sentence if last and last in _SENTENCE_ENDS else sentence + stop
+
+
 def closing_defect(closing: str, intro_text: str, final_character_line: str,
                    episode_meta=None) -> str:
     """Why a line cannot close the show, as words for the model, or "".
@@ -1436,8 +1448,11 @@ def closing_defect(closing: str, intro_text: str, final_character_line: str,
             "Reply with the spoken line itself and nothing else.")
     line, quoted = _letters_only(closing), _letters_only(final_character_line)
     short, long_ = sorted((line, quoted), key=len)
-    cut_short = short == line != quoted and len(line) < _QUOTED_CUT_LETTERS
-    if (short and not cut_short and short in long_
+    # "Goodbye, friends." after a character's "Goodbye." is only a farewell.
+    wide = any(unicodedata.east_asian_width(ch) in "WF" for ch in short)
+    long_enough = line == quoted or len(short) >= (
+        _QUOTED_CUT_WIDE_LETTERS if wide else _QUOTED_CUT_LETTERS)
+    if (short and long_enough and short in long_
             and len(short) >= _QUOTED_LINE_SHARE * len(long_)):
         return (
             "Your last line only repeated what a character just said. Say how "
@@ -1591,17 +1606,16 @@ def fallback_safe_open(safe_open_brief, *, episode_meta=None) -> str:
     where = where.rstrip(".!?\u3002\uff01\uff1f\u0964 ")
     if where:
         sentences.append(f"{spoken['open_on_prefix']}{where}")
-    return gap.join(sentence + stop for sentence in sentences)
+    return gap.join(_ended(sentence, stop) for sentence in sentences)
 
 
 def fallback_announcer_outro(news_close_brief: str, *, episode_meta=None) -> str:
     spoken = spoken_chrome(episode_meta)
     close = clean_one_line(news_close_brief)
     stop, gap, _comma, _colon = _punctuation(episode_meta)
-    # Where sentences touch, a note with no stop of its own would run into the
-    # farewell.
-    if close and not gap and close[-1] not in ".!?\u3002\uff01\uff1f\u300d\u300f\u201d":
-        close += stop
+    # A note with no stop of its own would run into the farewell.
+    if close:
+        close = _ended(close, stop)
     parts = [f"{spoken['station_id_close']}{stop}", close,
              f"{spoken['sign_off_greeting']}{stop}"]
     return gap.join(part for part in parts if part)
@@ -1942,8 +1956,8 @@ def work_frame_sentence(frame: str, *, episode_meta=None) -> str:
     """
     spoken = spoken_chrome(episode_meta)
     stop, _gap, comma, _colon = _punctuation(episode_meta)
-    return "%s%s%s%s%s" % (
-        spoken["tonight_label"], comma, spoken["work_line_prefix"], frame, stop)
+    return _ended("%s%s%s%s" % (
+        spoken["tonight_label"], comma, spoken["work_line_prefix"], frame), stop)
 
 #: Words whose trailing period ends an ABBREVIATION, not a sentence. Without
 #: these the split fires inside "Tonight, Mr. Holmes enters the office and we
@@ -1967,11 +1981,14 @@ def _first_sentence_end(text: str):
     """
     # Chinese, Japanese and Hindi end a sentence with their own mark, with or
     # without a space after it.
-    for match in re.finditer(r"[.!?]\s+|[\u3002\uff01\uff1f\u0964]\s*", text):
-        head = text[:match.start()]
-        if (head.count("\u300c") > head.count("\u300d")
-                or head.count("\u300e") > head.count("\u300f")
-                or head.count("\u201c") > head.count("\u201d")):
+    # A run of marks ("\uff01\uff1f") is one ending, never two.
+    for match in re.finditer(
+            r"[\u3002\uff01\uff1f\u0964][.!?\u3002\uff01\uff1f\u0964]*\s*|[.!?]+\s+",
+            text):
+        head, tail = text[:match.start()], text[match.start():]
+        # Inside a quotation that does close later, the sentence goes on.
+        if any(head.count(opened) > head.count(closed) and closed in tail
+               for opened, closed in ("\u300c\u300d", "\u300e\u300f", "\u201c\u201d")):
             continue
         last_word = re.search(r"([A-Za-z]+)$", head)
         if last_word and last_word.group(1) in _SENTENCE_SAFE_ABBREVIATIONS:
@@ -2076,6 +2093,22 @@ def compose_news_coda(
     return LineResult(result, (flag, PROTECTED_FACT_COMPONENT_FLAG))
 
 
+def _readable_note(notes, episode_meta=None) -> str:
+    """The first note the announcer may read on air, or "".
+
+    English reads any note. Another language reads one only where its script
+    proves it: short English passes for Spanish or French, so those sign off
+    without a note."""
+    try:
+        iso = str(_EPLANG.row_from_meta(episode_meta).iso or "").lower()
+    except Exception:  # noqa: BLE001 -- an unreadable row speaks English
+        iso = ""
+    if iso and iso != _EPLANG.ENGLISH_ISO and iso not in _NON_LATIN_SCRIPT_RANGES:
+        return ""
+    return next((note for note in notes
+                 if note and announcer_line_is_in_language(note, episode_meta)), "")
+
+
 def compose_announcer_outro(
     *, creative_fn, script_brief: str,
     news_close_brief: str, intro_text: str,
@@ -2150,9 +2183,7 @@ def compose_announcer_outro(
         if ok else LineResult(
             # The note is read on air, so only in the episode's language.
             fallback_announcer_outro(
-                next((note for note in (close, brief)
-                      if note
-                      and announcer_line_is_in_language(note, episode_meta)), ""),
+                _readable_note((close, brief), episode_meta),
                 episode_meta=episode_meta),
             ("announcer_outro_structural_fallback",),
         )

@@ -159,3 +159,44 @@ def test_a_stop_inside_a_quotation_does_not_split_the_opening():
         "\u4eca\u591c\u306f\u300c\u5e30\u308d\u3046\u3002\u300d\u3067\u3059\u3002\u96e8\u3067\u3059\u3002",
         "\u30de\u30af\u30d9\u30b9", episode_meta=_meta("ja"))
     assert spliced == "\u4eca\u591c\u3001\u4e00\u5834\u9762\uff1a\u30de\u30af\u30d9\u30b9\u3002\u96e8\u3067\u3059\u3002"
+
+
+@pytest.mark.parametrize("iso, opening, rest", [
+    ("ja", "\u4eca\u591c\u306f\u5225\u306e\u8a71\uff01\uff1f\u96e8\u3067\u3059\u3002", "\u96e8\u3067\u3059\u3002"),
+    ("hi", "\u0906\u091c \u0915\u0941\u091b \u0914\u0930 \u0939\u0948\u0964\u0964 \u092c\u093e\u0930\u093f\u0936 \u0939\u0948\u0964", "\u092c\u093e\u0930\u093f\u0936 \u0939\u0948\u0964"),
+    ("en", "Tonight \u201cthe storm arrives. Rain falls.", "Rain falls."),
+])
+def test_the_second_sentence_survives_odd_punctuation(iso, opening, rest):
+    spliced = LC.splice_work_frame(opening, "Macbeth", episode_meta=_meta(iso))
+    sentence = LC.work_frame_sentence("Macbeth", episode_meta=_meta(iso))
+    assert spliced.startswith(sentence) and spliced.endswith(rest)
+    assert spliced[len(sentence):].strip() == rest
+
+
+@pytest.mark.parametrize("closing, final_line", [
+    ("Goodbye, friends.", "Goodbye."),
+    ("\u665a\u5b89\uff0c\u670b\u53cb", "\u665a\u5b89\u3002"),
+])
+def test_a_farewell_that_starts_like_a_character_is_kept(closing, final_line):
+    assert not LC.closing_defect(closing, "", final_line, _meta("en"))
+
+
+def test_a_spanish_sign_off_reads_no_unproven_note():
+    result = LC.compose_announcer_outro(
+        creative_fn=lambda messages, **_kwargs: "",
+        script_brief="A door stays locked", news_close_brief="",
+        intro_text="", episode_meta=_meta("es"))
+    assert "door" not in result.text
+
+
+def test_a_work_title_that_asks_a_question_gets_no_extra_stop():
+    assert LC.work_frame_sentence("Who's There?").endswith("There?")
+
+
+def test_a_title_in_quotes_still_ends_the_sentence():
+    assert LC.work_frame_sentence("The \u201cRaven\u201d").endswith("\u201d.")
+
+
+def test_a_recited_short_chinese_line_is_refused():
+    line = "\u6211\u6c38\u8fdc\u4e0d\u4f1a\u518d\u56de\u53bb\u4e86"
+    assert LC.closing_defect(line + "\u3002\u665a\u5b89", "", line, _meta("zh"))

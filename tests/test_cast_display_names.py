@@ -334,3 +334,8 @@ def test_the_prompt_names_the_script_with_an_example(iso, example):
 ])
 def test_a_full_hindi_name_is_not_too_long(display):
     assert CDN.judge_display_name("STANLEY CRANSTON", display, "hi") is None
+
+
+def test_a_name_padded_with_vowel_signs_is_still_too_long():
+    assert CDN.judge_display_name(
+        "VIOLA", "\u0915" + "\u093f" * 300, "hi") == "too long"

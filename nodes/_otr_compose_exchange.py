@@ -54,7 +54,7 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 
@@ -554,8 +554,10 @@ def _run_once(
     return parsed, None
 
 
-#: Shorter lines ("No!", "Wait.") recur naturally in speech.
-_MIN_REPEATABLE_LETTERS = 8
+#: Shorter lines ("I don't know.", "What do you mean?") recur naturally in
+#: speech. Chinese and Japanese say as much in fewer characters.
+_MIN_REPEATABLE_LETTERS = 16
+_MIN_REPEATABLE_WIDE_LETTERS = 10
 
 
 def repeated_lines(parsed: Mapping[str, str],
@@ -573,7 +575,9 @@ def repeated_lines(parsed: Mapping[str, str],
     reasons: List[str] = []
     for slot_id, text in parsed.items():
         said = _letters(text)
-        if len(said) < _MIN_REPEATABLE_LETTERS:
+        wide = any(unicodedata.east_asian_width(ch) in "WF" for ch in said)
+        if len(said) < (_MIN_REPEATABLE_WIDE_LETTERS if wide
+                        else _MIN_REPEATABLE_LETTERS):
             continue
         if said in heard:
             reasons.append(
@@ -581,6 +585,34 @@ def repeated_lines(parsed: Mapping[str, str],
                 "said next")
         heard.add(said)
     return reasons
+
+
+def told_not_to_repeat(request: Any, line: str) -> Any:
+    """The line request with what was just said again ruled out. The prompt
+    changes, so a seeded writer answers differently at its own temperature."""
+    return replace(request, continuity_slice="\n".join(filter(None, (
+        request.continuity_slice,
+        f"ALREADY SAID, say something else: {line}"))))
+
+
+def unrepeated(first: Any, heard_lines: Sequence[str],
+               compose_again: Callable[[], Any]) -> Any:
+    """A singly written line, asked for once more when it says again what the
+    scene has already said. The first answer stands if the second is no
+    better: a repeated line is still a line."""
+    if not repeated_lines({"line": first.text}, heard_lines):
+        return first
+    log.info("[ComposeExchange] a single line repeats the scene; asking again")
+    try:
+        second = compose_again()
+    except Exception as exc:  # noqa: BLE001 -- the first answer stands
+        log.warning("[ComposeExchange] the second ask failed (%s)",
+                    type(exc).__name__)
+        return first
+    if second.text and not repeated_lines({"line": second.text}, heard_lines):
+        return second
+    log.warning("[ComposeExchange] the line still repeats; keeping it")
+    return first
 
 
 def compose_exchange(
@@ -596,6 +628,7 @@ def compose_exchange(
     max_new_tokens: int = DEFAULT_EXCHANGE_MAX_NEW_TOKENS,
     system_prompt: str,
     language_instruction: str = "",
+    heard_lines: Optional[Sequence[str]] = None,
 ) -> ExchangeResult:
     """Compose one exchange over a 2-3 voiced beat group.
 
@@ -644,6 +677,9 @@ def compose_exchange(
         return result
 
     n = max(1, int(n))
+    # A repeat is judged against everything said, which may be more than the
+    # window of it the prompt carries.
+    heard = prior_lines if heard_lines is None else heard_lines
 
     # ---- First attempt (best-of-n parse+TierA on the first pass) --------
     last_reasons: List[str] = []
@@ -671,7 +707,7 @@ def compose_exchange(
             continue
         last_parsed = parsed
         verdict = tier_a_check(parsed, beat_group)
-        repeats = repeated_lines(parsed, prior_lines)
+        repeats = repeated_lines(parsed, heard)
         if verdict.ok and not repeats:
             result.status = "ok"
             result.lines = dict(parsed)
@@ -721,7 +757,7 @@ def compose_exchange(
 
     repair_verdict = tier_a_check(repair_parsed, beat_group)
     result.tier_a = repair_verdict
-    repeats = repeated_lines(repair_parsed, prior_lines)
+    repeats = repeated_lines(repair_parsed, heard)
     if repair_verdict.ok and not repeats:
         result.status = "ok_repaired"
         result.lines = dict(repair_parsed)
@@ -1008,6 +1044,7 @@ def run_exchange_prepass(
                 contracts,
                 prior[-prior_window:] if prior_window > 0 else [],
                 cast_norm,
+                heard_lines=list(prior),
                 generate_fn=generate_fn,
                 tier_a_check=tier_a_check,
                 temperature=temperature,
