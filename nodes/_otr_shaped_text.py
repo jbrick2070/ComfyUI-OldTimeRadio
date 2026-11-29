@@ -183,6 +183,7 @@ class ShapedWords:
         cmd = [
             self._ffmpeg, "-y", "-loglevel", "error", "-f", "lavfi",
             "-i", "color=c=black:s=%dx%d:d=1" % (_PAGE_W, height),
+            "-sws_flags", "accurate_rnd+full_chroma_int",
             "-vf", "format=rgb24,ass=%s.ass:fontsdir=fonts:shaping=complex" % stem,
             "-frames:v", "1", stem + ".png",
         ]
