@@ -1072,15 +1072,20 @@ def _draw_grid(draw, x, y, header, rows, h, *, label_w=None, gaps=1.0):
             if not any(_CAP._is_wide(ch) for ch in word)
             and _fw(draw, word, fg) > width]
         if long_words:
-            # A model id too long to sit beside its label takes the whole
-            # column on the next line, smaller if it must, so it stays in one
-            # piece and inside the column.
-            y += _fh(fg)
-            value_x, width = x, col_w
+            # A long model id stays in one piece inside the column: smaller
+            # beside its label if that is enough, which costs the column no
+            # height, else on the next line across the whole column.
             longest = max(long_words, key=lambda word: _fw(draw, word, fg))
-            font = _load_font(_autoshrink_pt(
-                draw, longest, col_w, _sc(_PT_GRID, h),
-                _sc(_PT_GRID_MIN, h), _load_font))
+
+            def _shrunk(room):
+                return _load_font(_autoshrink_pt(
+                    draw, longest, room, _sc(_PT_GRID, h),
+                    _sc(_PT_GRID_MIN, h), _load_font))
+
+            font = _shrunk(width)
+            if _fw(draw, longest, font) > width:
+                y += _fh(fg)
+                value_x, width, font = x, col_w, _shrunk(col_w)
         lines = _wrap(draw, value, font, width)
         for i, ln in enumerate(lines):
             draw.text((value_x, y + i * _fh(font)), ln, fill=_rgba(_BRIGHT),
