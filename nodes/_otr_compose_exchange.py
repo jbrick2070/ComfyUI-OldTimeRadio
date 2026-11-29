@@ -553,6 +553,33 @@ def _run_once(
     return parsed, None
 
 
+#: Shorter lines ("No!", "Wait.") recur naturally in speech.
+_MIN_REPEATABLE_LETTERS = 8
+
+
+def repeated_lines(parsed: Mapping[str, str],
+                   prior_lines: Sequence[str]) -> List[str]:
+    """A reason for each line that says again, word for word, what the scene
+    has already said (a live Japanese episode played one exchange twice,
+    2026-11-29)."""
+
+    def _letters(text: str) -> str:
+        return "".join(ch for ch in str(text).casefold() if ch.isalnum())
+
+    heard = {_letters(str(line).split(": ", 1)[-1]) for line in prior_lines}
+    reasons: List[str] = []
+    for slot_id, text in parsed.items():
+        said = _letters(text)
+        if len(said) < _MIN_REPEATABLE_LETTERS:
+            continue
+        if said in heard:
+            reasons.append(
+                f"{slot_id} repeats a line already spoken; write what is "
+                "said next")
+        heard.add(said)
+    return reasons
+
+
 def compose_exchange(
     beat_group: Sequence[VoicedSlot],
     contracts: Mapping[str, Any],
@@ -641,7 +668,8 @@ def compose_exchange(
             continue
         last_parsed = parsed
         verdict = tier_a_check(parsed, beat_group)
-        if verdict.ok:
+        repeats = repeated_lines(parsed, prior_lines)
+        if verdict.ok and not repeats:
             result.status = "ok"
             result.lines = dict(parsed)
             result.tier_a = verdict
@@ -649,7 +677,8 @@ def compose_exchange(
                      expected, result.attempts)
             return result
         first_attempt_failed = True
-        last_reasons = list(verdict.reasons) or ["Tier-A failed (no reasons given)"]
+        last_reasons = (list(verdict.reasons or ()) + repeats
+                        or ["Tier-A failed (no reasons given)"])
         result.tier_a = verdict
         log.info(
             "[ComposeExchange] slots=%s Tier-A failed: %s",
@@ -689,7 +718,8 @@ def compose_exchange(
 
     repair_verdict = tier_a_check(repair_parsed, beat_group)
     result.tier_a = repair_verdict
-    if repair_verdict.ok:
+    repeats = repeated_lines(repair_parsed, prior_lines)
+    if repair_verdict.ok and not repeats:
         result.status = "ok_repaired"
         result.lines = dict(repair_parsed)
         log.info(
@@ -703,7 +733,8 @@ def compose_exchange(
     result.lines = dict(repair_parsed)
     result.fail_reason = (
         "Tier-A still failing after one repair: "
-        + "; ".join(repair_verdict.reasons or ["(no reasons)"])
+        + "; ".join(list(repair_verdict.reasons or ()) + repeats
+                    or ["(no reasons)"])
     )
     log.info(
         "[ComposeExchange] slots=%s still failing after repair -- fail-loud "

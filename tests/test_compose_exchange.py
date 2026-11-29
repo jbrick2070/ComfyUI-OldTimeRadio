@@ -483,7 +483,7 @@ def _fake_gen_valid(messages, *, temperature=0.0, max_new_tokens=0):
     text = "\n".join(m["content"] for m in messages)
     ids = _re.findall(r"(d\d{3})\|SPEAKER: <line>", text)
     return "\n".join(
-        f"{sid}|SPK: a long enough line of dialogue here now" for sid in ids
+        f"{sid}|SPK: a long enough line of dialogue for slot {sid}" for sid in ids
     )
 
 
