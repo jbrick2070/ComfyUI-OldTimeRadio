@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import os
+from pathlib import Path
 
 import pytest
 
@@ -1479,3 +1480,18 @@ def test_every_speaker_map_key_matches_a_label_the_parser_returns():
         present = {s.speaker for s in PS.parse_speeches(text)}
         for key in C.speaker_bindings(row):
             assert key in present, (row["file"], key, sorted(present)[:8])
+
+
+def test_no_vendored_translation_carries_a_broken_character():
+    """A lone Latin capital wedged between two Chinese or Japanese characters
+    is transcription damage: the Chinese Tempest 3.1 shipped one, and it was
+    burned into a caption (2026-11-28)."""
+    wedge = re.compile(r"[぀-ヿ㐀-鿿][A-Z] ?[぀-ヿ㐀-鿿]")
+    root = (Path(__file__).resolve().parents[1] / "config" / "source_banks"
+            / "shakespeare" / "translations")
+    files = sorted(root.glob("*/*.txt"))
+    assert files
+    damaged = [(str(f.relative_to(root)), m.group())
+               for f in files
+               for m in wedge.finditer(f.read_text(encoding="utf-8"))]
+    assert damaged == []

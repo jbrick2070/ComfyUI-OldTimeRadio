@@ -1904,6 +1904,7 @@
       "play": "tempest",
       "scene": "3.1",
       "file": "zh/tempest_3_1.txt",
+      "corrections": "2026-11-29: line 15, the transcription reads U+77E8 followed by a Latin E and a space where the sentence needs U+7A31 (cheng, to call). Restored in this copy; raw_sha256 is the fetched page, unchanged.",
       "translator": "朱生豪 Zhu Shenghao",
       "translator_death_date": 1944,
       "translation_first_published": 1947,

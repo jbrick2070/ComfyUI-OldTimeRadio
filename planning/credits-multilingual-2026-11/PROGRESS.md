@@ -1,0 +1,27 @@
+# Credits and language faults -- progress
+
+STATUS: IN PROGRESS
+HEARTBEAT: 2026-11-29 02:15 PT (interactive session "final audit")
+
+Operator, 2026-11-29: "I authorize you to make up a fix plan, use CLI AGY, and codex
+is needed. Schedule a task so that everything is fixed and you retest until it's all fixed."
+
+## The six faults (seen in the 2.3.70 Hindi / Japanese / Mandarin episodes, 4060 + Mac)
+
+| # | fault | done | live proof |
+|---|-------|------|------------|
+| 1 | Credits: Hindi vowel signs misplaced (PIL has no raqm) | no | no |
+| 2 | Credits: Japanese/Mandarin transcript lines cut off (wrap on spaces only) | no | no |
+| 3 | Credits: cast column voice description overlaps the transcript | no | no |
+| 4 | zh Tempest 3.1 source: damaged character (U+77E8 + "E") | yes (pushed) | no |
+| 5 | Mac Hindi: announcer line reads only ", ," | no | no |
+| 6 | 4060 Hindi: episode titled with the show name | no | no |
+
+Done means: fixed at root, test added, pushed, diff QA'd, and seen correct in a
+re-rendered frame on the 4060 or Mac. A fault that cannot be fixed is written here
+with the reason.
+
+## Log
+- 02:15 started; plan and review next.
+- 02:14 causes grounded; PLAN.md written; Codex and agy reviewing.
+- 02:15 fault 4 fixed and tested (210 translation tests pass); pushed.
