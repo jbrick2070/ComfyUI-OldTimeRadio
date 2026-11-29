@@ -60,6 +60,16 @@ _SPACED = frozenset({"hi"})
 _JOINERS = "‌‍"
 _MAX_REPLACEMENT_CHARS = 40
 _MAX_WORDS_PER_ROW = 8
+#: Asks per episode. Wrong-alphabet words are rare; a script full of them is
+#: not one this pass can mend, and it must not hold the render up.
+_MAX_ROWS_PER_EPISODE = 6
+
+
+def _is_symbol_letter(ch: str) -> bool:
+    """Greek letters and the unit signs that Unicode files as letters (micro,
+    ohm, ordinals): ordinary notation in all three languages."""
+    return (unicodedata.name(ch, "").startswith(("GREEK", "OHM", "MICRO"))
+            or ch in "\u00aa\u00ba")
 
 
 class _Word(BaseModel):
@@ -105,15 +115,15 @@ def _words(text: str) -> "list[tuple[int, int]]":
 def stray_spans(text: str, iso: str) -> "list[tuple[int, int]]":
     """Where ``text`` carries letters of a script this episode does not use.
 
-    One foreign letter standing alone, or beside Latin letters only, is a
-    symbol (a Greek beta, a micro sign) and is left alone."""
+    Greek letters and unit signs are notation and are left alone, as is one
+    foreign letter standing alone or beside Latin letters only."""
     if iso not in _OTRCDN._SCRIPTS:
         return []
     found: "list[tuple[int, int]]" = []
     for start, end in _words(text):
         word = text[start:end]
         foreign = [i for i, ch in enumerate(word) if _is_foreign(ch, iso)]
-        if not foreign:
+        if all(_is_symbol_letter(word[i]) for i in foreign):
             continue
         native = any(
             _is_letter(ch) and unicodedata.name(ch, "").startswith(
@@ -123,6 +133,7 @@ def stray_spans(text: str, iso: str) -> "list[tuple[int, int]]":
         if iso in _SPACED:
             found.append((start, end))
             continue
+        first = len(found)
         run_start = run_end = None
         for i, ch in enumerate(word):
             joins = (_is_foreign(ch, iso)
@@ -136,19 +147,39 @@ def stray_spans(text: str, iso: str) -> "list[tuple[int, int]]":
                 run_start = None
         if run_start is not None:
             found.append((start + run_start, start + run_end))
+        found[first:] = [
+            (a, b) for a, b in found[first:]
+            if not all(_is_symbol_letter(c) for c in text[a:b] if _is_letter(c))]
     return found
 
 
-def _acceptable(replacement: str, iso: str) -> bool:
-    """Wholly in the episode's script, and the size of a word."""
-    if not replacement or len(replacement) > _MAX_REPLACEMENT_CHARS:
+def _keeps_native_letters(original: str, replacement: str, iso: str) -> bool:
+    """The letters the writer did type in the episode's script survive, in
+    order: a rewrite that drops them is a different word, not a respelling."""
+    rest = iter(replacement)
+    return all(
+        ch in rest for ch in original
+        if _is_letter(ch)
+        and unicodedata.name(ch, "").startswith(_OTRCDN._SCRIPTS[iso]))
+
+
+def _acceptable(replacement: str, iso: str, original: str) -> bool:
+    """A respelling of ``original``: wholly in the episode's script, letters
+    only, and about the size of the word it replaces."""
+    if not replacement or len(replacement) > min(
+            _MAX_REPLACEMENT_CHARS, max(12, 3 * len(original))):
+        return False
+    if replacement.count(" ") > 1:
+        return False
+    if not _keeps_native_letters(original, replacement, iso):
         return False
     allowed = _OTRCDN._SCRIPTS[iso] + _EXTRA_LETTERS.get(iso, ())
     marks = _OTRCDN._ALLOWED_MARKS.get(iso, set())
     if not any(_is_letter(ch) for ch in replacement):
         return False
     return all(ch == " " or ch in marks or ch in _JOINERS
-               or unicodedata.name(ch, "").startswith(allowed)
+               or (_in_word(ch)
+                   and unicodedata.name(ch, "").startswith(allowed))
                for ch in replacement)
 
 
@@ -169,9 +200,14 @@ def _ask(text: str, words: "list[str]", iso: str, *, meta: Any, names: "list[str
             + "WORDS TO REWRITE:\n"
             + "\n".join(f"{i}. {word}" for i, word in enumerate(words, 1)))
 
+    def _usable(item: _Word) -> bool:
+        return (1 <= item.n <= len(words)
+                and _acceptable(item.word.strip(), iso, words[item.n - 1]))
+
     def _check(reply: _Rewrites) -> "str | None":
-        if any(1 <= item.n <= len(words) and _acceptable(item.word.strip(), iso)
-               for item in reply.words):
+        if any(item.n == 0 for item in reply.words):
+            return "number the words from 1, as they are listed"
+        if any(_usable(item) for item in reply.words):
             return None
         return ("no word came back wholly in the episode's script; write "
                 "each one with only that script's letters")
@@ -192,10 +228,13 @@ def _ask(text: str, words: "list[str]", iso: str, *, meta: Any, names: "list[str
         helper_name="stray_script",
     )
     accepted: "dict[int, str]" = {}
+    # Counted from zero, every rewrite would land one word early, so the whole
+    # reply is void.
+    if any(item.n == 0 for item in result.words):
+        return accepted
     for item in result.words:
-        word = item.word.strip()
-        if 1 <= item.n <= len(words) and _acceptable(word, iso):
-            accepted.setdefault(item.n, word)
+        if _usable(item):
+            accepted.setdefault(item.n, item.word.strip())
     return accepted
 
 
@@ -232,7 +271,7 @@ def repair(led_data: MutableMapping[str, Any], *,
             continue
         words = [text[a:b] for a, b in spans]
         accepted: "dict[int, str]" = {}
-        if slot_fn is not None:
+        if slot_fn is not None and len(receipt["rows"]) < _MAX_ROWS_PER_EPISODE:
             try:
                 accepted = _ask(text, words, iso, meta=meta, names=names,
                                 slot_fn=slot_fn)

@@ -291,6 +291,8 @@ class CleanTransaction:
                 (data.get("meta") or {}).get("ledger_clean")),
             "ledger_cleanup": copy.deepcopy(
                 (data.get("meta") or {}).get("ledger_cleanup")),
+            "stray_script": copy.deepcopy(
+                (data.get("meta") or {}).get("stray_script")),
         }
         self.restore()
         # THE ONE THING THE ROLLBACK KEEPS: the explicit skip on a voiced row

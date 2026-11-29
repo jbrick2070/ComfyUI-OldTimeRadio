@@ -49,6 +49,9 @@ def _answers(*words):
     ("\u4ed6\u770b\u89c1\uc548\ub155\u4e86\u3002", "zh", ["\uc548\ub155"]),
     (MIXED, "en", []),
     (MIXED, "es", []),
+    ("\u4ed6\u5728\u6d4b\u8bd5\u03b2\u7248\u3002", "zh", []),
+    ("\u7535\u963b\u662f5k\u03a9\u5de6\u53f3\uff0c25\u00ba\u3002", "zh", []),
+    ("\u03b1\u03b2\u7c92\u5b50\u30925\u00b5m\u6e2c\u308b\u3002", "ja", []),
 ])
 def test_only_wrong_alphabet_words_are_found(text, iso, found):
     assert [text[a:b] for a, b in STRAY.stray_spans(text, iso)] == found
@@ -105,3 +108,32 @@ def test_the_writer_runs_it_inside_the_clean_window():
     stray = source.index("_OTRSTRAY.repair(")
     reconcile = source.index("_clean_window.reconcile()")
     assert cleanup < stray < reconcile
+
+
+TWO = MIXED + " \u0914\u0930 " + BENGALI + " \u0906\u090f\u0964"
+
+
+@pytest.mark.parametrize("reply", [
+    # Numbered from zero: every rewrite would land one word early.
+    [(0, GRIFFIN), (1, "\u0939\u093e\u092e\u093f\u0926")],
+    # A different word, not a respelling of the one typed.
+    [(1, "\u0916\u093f\u0921\u093c\u0915\u0940")],
+    # The whole line in place of one word, and a sentence break.
+    [(1, GRIFFIN + " \u0914\u0930 \u0939\u093e\u092e\u093f\u0926 \u0906\u090f")],
+    [(2, "\u0939\u093e\u092e\u093f\u0926\u0964")],
+])
+def test_a_bad_reply_changes_nothing(reply):
+    def slot(*args, **kwargs):
+        return json.dumps({"words": [{"n": n, "word": w} for n, w in reply]},
+                          ensure_ascii=False)
+
+    led = _led("hi", TWO)
+    STRAY.repair(led, slot_fn=slot)
+    assert led["lines"][0]["text"] == TWO
+
+
+def test_the_asks_per_episode_are_bounded():
+    led = _led("hi", *[HINDI_LINE] * 20)
+    slot = _answers(GRIFFIN)
+    STRAY.repair(led, slot_fn=slot)
+    assert len(slot.calls) <= STRAY._MAX_ROWS_PER_EPISODE
