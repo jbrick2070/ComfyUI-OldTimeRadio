@@ -425,6 +425,35 @@ def wrap_text(text: str, max_chars: int = MAX_CHARS_PER_LINE,
     return wrap_words(text, max_chars)
 
 
+def _ends_stranded(lines: list[str], max_chars: int, max_lines: int,
+                   wrap_policy: str) -> bool:
+    """True when the last cue is one short line, a word or two left over from
+    the cue before it."""
+    if max_lines < 2 or len(lines) <= max_lines or len(lines) % max_lines != 1:
+        return False
+    last = lines[-1]
+    if wrap_policy != "cjk_chars" and len(last.split()) == 1:
+        return True
+    return len(_grapheme_clusters(last)) <= max_chars // 3
+
+
+def _rebalance(text: str, lines: list[str], max_chars: int,
+               wrap_policy: str) -> list[str]:
+    """The same number of lines at the narrowest width that gives it, so the
+    leftover words are shared out. A width that would cut a word is not used."""
+    if wrap_policy == "cjk_chars":
+        # A Latin run (an address, a name) must still fit on one line.
+        longest = max((len(unit) for unit in cjk_break_units(text)), default=0)
+    else:
+        longest = max((len(_grapheme_clusters(word)) for word in text.split()),
+                      default=0)
+    for width in range(max(longest, max_chars // 2), max_chars):
+        narrower = wrap_text(text, width, wrap_policy)
+        if len(narrower) == len(lines):
+            return narrower
+    return lines
+
+
 def chunk_into_cues(text: str, max_chars: int = MAX_CHARS_PER_LINE,
                     max_lines: int = MAX_LINES_PER_CUE,
                     wrap_policy: str = "word_split") -> list[str]:
@@ -434,6 +463,8 @@ def chunk_into_cues(text: str, max_chars: int = MAX_CHARS_PER_LINE,
     literal ASS line break ``\\N``.
     """
     phys = wrap_text(text, max_chars, wrap_policy)
+    if _ends_stranded(phys, max_chars, max_lines, wrap_policy):
+        phys = _rebalance(text, phys, max_chars, wrap_policy)
     cues: list[str] = []
     for i in range(0, len(phys), max_lines):
         cues.append("\\N".join(phys[i:i + max_lines]))
