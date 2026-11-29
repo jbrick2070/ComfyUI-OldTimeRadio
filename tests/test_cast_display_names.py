@@ -316,3 +316,11 @@ def test_the_prompt_names_the_script_with_an_example(iso, example):
     slot = _Slot([{"names": [{"n": 1, "display_name": example}]}])
     CDN.populate(led, technical_fn=slot)
     assert example in slot.calls[0][0][0]["content"]
+
+
+@pytest.mark.parametrize("display", [
+    "\u0938\u094d\u091f\u0948\u0928\u0932\u0940 \u0915\u094d\u0930\u0948\u0928\u094d\u0938\u094d\u091f\u0928",
+    "\u092e\u0947\u0930\u0947\u0921\u093f\u0925 \u0924\u0928\u093e\u0915\u093e",
+])
+def test_a_full_hindi_name_is_not_too_long(display):
+    assert CDN.judge_display_name("STANLEY CRANSTON", display, "hi") is None
