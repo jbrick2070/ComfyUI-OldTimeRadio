@@ -112,3 +112,27 @@ def test_a_closing_may_recall_a_few_words_of_the_story():
 ])
 def test_the_station_sign_off_is_punctuated_for_its_script(iso, expected):
     assert LC.fallback_announcer_outro("", episode_meta=_meta(iso)) == expected
+
+
+def test_a_closing_cut_from_a_character_line_is_refused():
+    assert "a character just said" in LC.closing_defect(
+        "I will never go back.", "",
+        "I will never go back. Not for you.", _meta("en"))
+
+
+@pytest.mark.parametrize("iso, frame_line, intro, rest", [
+    ("ja", "今夜、一場面：マクベス。", "今夜は別の話です。霧が深い夜でした。", "霧が深い夜でした。"),
+    ("zh", "今晚，一场戏：マクベス。", "今晚是另一个故事。雾很大。", "雾很大。"),
+])
+def test_the_work_sentence_replaces_only_the_first_sentence(
+        iso, frame_line, intro, rest):
+    spliced = LC.splice_work_frame(intro, "マクベス", episode_meta=_meta(iso))
+    assert spliced == frame_line + rest
+
+
+def test_a_setting_that_ends_its_sentence_gets_one_stop():
+    class Brief:
+        setting, time_of_day, work_title = "码头。", "", ""
+
+    line = LC.fallback_safe_open(Brief(), episode_meta=_meta("zh"))
+    assert line.endswith("码头。") and "。。" not in line

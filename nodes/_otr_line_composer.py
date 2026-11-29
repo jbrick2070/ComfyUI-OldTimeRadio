@@ -1358,8 +1358,14 @@ def _language_aware(validator, episode_meta):
 #: Greetings that can only open a broadcast. Other languages say the same
 #: words to say goodbye, so they are not judged by their greeting.
 _OPENING_ONLY_GREETING = frozenset({"en", "ja", "zh"})
-#: Full stops by script; every other language writes ". ".
-_SENTENCE_STOPS = {"hi": "\u0964 ", "ja": "\u3002", "zh": "\u3002"}
+#: (full stop, space between sentences, comma, colon) for the station lines
+#: Python builds. Every other language punctuates as English does.
+_STATION_PUNCTUATION = {
+    "hi": ("\u0964", " ", ", ", ": "),
+    "ja": ("\u3002", "", "\u3001", "\uff1a"),
+    "zh": ("\u3002", "", "\uff0c", "\uff1a"),
+}
+_LATIN_PUNCTUATION = (".", " ", ", ", ": ")
 #: A character line that is at least this much of a closing IS the closing.
 _QUOTED_LINE_SHARE = 0.5
 #: How alike a closing and the opening must be to count as the same line.
@@ -1395,12 +1401,12 @@ def closing_reopens_the_show(closing: str, intro_text: str,
     return bool(greeting) and line.startswith(greeting)
 
 
-def _sentence_stop(episode_meta=None) -> str:
+def _punctuation(episode_meta=None) -> "tuple[str, str, str, str]":
     try:
         iso = str(_EPLANG.row_from_meta(episode_meta).iso or "").lower()
     except Exception:  # noqa: BLE001 -- an unreadable row speaks English
-        return ". "
-    return _SENTENCE_STOPS.get(iso, ". ")
+        return _LATIN_PUNCTUATION
+    return _STATION_PUNCTUATION.get(iso, _LATIN_PUNCTUATION)
 
 
 def closing_defect(closing: str, intro_text: str, final_character_line: str,
@@ -1420,7 +1426,8 @@ def closing_defect(closing: str, intro_text: str, final_character_line: str,
             "Your last reply only announced a line and stopped at the colon. "
             "Reply with the spoken line itself and nothing else.")
     line, quoted = _letters_only(closing), _letters_only(final_character_line)
-    if quoted and quoted in line and len(quoted) >= _QUOTED_LINE_SHARE * len(line):
+    short, long_ = sorted((line, quoted), key=len)
+    if short and short in long_ and len(short) >= _QUOTED_LINE_SHARE * len(long_):
         return (
             "Your last line only repeated what a character just said. Say how "
             "the story ended in the announcer's own words.")
@@ -1520,10 +1527,12 @@ def _announcer_system(system: str, episode_meta=None) -> str:
 def fallback_announcer_intro(script_brief: str, *, episode_meta=None) -> str:
     spoken = spoken_chrome(episode_meta)
     brief = clean_one_line(script_brief)
-    stop = _sentence_stop(episode_meta)
-    head = (f"{spoken['sign_on_greeting']}{stop}"
-            f"{spoken['station_id_open']}{stop}").rstrip()
-    return f"{head} {spoken['tonight_label']}: {brief}" if brief else head
+    stop, gap, _comma, colon = _punctuation(episode_meta)
+    head = (f"{spoken['sign_on_greeting']}{stop}{gap}"
+            f"{spoken['station_id_open']}{stop}")
+    if not brief:
+        return head
+    return f"{head}{gap}{spoken['tonight_label']}{colon}{brief}"
 
 
 def _work_line(work_title: str, *, episode_meta=None) -> str:
@@ -1562,26 +1571,25 @@ def fallback_safe_open(safe_open_brief, *, episode_meta=None) -> str:
     # safety, so a rename raises here instead of quietly emptying the line.
     work = clean_one_line(safe_open_brief.work_title)
     spoken = spoken_chrome(episode_meta)
-    stop = _sentence_stop(episode_meta)
-    head = (f"{spoken['sign_on_greeting']}{stop}"
-            f"{spoken['station_id_open']}{stop}").rstrip()
-    tonight = (
-        " %s, %s%s%s" % (spoken["tonight_label"], spoken["work_line_prefix"], work,
-                         stop.rstrip())
-        if work else ""
-    )
+    stop, gap, comma, _colon = _punctuation(episode_meta)
+    sentences = [spoken["sign_on_greeting"], spoken["station_id_open"]]
+    if work:
+        sentences.append("%s%s%s%s" % (
+            spoken["tonight_label"], comma, spoken["work_line_prefix"], work))
+    # A setting that already ends its sentence does not get a second stop.
+    where = where.rstrip(".!?\u3002\uff01\uff1f\u0964 ")
     if where:
-        return f"{head}{tonight} {spoken['open_on_prefix']}{where}{stop.rstrip()}"
-    return f"{head}{tonight}"
+        sentences.append(f"{spoken['open_on_prefix']}{where}")
+    return gap.join(sentence + stop for sentence in sentences)
 
 
 def fallback_announcer_outro(news_close_brief: str, *, episode_meta=None) -> str:
     spoken = spoken_chrome(episode_meta)
     close = clean_one_line(news_close_brief)
-    stop = _sentence_stop(episode_meta)
-    tail = f"{spoken['station_id_close']}{stop}"
-    farewell = f"{spoken['sign_off_greeting']}{stop.rstrip()}"
-    return f"{tail}{close} {farewell}" if close else f"{tail}{farewell}"
+    stop, gap, _comma, _colon = _punctuation(episode_meta)
+    parts = [f"{spoken['station_id_close']}{stop}", close,
+             f"{spoken['sign_off_greeting']}{stop}"]
+    return gap.join(part for part in parts if part)
 
 
 def _announcer_generate(
@@ -1918,8 +1926,9 @@ def work_frame_sentence(frame: str, *, episode_meta=None) -> str:
     stays the readable statement of the shape and this is the builder.
     """
     spoken = spoken_chrome(episode_meta)
-    return "%s, %s%s." % (
-        spoken["tonight_label"], spoken["work_line_prefix"], frame)
+    stop, _gap, comma, _colon = _punctuation(episode_meta)
+    return "%s%s%s%s%s" % (
+        spoken["tonight_label"], comma, spoken["work_line_prefix"], frame, stop)
 
 #: Words whose trailing period ends an ABBREVIATION, not a sentence. Without
 #: these the split fires inside "Tonight, Mr. Holmes enters the office and we
@@ -1941,7 +1950,9 @@ def _first_sentence_end(text: str):
     end of a sentence, and getting that wrong leaves the model's invented title
     in the line this function exists to remove.
     """
-    for match in re.finditer(r"[.!?]\s+", text):
+    # Chinese, Japanese and Hindi end a sentence with their own mark, with or
+    # without a space after it.
+    for match in re.finditer(r"[.!?]\s+|[\u3002\uff01\uff1f\u0964]\s*", text):
         head = text[:match.start()]
         last_word = re.search(r"([A-Za-z]+)$", head)
         if last_word and last_word.group(1) in _SENTENCE_SAFE_ABBREVIATIONS:
@@ -1972,7 +1983,8 @@ def splice_work_frame(intro_text: str, frame: str, *, episode_meta=None) -> str:
         return sentence
     cut = _first_sentence_end(text)
     remainder = text[cut:].strip() if cut is not None else ""
-    return f"{sentence} {remainder}".strip() if remainder else sentence
+    gap = _punctuation(episode_meta)[1]
+    return f"{sentence}{gap}{remainder}" if remainder else sentence
 
 
 def _assemble_news_coda_surface(bridge: str, fact: str) -> str:
@@ -2095,7 +2107,8 @@ def compose_announcer_outro(
     def _complaint(refused):
         defect = _defect(clean_one_line(refused))
         # A line in the wrong language is told that first.
-        if not defect or not in_language(refused)[0]:
+        if not defect or not announcer_line_is_in_language(
+                refused, episode_meta):
             return _language_complaint(episode_meta)
         lead = _native_announcer_lead(episode_meta)
         return (defect + " Write one new closing line. " + lead).strip()
