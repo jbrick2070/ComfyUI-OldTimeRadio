@@ -1371,6 +1371,10 @@ _QUOTED_LINE_SHARE = 0.5
 #: How alike a closing and the opening must be to count as the same line.
 #: "Signing off" against "signing on" is a closing, so only near-copies count.
 _REPEATED_LINE_RATIO = 0.9
+#: A closing that carries this much of the opening in one unbroken run, and at
+#: least this many letters of it, opens the show again before it says anything.
+_REPEATED_RUN_SHARE = 0.75
+_REPEATED_RUN_LETTERS = 16
 
 
 def _letters_only(text: str) -> str:
@@ -1388,9 +1392,12 @@ def closing_reopens_the_show(closing: str, intro_text: str,
     if not line:
         return False
     opening = _letters_only(intro_text)
-    if opening and difflib.SequenceMatcher(
-            None, line, opening, autojunk=False).ratio() >= _REPEATED_LINE_RATIO:
-        return True
+    if opening:
+        match = difflib.SequenceMatcher(None, line, opening, autojunk=False)
+        run = match.find_longest_match(0, len(line), 0, len(opening)).size
+        if match.ratio() >= _REPEATED_LINE_RATIO or run >= max(
+                _REPEATED_RUN_LETTERS, _REPEATED_RUN_SHARE * len(opening)):
+            return True
     try:
         row = _EPLANG.row_from_meta(episode_meta)
     except Exception:  # noqa: BLE001 -- an unreadable row judges no greeting

@@ -136,3 +136,9 @@ def test_a_setting_that_ends_its_sentence_gets_one_stop():
 
     line = LC.fallback_safe_open(Brief(), episode_meta=_meta("zh"))
     assert line.endswith("码头。") and "。。" not in line
+
+
+def test_a_closing_that_recites_the_whole_opening_first_is_refused():
+    opening = "\u4eca\u591c\u7684\u5348\u591c\u65f6\u5206 \u5728\u90a3\u95f4\u660f\u6697\u7684\u5ba1\u5224\u5ba4\u91cc \u7a76\u7adf\u8fd9\u4ef6\u8863\u7269\u80fd\u63ed\u5f00\u600e\u6837\u7684\u771f\u76f8"
+    closing = opening + " \u8fd9\u4ef6\u620f\u670d\u6700\u7ec8\u8fd8\u662f\u5e2e\u4eba\u628a\u90a3\u573a\u9634\u8c0b\u7ed9\u6405\u4e86\u4e2a\u5929\u7ffb\u5730\u8986\u3002"
+    assert LC.closing_reopens_the_show(closing, opening, _meta("zh"))
