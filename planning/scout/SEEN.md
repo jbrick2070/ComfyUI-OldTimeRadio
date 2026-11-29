@@ -153,3 +153,5 @@
 2026-11-27 | Video | vidlamp-lipsync (LatentSync wrapper) | SKIP | https://api.comfy.org/nodes/vidlamp-lipsync
 2026-11-28 | Voice | Libra-TTS (Ekam, 0.3B, 16 languages incl. all 8 OTR, Apache-2.0, no cloning, third-party CPU int8 ONNX 759 MB, no ComfyUI pack) | WATCH | https://huggingface.co/Ekam/Libra-TTS
 2026-11-28 | Video | MAGI-2 partner nodes (core master-only, CLOUD) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/c450ed22e
+2026-11-29 | Upscale | SeedVR2 Comfy-Org repack (3B int8_convrot 3.46 GB, 7B int8_convrot 8.33 GB, core v0.46.4, Apache-2.0) | TEST | https://huggingface.co/Comfy-Org/SeedVR2
+2026-11-29 | Voice | MagpieTTS Multilingual 357M (NVIDIA, all 8 OTR languages, no cloning, GGUF q8 332 MB, NeMo) | WATCH | https://huggingface.co/nvidia/magpie_tts_multilingual_357m
