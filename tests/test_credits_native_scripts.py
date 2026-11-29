@@ -228,3 +228,21 @@ def test_title_words_are_shaped_apart_from_the_rest(tmp_path, monkeypatch):
     words.tile("\u0930\u093e\u0924", ImageFont.truetype(DEVANAGARI, 40))
     assert asked == [["\u0930\u093e\u0924"]]
 
+
+
+@pytest.mark.parametrize("cast_size", [3, 5, 8])
+def test_the_smallest_canvas_keeps_the_writer_block_above_the_footer(cast_size):
+    from tests.test_credits_roll_spec import _led
+
+    w, h = 512, 288
+    layout = CR.build_credits_layout(_led(), w=w, h=h, manifest={"clips": []})
+    model = "comfy_native:gemma4-e2b-it-int8-convrot"
+    layout["col2"]["writer_grid"] = [
+        (label, model if ("(A)" in label or "(B)" in label) else value)
+        for label, value in layout["col2"]["writer_grid"]]
+    rows = layout["col2"]["cast_rows"]
+    layout["col2"]["cast_rows"] = [rows[i % len(rows)] for i in range(cast_size)]
+    CR._use_credits_font_policy(layout)
+    x, top = int(CR._COL2_X * h / CR._REF_H), int(CR._MARGIN_TOP * h / CR._REF_H)
+    end = CR._draw_col2(CR._scratch_draw(w, h), x, top, layout, w, h)
+    assert end <= h - CR._sc(72, h)

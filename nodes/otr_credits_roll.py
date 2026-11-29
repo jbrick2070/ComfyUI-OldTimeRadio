@@ -1515,13 +1515,23 @@ def _draw_col2(d, x, top, layout, w, h):
     # room for the writer grid above the footer.
     floor_y = h - _sc(72, h)
     # -1 is the last resort for a large cast or a tiny canvas: one line each.
-    for sig_lines in range(_SIG_LINES_MAX, -2, -1):
+    # A canvas still too small after that (512x288 pads every gap to 8px) gives
+    # up the whitespace too, as column 1 does, and never any type.
+    rungs = [(n, 1.0) for n in range(_SIG_LINES_MAX, -2, -1)]
+    rungs += [(-1, gaps) for gaps in _GAP_TIERS[1:]]
+    for sig_lines, gaps in rungs:
         scratch = _scratch_draw(w, h)
-        cast_end = _draw_cast_rows(scratch, x, y, col2["cast_rows"], h, sig_lines)
-        if _draw_writer_block(scratch, x, cast_end, layout, h) <= floor_y:
+        cast_end = _draw_cast_rows(scratch, x, y, col2["cast_rows"], h,
+                                   sig_lines, gaps=gaps)
+        end = _draw_writer_block(scratch, x, cast_end, layout, h, gaps=gaps)
+        if end <= floor_y:
             break
-    y = _draw_cast_rows(d, x, y, col2["cast_rows"], h, sig_lines)
-    return _draw_writer_block(d, x, y, layout, h)
+    else:
+        log.warning(
+            "[CreditsRoll] col2 runs %dpx past its footer at %dx%d with %d cast "
+            "rows", end - floor_y, w, h, len(col2["cast_rows"]))
+    y = _draw_cast_rows(d, x, y, col2["cast_rows"], h, sig_lines, gaps=gaps)
+    return _draw_writer_block(d, x, y, layout, h, gaps=gaps)
 
 
 def _clip_lines(d, text, font, max_w, limit):
@@ -1537,7 +1547,7 @@ def _clip_lines(d, text, font, max_w, limit):
     return lines[:limit - 1] + ["".join(kept) + "..."]
 
 
-def _draw_cast_rows(d, x, y, cast_rows, h, sig_lines):
+def _draw_cast_rows(d, x, y, cast_rows, h, sig_lines, gaps=1.0):
     col_w = int(_COL2_W * h / _REF_H)
     fname = _load_font(_sc(_PT_NAME, h))
     fline = _load_font(_sc(_PT_SPEAKER, h))
@@ -1562,21 +1572,21 @@ def _draw_cast_rows(d, x, y, cast_rows, h, sig_lines):
         for ln in rows:
             d.text((x, y), ln, fill=_rgba(_GREEN, 150), font=fline)
             y += _fh(fline)
-        y += _sc(14, h)
+        y += max(1, int(_sc(14, h) * gaps))
     return y
 
 
-def _draw_writer_block(d, x, y, layout, h):
+def _draw_writer_block(d, x, y, layout, h, gaps=1.0):
     sx = h / _REF_H
     col2 = layout["col2"]
-    y += _sc(12, h)
+    y += max(1, int(_sc(12, h) * gaps))
     d.line([(x, y), (x + int(_COL2_W * sx), y)], fill=_rgba(_GREEN, 40), width=1)
-    y += _sc(18, h)
+    y += max(1, int(_sc(18, h) * gaps))
     y = _draw_grid(
         d, x, y,
         (layout.get("chrome") or {}).get(
             "writer_llm_header", "[ WRITER / LLM CONFIG ]"),
-        col2["writer_grid"], h, label_w=_sc(150, h))
+        col2["writer_grid"], h, label_w=_sc(150, h), gaps=gaps)
     return y
 
 
