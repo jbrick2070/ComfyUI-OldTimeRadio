@@ -81,7 +81,7 @@ CONTENT_TRANSITION_META_KEY = "content_authorship_transition"
 #: the other pass made. So `authorized_stages` is a LIST -- every stage that
 #: was allowed to run inside the captured window -- and each member must be a
 #: member of this set.
-AUTHORIZED_STAGES = frozenset({"ledger_clean", "ledger_cleanup"})
+AUTHORIZED_STAGES = frozenset({"ledger_clean", "ledger_cleanup", "stray_script"})
 
 
 class ContentTransitionError(RuntimeError):

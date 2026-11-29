@@ -184,7 +184,7 @@ class TestReseal:
 
         transition = led.data["meta"][TRANSITION_KEY]
         assert set(transition["authorized_stages"]) == {
-            "ledger_clean", "ledger_cleanup"}
+            "ledger_clean", "ledger_cleanup", "stray_script"}
         assert transition["affected_line_ids"] == ["l1"]
         assert transition["dropped_line_ids"] == ["l2"]
         validate_receipt(led.data)

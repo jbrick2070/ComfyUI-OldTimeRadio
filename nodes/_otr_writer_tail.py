@@ -638,7 +638,7 @@ _GENERATION_CREDIT_HELPERS = frozenset({
     "compose_announcer_outro", "announcer_intro_rewrite",
 })
 _FINISHING_CREDIT_HELPERS = frozenset({
-    "ledger_clean", "ledger_cleanup", "cast_coverage_repair",
+    "ledger_clean", "ledger_cleanup", "stray_script", "cast_coverage_repair",
 })
 _SUPPORT_CREDIT_HELPERS = frozenset({
     "dramatic_state", "build_continuity_ledger", "story_brief_reflection",
@@ -1717,6 +1717,12 @@ class WriterTailMixin:
                     slot_fn=technical_generate_fn,
                     bank_id=str(meta.get("source_bank") or ""),
                 )
+
+            # Words typed in the wrong alphabet (Hindi, Japanese, Mandarin),
+            # inside the same window so the rewrite is resealed with the rest.
+            from . import _otr_stray_script as _OTRSTRAY
+            with slot_scheduler.helper_context("stray_script"):
+                _OTRSTRAY.repair(led.data, slot_fn=technical_generate_fn)
 
             _clean_outcome = _clean_window.reconcile() if _clean_window is not None else None
             if _story_rewrites is not None:

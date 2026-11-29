@@ -1,0 +1,107 @@
+"""Words in the wrong alphabet are found and rewritten (2026-11-29)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from nodes import _otr_stray_script as STRAY
+
+NODES = Path(__file__).resolve().parents[1] / "nodes"
+
+# Both seen on live Hindi episodes: Cyrillic and Greek letters inside a name,
+# and a cast name written wholly in Bengali.
+MIXED = "\u0917\u0440\u0438\u0444\u093f\u0928"
+BENGALI = "\u09b9\u09be\u09ae\u09bf\u09a6"
+GRIFFIN = "\u0917\u093f\u092b\u093f\u0928"
+HINDI_LINE = "\u092e\u0941\u091d\u0947, " + MIXED + ", \u091a\u0932\u094b\u0964"
+
+
+def _led(iso_label, *texts):
+    from nodes import _otr_episode_languages as EL
+    meta = {}
+    meta.update(EL.resolve_ledger(EL.row_by_iso(iso_label).label))
+    return {"meta": meta, "cast": [{"name": "GRIFFIN VANCE"}],
+            "lines": [{"line_id": "l%d" % i, "text": t, "compose_flags": []}
+                      for i, t in enumerate(texts)]}
+
+
+def _answers(*words):
+    calls = []
+
+    def slot(*args, **kwargs):
+        calls.append(1)
+        return json.dumps({"words": [{"n": i, "word": w}
+                                     for i, w in enumerate(words, 1)]},
+                          ensure_ascii=False)
+
+    slot.calls = calls
+    return slot
+
+
+@pytest.mark.parametrize("text, iso, found", [
+    (HINDI_LINE, "hi", [MIXED]),
+    (BENGALI + " \u0906\u092f\u093e", "hi", [BENGALI]),
+    ("NASA \u0915\u093e nights \u0938\u093f\u0917\u094d\u0928\u0932", "hi", []),
+    ("\u03b2-\u0915\u093f\u0930\u0923 5 \u00b5m", "hi", []),
+    ("\u5f7c\u306fRadio\u3092\u805e\u3044\u305f\u3002\u30e9\u30b8\u30aa\u30fc\u3005", "ja", []),
+    ("\u5f7c\u306f\u0433\u0440\u0438\u3092\u898b\u305f\u3002", "ja", ["\u0433\u0440\u0438"]),
+    ("\u4ed6\u770b\u89c1\uc548\ub155\u4e86\u3002", "zh", ["\uc548\ub155"]),
+    (MIXED, "en", []),
+    (MIXED, "es", []),
+])
+def test_only_wrong_alphabet_words_are_found(text, iso, found):
+    assert [text[a:b] for a, b in STRAY.stray_spans(text, iso)] == found
+
+
+def test_the_word_is_rewritten_and_the_rest_is_untouched():
+    led = _led("hi", HINDI_LINE, "\u0920\u0940\u0915 \u0939\u0948\u0964")
+    slot = _answers(GRIFFIN)
+    receipt = STRAY.repair(led, slot_fn=slot)
+    assert led["lines"][0]["text"] == HINDI_LINE.replace(MIXED, GRIFFIN)
+    assert led["lines"][0]["char_count"] == len(led["lines"][0]["text"])
+    assert led["lines"][1]["text"] == "\u0920\u0940\u0915 \u0939\u0948\u0964"
+    assert (receipt["fixed_words"], receipt["unfixed_words"]) == (1, 0)
+    assert len(slot.calls) == 1
+
+
+def test_a_rewrite_in_the_wrong_alphabet_is_refused_and_the_row_ships():
+    led = _led("hi", HINDI_LINE)
+    receipt = STRAY.repair(led, slot_fn=_answers("Griffin"))
+    assert led["lines"][0]["text"] == HINDI_LINE
+    assert STRAY.STRAY_SCRIPT_FLAG in led["lines"][0]["compose_flags"]
+    assert receipt["unfixed_words"] == 1
+
+
+def test_a_dead_model_never_stops_the_run():
+    def slot(*args, **kwargs):
+        raise RuntimeError("out of memory")
+
+    led = _led("hi", HINDI_LINE)
+    assert STRAY.repair(led, slot_fn=slot)["unfixed_words"] == 1
+    assert led["lines"][0]["text"] == HINDI_LINE
+
+
+@pytest.mark.parametrize("iso", ["en", "es"])
+def test_latin_script_episodes_make_no_call(iso):
+    led = _led(iso, MIXED)
+    before = json.dumps(led, sort_keys=True)
+    slot = _answers(GRIFFIN)
+    assert STRAY.repair(led, slot_fn=slot) == {}
+    assert not slot.calls and json.dumps(led, sort_keys=True) == before
+
+
+def test_the_source_text_rows_are_left_alone():
+    led = _led("hi", HINDI_LINE)
+    led["lines"][0]["compose_flags"] = ["verbatim_source"]
+    slot = _answers(GRIFFIN)
+    STRAY.repair(led, slot_fn=slot)
+    assert not slot.calls and led["lines"][0]["text"] == HINDI_LINE
+
+
+def test_the_writer_runs_it_inside_the_clean_window():
+    source = (NODES / "_otr_writer_tail.py").read_text(encoding="utf-8")
+    cleanup = source.index("_OTRLCLEAN.run_ledger_cleanup(")
+    stray = source.index("_OTRSTRAY.repair(")
+    reconcile = source.index("_clean_window.reconcile()")
+    assert cleanup < stray < reconcile

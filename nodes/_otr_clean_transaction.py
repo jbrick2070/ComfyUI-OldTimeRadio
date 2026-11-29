@@ -59,7 +59,7 @@ __all__ = [
 #: runs them. ONE transition spans the whole window rather than one per pass:
 #: the second pass's pre-state is the first pass's output, so a per-pass chain
 #: could never start from the acceptance the receipt is bound to.
-CLEAN_WINDOW_STAGES = ("ledger_clean", "ledger_cleanup")
+CLEAN_WINDOW_STAGES = ("ledger_clean", "ledger_cleanup", "stray_script")
 
 #: Where a rolled-back window records itself. Present ONLY on a degraded run --
 #: its absence is the ordinary case and carries no information, which is what
