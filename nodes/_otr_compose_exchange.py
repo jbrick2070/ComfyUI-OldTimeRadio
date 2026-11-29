@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -564,7 +565,9 @@ def repeated_lines(parsed: Mapping[str, str],
     2026-11-29)."""
 
     def _letters(text: str) -> str:
-        return "".join(ch for ch in str(text).casefold() if ch.isalnum())
+        # Marks count: Hindi vowel signs tell "he went" from "she went".
+        return "".join(ch for ch in str(text).casefold()
+                       if unicodedata.category(ch)[0] in "LMN")
 
     heard = {_letters(str(line).split(": ", 1)[-1]) for line in prior_lines}
     reasons: List[str] = []

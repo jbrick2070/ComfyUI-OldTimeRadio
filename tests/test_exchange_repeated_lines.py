@@ -46,3 +46,9 @@ def test_the_exchange_is_asked_again_and_the_new_lines_are_kept():
     assert result.status == "ok_repaired" and len(asks) == 2
     assert result.lines["d004"] == NEXT
     assert any("repeats a line already spoken" in m["content"] for m in asks[1])
+
+
+def test_a_hindi_line_that_changes_only_its_vowel_signs_is_new():
+    prior = ["d002|MIRA: \u0924\u0941\u092e \u0935\u0939\u093e\u0901 \u091c\u093e\u0924\u0947 \u0925\u0947\u0964"]
+    assert CE.repeated_lines(
+        {"d004": "\u0924\u0941\u092e \u0935\u0939\u093e\u0901 \u091c\u093e\u0924\u0940 \u0925\u0940\u0964"}, prior) == []

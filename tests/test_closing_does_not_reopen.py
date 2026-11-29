@@ -142,3 +142,20 @@ def test_a_closing_that_recites_the_whole_opening_first_is_refused():
     opening = "\u4eca\u591c\u7684\u5348\u591c\u65f6\u5206 \u5728\u90a3\u95f4\u660f\u6697\u7684\u5ba1\u5224\u5ba4\u91cc \u7a76\u7adf\u8fd9\u4ef6\u8863\u7269\u80fd\u63ed\u5f00\u600e\u6837\u7684\u771f\u76f8"
     closing = opening + " \u8fd9\u4ef6\u620f\u670d\u6700\u7ec8\u8fd8\u662f\u5e2e\u4eba\u628a\u90a3\u573a\u9634\u8c0b\u7ed9\u6405\u4e86\u4e2a\u5929\u7ffb\u5730\u8986\u3002"
     assert LC.closing_reopens_the_show(closing, opening, _meta("zh"))
+
+
+def test_a_short_farewell_is_not_a_quotation():
+    assert not LC.closing_defect("Goodnight.", "", "Goodnight, Tom.", _meta("en"))
+
+
+def test_a_note_without_a_stop_does_not_run_into_the_farewell():
+    line = LC.fallback_announcer_outro(
+        "\u539f\u8457\u662f\u5a01\u5c14\u65af\u7684\u5c0f\u8bf4", episode_meta=_meta("zh"))
+    assert "\u5c0f\u8bf4\u3002\u665a\u5b89" in line
+
+
+def test_a_stop_inside_a_quotation_does_not_split_the_opening():
+    spliced = LC.splice_work_frame(
+        "\u4eca\u591c\u306f\u300c\u5e30\u308d\u3046\u3002\u300d\u3067\u3059\u3002\u96e8\u3067\u3059\u3002",
+        "\u30de\u30af\u30d9\u30b9", episode_meta=_meta("ja"))
+    assert spliced == "\u4eca\u591c\u3001\u4e00\u5834\u9762\uff1a\u30de\u30af\u30d9\u30b9\u3002\u96e8\u3067\u3059\u3002"

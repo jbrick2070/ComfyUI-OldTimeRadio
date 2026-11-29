@@ -1368,6 +1368,8 @@ _STATION_PUNCTUATION = {
 _LATIN_PUNCTUATION = (".", " ", ", ", ": ")
 #: A character line that is at least this much of a closing IS the closing.
 _QUOTED_LINE_SHARE = 0.5
+#: Fewer letters than this, cut from a character's line, is ordinary speech.
+_QUOTED_CUT_LETTERS = 12
 #: How alike a closing and the opening must be to count as the same line.
 #: "Signing off" against "signing on" is a closing, so only near-copies count.
 _REPEATED_LINE_RATIO = 0.9
@@ -1434,7 +1436,9 @@ def closing_defect(closing: str, intro_text: str, final_character_line: str,
             "Reply with the spoken line itself and nothing else.")
     line, quoted = _letters_only(closing), _letters_only(final_character_line)
     short, long_ = sorted((line, quoted), key=len)
-    if short and short in long_ and len(short) >= _QUOTED_LINE_SHARE * len(long_):
+    cut_short = short == line != quoted and len(line) < _QUOTED_CUT_LETTERS
+    if (short and not cut_short and short in long_
+            and len(short) >= _QUOTED_LINE_SHARE * len(long_)):
         return (
             "Your last line only repeated what a character just said. Say how "
             "the story ended in the announcer's own words.")
@@ -1594,6 +1598,10 @@ def fallback_announcer_outro(news_close_brief: str, *, episode_meta=None) -> str
     spoken = spoken_chrome(episode_meta)
     close = clean_one_line(news_close_brief)
     stop, gap, _comma, _colon = _punctuation(episode_meta)
+    # Where sentences touch, a note with no stop of its own would run into the
+    # farewell.
+    if close and not gap and close[-1] not in ".!?\u3002\uff01\uff1f\u300d\u300f\u201d":
+        close += stop
     parts = [f"{spoken['station_id_close']}{stop}", close,
              f"{spoken['sign_off_greeting']}{stop}"]
     return gap.join(part for part in parts if part)
@@ -1961,6 +1969,10 @@ def _first_sentence_end(text: str):
     # without a space after it.
     for match in re.finditer(r"[.!?]\s+|[\u3002\uff01\uff1f\u0964]\s*", text):
         head = text[:match.start()]
+        if (head.count("\u300c") > head.count("\u300d")
+                or head.count("\u300e") > head.count("\u300f")
+                or head.count("\u201c") > head.count("\u201d")):
+            continue
         last_word = re.search(r"([A-Za-z]+)$", head)
         if last_word and last_word.group(1) in _SENTENCE_SAFE_ABBREVIATIONS:
             continue
