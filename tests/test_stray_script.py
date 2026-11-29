@@ -22,7 +22,8 @@ def _led(iso_label, *texts):
     meta = {}
     meta.update(EL.resolve_ledger(EL.row_by_iso(iso_label).label))
     return {"meta": meta, "cast": [{"name": "GRIFFIN VANCE"}],
-            "lines": [{"line_id": "l%d" % i, "text": t, "compose_flags": []}
+            "lines": [{"line_id": "l%d" % i, "text": t, "compose_flags": [],
+                       "speaker_role": "character"}
                       for i, t in enumerate(texts)]}
 
 
@@ -157,3 +158,62 @@ def test_a_repeated_word_is_fixed_everywhere_with_one_ask():
 def test_a_dotted_letter_matches_either_spelling():
     assert STRAY._keeps_native_letters(
         "\u095b\u094b\u0443\u093e", "\u091c\u093c\u094b\u092f\u093e", "hi")
+
+
+@pytest.mark.parametrize("text, iso, expected", [
+    ("nights की कहानी", "hi", ["nights"]),
+    ("今夜のsignalは静かだ", "ja", ["signal"]),
+    # Names, titles, acronyms, units, addresses and codes stay.
+    ("SIGNAL LOST और Romeo and Juliet", "hi", []),
+    ("वह 5 km दूर iPhone mp3 लाया", "hi", []),
+    ("他去了 example.com 和 FBI", "zh", []),
+    ("the keeper nights", "es", []),
+])
+def test_only_an_untranslated_english_word_counts(text, iso, expected):
+    assert [text[a:b] for a, b in STRAY.english_spans(text, iso)] == expected
+
+
+ENGLISH_LINE = "nights की कहानी"
+NIGHTS = "रातें"
+
+
+def test_an_english_word_is_rewritten():
+    led = _led("hi", ENGLISH_LINE)
+    STRAY.repair(led, slot_fn=_answers(NIGHTS))
+    assert led["lines"][0]["text"] == ENGLISH_LINE.replace("nights", NIGHTS)
+
+
+def test_my_story_keeps_its_english():
+    led = _led("hi", ENGLISH_LINE)
+    led["meta"]["source_bank"] = "my_story"
+    slot = _answers(NIGHTS)
+    STRAY.repair(led, slot_fn=slot)
+    assert led["lines"][0]["text"] == ENGLISH_LINE and not slot.calls
+
+
+def test_a_whole_english_sentence_and_a_music_prompt_are_left_alone():
+    led = _led("hi", ENGLISH_LINE + " leave those things alone",
+               "tense jazz quartet " + ENGLISH_LINE, ENGLISH_LINE)
+    led["lines"][2]["speaker_role"] = "music"
+    before = [row["text"] for row in led["lines"]]
+    slot = _answers(NIGHTS)
+    STRAY.repair(led, slot_fn=slot)
+    assert [row["text"] for row in led["lines"]] == before and not slot.calls
+
+
+@pytest.mark.parametrize("text", [
+    "गाड़ी 60 mph पर थी",
+    "बस 5 min रुको",
+    "इंजन का rpm देखो https://example.com अभी",
+    "मुझे e-mail भेजो",
+    "वह बोला go to the sea",
+])
+def test_units_addresses_and_sentences_are_left_alone(text):
+    assert STRAY.english_spans(text, "hi") == []
+
+
+def test_an_english_word_holding_a_foreign_letter_is_replaced_once():
+    line = "रात nightsоक है"
+    led = _led("hi", line)
+    STRAY.repair(led, slot_fn=_answers(NIGHTS + "क"))
+    assert led["lines"][0]["text"] == "रात " + NIGHTS + "क है"

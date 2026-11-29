@@ -8,7 +8,10 @@ nothing else notices, and the viewer sees it in captions and credits.
 For the episode languages written in their own script (Hindi, Japanese,
 Mandarin) Python finds those words, the model rewrites each one, and Python
 puts back only a rewrite that is wholly in the episode's script. Latin letters
-are always allowed: acronyms and English names are ordinary in all three.
+are allowed -- acronyms and English names are ordinary in all three -- except
+an English word written in small letters on its own ("nights" opening a Hindi
+line), which the writer left untranslated. My Story keeps its words: they may
+be the listener's own.
 English and the Latin-script languages make no call and change no byte. A word
 the model cannot rewrite keeps its letters and the row is flagged; this pass
 never stops a render. UTF-8, no BOM.
@@ -56,6 +59,21 @@ _EXTRA_LETTERS = {
 #: Hindi puts a space between words, so the whole word is rewritten. Japanese
 #: and Chinese do not, so only the foreign letters themselves are.
 _SPACED = frozenset({"hi"})
+
+#: An untranslated English word is at least this long; shorter ones are units.
+_MIN_ENGLISH_WORD = 3
+#: More than this many in one line is an untranslated sentence, which respelling
+#: word by word would only garble; it is left as written.
+_MAX_ENGLISH_WORDS = 2
+#: Small-letter runs that are units or the head of a web address.
+_NOT_WORDS = frozenset({
+    "ghz", "khz", "kph", "mhz", "min", "mph", "rpm", "sec",
+    "ftp", "http", "https", "www",
+})
+#: Rows that are spoken. A music row's prompt is English on purpose.
+_SPEECH_ROLES = frozenset({"announcer", "character"})
+#: Banks whose words may be the listener's own, where English stays as typed.
+_KEEPS_ENGLISH = frozenset({"my_story"})
 
 _JOINERS = "‌‍"
 _MAX_REPLACEMENT_CHARS = 40
@@ -157,6 +175,72 @@ def stray_spans(text: str, iso: str) -> "list[tuple[int, int]]":
             (a, b) for a, b in found[first:]
             if not all(_is_symbol_letter(c) for c in text[a:b] if _is_letter(c))]
     return found
+
+
+def english_spans(text: str, iso: str) -> "list[tuple[int, int]]":
+    """English words in small letters standing alone in a native-script line.
+
+    A capital marks a name or a title, and a small word beside one belongs to
+    it ("Romeo and Juliet"), so neither is returned. Nor is a piece of an
+    address or of a code with a digit in it."""
+    if iso not in _OTRCDN._SCRIPTS or not any(
+            _is_letter(ch) and unicodedata.name(ch, "").startswith(
+                _OTRCDN._SCRIPTS[iso]) for ch in text):
+        return []
+    # Latin runs, not words: Japanese and Chinese put no space around them.
+    spans = []
+    for index, ch in enumerate(text):
+        if not unicodedata.name(ch, "").startswith("LATIN"):
+            continue
+        if spans and spans[-1][1] == index:
+            spans[-1] = (spans[-1][0], index + 1)
+        else:
+            spans.append((index, index + 1))
+
+    def _beside_a_name(index: int, other: int) -> bool:
+        if not 0 <= other < len(spans):
+            return False
+        low, high = sorted((index, other))
+        between = text[spans[low][1]:spans[high][0]]
+        word = text[slice(*spans[other])]
+        return (word.isascii() and not word.islower()
+                and not between.strip(" '-"))
+
+    # Short words count toward a sentence even though none is rewritten alone.
+    if sum(1 for start, end in spans
+           if end - start > 1 and text[start:end].isascii()
+           and text[start:end].islower()) > _MAX_ENGLISH_WORDS:
+        return []
+    found = []
+    for index, (start, end) in enumerate(spans):
+        word = text[start:end]
+        if not (len(word) >= _MIN_ENGLISH_WORD and word.isascii()
+                and word.isalpha() and word.islower()
+                and word not in _NOT_WORDS):
+            continue
+        before, after = text[start - 1:start], text[end:end + 2]
+        if (before and before in ".@/_-0123456789") or (
+                after and after[0] in "@/_-0123456789"):
+            continue
+        if text[:start].rstrip()[-1:].isdigit():  # "5 km", "60 mph"
+            continue
+        if after[:1] == "." and after[1:].isascii() and after[1:].isalnum():
+            continue
+        if _beside_a_name(index, index - 1) or _beside_a_name(index, index + 1):
+            continue
+        found.append((start, end))
+    return found
+
+
+def _merged(spans) -> "list[tuple[int, int]]":
+    """The spans in order, with any that overlap joined into one."""
+    out: "list[tuple[int, int]]" = []
+    for start, end in sorted(spans):
+        if out and start < out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], end))
+        else:
+            out.append((start, end))
+    return out
 
 
 def _keeps_native_letters(original: str, replacement: str, iso: str) -> bool:
@@ -267,6 +351,14 @@ def repair(led_data: MutableMapping[str, Any], *,
     #: A name misspelled once is usually misspelled again.
     known: "dict[str, str]" = {}
     asks = 0
+    keeps_english = str(meta.get("source_bank") or "") in _KEEPS_ENGLISH
+
+    def _faults(row: MutableMapping, line: str) -> "list[tuple[int, int]]":
+        spoken = str(row.get("speaker_role") or "") in _SPEECH_ROLES
+        extra = (english_spans(line, iso)
+                 if spoken and not keeps_english else [])
+        return _merged(stray_spans(line, iso) + extra)
+
     for row in led_data.get("lines") or []:
         if not isinstance(row, MutableMapping):
             continue
@@ -276,7 +368,7 @@ def repair(led_data: MutableMapping[str, Any], *,
         text = row.get("text")
         if not isinstance(text, str):
             continue
-        spans = stray_spans(text, iso)[:_MAX_WORDS_PER_ROW]
+        spans = _faults(row, text)[:_MAX_WORDS_PER_ROW]
         if not spans:
             continue
         words = [text[a:b] for a, b in spans]
@@ -301,7 +393,7 @@ def repair(led_data: MutableMapping[str, Any], *,
                 fixed = fixed[:start] + accepted[number] + fixed[end:]
         if fixed != text:
             set_line_text_metrics(row, fixed)
-        left = len(stray_spans(fixed, iso))
+        left = len(_faults(row, fixed))
         if left:
             flags = list(row.get("compose_flags") or [])
             if STRAY_SCRIPT_FLAG not in flags:
@@ -318,4 +410,5 @@ def repair(led_data: MutableMapping[str, Any], *,
     return receipt
 
 
-__all__ = ["RECEIPT_KEY", "STRAY_SCRIPT_FLAG", "repair", "stray_spans"]
+__all__ = ["RECEIPT_KEY", "STRAY_SCRIPT_FLAG", "english_spans", "repair",
+           "stray_spans"]
