@@ -141,7 +141,8 @@ def test_the_asks_per_episode_are_bounded():
     led = _led("hi", *[HINDI_LINE] * 20)
     slot = _answers("Griffin")
     STRAY.repair(led, slot_fn=slot)
-    assert len(slot.calls) <= STRAY._MAX_ROWS_PER_EPISODE
+    # A refused reply is asked twice.
+    assert len(slot.calls) == 2 * STRAY._MAX_ROWS_PER_EPISODE
 
 
 def test_a_repeated_word_is_fixed_everywhere_with_one_ask():
