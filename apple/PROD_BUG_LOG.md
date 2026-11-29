@@ -17916,3 +17916,45 @@ not promote it to the Bug Bible on this evidence alone.
   Spanish, Portuguese, Italian, French, Hindi and Chinese replies were checked.
   Coverage in `tests/test_verbatim_translation.py`.
 - status: FIXED in code; the live proof is the re-run ja / zh / hi legs.
+
+## PBUG-20261129-01 -- Wrong-alphabet letters shipped inside native-script words
+- evidence: 4060 one-act Hindi leg on b34df91b5: a character name carried Cyrillic and Greek letters; an earlier ledger held a name typed in Bengali letters. Captions and credits showed it.
+- cause: nothing checked which script the small writer's letters came from.
+- fix: `nodes/_otr_stray_script.py` finds foreign-script words in Hindi, Japanese and Mandarin rows, asks for a respelling and accepts only one wholly in the episode's script (b1d352513, 174d93509, 86e1927f4).
+- status: FIXED in code with unit proof; no later live leg drew a wrong-alphabet word, so the repair has not been seen live.
+
+## PBUG-20261129-02 -- A long writer model id crossed the credits column divider
+- evidence: 4060 English and Spanish one-act legs, 2026-11-29: the default model id ran past the cast column in the credits frame.
+- cause: the grid kept an unbroken id on its line at full size.
+- fix: shrink beside the label, then move to its own line (a9930a3ef, 0ec4b30b0).
+- status: FIXED; live proof the 2026-11-29 Hindi leg's credits frame on 4d825bdaa.
+
+## PBUG-20261129-03 -- The closing announcer line was often not a closing
+- evidence: 4060 legs, 2026-11-29: a Japanese closing repeated the opening word for word; on ef04a7b03 the writer answered the first closing ask in English in four of four non-English legs, and the retries gave a Japanese closing that was a character's last line again, a Hindi one that only announced a statement and stopped at a colon, and a Mandarin stock sign-off punctuated in English; on 97b994184 a Mandarin closing recited the whole opening before closing.
+- cause: the language instruction sat only in the system prompt; nothing compared the closing with the opening or the final line; the retry complaint said "opening"; Python station lines used English punctuation.
+- fix: instruction repeated at the end of the ask, three refusals told to the model, native punctuation (200f2a4d4, 97b994184, 60f7d2c10, 4d825bdaa, 7f19b3b65).
+- status: FIXED; live proof the 4060 legs on 4d825bdaa: a quoted line and a repeated opening were each refused and rewritten.
+
+## PBUG-20261129-04 -- An English word left inside a Hindi line
+- evidence: Mac Hindi leg, 2026-11-29: an announcer line began with the English word "nights".
+- cause: Latin letters were treated as always allowed.
+- fix: one or two small-letter English words in a spoken Hindi, Japanese or Mandarin line are rewritten; names, units, addresses, sentences and My Story are left alone (ef04a7b03).
+- status: FIXED in code with unit proof and a scan of 390 real rows; not yet seen repairing live.
+
+## PBUG-20261129-05 -- A caption ended on one or two leftover words
+- evidence: 4060 Spanish and Hindi legs, 2026-11-29: a last cue held only "cosas." and, in Hindi, one short word.
+- cause: greedy wrapping in two-line cues.
+- fix: the same number of lines at the narrowest width that gives it (83fdf331e).
+- status: FIXED; no stranded cue in the later 4060 legs' caption files.
+
+## PBUG-20261129-06 -- A correct Hindi character name was rejected as too long and stayed in English
+- evidence: 4060 Hindi leg on 97b994184, receipt `cast_display_names.rejected` = too long for a two-word name.
+- cause: the 16 limit counted code points; Devanagari vowel signs and viramas take no width of their own.
+- fix: count letters, not combining marks (4d825bdaa range).
+- status: FIXED; the later Hindi leg named 3 of 3 characters.
+
+## PBUG-20261129-07 -- A grouped dialogue exchange played the same two lines twice
+- evidence: 4060 Japanese leg on 97b994184: beats 4 and 5 repeated beats 2 and 3 word for word.
+- cause: the integrity check never compared a new line with the lines already spoken.
+- fix: a repeat sends the exchange back once, then each beat is written singly.
+- status: FIXED in code with unit proof; later legs showed no repeat.
