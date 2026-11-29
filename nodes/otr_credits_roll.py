@@ -335,6 +335,15 @@ _DIAGNOSTICS = [
 ]
 
 
+def _viewer_name(led, name: str) -> str:
+    """The announcer as the captions name them in the episode's language
+    ("ANNOUNCER" in English); every other name as it is. The cast row keeps
+    its identity name -- this is only what the card paints."""
+    if name.upper() != "ANNOUNCER":
+        return name
+    return _CAP._reserved_announcer_label(led, name)
+
+
 def build_credits_layout(led: dict, *, w: int, h: int, manifest: dict) -> dict:
     """The console layout from the DURABLE ledger (S2 stamps). Returns a dict
     with hero/subtitle + col1_blocks + col2_blocks + col3_flow. RAISES on any
@@ -470,6 +479,8 @@ def build_credits_layout(led: dict, *, w: int, h: int, manifest: dict) -> dict:
         native = str(entry.get("native_display_name") or "").strip()
         if native and name:
             name = "%s (%s)" % (native, name)
+        else:
+            name = _viewer_name(led, name)
         ref = entry.get("voice_ref_id") or entry.get("voice_preset")
         eng = entry.get("voice_engine") or (
             "bark" if entry.get("voice_preset") else "")
@@ -595,7 +606,8 @@ def build_credits_layout(led: dict, *, w: int, h: int, manifest: dict) -> dict:
             )
             # The transcript reads like the captions: the name in the
             # episode's own script when one was accepted.
-            spk = str(cast_row.get("native_display_name") or spk)
+            spk = str(cast_row.get("native_display_name")
+                      or _viewer_name(led, spk))
             voice = (
                 cast_row.get("voice_ref_id")
                 or cast_row.get("voice_preset")

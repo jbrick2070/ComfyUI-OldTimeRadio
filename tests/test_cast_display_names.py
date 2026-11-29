@@ -172,9 +172,19 @@ def test_the_writer_tail_asks_once_after_reconcile_and_before_coverage_repair():
 
 def test_credits_cast_and_transcript_read_the_native_name():
     from nodes import otr_credits_roll as CR
-    src = inspect.getsource(CR)
-    assert 'name = "%s (%s)" % (native, name)' in src
-    assert 'spk = str(cast_row.get("native_display_name") or spk)' in src
+    from tests.test_credits_roll_spec import _led
+
+    led = _led()
+    spoken = {str(line.get("char_id")) for line in led["lines"]}
+    row = next(r for r in led["cast"]
+               if r["name"] != "ANNOUNCER" and r["char_id"] in spoken)
+    row["native_display_name"] = "薇奥拉"
+    layout = CR.build_credits_layout(led, w=1920, h=1080, manifest={"clips": []})
+    assert "薇奥拉 (%s)" % row["name"] in [
+        cast["name"] for cast in layout["col2"]["cast_rows"]]
+    [transcript] = [block for kind, block in layout["col3_flow"]
+                    if kind == "transcript"]
+    assert "薇奥拉" in [line["speaker"] for line in transcript["lines"]]
 
 
 # Sonnet QA on 003c3b84f: "any non-Latin letter" let a Latin gloss, Cyrillic,

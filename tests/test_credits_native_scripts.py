@@ -246,3 +246,18 @@ def test_the_smallest_canvas_keeps_the_writer_block_above_the_footer(cast_size):
     x, top = int(CR._COL2_X * h / CR._REF_H), int(CR._MARGIN_TOP * h / CR._REF_H)
     end = CR._draw_col2(CR._scratch_draw(w, h), x, top, layout, w, h)
     assert end <= h - CR._sc(72, h)
+
+
+@pytest.mark.parametrize("iso", ["en", "es", "hi", "ja", "zh"])
+def test_the_credits_name_the_announcer_as_the_captions_do(iso):
+    from nodes import _otr_episode_languages as EL
+    from tests.test_credits_roll_spec import _led
+
+    led = _led()
+    row = EL.row_by_iso(iso)
+    led["meta"].update(EL.resolve_ledger(row.label))
+    layout = CR.build_credits_layout(led, w=1920, h=1080, manifest={"clips": []})
+    label = row.spoken["reserved_announcer_name"]
+    assert label in [cast["name"] for cast in layout["col2"]["cast_rows"]]
+    [transcript] = [block for kind, block in layout["col3_flow"] if kind == "transcript"]
+    assert transcript["lines"][0]["speaker"] == label
