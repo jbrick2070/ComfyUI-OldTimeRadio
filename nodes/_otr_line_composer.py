@@ -1233,6 +1233,9 @@ def _authored_or_one_more_ask(
     )
     ok2, cleaned2 = validator(
         strip_line_formatting(raw2 or "", _ANNOUNCER_LABELS))
+    if not ok2:
+        log.info("[OTR_AnnouncerPass] second line refused too: %r",
+                 str(raw2 or "")[:200])
     return ok2, cleaned2, True
 
 
@@ -1355,6 +1358,10 @@ def _language_aware(validator, episode_meta):
 #: Greetings that can only open a broadcast. Other languages say the same
 #: words to say goodbye, so they are not judged by their greeting.
 _OPENING_ONLY_GREETING = frozenset({"en", "ja", "zh"})
+#: Full stops by script; every other language writes ". ".
+_SENTENCE_STOPS = {"hi": "\u0964 ", "ja": "\u3002", "zh": "\u3002"}
+#: A character line that is at least this much of a closing IS the closing.
+_QUOTED_LINE_SHARE = 0.5
 #: How alike a closing and the opening must be to count as the same line.
 #: "Signing off" against "signing on" is a closing, so only near-copies count.
 _REPEATED_LINE_RATIO = 0.9
@@ -1388,15 +1395,36 @@ def closing_reopens_the_show(closing: str, intro_text: str,
     return bool(greeting) and line.startswith(greeting)
 
 
-def _reopening_complaint(episode_meta=None) -> str:
-    base = (
-        "Your last line opens the show again. The story is over and this is "
-        "the closing. Write one new line that ends tonight's broadcast, about "
-        "how the story ended. Do not greet the listener and do not repeat the "
-        "opening line."
-    )
-    lead = _native_announcer_lead(episode_meta)
-    return (base + " " + lead) if lead else base
+def _sentence_stop(episode_meta=None) -> str:
+    try:
+        iso = str(_EPLANG.row_from_meta(episode_meta).iso or "").lower()
+    except Exception:  # noqa: BLE001 -- an unreadable row speaks English
+        return ". "
+    return _SENTENCE_STOPS.get(iso, ". ")
+
+
+def closing_defect(closing: str, intro_text: str, final_character_line: str,
+                   episode_meta=None) -> str:
+    """Why a line cannot close the show, as words for the model, or "".
+
+    All three were live: a closing that repeated the opening, one that was a
+    character's last line over again, and a Hindi one that only announced the
+    line to come ("so here is the announcer's final statement:")."""
+    if closing_reopens_the_show(closing, intro_text, episode_meta):
+        return (
+            "Your last line opens the show again. The story is over and this "
+            "is the closing. Do not greet the listener and do not repeat the "
+            "opening line.")
+    if str(closing or "").rstrip().endswith((":", "\uff1a")):
+        return (
+            "Your last reply only announced a line and stopped at the colon. "
+            "Reply with the spoken line itself and nothing else.")
+    line, quoted = _letters_only(closing), _letters_only(final_character_line)
+    if quoted and quoted in line and len(quoted) >= _QUOTED_LINE_SHARE * len(line):
+        return (
+            "Your last line only repeated what a character just said. Say how "
+            "the story ended in the announcer's own words.")
+    return ""
 
 
 def validate_announcer_line(text: str) -> tuple[bool, str]:
@@ -1492,7 +1520,9 @@ def _announcer_system(system: str, episode_meta=None) -> str:
 def fallback_announcer_intro(script_brief: str, *, episode_meta=None) -> str:
     spoken = spoken_chrome(episode_meta)
     brief = clean_one_line(script_brief)
-    head = f"{spoken['sign_on_greeting']}. {spoken['station_id_open']}."
+    stop = _sentence_stop(episode_meta)
+    head = (f"{spoken['sign_on_greeting']}{stop}"
+            f"{spoken['station_id_open']}{stop}").rstrip()
     return f"{head} {spoken['tonight_label']}: {brief}" if brief else head
 
 
@@ -1532,24 +1562,26 @@ def fallback_safe_open(safe_open_brief, *, episode_meta=None) -> str:
     # safety, so a rename raises here instead of quietly emptying the line.
     work = clean_one_line(safe_open_brief.work_title)
     spoken = spoken_chrome(episode_meta)
-    head = f"{spoken['sign_on_greeting']}. {spoken['station_id_open']}."
+    stop = _sentence_stop(episode_meta)
+    head = (f"{spoken['sign_on_greeting']}{stop}"
+            f"{spoken['station_id_open']}{stop}").rstrip()
     tonight = (
-        " %s, %s%s." % (spoken["tonight_label"], spoken["work_line_prefix"], work)
+        " %s, %s%s%s" % (spoken["tonight_label"], spoken["work_line_prefix"], work,
+                         stop.rstrip())
         if work else ""
     )
     if where:
-        return f"{head}{tonight} {spoken['open_on_prefix']}{where}."
+        return f"{head}{tonight} {spoken['open_on_prefix']}{where}{stop.rstrip()}"
     return f"{head}{tonight}"
 
 
 def fallback_announcer_outro(news_close_brief: str, *, episode_meta=None) -> str:
     spoken = spoken_chrome(episode_meta)
     close = clean_one_line(news_close_brief)
-    tail = f"{spoken['station_id_close']}."
-    return (
-        f"{tail} {close} {spoken['sign_off_greeting']}."
-        if close else f"{tail} {spoken['sign_off_greeting']}."
-    )
+    stop = _sentence_stop(episode_meta)
+    tail = f"{spoken['station_id_close']}{stop}"
+    farewell = f"{spoken['sign_off_greeting']}{stop.rstrip()}"
+    return f"{tail}{close} {farewell}" if close else f"{tail}{farewell}"
 
 
 def _announcer_generate(
@@ -2044,19 +2076,29 @@ def compose_announcer_outro(
             if final_character_line else ""
         ),
         "Write the closing now.",
+        # Repeated last: a small writer answered four closings of four in
+        # English when only the system prompt named the language (2026-11-29).
+        _native_announcer_lead(episode_meta),
     )))
     in_language = _language_aware(validate_announcer_line, episode_meta)
 
+    def _defect(text):
+        return closing_defect(text, intro_text, final_character_line,
+                              episode_meta)
+
     def _closes(text):
         ok, cleaned = in_language(text)
-        if ok and closing_reopens_the_show(cleaned, intro_text, episode_meta):
+        if ok and _defect(cleaned):
             return False, ""
         return ok, cleaned
 
     def _complaint(refused):
-        if closing_reopens_the_show(refused, intro_text, episode_meta):
-            return _reopening_complaint(episode_meta)
-        return _language_complaint(episode_meta)
+        defect = _defect(clean_one_line(refused))
+        # A line in the wrong language is told that first.
+        if not defect or not in_language(refused)[0]:
+            return _language_complaint(episode_meta)
+        lead = _native_announcer_lead(episode_meta)
+        return (defect + " Write one new closing line. " + lead).strip()
 
     ok, cleaned, retried = _authored_or_one_more_ask(
         creative_fn,

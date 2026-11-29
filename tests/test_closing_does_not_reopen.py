@@ -51,6 +51,9 @@ def test_the_model_is_told_and_asked_again(iso):
         news_close_brief="", intro_text=OPENINGS[iso], episode_meta=_meta(iso))
     assert result.text == CLOSINGS[iso]
     assert "opens the show again" in asks[1][-1]["content"]
+    if iso != "en":
+        instruction = EL.writer_language_instruction(EL.row_by_iso(iso))
+        assert asks[0][-1]["content"].endswith(instruction)
 
 
 @pytest.mark.parametrize("iso", sorted(OPENINGS))
@@ -79,3 +82,33 @@ def test_the_station_sign_off_still_reads_the_english_note():
         script_brief="A door stays locked", news_close_brief="",
         intro_text="", episode_meta=_meta("en"))
     assert "A door stays locked" in result.text
+
+
+CHARACTER_LINE = "その箱を開ける前に、私がこの鍵を渡さなければ、何も始まらない。"
+
+
+@pytest.mark.parametrize("iso, closing, final_line, told", [
+    # The three live closings, 2026-11-29.
+    ("ja", "今宵もシグナル・ロストがお届けしました。" + CHARACTER_LINE,
+     CHARACTER_LINE, "a character just said"),
+    ("hi", "ठीक है, तो यह रहा वह अंतिम उद्घोषक का कथन:", "", "stopped at the colon"),
+    ("ja", OPENINGS["ja"], "", "opens the show again"),
+])
+def test_each_bad_closing_is_named_to_the_model(iso, closing, final_line, told):
+    assert told in LC.closing_defect(closing, OPENINGS["ja"], final_line, _meta(iso))
+
+
+def test_a_closing_may_recall_a_few_words_of_the_story():
+    assert not LC.closing_defect(
+        "He said it was done, and the tin box has stayed shut from that night to this one.",
+        "", "It is done.", _meta("en"))
+
+
+@pytest.mark.parametrize("iso, expected", [
+    ("zh", "以上是失落的信号。晚安。"),
+    ("ja", "シグナル・ロスト でした。おやすみなさい。"),
+    ("hi", "यह रहा सिग्नल लॉस्ट। शुभ रात्रि।"),
+    ("en", "This has been SIGNAL LOST. Good night."),
+])
+def test_the_station_sign_off_is_punctuated_for_its_script(iso, expected):
+    assert LC.fallback_announcer_outro("", episode_meta=_meta(iso)) == expected
