@@ -494,7 +494,7 @@ class OTRCaptionBurn:
         "margins and frame rate."
     )
 
-    CATEGORY = "OldTimeRadio/v2/video"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "burn"
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("video_path", "report")

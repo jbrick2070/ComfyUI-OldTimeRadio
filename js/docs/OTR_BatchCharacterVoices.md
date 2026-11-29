@@ -35,4 +35,4 @@ Optional ordering signal. Wire an upstream 'done' here to force this node to run
 
 - [VOICES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VOICES.md)
 
-Class `OTR_BatchCharacterVoices`, category `OldTimeRadio/v2/audio`.
+Class `OTR_BatchCharacterVoices`, category `OldTimeRadio/audio`.

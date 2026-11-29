@@ -58,4 +58,4 @@ Character Photo nodes, chained: each one is a photo (image picker with upload an
 - [IMAGE_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/IMAGE_MODELS.md)
 - [STYLES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/STYLES.md)
 
-Class `OTR_ImageDirector`, category `OldTimeRadio/v2/image`.
+Class `OTR_ImageDirector`, category `OldTimeRadio/image`.

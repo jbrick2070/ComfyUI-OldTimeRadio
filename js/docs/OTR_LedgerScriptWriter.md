@@ -88,7 +88,7 @@ REQUESTED number of speaking characters (plus ANNOUNCER bookends). 1 = monologue
 
 LEMMY easter-egg cameo -- the genial Cockney communications officer who occasionally joins the cast.
 
-  roll (~11% chance) -- default; LEMMY may appear at random. The roll uses OS entropy and is NOT tied to the seed (BUG-LOCAL-260), so a fixed seed no longer pins him on or off.
+  roll (~11% chance) -- default; LEMMY may appear at random. The roll uses OS entropy and is NOT tied to the seed, so a fixed seed no longer pins him on or off.
   always include -- force LEMMY into the cast this run.
   never include -- keep LEMMY out this run.
 
@@ -265,4 +265,4 @@ Read only when Story bank is 'roll (any eligible bank)'. Tick the banks to roll 
 - [MULTILINGUAL.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/MULTILINGUAL.md)
 - [CLOUD.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/CLOUD.md)
 
-Class `OTR_LedgerScriptWriter`, category `OldTimeRadio`.
+Class `OTR_LedgerScriptWriter`, category `OldTimeRadio/script`.

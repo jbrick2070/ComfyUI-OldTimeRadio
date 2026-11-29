@@ -2,7 +2,7 @@
 import pathlib
 import re
 
-from nodes._otr_class_registry import NEW_AUDIO_NODES, V2_AUDIO_CATEGORY, new_node_modules_table
+from nodes._otr_class_registry import NEW_AUDIO_NODES, AUDIO_CATEGORY, new_node_modules_table
 
 _PLACEHOLDER_MARKERS = ("[EMOJI]", "[TODO]", "[PLACEHOLDER]", "[FIXME]")
 _EXPECTED_KEYS = {

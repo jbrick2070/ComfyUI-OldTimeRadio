@@ -44,4 +44,4 @@ Your own music, in your own words -- 'gamelan orchestra', 'surf rock', 'solo cel
 
 - [MUSIC.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/MUSIC.md)
 
-Class `OTR_StableAudioTheme`, category `OldTimeRadio/v2/audio`.
+Class `OTR_StableAudioTheme`, category `OldTimeRadio/audio`.

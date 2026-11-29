@@ -2153,7 +2153,7 @@ class SignalLostVideoRenderer:
         "output resolution."
     )
 
-    CATEGORY = "OldTimeRadio"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "render_video"
     # title_card_plan_json APPENDED, never inserted: output order is positional
     # in the saved graph exactly as widget order is, so a new socket goes last.

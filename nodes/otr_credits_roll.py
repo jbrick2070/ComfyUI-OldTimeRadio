@@ -1896,7 +1896,7 @@ class OTRCreditsRoll:
         "declared credits duration so downstream mux timing guards remain aligned."
     )
 
-    CATEGORY = "OldTimeRadio/v2/video"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "roll"
     RETURN_TYPES = ("STRING", "FLOAT", "STRING")
     RETURN_NAMES = ("video_with_credits_path", "declared_credits_tail_s",

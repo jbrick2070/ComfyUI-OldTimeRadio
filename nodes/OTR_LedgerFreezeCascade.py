@@ -81,7 +81,7 @@ class OTR_LedgerFreezeCascade:
         "to ensure story and cast integrity."
     )
 
-    CATEGORY = "OldTimeRadio/v2"
+    CATEGORY = "OldTimeRadio/script"
     FUNCTION = "run"
     RETURN_TYPES = ("STRING", "STRING", "STRING", "INT", "STRING", "INT", "STRING")
     RETURN_NAMES = (
@@ -159,7 +159,7 @@ class OTR_LedgerFreezeCascade:
                 "enable_phase_7_audio_readiness": ("BOOLEAN", {
                     "default": True,
                     "tooltip": (
-                        "LFC Phase 7 -- audio readiness. Expands "
+                        "Audio readiness. Expands "
                         "abbreviations (Dr. -> Doctor), symbols (& -> "
                         "and), and numbers (42 -> forty-two) so TTS "
                         "produces pronounceable output. Default ON "
@@ -169,7 +169,7 @@ class OTR_LedgerFreezeCascade:
                 "enable_phase_8_video_readiness": ("BOOLEAN", {
                     "default": True,
                     "tooltip": (
-                        "LFC Phase 8 -- video readiness audit. Checks "
+                        "Video readiness audit. Checks "
                         "cast portraits + voiced-line visual coverage. "
                         "Mutates nothing; stamps meta.video_readiness. "
                         "Default ON."

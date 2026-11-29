@@ -463,7 +463,7 @@ class OTRVideoRenderBatch:
         "control rendering."
     )
 
-    CATEGORY = "OldTimeRadio/v2/video"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "render"
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("render_report_json", "clip_manifest_json")

@@ -66,4 +66,4 @@ This is an output node: the workflow runs to reach it.
 
 - [ARCHITECTURE.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/ARCHITECTURE.md)
 
-Class `OTR_EpisodeAssembler`, category `OldTimeRadio`.
+Class `OTR_EpisodeAssembler`, category `OldTimeRadio/audio`.

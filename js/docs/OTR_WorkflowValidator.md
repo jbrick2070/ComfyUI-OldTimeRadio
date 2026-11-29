@@ -54,4 +54,4 @@ This is an output node: the workflow runs to reach it.
 - [PREFLIGHT.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/PREFLIGHT.md)
 - [MACHINES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/MACHINES.md)
 
-Class `OTR_WorkflowValidator`, category `OldTimeRadio/diagnostics`.
+Class `OTR_WorkflowValidator`, category `OldTimeRadio/setup`.

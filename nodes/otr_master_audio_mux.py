@@ -1843,7 +1843,7 @@ class OTRMasterAudioMux:
         "or adjust declared frame rate and output file paths."
     )
 
-    CATEGORY = "OldTimeRadio/v2/video"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "mux"
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("final_video_path", "report")

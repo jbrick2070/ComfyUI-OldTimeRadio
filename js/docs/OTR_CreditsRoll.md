@@ -29,4 +29,4 @@ Node 92 slot 1 (third fan-out consumer).
 
 - [RUN.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/RUN.md)
 
-Class `OTR_CreditsRoll`, category `OldTimeRadio/v2/video`.
+Class `OTR_CreditsRoll`, category `OldTimeRadio/video`.

@@ -891,7 +891,7 @@ class SceneSequencer:
         "or shift dialogue timing with dialogue offset."
     )
 
-    CATEGORY = "OldTimeRadio"
+    CATEGORY = "OldTimeRadio/audio"
     FUNCTION = "sequence"
     RETURN_TYPES = ("AUDIO", "STRING")
     RETURN_NAMES = ("scene_audio", "render_log")
@@ -1585,7 +1585,7 @@ class EpisodeAssembler:
         return (episode_audio, _master_wav, info, "audio_done:replay:%s" % want[:12])
 
 
-    CATEGORY = "OldTimeRadio"
+    CATEGORY = "OldTimeRadio/audio"
     FUNCTION = "assemble"
     OUTPUT_NODE = True
     RETURN_TYPES = ("AUDIO", "STRING", "STRING", "STRING")

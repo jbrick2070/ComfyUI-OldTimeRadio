@@ -2496,7 +2496,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                             "the cast.\n\n"
                             "  roll (~11% chance) -- default; LEMMY may "
                             "appear at random. The roll uses OS entropy "
-                            "and is NOT tied to the seed (BUG-LOCAL-260), "
+                            "and is NOT tied to the seed, "
                             "so a fixed seed no longer pins him on or "
                             "off.\n"
                             "  always include -- force LEMMY into the "
@@ -3131,7 +3131,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
             # before this node and cannot raise.
         }
 
-    CATEGORY = "OldTimeRadio"
+    CATEGORY = "OldTimeRadio/script"
     FUNCTION = "run"
     # S30 B2a: two new STRING outputs broadcast the resolved model IDs
     # for downstream consumers. B2a wires the widget surface only --

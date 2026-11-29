@@ -64,4 +64,4 @@ This is an output node: the workflow runs to reach it.
 
 - [RUN.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/RUN.md)
 
-Class `OTR_MasterAudioMux`, category `OldTimeRadio/v2/video`.
+Class `OTR_MasterAudioMux`, category `OldTimeRadio/video`.

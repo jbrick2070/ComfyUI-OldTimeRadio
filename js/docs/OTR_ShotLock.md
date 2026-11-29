@@ -45,4 +45,4 @@ Written by Radio Play Studio's shot editor. Leave empty.
 
 - [VIDEO_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VIDEO_MODELS.md)
 
-Class `OTR_ShotLock`, category `OldTimeRadio/v2/video`.
+Class `OTR_ShotLock`, category `OldTimeRadio/video`.

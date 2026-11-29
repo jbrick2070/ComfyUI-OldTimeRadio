@@ -353,7 +353,7 @@ class WorkflowValidator:
     Side-effecting. Returns a one-line OK report on pass; raises on fail.
     """
 
-    CATEGORY = "OldTimeRadio/diagnostics"
+    CATEGORY = "OldTimeRadio/setup"
     DESCRIPTION = (
         "Opt-in execution-time workflow contract validator. Place as "
         "the first node in a workflow to catch contract drift at queue "

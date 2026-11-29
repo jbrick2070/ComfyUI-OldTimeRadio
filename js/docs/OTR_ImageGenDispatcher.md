@@ -43,4 +43,4 @@ Episode id (still-spine ST-3/DS-3; wired in the saved json). Every still materia
 
 - [IMAGE_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/IMAGE_MODELS.md)
 
-Class `OTR_ImageGenDispatcher`, category `OldTimeRadio/v2/image`.
+Class `OTR_ImageGenDispatcher`, category `OldTimeRadio/image`.

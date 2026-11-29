@@ -2815,7 +2815,7 @@ class OTRMetaBriefImagePromptGen:
         "execution gate."
     )
 
-    CATEGORY = "OldTimeRadio/v2/image"
+    CATEGORY = "OldTimeRadio/image"
     FUNCTION = "generate"
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("image_prompts_json", "report")

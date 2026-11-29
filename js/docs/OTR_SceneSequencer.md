@@ -46,4 +46,4 @@ Shift all dialogue clips on the timeline (ms). Positive = delay, negative = adva
 
 - [ARCHITECTURE.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/ARCHITECTURE.md)
 
-Class `OTR_SceneSequencer`, category `OldTimeRadio`.
+Class `OTR_SceneSequencer`, category `OldTimeRadio/audio`.

@@ -63,7 +63,7 @@ class OTRCharacterPhoto:
         "for one face) into Image Director's character_photos_in. Leave the "
         "name and picture empty to pass the chain through unchanged."
     )
-    CATEGORY = "OldTimeRadio/v2/image"
+    CATEGORY = "OldTimeRadio/image"
     FUNCTION = "add"
     RETURN_TYPES = (CHARACTER_PHOTOS,)
     RETURN_NAMES = ("character_photos",)

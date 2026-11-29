@@ -261,7 +261,7 @@ class OTRVideoDirector:
         "per-clip render frames."
     )
 
-    CATEGORY = "OldTimeRadio/v2/video"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "direct"
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("video_policy_json",)

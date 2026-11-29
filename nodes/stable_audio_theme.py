@@ -112,7 +112,7 @@ class StableAudioTheme:
         "execution gates."
     )
 
-    CATEGORY = "OldTimeRadio/v2/audio"
+    CATEGORY = "OldTimeRadio/audio"
     FUNCTION = "generate"
     # 720-bakeoff C3: ONE padded AUDIO batch of ALL cues + the manifest that
     # maps each batch row back to a cue (opening / closing / interstitial,

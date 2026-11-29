@@ -52,7 +52,7 @@ class BatchCharacterVoices(OTRVoiceNodeBase):
     LEGACY_FIRST_FALLBACK = ("indextts2", "chatterbox", "bark", "kokoro",
                              "cloud_elevenlabs", "google_tts")
 
-    CATEGORY = "OldTimeRadio/v2/audio"
+    CATEGORY = "OldTimeRadio/audio"
     FUNCTION = "generate"
     RETURN_TYPES = ("AUDIO", "STRING", "STRING")
     RETURN_NAMES = ("character_audio", "render_log", "done")

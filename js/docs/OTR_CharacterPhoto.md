@@ -33,4 +33,4 @@ The previous Character Photo node, to chain them.
 
 - [IMAGE_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/IMAGE_MODELS.md)
 
-Class `OTR_CharacterPhoto`, category `OldTimeRadio/v2/image`.
+Class `OTR_CharacterPhoto`, category `OldTimeRadio/image`.

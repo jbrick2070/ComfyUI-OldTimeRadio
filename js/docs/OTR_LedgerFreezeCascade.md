@@ -35,11 +35,11 @@ Technical model ID from the writer. Required for compatibility on a normal curre
 
 **`enable_phase_7_audio_readiness`** -- on or off; starts as on.
 
-LFC Phase 7 -- audio readiness. Expands abbreviations (Dr. -> Doctor), symbols (& -> and), and numbers (42 -> forty-two) so TTS produces pronounceable output. Default ON (deterministic + cheap).
+Audio readiness. Expands abbreviations (Dr. -> Doctor), symbols (& -> and), and numbers (42 -> forty-two) so TTS produces pronounceable output. Default ON (deterministic + cheap).
 
 **`enable_phase_8_video_readiness`** -- on or off; starts as on.
 
-LFC Phase 8 -- video readiness audit. Checks cast portraits + voiced-line visual coverage. Mutates nothing; stamps meta.video_readiness. Default ON.
+Video readiness audit. Checks cast portraits + voiced-line visual coverage. Mutates nothing; stamps meta.video_readiness. Default ON.
 
 ## Outputs
 
@@ -57,4 +57,4 @@ This is an output node: the workflow runs to reach it.
 
 - [ARCHITECTURE.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/ARCHITECTURE.md)
 
-Class `OTR_LedgerFreezeCascade`, category `OldTimeRadio/v2`.
+Class `OTR_LedgerFreezeCascade`, category `OldTimeRadio/script`.

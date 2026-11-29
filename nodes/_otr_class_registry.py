@@ -20,9 +20,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-# CATEGORY for the v2 audio lane. Sits beside OTR_LedgerFreezeCascade's
-# "OldTimeRadio/v2" so the new nodes group together in the ComfyUI add-node menu.
-V2_AUDIO_CATEGORY = "OldTimeRadio/v2/audio"
+# Menu folder for the audio and casting nodes. The pack's nodes sit in five
+# folders by what they make: script, audio, image, video, setup.
+AUDIO_CATEGORY = "OldTimeRadio/audio"
 
 
 @dataclass(frozen=True)
@@ -51,28 +51,28 @@ NEW_AUDIO_NODES = (
         ".nodes.batch_character_voices",
         "BatchCharacterVoices",
         " Character Voices",
-        V2_AUDIO_CATEGORY,
+        AUDIO_CATEGORY,
     ),
     NewNodeSpec(
         "OTR_AnnouncerVoice",
         ".nodes.announcer_voice",
         "AnnouncerVoice",
         " Announcer Voice",
-        V2_AUDIO_CATEGORY,
+        AUDIO_CATEGORY,
     ),
     NewNodeSpec(
         "OTR_StableAudioTheme",
         ".nodes.stable_audio_theme",
         "StableAudioTheme",
         " Theme Music",
-        V2_AUDIO_CATEGORY,
+        AUDIO_CATEGORY,
     ),
     NewNodeSpec(
         "OTR_CastLock",
         ".nodes.cast_lock",
         "CastLock",
         " Cast Lock",
-        V2_AUDIO_CATEGORY,
+        AUDIO_CATEGORY,
     ),
 )
 

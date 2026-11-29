@@ -55,4 +55,4 @@ Hero title-card plan from OTR_SignalLostVideo. When present the title burns REGA
 - [RUN.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/RUN.md)
 - [MULTILINGUAL.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/MULTILINGUAL.md)
 
-Class `OTR_CaptionBurn`, category `OldTimeRadio/v2/video`.
+Class `OTR_CaptionBurn`, category `OldTimeRadio/video`.

@@ -44,4 +44,4 @@ This is an output node: the workflow runs to reach it.
 
 - [VIDEO_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VIDEO_MODELS.md)
 
-Class `OTR_SignalLostVideo`, category `OldTimeRadio`.
+Class `OTR_SignalLostVideo`, category `OldTimeRadio/video`.

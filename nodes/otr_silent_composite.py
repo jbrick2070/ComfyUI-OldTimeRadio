@@ -1558,7 +1558,7 @@ class OTRSilentComposite:
         "canvas dimensions, fallback frame rate, or the upscale model engine and device."
     )
 
-    CATEGORY = "OldTimeRadio/v2/video"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "composite"
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("silent_video_path", "report")

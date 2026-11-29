@@ -3648,7 +3648,7 @@ class OTRShotLock:
         "script, audio-done gate, and video policy inputs to coordinate video planning."
     )
 
-    CATEGORY = "OldTimeRadio/v2/video"
+    CATEGORY = "OldTimeRadio/video"
     FUNCTION = "lock"
     # episode_id output is ADDITIVE (still-spine ST-6 / DS-3): ShotLock holds
     # the audio-overlaid ledger, so it is the in-graph episode_id authority;

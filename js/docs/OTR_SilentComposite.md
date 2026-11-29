@@ -59,4 +59,4 @@ cpu | cuda | cuda:N. Composite itself runs on CPU (ffmpeg); this widget selects 
 - [UPSCALERS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/UPSCALERS.md)
 - [VIDEO_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VIDEO_MODELS.md)
 
-Class `OTR_SilentComposite`, category `OldTimeRadio/v2/video`.
+Class `OTR_SilentComposite`, category `OldTimeRadio/video`.

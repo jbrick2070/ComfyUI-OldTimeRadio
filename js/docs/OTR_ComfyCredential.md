@@ -15,4 +15,4 @@ Receives this queue's Comfy API key (from the app when you are signed in with an
 
 - [CLOUD.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/CLOUD.md)
 
-Class `OTR_ComfyCredential`, category `OldTimeRadio`.
+Class `OTR_ComfyCredential`, category `OldTimeRadio/setup`.

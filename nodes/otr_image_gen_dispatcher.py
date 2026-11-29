@@ -2984,7 +2984,7 @@ class OTRImageGenDispatcher:
         "wires or supply ordering gates."
     )
 
-    CATEGORY = "OldTimeRadio/v2/image"
+    CATEGORY = "OldTimeRadio/image"
     FUNCTION = "dispatch"
     RETURN_TYPES = ("STRING", "STRING", "STRING")
     RETURN_NAMES = ("patched_ledger_json", "image_done", "report")

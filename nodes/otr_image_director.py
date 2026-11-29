@@ -142,7 +142,7 @@ class OTRImageDirector:
         "episode itself -- one portrait per character, the scenes its beats need."
     )
 
-    CATEGORY = "OldTimeRadio/v2/image"
+    CATEGORY = "OldTimeRadio/image"
     FUNCTION = "direct"
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("image_policy_json",)

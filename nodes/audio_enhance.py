@@ -312,7 +312,7 @@ class AudioEnhance:
         "character, or leave defaults for clean pass-through mastering."
     )
 
-    CATEGORY = "OldTimeRadio"
+    CATEGORY = "OldTimeRadio/audio"
     FUNCTION = "enhance"
     RETURN_TYPES = ("AUDIO",)
     RETURN_NAMES = ("enhanced_audio",)

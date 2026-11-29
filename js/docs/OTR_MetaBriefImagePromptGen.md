@@ -35,4 +35,4 @@ Optional ordering signal (opaque STRING).
 - [STYLES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/STYLES.md)
 - [IMAGE_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/IMAGE_MODELS.md)
 
-Class `OTR_MetaBriefImagePromptGen`, category `OldTimeRadio/v2/image`.
+Class `OTR_MetaBriefImagePromptGen`, category `OldTimeRadio/image`.

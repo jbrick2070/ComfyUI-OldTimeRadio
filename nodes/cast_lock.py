@@ -503,7 +503,7 @@ class CastLock:
         "casts exceed the bank, or set default voice engines for characters and the announcer."
     )
 
-    CATEGORY = "OldTimeRadio/v2/audio"
+    CATEGORY = "OldTimeRadio/audio"
     FUNCTION = "lock"
     RETURN_TYPES = ("STRING", "INT", "STRING", "STRING")
     RETURN_NAMES = ("ledger_json", "cast_lock_revision", "cast_report", "done")

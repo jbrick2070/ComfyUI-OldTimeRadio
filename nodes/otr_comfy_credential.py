@@ -85,7 +85,7 @@ class OTR_ComfyCredential:
         "error report. Keep it wired into the Workflow Validator; a local-only "
         "run needs no key and loses nothing."
     )
-    CATEGORY = "OldTimeRadio"
+    CATEGORY = "OldTimeRadio/setup"
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("credential",)
     OUTPUT_TOOLTIPS = (

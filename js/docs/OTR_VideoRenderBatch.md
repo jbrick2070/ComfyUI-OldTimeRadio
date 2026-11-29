@@ -37,4 +37,4 @@ This is an output node: the workflow runs to reach it.
 - [VIDEO_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VIDEO_MODELS.md)
 - [MACHINES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/MACHINES.md)
 
-Class `OTR_VideoRenderBatch`, category `OldTimeRadio/v2/video`.
+Class `OTR_VideoRenderBatch`, category `OldTimeRadio/video`.

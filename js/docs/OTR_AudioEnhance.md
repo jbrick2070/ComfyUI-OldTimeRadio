@@ -49,4 +49,4 @@ Deterministic analog tape emulation. Each step up adds more period character (sa
 
 - [VOICES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VOICES.md)
 
-Class `OTR_AudioEnhance`, category `OldTimeRadio`.
+Class `OTR_AudioEnhance`, category `OldTimeRadio/audio`.

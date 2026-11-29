@@ -57,4 +57,4 @@ Yes: one local voice engine, drawn at random, voices the whole cast and the anno
 - [VOICES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VOICES.md)
 - [MULTILINGUAL.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/MULTILINGUAL.md)
 
-Class `OTR_CastLock`, category `OldTimeRadio/v2/audio`.
+Class `OTR_CastLock`, category `OldTimeRadio/audio`.

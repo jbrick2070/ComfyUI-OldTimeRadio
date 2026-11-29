@@ -94,4 +94,4 @@ Read only when Randomize stills is on. Tick the image models to roll among (or t
 - [VIDEO_MODELS.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/VIDEO_MODELS.md)
 - [MACHINES.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/MACHINES.md)
 
-Class `OTR_VideoDirector`, category `OldTimeRadio/v2/video`.
+Class `OTR_VideoDirector`, category `OldTimeRadio/video`.
