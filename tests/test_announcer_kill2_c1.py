@@ -216,3 +216,21 @@ class TestWriterOffFlagLedgerMeta:
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+@pytest.mark.parametrize("instruction, factor", [("", 1), ("Write in Hindi.", 3)])
+def test_a_story_in_another_language_gets_room_to_finish(instruction, factor):
+    recorder = _Recorder()
+    ceilings = {}
+
+    def generate(messages, *, temperature, max_new_tokens):
+        stage = ("phase" if "You plan one phase" in messages[0]["content"]
+                 else "beat" if "You flesh out one beat" in messages[0]["content"]
+                 else "macro")
+        ceilings[stage] = max_new_tokens
+        return recorder(messages, temperature=temperature,
+                        max_new_tokens=max_new_tokens)
+
+    generate_outline(generate, _req(), language_instruction=instruction)
+    assert ceilings == {"macro": 250 * factor, "phase": 200 * factor,
+                        "beat": 150 * factor}

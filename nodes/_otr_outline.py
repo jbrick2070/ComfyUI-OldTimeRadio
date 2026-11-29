@@ -1360,6 +1360,11 @@ def stamp_dialogue_slot_ids(outline: "Outline") -> "Outline":
 # generate_outline -- main entrypoint (Path C tree-style as of 2026-05-18)
 # ---------------------------------------------------------------------------
 
+#: The same reply costs a small writer several times the tokens in another
+#: script. Live 2026-11-29: a Hindi macro stopped at its 250-token ceiling on
+#: all three attempts on the Mac and the episode died.
+_NATIVE_REPLY_FACTOR = 3
+
 
 def generate_outline(
     generate_fn,             # (messages, *, temperature, max_new_tokens) -> str
@@ -1500,6 +1505,10 @@ def generate_outline(
     # always did.
     _language_lead = str(language_instruction or "").strip()
 
+    def _room(tokens: int) -> int:
+        """A stage's reply ceiling, wider for a story not written in English."""
+        return tokens * (_NATIVE_REPLY_FACTOR if _language_lead else 1)
+
     def _make_system(stage_system: str) -> str:
         parts = [p for p in (_language_lead, period_system_overlay, stage_system) if p]
         return "\n\n".join(parts)
@@ -1538,7 +1547,7 @@ def generate_outline(
             base_temperature=base_temperature,
             structural_retry_temperature=base_temperature / 2.0,
             repair_prompt_factory=make_dispatching_repair_factory(),
-            max_new_tokens=250,
+            max_new_tokens=_room(250),
             max_attempts=max_attempts,
             helper_name="OTR_Outline.macro",
         )
@@ -1655,7 +1664,7 @@ def generate_outline(
                 ),
                 repair_prompt_factory=make_dispatching_repair_factory(),
                 post_validator=_phase_check,
-                max_new_tokens=200,
+                max_new_tokens=_room(200),
                 max_attempts=max_attempts,
                 helper_name=f"OTR_Outline.phase[{phase_name}]",
             )
@@ -1751,7 +1760,7 @@ def generate_outline(
                     base_temperature=base_temperature,
                     structural_retry_temperature=base_temperature / 2.0,
                     repair_prompt_factory=make_dispatching_repair_factory(),
-                    max_new_tokens=150,
+                    max_new_tokens=_room(150),
                     max_attempts=max_attempts,
                     helper_name=(
                         f"OTR_Outline.beat[{phase_name}.{beat_idx + 1}]"
