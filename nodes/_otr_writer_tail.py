@@ -33,6 +33,8 @@ UTF-8, no BOM, ASCII source.
 """
 from __future__ import annotations
 
+import unicodedata
+
 try:
     from ._otr_shared import cast_text as _CAST_TEXT
 except ImportError:  # pragma: no cover -- flat test imports
@@ -806,6 +808,27 @@ def _stamp_story_style_receipt(meta: dict, *, contract,
         meta.pop("story_style_status", None)
 
 
+def _is_station_name(title: str, meta: Any) -> bool:
+    """Is a written title only the show's own name? The language rows tell the
+    writer how to spell the station, and a news episode once took that spelling
+    as its title (Hindi, 2026-11-28). A title the user typed is never asked."""
+    try:
+        from . import _otr_episode_languages as _EPLANG
+    except ImportError:  # pragma: no cover -- flat/standalone load
+        import _otr_episode_languages as _EPLANG  # type: ignore
+
+    def bare(text):
+        return "".join(ch for ch in str(text or "").casefold()
+                       if unicodedata.category(ch)[0] in "LMN")
+
+    names = {"SIGNAL LOST"}
+    try:
+        names.add(_EPLANG.row_from_meta(meta).spoken.get("station_name") or "")
+    except Exception:  # noqa: BLE001 -- a title check may never cost an episode
+        pass
+    return bool(bare(title)) and bare(title) in {bare(name) for name in names}
+
+
 def _title_source_for_custom_override(source_bank_row: Any) -> str:
     """Return truthful custom-lane title provenance without changing ctx."""
     bank_id = str(getattr(source_bank_row, "source_bank_id", "") or "").strip()
@@ -969,7 +992,8 @@ class WriterTailMixin:
             # User typed a value; respect it verbatim.
             final_title = resolved["episode_title"]
             title_source = "user"
-        elif ctx.final_title_override is not None:
+        elif (ctx.final_title_override is not None
+              and not _is_station_name(ctx.final_title_override, meta)):
             # Custom lanes supply an accepted authored TITLE via ctx; title
             # regen never runs because it would discard that lane-owned title.
             # Legacy passes None -> this branch never fires there.
@@ -1063,14 +1087,14 @@ class WriterTailMixin:
                     # separate method, not a closure over run().
                     language_instruction=_title_language_instruction(meta),
                 )
-            if regen_title:
+            if regen_title and not _is_station_name(regen_title, meta):
                 final_title = regen_title
                 title_source = "llm_post_composition"
             else:
                 final_title = outline.title
                 title_source = "outline_fallback"
                 log.warning(
-                    "[OTR_LedgerScriptWriter] title regen returned empty; "
+                    "[OTR_LedgerScriptWriter] title regen returned no usable title; "
                     "falling back to outline.title=%r",
                     outline.title,
                 )
@@ -1692,7 +1716,9 @@ class WriterTailMixin:
         # Read after reconciliation so rollback, canon and delivery agree.
         meta = led.data.setdefault("meta", {})
         cleaned_title = str(meta.get("episode_title") or "")
-        if cleaned_title and cleaned_title != final_title:
+        if (cleaned_title and cleaned_title != final_title
+                and not (title_source != "user"
+                         and _is_station_name(cleaned_title, meta))):
             final_title = cleaned_title
             title_source = "ledger_cleanup"
             meta["title_source"] = title_source

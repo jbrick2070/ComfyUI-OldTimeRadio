@@ -348,7 +348,7 @@ def _apply_spoken_edits(edits, candidate, raw_fields):
             cursor = end
         parts.append(original[cursor:])
         text = "".join(parts)
-        if not text.strip():
+        if not any(ch.isalnum() for ch in text):
             raise ValueError("Source rewrite cannot erase a spoken row")
         replacements[line_id] = text
     # Construct a new data-only projection; canonical rows are mutated solely

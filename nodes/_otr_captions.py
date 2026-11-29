@@ -268,25 +268,10 @@ _CJK_NO_LINE_START = frozenset(
 _CJK_NO_LINE_END = frozenset("（〔［｛〈《「『【〘〖〝‘“｟«([{")
 
 
-def wrap_cjk_chars(text: str, max_chars: int = MAX_CHARS_PER_LINE) -> list[str]:
-    """Wrap CJK by character count, but keep any Latin or digit run whole.
-
-    A line may break after ANY wide character (Chinese and Japanese have no
-    spaces), and at a space inside Latin text. A run of Latin letters or digits
-    is one unbreakable word, so an English title, a quoted passage or a name
-    inside a Mandarin or Japanese caption is never cut in half ("soul r /
-    avished", seen on a live Mandarin episode, 2026-10-15). A run longer than
-    the line is hard-broken.
-
-    Breaks obey kinsoku: a mark in ``_CJK_NO_LINE_START`` stays on the line of
-    the character before it, and an opening bracket in ``_CJK_NO_LINE_END``
-    goes down with the character after it, so a line never opens with "。" or
-    "」" and never ends on "「". Each line still fits ``max_chars``; a line
-    simply breaks one character earlier when its last break was illegal."""
-    compact = str(text or "").replace("\n", "")
-    if not compact:
-        return [""]
-    width = max(1, int(max_chars))
+def cjk_break_units(compact: str) -> list[str]:
+    """The pieces a Chinese or Japanese string may be broken between: single
+    wide characters, whole Latin runs and spaces (" "), with the kinsoku marks
+    glued to their neighbour. Shared with the credits wrap."""
     tokens: list[str] = []
     word = ""
     for ch in compact:
@@ -318,6 +303,29 @@ def wrap_cjk_chars(text: str, max_chars: int = MAX_CHARS_PER_LINE) -> list[str]:
             units[-1] += tok
         else:
             units.append(tok)
+    return units
+
+
+def wrap_cjk_chars(text: str, max_chars: int = MAX_CHARS_PER_LINE) -> list[str]:
+    """Wrap CJK by character count, but keep any Latin or digit run whole.
+
+    A line may break after ANY wide character (Chinese and Japanese have no
+    spaces), and at a space inside Latin text. A run of Latin letters or digits
+    is one unbreakable word, so an English title, a quoted passage or a name
+    inside a Mandarin or Japanese caption is never cut in half ("soul r /
+    avished", seen on a live Mandarin episode, 2026-10-15). A run longer than
+    the line is hard-broken.
+
+    Breaks obey kinsoku: a mark in ``_CJK_NO_LINE_START`` stays on the line of
+    the character before it, and an opening bracket in ``_CJK_NO_LINE_END``
+    goes down with the character after it, so a line never opens with "。" or
+    "」" and never ends on "「". Each line still fits ``max_chars``; a line
+    simply breaks one character earlier when its last break was illegal."""
+    compact = str(text or "").replace("\n", "")
+    if not compact:
+        return [""]
+    width = max(1, int(max_chars))
+    units = cjk_break_units(compact)
     lines: list[str] = []
     cur = ""
     for tok in units:

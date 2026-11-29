@@ -59,6 +59,13 @@ try:
 except ImportError:  # pragma: no cover -- flat (sys.path) test import
     from _otr_shared.pathbudget import compact_scratch, path_fits  # type: ignore
 
+try:
+    from . import _otr_captions as _CAP
+    from . import _otr_shaped_text as _SHAPE
+except ImportError:  # pragma: no cover -- flat (sys.path) test import
+    import _otr_captions as _CAP  # type: ignore
+    import _otr_shaped_text as _SHAPE  # type: ignore
+
 log = logging.getLogger("OldTimeRadio")
 
 # --------------------------------------------------------------------------- #
@@ -127,6 +134,9 @@ _PT_GRID = 16
 _PT_TAG = 15
 _PT_MICRO = 14
 _PT_FOOTER = 15
+
+#: Most lines a cast member's voice note may take in the fixed middle column.
+_SIG_LINES_MAX = 3
 
 
 class CreditsDataError(RuntimeError):
@@ -704,6 +714,32 @@ _FONT_CACHE: dict = {}
 _ACTIVE_FONT_POLICY = "latin_arial"
 
 
+#: The word shaper of the render in progress, or None (measurement outside a
+#: render, and every layout test, draws with PIL alone).
+_SHAPED_WORDS = None
+
+
+def _draw_on(image):
+    """The drawing surface for credit text on ``image``."""
+    from PIL import ImageDraw
+    draw = ImageDraw.Draw(image)
+    if _SHAPED_WORDS is None:
+        return draw
+    return _SHAPE.ShapedDraw(draw, _SHAPED_WORDS)
+
+
+def _layout_strings(value):
+    """Every string the layout carries, so the shaper draws them in one batch."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _layout_strings(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _layout_strings(item)
+
+
 def _use_credits_font_policy(layout) -> str:
     """Pin the face walk for one render. Latin is the default so a
     caller that never stamps ``font_policy`` stays on today's walk."""
@@ -905,15 +941,49 @@ def _rgba(rgb, a=255):
     return (rgb[0], rgb[1], rgb[2], a)
 
 
-def _wrap(draw, text, font, max_w):
-    words, lines, cur = text.split(), [], ""
-    for wd in words:
+def _wrap(draw, text, font, max_w, *, split_words=True):
+    """Greedy wrap to ``max_w`` pixels. Lines break at spaces; Chinese and
+    Japanese, written without them, also break between characters (the caption
+    kinsoku rules); a single word wider than the column breaks between glyph
+    clusters instead of running off the frame, unless ``split_words`` is off
+    (a caller that ellipsizes an over-wide token itself)."""
+    lines, cur = [], ""
+    for wd in text.split():
         t = (cur + " " + wd).strip()
-        if _fw(draw, t, font) <= max_w or not cur:
+        if _fw(draw, t, font) <= max_w or (not split_words and not cur):
             cur = t
-        else:
+            continue
+        if not split_words:
             lines.append(cur)
             cur = wd
+            continue
+        if any(_CAP._is_wide(ch) for ch in wd):
+            units, joiner = _CAP.cjk_break_units(wd), " "
+        else:
+            if cur:
+                lines.append(cur)
+                cur = ""
+            if _fw(draw, wd, font) <= max_w:
+                cur = wd
+                continue
+            units, joiner = [wd], ""
+        for unit in units:
+            t = cur + joiner + unit if cur else unit
+            joiner = ""
+            if _fw(draw, t, font) <= max_w:
+                cur = t
+                continue
+            if cur:
+                lines.append(cur)
+                cur = ""
+            if _fw(draw, unit, font) <= max_w:
+                cur = unit
+                continue
+            for cluster in _CAP._grapheme_clusters(unit):
+                if cur and _fw(draw, cur + cluster, font) > max_w:
+                    lines.append(cur)
+                    cur = ""
+                cur += cluster
     if cur:
         lines.append(cur)
     return lines or [""]
@@ -1034,7 +1104,7 @@ def render_static_base(layout: dict, w: int, h: int):
 
     # --- text layer (cols 1-2 + footers) ---
     txt = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(txt)
+    d = _draw_on(txt)
 
     x1, top = int(_COL1_X * sx), int(_MARGIN_TOP * sx)
     # The return is deliberately unused: col1 measures itself and REPORTS its
@@ -1205,9 +1275,8 @@ def _draw_col1_abridged(d, x, top, layout, w, h, floor_y):
 def _scratch_draw(w, h):
     """A throwaway ImageDraw for MEASUREMENT passes. Real fonts and real
     textlength, nothing kept."""
-    from PIL import Image, ImageDraw
-    return ImageDraw.Draw(Image.new("RGBA", (max(1, w), max(1, h)),
-                                    (0, 0, 0, 0)))
+    from PIL import Image
+    return _draw_on(Image.new("RGBA", (max(1, w), max(1, h)), (0, 0, 0, 0)))
 
 
 def _flow_col1(d, x, top, layout, w, h, note_lines, gaps=1.0):
@@ -1341,7 +1410,7 @@ def _draw_models(d, x, y, m, w, h, note_lines=_NOTE_LINES_MAX, gaps=1.0):
             return
         ix = x + _sc(10, h)
         room = colw - (ix - x)
-        lines = _wrap(d, text, fmicro, room)
+        lines = _wrap(d, text, fmicro, room, split_words=False)
         if not lines:
             return
         shown = lines[:max_lines]
@@ -1416,14 +1485,57 @@ def _draw_col2(d, x, top, layout, w, h):
     d.text((x, y), "DELIVERED VOICE · PERSISTENT", fill=_rgba(_GREEN, _A_TAG),
            font=ftag)
     y += _fh(ftag) + _sc(18, h)
+    # This column never scrolls, so the voice notes get as many lines as leave
+    # room for the writer grid above the footer.
+    floor_y = h - _sc(72, h)
+    for sig_lines in range(_SIG_LINES_MAX, -1, -1):
+        scratch = _scratch_draw(w, h)
+        cast_end = _draw_cast_rows(scratch, x, y, col2["cast_rows"], h, sig_lines)
+        if _draw_writer_block(scratch, x, cast_end, layout, h) <= floor_y:
+            break
+    y = _draw_cast_rows(d, x, y, col2["cast_rows"], h, sig_lines)
+    return _draw_writer_block(d, x, y, layout, h)
+
+
+def _clip_lines(d, text, font, max_w, limit):
+    """At most ``limit`` wrapped lines; a cut is marked with "..."."""
+    if limit < 1:
+        return []
+    lines = _wrap(d, text, font, max_w)
+    if len(lines) <= limit:
+        return lines
+    kept = list(_CAP._grapheme_clusters(lines[limit - 1]))
+    while kept and _fw(d, "".join(kept) + "...", font) > max_w:
+        kept.pop()
+    return lines[:limit - 1] + ["".join(kept) + "..."]
+
+
+def _draw_cast_rows(d, x, y, cast_rows, h, sig_lines):
+    col_w = int(_COL2_W * h / _REF_H)
     fname = _load_font(_sc(_PT_NAME, h))
     fline = _load_font(_sc(_PT_SPEAKER, h))
-    for c in col2["cast_rows"]:
-        d.text((x, y), c["name"], fill=_rgba(_BRIGHT), font=fname)
-        y += _fh(fname)
-        line = c["line"] + (('  "%s"' % c["sig"]) if c["sig"] else "")
-        d.text((x, y), line, fill=_rgba(_GREEN, 150), font=fline)
-        y += _fh(fline) + _sc(14, h)
+    for c in cast_rows:
+        for ln in _clip_lines(d, c["name"], fname, col_w, 2):
+            d.text((x, y), ln, fill=_rgba(_BRIGHT), font=fname)
+            y += _fh(fname)
+        sig = ('"%s"' % c["sig"]) if c["sig"] else ""
+        one_line = c["line"] + (("  " + sig) if sig else "")
+        if _fw(d, one_line, fline) <= col_w:
+            rows = [one_line]
+        else:
+            rows = _clip_lines(d, c["line"], fline, col_w, 2)
+            if sig:
+                rows += _clip_lines(d, sig, fline, col_w, sig_lines)
+        for ln in rows:
+            d.text((x, y), ln, fill=_rgba(_GREEN, 150), font=fline)
+            y += _fh(fline)
+        y += _sc(14, h)
+    return y
+
+
+def _draw_writer_block(d, x, y, layout, h):
+    sx = h / _REF_H
+    col2 = layout["col2"]
     y += _sc(12, h)
     d.line([(x, y), (x + int(_COL2_W * sx), y)], fill=_rgba(_GREEN, 40), width=1)
     y += _sc(18, h)
@@ -1438,13 +1550,13 @@ def _draw_col2(d, x, top, layout, w, h):
 def render_scroll_canvas(flow: list, col_w: int, h: int):
     """The tall col-3 content strip (STORY SPINE -> full transcript -> intercept
     -> diagnostic). Returns a PIL RGBA image (col_w x content_h)."""
-    from PIL import Image, ImageDraw
+    from PIL import Image
     # measure by drawing to a throwaway, then render for real
     tmp = Image.new("RGBA", (col_w, 8), (0, 0, 0, 0))
-    md = ImageDraw.Draw(tmp)
+    md = _draw_on(tmp)
     total = _scroll_height(md, flow, col_w, h)
     img = Image.new("RGBA", (col_w, max(total, 8)), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
+    d = _draw_on(img)
     _scroll_draw(d, flow, col_w, h)
     return _compose_glow(Image.new("RGBA", img.size, (0, 0, 0, 0)), img)
 
@@ -1488,8 +1600,11 @@ def _scroll_render_ops(d, flow, col_w, h, *, measure):
             for ln in block["lines"]:
                 head = ln["speaker"] + (
                     "  [%s]" % ln["voice"] if ln["voice"] else "")
-                T(0, y, head, fspk, _rgba(_TEAL))
-                y += _fh(fspk) + _sc(2, h)
+                for hl in ([head] if _fw(d, head, fspk) <= col_w
+                           else _wrap(d, head, fspk, col_w)):
+                    T(0, y, hl, fspk, _rgba(_TEAL))
+                    y += _fh(fspk)
+                y += _sc(2, h)
                 for wl in _wrap(d, ln["text"], fbody, col_w):
                     T(0, y, wl, fbody, _rgba(_BRIGHT))
                     y += _fh(fbody)
@@ -1751,15 +1866,49 @@ def _probe_video(path: str) -> dict:
             "fps": fps, "duration": dur}
 
 
+def _credits_shaper(layout: dict, out_path: str):
+    """A word shaper for a layout holding complex-script text, else None."""
+    strings = list(_layout_strings(layout))
+    if not any(_SHAPE.needs_shaping(s) for s in strings):
+        return None
+    try:
+        from ._otr_paths import confine_to_output_tree
+        from ._otr_shared.ffmpeg import caption_support_gap, resolve_caption_ffmpeg
+    except ImportError:  # pragma: no cover -- flat (sys.path) load
+        from _otr_paths import confine_to_output_tree  # type: ignore
+        from _otr_shared.ffmpeg import (  # type: ignore
+            caption_support_gap, resolve_caption_ffmpeg)
+    ffmpeg = resolve_caption_ffmpeg()
+    gap = caption_support_gap(ffmpeg) if ffmpeg else "ffmpeg not found"
+    if gap:
+        log.warning("[OTR_CreditsRoll] complex-script text draws letter by "
+                    "letter on this machine: %s", gap)
+        return None
+    work = confine_to_output_tree(
+        os.path.join(os.path.dirname(os.path.abspath(out_path)),
+                     "shape_" + uuid.uuid4().hex[:8]),
+        "credits shaping folder")
+    os.makedirs(work, exist_ok=True)
+    return _SHAPE.ShapedWords(work, ffmpeg, corpus=strings)
+
+
 def render_credits_clip(layout: dict, backdrop_path: str, out_path: str,
                         *, w: int, h: int, fps: float) -> float:
     """Render the SILENT credits console clip: static base (cols 1-2) + the
     scrolling col-3 canvas, over the LOOPED darkened backdrop, with a fade in/out.
     Returns the clip duration (== declared credits tail). RAISES on any failure."""
     _use_credits_font_policy(layout)
-    base_img = render_static_base(layout, w, h)
-    scroll_img = render_scroll_canvas(layout["col3_flow"],
-                                      _sc(_COL3_W, h), h)
+    global _SHAPED_WORDS
+    shaper = _credits_shaper(layout, out_path)
+    _SHAPED_WORDS = shaper
+    try:
+        base_img = render_static_base(layout, w, h)
+        scroll_img = render_scroll_canvas(layout["col3_flow"],
+                                          _sc(_COL3_W, h), h)
+    finally:
+        _SHAPED_WORDS = None
+        if shaper is not None:
+            shaper.close()
     col3_x = _sc(_COL3_X, h)
     col3_y = _sc(_COL3_VIEW_Y, h)
     view_h = min(_sc(_COL3_VIEW_H, h), h - col3_y - _sc(40, h))

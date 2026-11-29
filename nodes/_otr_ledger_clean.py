@@ -233,9 +233,16 @@ def _exact_interval(text: str, finding: Mapping[str, Any], *,
         return None
     return start, start + len(quote)
 
+def _has_speech(text: str) -> bool:
+    """Is there anything here a voice can say? Punctuation and spaces are not:
+    a repair once left a closing announcer line reading ", , " (Hindi episode,
+    2026-11-28)."""
+    return any(unicodedata.category(ch)[0] in "LN" for ch in str(text or ""))
+
+
 def _whole_spoken_row(text: str, interval: tuple[int, int]) -> bool:
     start, end = interval
-    return not (text[:start] + text[end:]).strip()
+    return not _has_speech(text[:start] + text[end:])
 
 
 def _merge_repair_spans(text: str, intervals: Sequence[tuple[int, int]]) -> tuple[_RepairSpan, ...]:
@@ -264,7 +271,7 @@ def _covers_spoken_row(text: str, intervals: Sequence[tuple[int, int]]) -> bool:
         outside.append(text[cursor:span.start_char])
         cursor = span.end_char
     outside.append(text[cursor:])
-    return bool(spans) and not "".join(outside).strip()
+    return bool(spans) and not _has_speech("".join(outside))
 
 
 #: A replacement sharing this many consecutive words with the kept speech is
@@ -662,7 +669,7 @@ def _splice_replacements(text: str, spans: Sequence[_RepairSpan], replacements: 
             "what takes each span's place -- an empty replacement removes a "
             "direction.")
     candidate = "".join(pieces)
-    if not candidate.strip():
+    if not _has_speech(candidate):
         raise ValueError("The final spoken row must contain speech")
     # THE ANSWER THAT CHANGES NOTHING: every marked piece still stands, word
     # for word, inside its own replacement -- handed back as it was, or kept
@@ -1573,7 +1580,8 @@ def _f2_fix(
             type(exc).__name__, str(exc)[:160],
         )
         return ""
-    return " ".join(str(result.text or "").split())
+    fixed = " ".join(str(result.text or "").split())
+    return fixed if _has_speech(fixed) else ""
 
 
 def _judge_votes(**kwargs) -> "tuple[list[dict[str, str]], bool]":
@@ -2395,7 +2403,7 @@ def _call_repair(
             if scope_mode == "partial":
                 _splice_replacements(text, authorized_spans,
                                      [item.model_dump() for item in result.replacements])
-            elif not result.text.strip():
+            elif not _has_speech(result.text):
                 return "The spoken row is empty"
         except ValueError as exc:
             return str(exc)
@@ -2870,7 +2878,7 @@ def _repair_row(
                 original, authorized_spans, proposal.get("replacements", ()),
             ) != candidate:
                 raise ValueError("Candidate differs from the authorized original-slice construction")
-            if not candidate.strip():
+            if not _has_speech(candidate):
                 raise ValueError("Candidate has no spoken text")
         except ValueError as exc:
             attempts.append({"attempt": attempt, "outcome": "scope_rejected",
