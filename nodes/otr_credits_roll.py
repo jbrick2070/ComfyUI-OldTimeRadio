@@ -131,6 +131,8 @@ _PT_NAME = 22
 _PT_SPEAKER = 19
 _PT_BODY = 20
 _PT_GRID = 16
+#: The smallest a long model id shrinks to before it is broken.
+_PT_GRID_MIN = 12
 _PT_TAG = 15
 _PT_MICRO = 14
 _PT_FOOTER = 15
@@ -1062,14 +1064,28 @@ def _draw_grid(draw, x, y, header, rows, h, *, label_w=None, gaps=1.0):
     lw = label_w if label_w is not None else _sc(96, h)
     for label, value in rows:
         draw.text((x, y), label, fill=_rgba(_GREEN, _A_LABEL), font=fg)
-        # A model id stays on its line; only Chinese and Japanese, which have
-        # no spaces to break at, are wrapped inside a word.
         value = str(value)
-        lines = _wrap(draw, value, fg, _COL_W_FOR(x, h) - lw,
-                      split_words=any(_CAP._is_wide(ch) for ch in value))
+        col_w = _COL_W_FOR(x, h)
+        value_x, width, font = x + lw, col_w - lw, fg
+        long_words = [
+            word for word in value.split()
+            if not any(_CAP._is_wide(ch) for ch in word)
+            and _fw(draw, word, fg) > width]
+        if long_words:
+            # A model id too long to sit beside its label takes the whole
+            # column on the next line, smaller if it must, so it stays in one
+            # piece and inside the column.
+            y += _fh(fg)
+            value_x, width = x, col_w
+            longest = max(long_words, key=lambda word: _fw(draw, word, fg))
+            font = _load_font(_autoshrink_pt(
+                draw, longest, col_w, _sc(_PT_GRID, h),
+                _sc(_PT_GRID_MIN, h), _load_font))
+        lines = _wrap(draw, value, font, width)
         for i, ln in enumerate(lines):
-            draw.text((x + lw, y + i * _fh(fg)), ln, fill=_rgba(_BRIGHT), font=fg)
-        y += _fh(fg) * len(lines) + _gap(4)
+            draw.text((value_x, y + i * _fh(font)), ln, fill=_rgba(_BRIGHT),
+                      font=font)
+        y += _fh(font) * len(lines) + _gap(4)
     return y + _gap(14)
 
 

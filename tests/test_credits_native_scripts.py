@@ -191,8 +191,13 @@ def test_the_title_backstop_never_leaves_the_credits_untitled():
     assert CLEANUP._source_title_backstop(only) == "A keeper waits"
 
 
-def test_a_long_model_id_stays_on_one_line():
-    h, drawn = 1080, []
+@pytest.mark.parametrize("w, h", [(1920, 1080), (1280, 720), (854, 480)])
+@pytest.mark.parametrize("model", [
+    "mistralai/Mistral-Nemo-Instruct-2407",
+    "comfy_native:gemma4-e2b-it-int8-convrot",
+])
+def test_a_long_model_id_stays_whole_and_inside_its_column(w, h, model):
+    drawn = []
 
     class Recorder:
         def __init__(self, draw):
@@ -201,13 +206,16 @@ def test_a_long_model_id_stays_on_one_line():
         def __getattr__(self, name):
             return getattr(self._draw, name)
 
-        def text(self, xy, text, **kwargs):
-            drawn.append(text)
+        def text(self, xy, text, font=None, **kwargs):
+            drawn.append((xy[0], text, font))
 
-    model = "mistralai/Mistral-Nemo-Instruct-2407"
-    CR._draw_grid(Recorder(CR._scratch_draw(1920, h)), 495, 80, "[ WRITER ]",
-                  [("llm", model)], h)
-    assert model in drawn
+    x = int(CR._COL2_X * h / CR._REF_H)
+    scratch = CR._scratch_draw(w, h)
+    CR._draw_grid(Recorder(scratch), x, 80, "[ WRITER ]",
+                  [("Technical (B):", model)], h,
+                  label_w=CR._sc(150, h))
+    [(left, _text, font)] = [row for row in drawn if row[1] == model]
+    assert left + CR._fw(scratch, model, font) <= x + CR._COL_W_FOR(x, h) + 1
 
 
 def test_title_words_are_shaped_apart_from_the_rest(tmp_path, monkeypatch):
