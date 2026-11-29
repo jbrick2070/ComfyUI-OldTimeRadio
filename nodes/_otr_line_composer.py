@@ -15,6 +15,8 @@ except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import cast_text as _CAST_TEXT  # type: ignore
 
 import logging
+import difflib
+import unicodedata
 import re
 from dataclasses import dataclass, field
 from typing import Optional
@@ -1181,7 +1183,7 @@ _ANNOUNCER_COMPLAINT = (
     "Your last line cannot be used: it came back empty or it contained "
     "brackets, braces or parentheses. A voice actor reads this line aloud "
     "exactly as written, so they are script apparatus and would be performed "
-    "as speech. Write the same opening again as plain spoken words -- no "
+    "as speech. Write the same line again as plain spoken words -- no "
     "brackets, braces or parentheses, no speaker label, no stage direction."
 )
 
@@ -1208,16 +1210,22 @@ def _authored_or_one_more_ask(
 
     Returns ``(ok, text, retried)``. ``retried`` is receipted by the caller so
     the artifact shows the model needed a second ask.
+
+    ``complaint`` may be a function of the refused line, for a caller with
+    more than one reason to refuse.
     """
     raw = _announcer_generate(creative_fn, messages)
-    ok, cleaned = validator(
-        strip_line_formatting(raw or "", _ANNOUNCER_LABELS))
+    first = strip_line_formatting(raw or "", _ANNOUNCER_LABELS)
+    ok, cleaned = validator(first)
     if ok:
         return True, cleaned, False
+    log.info("[OTR_AnnouncerPass] first line refused, asking once more: %r",
+             str(raw or "")[:200])
 
     retry = list(messages) + [
         {"role": "assistant", "content": str(raw or "")},
-        {"role": "user", "content": complaint},
+        {"role": "user",
+         "content": complaint(first) if callable(complaint) else complaint},
     ]
     # Cooler on the second ask: this is a correction, not a fresh invention.
     raw2 = _announcer_generate(
@@ -1342,6 +1350,53 @@ def _language_aware(validator, episode_meta):
             return False, ""
         return True, cleaned
     return _check
+
+
+#: Greetings that can only open a broadcast. Other languages say the same
+#: words to say goodbye, so they are not judged by their greeting.
+_OPENING_ONLY_GREETING = frozenset({"en", "ja", "zh"})
+#: How alike a closing and the opening must be to count as the same line.
+#: "Signing off" against "signing on" is a closing, so only near-copies count.
+_REPEATED_LINE_RATIO = 0.9
+
+
+def _letters_only(text: str) -> str:
+    return "".join(
+        ch for ch in str(text or "").casefold()
+        if unicodedata.category(ch)[0] in "LMN")
+
+
+def closing_reopens_the_show(closing: str, intro_text: str,
+                             episode_meta=None) -> bool:
+    """True when a closing line repeats the opening line, or greets the
+    listener as only an opening does (live Japanese and Mandarin episodes,
+    2026-11-29)."""
+    line = _letters_only(closing)
+    if not line:
+        return False
+    opening = _letters_only(intro_text)
+    if opening and difflib.SequenceMatcher(
+            None, line, opening, autojunk=False).ratio() >= _REPEATED_LINE_RATIO:
+        return True
+    try:
+        row = _EPLANG.row_from_meta(episode_meta)
+    except Exception:  # noqa: BLE001 -- an unreadable row judges no greeting
+        return False
+    if str(getattr(row, "iso", "") or "").lower() not in _OPENING_ONLY_GREETING:
+        return False
+    greeting = _letters_only(spoken_chrome(episode_meta).get("sign_on_greeting"))
+    return bool(greeting) and line.startswith(greeting)
+
+
+def _reopening_complaint(episode_meta=None) -> str:
+    base = (
+        "Your last line opens the show again. The story is over and this is "
+        "the closing. Write one new line that ends tonight's broadcast, about "
+        "how the story ended. Do not greet the listener and do not repeat the "
+        "opening line."
+    )
+    lead = _native_announcer_lead(episode_meta)
+    return (base + " " + lead) if lead else base
 
 
 def validate_announcer_line(text: str) -> tuple[bool, str]:
@@ -1990,14 +2045,27 @@ def compose_announcer_outro(
         ),
         "Write the closing now.",
     )))
+    in_language = _language_aware(validate_announcer_line, episode_meta)
+
+    def _closes(text):
+        ok, cleaned = in_language(text)
+        if ok and closing_reopens_the_show(cleaned, intro_text, episode_meta):
+            return False, ""
+        return ok, cleaned
+
+    def _complaint(refused):
+        if closing_reopens_the_show(refused, intro_text, episode_meta):
+            return _reopening_complaint(episode_meta)
+        return _language_complaint(episode_meta)
+
     ok, cleaned, retried = _authored_or_one_more_ask(
         creative_fn,
         [
             {"role": "system", "content": system},
             {"role": "user", "content": context},
         ],
-        _language_aware(validate_announcer_line, episode_meta),
-        complaint=_language_complaint(episode_meta),
+        _closes,
+        complaint=_complaint,
     )
     return (
         LineResult(
@@ -2006,7 +2074,12 @@ def compose_announcer_outro(
             else ("announcer_outro",),
         )
         if ok else LineResult(
-            fallback_announcer_outro(close or brief, episode_meta=episode_meta),
+            # The note is read on air, so only in the episode's language.
+            fallback_announcer_outro(
+                next((note for note in (close, brief)
+                      if note
+                      and announcer_line_is_in_language(note, episode_meta)), ""),
+                episode_meta=episode_meta),
             ("announcer_outro_structural_fallback",),
         )
     )
