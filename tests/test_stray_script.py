@@ -50,6 +50,11 @@ def _answers(*words):
     (MIXED, "en", []),
     (MIXED, "es", []),
     ("\u4ed6\u5728\u6d4b\u8bd5\u03b2\u7248\u3002", "zh", []),
+    # Greek inside a Hindi name, and a whole name typed in Greek.
+    ("\u0917\u094d\u0930\u093f\u03c6\u093f\u0928", "hi",
+     ["\u0917\u094d\u0930\u093f\u03c6\u093f\u0928"]),
+    ("\u0935\u0939 \u0393\u03c1\u03af\u03c6\u03b9\u03bd \u0939\u0948", "hi",
+     ["\u0393\u03c1\u03af\u03c6\u03b9\u03bd"]),
     ("\u7535\u963b\u662f5k\u03a9\u5de6\u53f3\uff0c25\u00ba\u3002", "zh", []),
     ("\u03b1\u03b2\u7c92\u5b50\u30925\u00b5m\u6e2c\u308b\u3002", "ja", []),
 ])
@@ -134,6 +139,20 @@ def test_a_bad_reply_changes_nothing(reply):
 
 def test_the_asks_per_episode_are_bounded():
     led = _led("hi", *[HINDI_LINE] * 20)
-    slot = _answers(GRIFFIN)
+    slot = _answers("Griffin")
     STRAY.repair(led, slot_fn=slot)
     assert len(slot.calls) <= STRAY._MAX_ROWS_PER_EPISODE
+
+
+def test_a_repeated_word_is_fixed_everywhere_with_one_ask():
+    led = _led("hi", *[HINDI_LINE] * 10)
+    slot = _answers(GRIFFIN)
+    receipt = STRAY.repair(led, slot_fn=slot)
+    assert len(slot.calls) == 1 and receipt["unfixed_words"] == 0
+    assert {row["text"] for row in led["lines"]} == {
+        HINDI_LINE.replace(MIXED, GRIFFIN)}
+
+
+def test_a_dotted_letter_matches_either_spelling():
+    assert STRAY._keeps_native_letters(
+        "\u095b\u094b\u0443\u093e", "\u091c\u093c\u094b\u092f\u093e", "hi")

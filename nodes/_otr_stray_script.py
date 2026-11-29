@@ -115,19 +115,25 @@ def _words(text: str) -> "list[tuple[int, int]]":
 def stray_spans(text: str, iso: str) -> "list[tuple[int, int]]":
     """Where ``text`` carries letters of a script this episode does not use.
 
-    Greek letters and unit signs are notation and are left alone, as is one
-    foreign letter standing alone or beside Latin letters only."""
+    Greek letters and unit signs are notation and are left alone, except
+    inside a Hindi word or as a whole Greek word there; so is one foreign
+    letter standing alone or beside Latin letters only."""
     if iso not in _OTRCDN._SCRIPTS:
         return []
     found: "list[tuple[int, int]]" = []
     for start, end in _words(text):
         word = text[start:end]
         foreign = [i for i, ch in enumerate(word) if _is_foreign(ch, iso)]
-        if all(_is_symbol_letter(word[i]) for i in foreign):
+        if not foreign:
             continue
         native = any(
             _is_letter(ch) and unicodedata.name(ch, "").startswith(
                 _OTRCDN._SCRIPTS[iso]) for ch in word)
+        # Without spaces a Greek letter always touches native text, so there
+        # it is judged run by run below. Hindi spaces its notation off.
+        if (iso in _SPACED and not native and len(foreign) <= 2
+                and all(_is_symbol_letter(word[i]) for i in foreign)):
+            continue
         if len(foreign) < 2 and not native:
             continue
         if iso in _SPACED:
@@ -156,9 +162,10 @@ def stray_spans(text: str, iso: str) -> "list[tuple[int, int]]":
 def _keeps_native_letters(original: str, replacement: str, iso: str) -> bool:
     """The letters the writer did type in the episode's script survive, in
     order: a rewrite that drops them is a different word, not a respelling."""
-    rest = iter(replacement)
+    # Decomposed, so a letter with a dot below matches either way of typing it.
+    rest = iter(unicodedata.normalize("NFD", replacement))
     return all(
-        ch in rest for ch in original
+        ch in rest for ch in unicodedata.normalize("NFD", original)
         if _is_letter(ch)
         and unicodedata.name(ch, "").startswith(_OTRCDN._SCRIPTS[iso]))
 
@@ -257,6 +264,9 @@ def repair(led_data: MutableMapping[str, Any], *,
     names = [n for n in names if n and n.upper() != "ANNOUNCER"]
     receipt: dict = {"receipt_version": RECEIPT_VERSION, "rows": [],
                      "fixed_words": 0, "unfixed_words": 0}
+    #: A name misspelled once is usually misspelled again.
+    known: "dict[str, str]" = {}
+    asks = 0
     for row in led_data.get("lines") or []:
         if not isinstance(row, MutableMapping):
             continue
@@ -270,14 +280,20 @@ def repair(led_data: MutableMapping[str, Any], *,
         if not spans:
             continue
         words = [text[a:b] for a, b in spans]
-        accepted: "dict[int, str]" = {}
-        if slot_fn is not None and len(receipt["rows"]) < _MAX_ROWS_PER_EPISODE:
+        accepted = {n: known[w] for n, w in enumerate(words, 1) if w in known}
+        asked = [(n, w) for n, w in enumerate(words, 1) if n not in accepted]
+        if asked and slot_fn is not None and asks < _MAX_ROWS_PER_EPISODE:
+            asks += 1
             try:
-                accepted = _ask(text, words, iso, meta=meta, names=names,
-                                slot_fn=slot_fn)
+                replies = _ask(text, [w for _n, w in asked], iso, meta=meta,
+                               names=names, slot_fn=slot_fn)
             except Exception as exc:  # noqa: BLE001 -- the row ships flagged
                 log.warning("[stray_script] the rewrite failed (%s)",
                             type(exc).__name__)
+                replies = {}
+            for position, (number, word) in enumerate(asked, 1):
+                if position in replies:
+                    accepted[number] = known[word] = replies[position]
         fixed = text
         for number in range(len(spans), 0, -1):
             if number in accepted:
