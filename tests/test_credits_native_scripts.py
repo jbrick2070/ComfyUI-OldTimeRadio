@@ -169,3 +169,54 @@ def test_a_large_cast_stays_above_the_footer():
             for i in range(12)]
     compact = CR._draw_cast_rows(CR._scratch_draw(1280, h), 495, 80, rows, h, -1)
     assert compact < h - 250
+
+
+@pytest.mark.parametrize("premise, expected", [
+    ("Dr. Vale finds a signal in the ice. Then silence.",
+     "Dr. Vale finds a signal in"),
+    ("The lighthouse. It waits.", "The lighthouse"),
+    ("\u706f" * 60, "\u706f" * 40),
+])
+def test_the_fallback_title_is_not_a_fragment(premise, expected):
+    from types import SimpleNamespace
+    outline = SimpleNamespace(title="Signal Lost", premise=premise)
+    assert WT._fallback_title(outline, {}) == expected
+
+
+def test_the_title_backstop_never_leaves_the_credits_untitled():
+    from nodes import _otr_ledger_cleanup as CLEANUP
+    only = {"meta": {"news": {"headline": "Signal Lost"}}}
+    assert CLEANUP._source_title_backstop(only) == "Signal Lost"
+    only["meta"]["story_contract"] = {"logline": "A keeper waits"}
+    assert CLEANUP._source_title_backstop(only) == "A keeper waits"
+
+
+def test_a_long_model_id_stays_on_one_line():
+    h, drawn = 1080, []
+
+    class Recorder:
+        def __init__(self, draw):
+            self._draw = draw
+
+        def __getattr__(self, name):
+            return getattr(self._draw, name)
+
+        def text(self, xy, text, **kwargs):
+            drawn.append(text)
+
+    model = "mistralai/Mistral-Nemo-Instruct-2407"
+    CR._draw_grid(Recorder(CR._scratch_draw(1920, h)), 495, 80, "[ WRITER ]",
+                  [("llm", model)], h)
+    assert model in drawn
+
+
+def test_title_words_are_shaped_apart_from_the_rest(tmp_path, monkeypatch):
+    asked = []
+    words = ST.ShapedWords(str(tmp_path / "w"), "ffmpeg",
+                           corpus=["\u0915\u093f\u0924\u093e\u092c \u0918\u0930"],
+                           headline="\u0930\u093e\u0924")
+    monkeypatch.setattr(words, "_render",
+                        lambda wanted, font, cache: asked.append(wanted))
+    words.tile("\u0930\u093e\u0924", ImageFont.truetype(DEVANAGARI, 40))
+    assert asked == [["\u0930\u093e\u0924"]]
+

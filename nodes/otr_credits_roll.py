@@ -1062,10 +1062,14 @@ def _draw_grid(draw, x, y, header, rows, h, *, label_w=None, gaps=1.0):
     lw = label_w if label_w is not None else _sc(96, h)
     for label, value in rows:
         draw.text((x, y), label, fill=_rgba(_GREEN, _A_LABEL), font=fg)
-        for i, ln in enumerate(_wrap(draw, str(value), fg, _COL_W_FOR(x, h) - lw)):
+        # A model id stays on its line; only Chinese and Japanese, which have
+        # no spaces to break at, are wrapped inside a word.
+        value = str(value)
+        lines = _wrap(draw, value, fg, _COL_W_FOR(x, h) - lw,
+                      split_words=any(_CAP._is_wide(ch) for ch in value))
+        for i, ln in enumerate(lines):
             draw.text((x + lw, y + i * _fh(fg)), ln, fill=_rgba(_BRIGHT), font=fg)
-        y += _fh(fg) * max(1, len(_wrap(draw, str(value), fg,
-                                        _COL_W_FOR(x, h) - lw))) + _gap(4)
+        y += _fh(fg) * len(lines) + _gap(4)
     return y + _gap(14)
 
 
@@ -1901,7 +1905,8 @@ def _credits_shaper(layout: dict, out_path: str):
                      "shape_" + uuid.uuid4().hex[:8]),
         "credits shaping folder")
     os.makedirs(work, exist_ok=True)
-    return _SHAPE.ShapedWords(work, ffmpeg, corpus=strings)
+    return _SHAPE.ShapedWords(work, ffmpeg, corpus=strings,
+                              headline=str(layout.get("hero") or ""))
 
 
 def render_credits_clip(layout: dict, backdrop_path: str, out_path: str,

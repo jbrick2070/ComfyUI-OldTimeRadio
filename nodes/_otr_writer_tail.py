@@ -825,11 +825,38 @@ def _fallback_title(outline: Any, meta: Any) -> str:
     if not _is_station_name(title, meta):
         return title
     premise = str(getattr(outline, "premise", "") or "").strip()
-    clause = re.split(r"[.!?,;:\u0964\u3002\uff0c\uff1f\uff01]", premise)[0]
-    opening = " ".join(clause.split()[:6])[:40].strip()
+    # A period or comma ends the opening only after a long enough word, so an
+    # abbreviation such as "Dr." does not become the whole title.
+    clause = re.split(
+        r"[!?;:\u0964\u3002\uff0c\uff1f\uff01]|(?<=\w{5})[.,](?=\s|$)",
+        premise)[0]
+    opening = _short_opening(clause)
     if opening and not _is_station_name(opening, meta):
         return opening
     return title
+
+
+def _short_opening(clause: str, *, words: int = 6, limit: int = 40) -> str:
+    """The first few whole words of ``clause``. Only a single word longer than
+    ``limit`` (text written without spaces) is cut, between glyph clusters."""
+    try:
+        from ._otr_captions import _grapheme_clusters
+    except ImportError:  # pragma: no cover -- flat/standalone load
+        from _otr_captions import _grapheme_clusters  # type: ignore
+    parts = clause.split()
+    opening = ""
+    for word in parts[:words]:
+        longer = opening + " " + word if opening else word
+        if len(longer) > limit:
+            break
+        opening = longer
+    if opening or not parts:
+        return opening.rstrip(".,")
+    for cluster in _grapheme_clusters(parts[0]):
+        if len(opening + cluster) > limit:
+            break
+        opening += cluster
+    return opening
 
 
 def _title_source_for_custom_override(source_bank_row: Any) -> str:

@@ -353,9 +353,12 @@ def mark_unsayable_voiced_rows(ledger_data: dict) -> "list[str]":
 
 
 def _source_title_backstop(ledger_data: Mapping[str, Any]) -> str:
-    """A truthful episode title derived from what the ledger already knows."""
+    """A truthful episode title derived from what the ledger already knows.
+    The station name is used only when nothing else is there: the credits
+    cannot be drawn without a title."""
     meta = ledger_data.get("meta")
     meta = meta if isinstance(meta, Mapping) else {}
+    station_only = ""
     for path in (
         ("news", "headline"),
         ("source_meta", "source_label"),
@@ -364,10 +367,12 @@ def _source_title_backstop(ledger_data: Mapping[str, Any]) -> str:
         node: Any = meta
         for key in path:
             node = node.get(key) if isinstance(node, Mapping) else None
-        if (isinstance(node, str) and node.strip()
-                and not _EPLANG.is_station_name(node, meta)):
-            return " ".join(node.split())[:120]
-    return ""
+        if isinstance(node, str) and node.strip():
+            title = " ".join(node.split())[:120]
+            if not _EPLANG.is_station_name(node, meta):
+                return title
+            station_only = station_only or title
+    return station_only
 
 
 def _complete_prose(

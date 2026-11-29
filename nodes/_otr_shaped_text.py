@@ -76,11 +76,14 @@ class ShapedWords:
     """Word masks for one credits render. ``work_dir`` is removed by
     :meth:`close`."""
 
-    def __init__(self, work_dir: str, ffmpeg: str, corpus=()):
+    def __init__(self, work_dir: str, ffmpeg: str, corpus=(), headline=""):
         self._dir = work_dir
         self._ffmpeg = ffmpeg
         self._corpus = sorted({w for s in corpus for w in str(s).split()
                                if needs_shaping(w)})
+        # The title is fitted by trying one size after another, so its words
+        # are drawn on their own rather than with the whole text each time.
+        self._headline = [w for w in str(headline).split() if needs_shaping(w)]
         self._tiles: dict = {}
         self._broken = False
 
@@ -95,7 +98,8 @@ class ShapedWords:
             return None
         cache = self._tiles.setdefault((face, font.size), {})
         if word not in cache:
-            wanted = [w for w in dict.fromkeys([word] + self._corpus)
+            group = self._headline if word in self._headline else self._corpus
+            wanted = [w for w in dict.fromkeys([word] + group)
                       if w not in cache]
             try:
                 self._render(wanted, font, cache)
