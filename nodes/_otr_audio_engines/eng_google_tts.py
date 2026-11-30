@@ -534,7 +534,16 @@ def _apply_delivery_prompt(text: str, delivery_vector) -> str:
 
 def _apply_voice_prompt(text: str, voice: str) -> str:
     style = _ANNOUNCER_STYLE_BY_VOICE.get(voice)
-    if not style or str(text).lower().startswith("say "):
+    if not style:
+        return text
+    text = str(text)
+    # prepare_text may already have put an emotion in front; both are kept
+    # (review, 2026-11-29: the announcer's style was dropped).
+    for prefix in sorted(filter(None, _EMOTION_PREFIX.values()), key=len, reverse=True):
+        lead = "Say %s: " % prefix
+        if text.startswith(lead):
+            return "Say in %s, %s: %s" % (style, prefix, text[len(lead):])
+    if text.lower().startswith("say "):
         return text
     return "Say in %s: %s" % (style, text)
 

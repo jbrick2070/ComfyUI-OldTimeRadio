@@ -59,7 +59,7 @@ class TestBuildMetaPathsPerEpisode:
         assert Path(paths["audio_dir"]) == ep / "audio"
         assert Path(paths["stills_dir"]) == ep / "stills"
         assert Path(paths["portraits_dir"]) == ep / "portraits"
-        assert Path(paths["videos_dir"]) == ep / "videos"
+        assert Path(paths["videos_dir"]) == ep / "clips"
 
     def test_obs_final_stamped_when_obs_dir_exists(self, workspace):
         paths = OTRL._build_meta_paths(workspace["ledger_path"], workspace["ep_id"])

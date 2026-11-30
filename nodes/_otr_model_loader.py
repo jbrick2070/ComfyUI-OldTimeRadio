@@ -2650,11 +2650,14 @@ def make_generate_fn(cache_entry: dict[str, Any]):
         _deadline_guard = _DeadlineStoppingCriteria()
 
         with torch.no_grad():
+            # Zero (or none) means greedy, as in _otr_constrained_generate.
+            _sampling = ({"do_sample": True, "temperature": temperature,
+                          "top_p": 0.92}
+                         if temperature and temperature > 0.0
+                         else {"do_sample": False})
             out = model.generate(
                 **inputs,
-                do_sample=True,
-                temperature=temperature,
-                top_p=0.92,
+                **_sampling,
                 max_new_tokens=effective_max_new_tokens,
                 pad_token_id=prepared["pad_token_id"],
                 eos_token_id=prepared["eos_token_ids"] or None,

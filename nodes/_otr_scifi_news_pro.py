@@ -2462,11 +2462,12 @@ def _pass_cast_aliases(technical_fn, pack, treatment: Treatment,
 
 #: The episode languages whose closing read writes EVERY source name in its
 #: own script -- MIT as एमआईटी, Jonathan Bow as ジョナサン・ボウ -- so the
-#: source check has no Latin spelling to match (PBUG-20260929-06). Mandarin is
-#: not here: its closes kept "ScienceDaily" and "BBC" in Latin letters and pass
-#: on the outlet anchor. Spanish, French, Italian and Portuguese write names
-#: as the source does.
-_NATIVE_SCRIPT_ISOS = frozenset({"hi", "ja"})
+#: source check has no Latin spelling to match (PBUG-20260929-06). Mandarin
+#: closes often keep "ScienceDaily" and "BBC" in Latin letters, which still pass
+#: on the outlet anchor; a close that writes a name in Hanzi (麻省理工学院)
+#: needs the native spelling or the check refuses it (review, 2026-11-29).
+#: Spanish, French, Italian and Portuguese write names as the source does.
+_NATIVE_SCRIPT_ISOS = frozenset({"hi", "ja", "zh"})
 
 #: The pass's prompt lives here, not in the pack: a new key in the frozen
 #: scifi_news_pro pack JSON would change the pack every embedded receipt pins.
@@ -5476,7 +5477,8 @@ def run_scifi_news_pro_episode(
     f2["cast_aliases"] = {k: list(v) for k, v in cast_aliases.items()}
 
     # HOW THIS LANGUAGE WRITES THE SOURCE'S NAMES. One small technical call,
-    # only for a script that transliterates them (Hindi, Japanese), only when
+    # only for a script that transliterates them (Hindi, Japanese, Mandarin),
+    # only when
     # the dossier has names to check the close for; the spellings go to the
     # close's prompt and to its source check (PBUG-20260929-06).
     language_iso = _EPLANG.iso_from_meta(meta)

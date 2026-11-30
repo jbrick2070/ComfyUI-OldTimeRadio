@@ -305,7 +305,7 @@ def _build_meta_paths(
     if parent_of_ep.name.lower() == "episodes":
         paths["stills_dir"] = str(ep_dir / "stills")
         paths["portraits_dir"] = str(ep_dir / "portraits")
-        paths["videos_dir"] = str(ep_dir / "videos")
+        paths["videos_dir"] = str(ep_dir / "clips")
         # OBS final lives in the sibling output/otr/obs directory (or the
         # explicitly configured OTR_OBS_DIR split tree). Before publication,
         # keep the historical planned <episode_id>.mp4 pointer. Once the

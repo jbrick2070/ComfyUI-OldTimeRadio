@@ -2,7 +2,8 @@
 # numpy NEVER touch the main ComfyUI torch-2.10 / cu130 venv. Run from anywhere.
 # After it finishes: RESTART ComfyUI (no enable flag -- installing IS the opt-in).
 $ErrorActionPreference = "Stop"
-$Root = "C:\Users\jeffr\Documents\ComfyUI\chatterbox"
+# Beside the ComfyUI that holds this pack: custom_nodes\<pack>\scripts -> ComfyUI.
+$Root = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) "chatterbox"
 $Venv = Join-Path $Root ".venv"
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 

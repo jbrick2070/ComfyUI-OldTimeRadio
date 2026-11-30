@@ -641,3 +641,14 @@ def test_adding_an_ordinary_model_or_voice_keeps_the_pin(monkeypatch, attr, extr
     before = _fingerprint(monkeypatch)
     monkeypatch.setattr(G, attr, getattr(G, attr) + (extra,))
     assert _fingerprint(monkeypatch) == before
+
+
+def test_an_announcer_keeps_its_style_on_an_emotional_line():
+    """Review, 2026-11-29: the emotion prefix made the announcer style vanish."""
+    from nodes._otr_audio_engines import eng_google_tts as G2
+
+    prefixed = G2._apply_delivery_prompt("Good evening, listeners.", {"happy": 0.9})
+    assert prefixed.startswith("Say ")
+    voiced = G2._apply_voice_prompt(prefixed, "Charon")
+    assert voiced.startswith("Say in " + G2._ANNOUNCER_STYLE_BY_VOICE["Charon"] + ", ")
+    assert voiced.endswith(": Good evening, listeners.")

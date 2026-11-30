@@ -1002,9 +1002,12 @@ def _build_truncating_generate_fn(
         # the next reader repairs the branch that never runs (operator, 2026-07-11)
         # and the live defect keeps its hiding place. A prompt that genuinely
         # cannot fit now raises PromptContextOverflowError above.
+        # Zero (or none) means greedy: transformers refuses do_sample with a
+        # zero temperature, and the structured-call retries ask for exactly
+        # that (review, 2026-11-29).
+        _greedy = temperature is None or float(temperature) <= 0.0
         gen_kwargs = {
-            "do_sample": True,
-            "temperature": float(temperature),
+            "do_sample": not _greedy,
             "max_new_tokens": effective_max_new_tokens,
             "pad_token_id": prepared["pad_token_id"],
             "eos_token_id": prepared["eos_token_ids"] or None,
@@ -1012,11 +1015,13 @@ def _build_truncating_generate_fn(
         # Only forward non-default values so older transformers
         # versions that don't accept `min_p` as a kwarg keep working
         # silently when the widget is at its disabled default.
-        if active_top_p is not None:
+        if not _greedy:
+            gen_kwargs["temperature"] = float(temperature)
+        if active_top_p is not None and not _greedy:
             gen_kwargs["top_p"] = active_top_p
-        if active_top_k is not None:
+        if active_top_k is not None and not _greedy:
             gen_kwargs["top_k"] = active_top_k
-        if active_min_p > 0.0 and not _min_p_unsupported[0]:
+        if active_min_p > 0.0 and not _min_p_unsupported[0] and not _greedy:
             gen_kwargs["min_p"] = active_min_p
         if active_rep_penalty != 1.0:
             gen_kwargs["repetition_penalty"] = active_rep_penalty

@@ -213,6 +213,45 @@ def test_production_sampling_is_still_unseeded_by_default():
     import inspect
 
     source = inspect.getsource(writer)
-    assert '"do_sample": True' in source
+    assert '"do_sample": not _greedy' in source
     assert "WRITER_SEED_ENV" in source
     assert writer.WRITER_SEED_ENV == "OTR_WRITER_SEED"
+
+
+@pytest.mark.parametrize("temperature, sampled", [(0.0, False), (None, False), (0.7, True)])
+def test_a_zero_temperature_decodes_greedily(monkeypatch, temperature, sampled):
+    """transformers refuses do_sample with temperature 0, which the
+    structured-call retries ask for (review, 2026-11-29)."""
+    torch = pytest.importorskip("torch")
+    seen = []
+
+    class Inputs(dict):
+        def to(self, device):
+            return self
+
+    class Tokenizer:
+        eos_token_id = 99
+
+        def apply_chat_template(self, messages, **kwargs):
+            return "Write this."
+
+        def __call__(self, prompt, **kwargs):
+            return Inputs(input_ids=torch.tensor([[1, 2, 3]]))
+
+        def decode(self, tokens, **kwargs):
+            return "Done."
+
+    class Model:
+        device = "cpu"
+
+        def generate(self, **kwargs):
+            seen.append(kwargs)
+            return torch.cat([kwargs["input_ids"], torch.tensor([[99]])], dim=1)
+
+    monkeypatch.setattr(writer._OTRHB, "make_streamer", lambda *args: None)
+    generate = writer._build_truncating_generate_fn(
+        {"model": Model(), "tokenizer": Tokenizer(), "context_cap": 1024}, min_p=.05)
+    generate([{"role": "user", "content": "Write this."}],
+             temperature=temperature, max_new_tokens=8)
+    assert seen[0]["do_sample"] is sampled
+    assert ("temperature" in seen[0]) is sampled and ("min_p" in seen[0]) is sampled

@@ -888,6 +888,8 @@ def build_ass_from_ledger(ledger_path, style: str = "sdh_standard",
         # the one surface that paints it.
         if nm.upper() == "ANNOUNCER":
             nm = _reserved_announcer_label(ledger, nm)
+        # A brace or backslash in a name is an ASS override, not a letter.
+        nm = _ass_escape(nm)
 
         # Prepend speaker label to the text of the FIRST cue of a turn so
         # wrapping accounts for its width; color is injected after wrapping.
