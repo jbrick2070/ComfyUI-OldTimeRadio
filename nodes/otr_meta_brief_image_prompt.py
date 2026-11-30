@@ -2850,10 +2850,6 @@ class OTRMetaBriefImagePromptGen:
             # hidden key here would reach /history when this node raises).
         }
 
-    @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
-        return True
-
     def generate(self, script_json, image_policy_json="{}", gate_in=""):
         # CANONICAL REPLAY (campaign item 0): the imported rows already carry
         # their prompts; no writer LLM resolves here.

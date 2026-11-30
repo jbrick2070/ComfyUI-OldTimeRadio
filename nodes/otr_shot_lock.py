@@ -3732,10 +3732,6 @@ class OTRShotLock:
         }
 
     @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
-        return True
-
-    @classmethod
     def IS_CHANGED(cls, **kwargs):
         """Re-lock whenever the ROUTING ENVIRONMENT changes (2026-07-25, 1b).
 

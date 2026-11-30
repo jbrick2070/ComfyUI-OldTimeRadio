@@ -3027,10 +3027,6 @@ class OTRImageGenDispatcher:
             # stashed for this prompt (plan 0k: no V1 hidden key here).
         }
 
-    @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
-        return True
-
     def dispatch(self, script_json, image_policy_json="{}", image_prompts_json="{}",
                  gate_in="", episode_id=""):
         led = self._loads(script_json, {})

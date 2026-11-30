@@ -197,9 +197,13 @@ class StableAudioTheme:
         }
 
     @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
+    def VALIDATE_INPUTS(cls, engine=None):
         # D: local-disk only; engine/token/model checks are fail-closed on the
         # generate() path, not here, so a box-fresh graph validates clean.
+        # Only the inputs named here skip ComfyUI's own list check: their
+        # lists depend on what this machine has installed, and the run path
+        # checks them. Every other widget is checked when the run is queued.
+        # (**kwargs would switch the check off for every input.)
         return True
 
     # ------------------------------------------------------------------ #

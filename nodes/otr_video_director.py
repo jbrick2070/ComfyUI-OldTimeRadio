@@ -457,9 +457,16 @@ class OTRVideoDirector:
         }
 
     @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
+    def VALIDATE_INPUTS(cls, announcer_video_model=None, music_video_model=None,
+                        character_video_model=None, announcer_image_model=None,
+                        music_image_model=None, character_image_model=None,
+                        device_policy=None):
         # Fail-closed role/engine validation runs on the direct() path so a
         # box-fresh graph (empty registry) validates clean here.
+        # Only the inputs named here skip ComfyUI's own list check: their
+        # lists depend on what this machine has installed, and the run path
+        # checks them. Every other widget is checked when the run is queued.
+        # (**kwargs would switch the check off for every input.)
         return True
 
     @classmethod

@@ -1947,10 +1947,6 @@ class OTRMasterAudioMux:
             },
         }
 
-    @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
-        return True
-
     def _default_out(self, silent_video_path: str) -> str:
         episodes_root = _episodes_root()
         stem = _episode_stem(silent_video_path)

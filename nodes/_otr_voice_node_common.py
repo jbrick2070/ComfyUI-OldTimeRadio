@@ -1223,14 +1223,6 @@ class OTRVoiceNodeBase:
         import hashlib as _hashlib
         return _hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
-    @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
-        # D: local-disk only -- never touch the network at validation time.
-        # Engine usability + model/token presence are enforced fail-closed on
-        # the generate() path (C-5/C-7), not here, so a box-fresh graph still
-        # validates clean.
-        return True
-
     # ------------------------------------------------------------------ #
     def generate(self, script_json, ledger_json="", gate_in="",
                  stereo_policy="mono_safe", **kwargs):

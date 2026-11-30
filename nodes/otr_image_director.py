@@ -258,10 +258,6 @@ class OTRImageDirector:
         }
 
     @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
-        return True
-
-    @classmethod
     def IS_CHANGED(cls, character_photos="", **_):
         # The typed photos' bytes (the Character Photo nodes hash their own):
         # a new picture under the same file name must re-run the image phase.

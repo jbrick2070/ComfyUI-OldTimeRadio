@@ -558,10 +558,6 @@ class OTRCaptionBurn:
             },
         }
 
-    @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
-        return True
-
     def _default_out(self, video_path: str) -> str:
         # Write the captioned mp4 BESIDE the input video. The 86-owner input is
         # the composite's own mp4 inside otr/episodes/<ep>/, so the

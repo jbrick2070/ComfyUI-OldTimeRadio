@@ -1650,7 +1650,11 @@ class OTRSilentComposite:
         }
 
     @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
+    def VALIDATE_INPUTS(cls, upscale_engine=None):
+        # Only the inputs named here skip ComfyUI's own list check: their
+        # lists depend on what this machine has installed, and the run path
+        # checks them. Every other widget is checked when the run is queued.
+        # (**kwargs would switch the check off for every input.)
         return True
 
     @classmethod

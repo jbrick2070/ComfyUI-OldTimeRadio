@@ -609,9 +609,14 @@ class CastLock:
         }
 
     @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
+    def VALIDATE_INPUTS(cls, char_voice_engine=None, announcer_voice_engine=None,
+                        voice_device=None):
         # D: local-disk only; casting/bank checks are fail-closed on the lock()
         # path, not here, so a box-fresh graph validates clean.
+        # Only the inputs named here skip ComfyUI's own list check: their
+        # lists depend on what this machine has installed, and the run path
+        # checks them. Every other widget is checked when the run is queued.
+        # (**kwargs would switch the check off for every input.)
         return True
 
     # ------------------------------------------------------------------ #
