@@ -31,6 +31,7 @@ import contextlib
 import contextvars
 import importlib
 import inspect
+import os
 import threading
 import time
 import uuid
@@ -1048,6 +1049,9 @@ def invoke_partner_node(node_key: str, inputs: dict, *,
         "event": "invoke_ok", "node_key": node_key, "rid": rid,
         "provider_id": row.get("provider_id"),
         "estimated_usd": float(estimated_usd),
-        "path": result["path"], "content_type": result["content_type"],
+        # The file name only: this record lives in the output folder, which
+        # ComfyUI serves, and a full path names the account.
+        "path": os.path.basename(str(result["path"])),
+        "content_type": result["content_type"],
     })
     return result

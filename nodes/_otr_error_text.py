@@ -91,8 +91,8 @@ _HOME_PREFIXES = _home_prefixes()
 
 
 # What follows the home prefix, up to the end of the path token. The prefix must
-# END a folder name: "/Users/jab" matches in "/Users/jab/x" and "/Users/jab", not
-# inside "/Users/jabber/x" or "/Users/jab.smith/x", which the path rule handles
+# END a folder name: "/Users/ann" matches in "/Users/ann/x" and "/Users/ann", not
+# inside "/Users/anna/x" or "/Users/ann.lee/x", which the path rule handles
 # as ordinary paths. A sentence's full stop after it still counts as its end.
 _UNDER_HOME = r"(?:(?:\\\\|[\\/])[^\s'\"<>|,;()\[\]{}]*|(?!\.?[\w-]))"
 

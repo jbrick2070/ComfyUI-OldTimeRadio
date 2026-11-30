@@ -77,7 +77,8 @@ class DraftReceipt:
         return {
             "schema_version": _SI.STORY_INPUT_SCHEMA,
             "digest": self.digest,
-            "path": self.path,
+            # Its folder and name only: meta travels in script_json and /history.
+            "path": "/".join(Path(self.path).parts[-2:]),
             "status": self.status,
         }
 

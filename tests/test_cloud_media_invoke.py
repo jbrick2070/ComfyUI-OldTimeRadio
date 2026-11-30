@@ -5,6 +5,7 @@ heartbeat are all monkeypatched through the module's named seams.
 Build doc: docs/2026-07-02-cloud-engines/roundtable/pass04_plan.md sec 3.
 """
 import asyncio
+import os
 import sys
 import time
 import types
@@ -598,3 +599,16 @@ def test_real_partner_table_loads_and_has_seedance(rig):
     not_ok = {rid: r.get("status") for rid, r in rows.items()
               if r.get("status") != "OK"}
     assert not_ok in ({}, {"cloud_stability_audio": "MISSING"})
+
+
+def test_the_billing_record_names_the_file_not_its_folders(monkeypatch, rig):
+    """The record sits in the output folder, which ComfyUI serves (review,
+    2026-11-29): a full path there names the account."""
+    rows = []
+    from nodes._otr_shared import cloud_media_backend as backend
+    monkeypatch.setattr(backend.CloudMediaSession, "ledger_append",
+                        lambda self, record: rows.append(record))
+    _RecordingNode.behavior = lambda kwargs: (str(rig["src"]),)
+    res = invoke.invoke_partner_node(rig["node_key"], {}, timeout_s=30)
+    [row] = [r for r in rows if r.get("event") == "invoke_ok"]
+    assert row["path"] == os.path.basename(res["path"])

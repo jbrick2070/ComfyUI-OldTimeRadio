@@ -844,11 +844,11 @@ def test_real_writer_routes_user_fields_to_a_clean_ledger_and_shared_tail(monkey
     meta = data["meta"]
     assert meta["delivery_intent"]["publication_required"] is True
     assert meta["delivery_intent"]["draft_digest"] == meta["source_meta"]["draft_digest"]
-    saved = json.loads(Path(meta["story_draft"]["path"]).read_text(encoding="utf-8"))
+    assert meta["story_draft"]["path"] == draft_path.parent.name + "/" + draft_path.name
+    saved = json.loads(draft_path.read_text(encoding="utf-8"))
     assert saved["request"]["visual_style_requested"] == "roll (any style)"
     assert saved["digest"] == meta["source_meta"]["draft_digest"]
     assert saved == queued_draft
-    assert Path(meta["story_draft"]["path"]) == draft_path
     assert meta["credits_source_line"] == SI.credits_source_line("A. Listener")
     assert meta["story_attribution"]["author"] == "A. Listener"
     assert FC._readonly_structural_validation(data) == []
