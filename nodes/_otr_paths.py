@@ -856,10 +856,14 @@ def _move_old_state(old: Path, new: Path) -> None:
             dest = new / rel
             if dest.exists():
                 dest = new / STATE_MOVE_CONFLICTS / rel
+            number = 1
+            while dest.exists():
+                # A clash in the clash folder too (two servers, two moves):
+                # a numbered copy, never left behind in the served folder.
+                dest = new / STATE_MOVE_CONFLICTS / rel.with_name(
+                    "%s.%d%s" % (rel.stem, number, rel.suffix))
+                number += 1
             try:
-                if dest.exists():
-                    stuck.append(rel.as_posix())
-                    continue
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(src), str(dest))
                 moved += 1

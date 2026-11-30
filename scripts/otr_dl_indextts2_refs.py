@@ -41,7 +41,9 @@ def _models_root_str():
     return str(_models_root())
 
 
-DEFAULT_REFS_DIR = os.path.join(_models_root_str(), "TTS", "refs", "indextts2")
+def default_refs_dir():
+    """``<models root>/TTS/refs/indextts2``, resolved when asked, not at import."""
+    return os.path.join(_models_root_str(), "TTS", "refs", "indextts2")
 HF_REPO = "kyutai/tts-voices"
 FEMALE_F0_HZ = 165.0     # median voiced F0 at/above this -> tag female (generic, pitch-based)
 OUT_RATE = 44100         # match the existing refs (mono PCM_16, ~8 s)
@@ -220,7 +222,6 @@ def _resolve_ref_audit_path(ref_path):
     rp = ref_path.replace("\\", "/")
     stripped = rp[len("models/"):] if rp.startswith("models/") else rp
     for cand in (os.path.join(_models_root_str(), stripped),
-                 os.path.join("C:\\ComfyUI-Models", stripped),
                  os.path.join(os.path.dirname(REPO), rp),
                  os.path.abspath(ref_path)):
         if os.path.exists(cand):
@@ -384,7 +385,8 @@ def main():
     ap.add_argument("--want-female", type=int, default=4)
     ap.add_argument("--want-male", type=int, default=2)
     ap.add_argument("--seg-seconds", type=float, default=12.0)
-    ap.add_argument("--refs-dir", default=DEFAULT_REFS_DIR)
+    ap.add_argument("--refs-dir", default=None,
+                    help="default: <models root>/TTS/refs/indextts2")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--audit", action="store_true",
                     help="P2a: acoustic audit of the EXISTING bank (no downloads, "
@@ -396,6 +398,8 @@ def main():
                     help="donations = kyutai CC0 voice-donations; lj-speech = LJ Speech (PD US female); "
                          "rhasspy = Rhasspy Kathleen + Kerstin (CC0, GitHub sparse-checkout)")
     args = ap.parse_args()
+    if args.refs_dir is None:
+        args.refs_dir = default_refs_dir()
 
     if args.audit:
         return audit(args)

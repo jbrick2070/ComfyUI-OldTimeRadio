@@ -233,7 +233,9 @@ class TestIndexTts2Refs:
             "otr_dl_indextts2_refs_under_test", repo / "scripts" / "otr_dl_indextts2_refs.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        assert pathlib.Path(module.DEFAULT_REFS_DIR) == \
+        # Resolved when asked, not at import (a box with no models root
+        # configured can still import the script and print its help).
+        assert pathlib.Path(module.default_refs_dir()) == \
             mr._models_root() / "TTS" / "refs" / "indextts2"
 
     def test_the_voice_ref_resolver_tries_the_owner_before_the_literal(

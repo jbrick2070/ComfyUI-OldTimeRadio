@@ -198,6 +198,12 @@ def refuse_unsafe_redirect(newurl, *, origin_url) -> None:
             % shown)
     if not host:
         raise UnsafeRedirectError("redirect to %s refused: it names no host" % shown)
+    # A proxy or VPN client in fake-IP mode answers every name with a private
+    # address (198.18.0.0/15), which would refuse every redirect. The cloud
+    # result downloader's opt-out covers that network shape here too; https
+    # is still required.
+    if str(otr_env.get("OTR_CLOUD_RESULT_ANY_HOST", "") or "").strip() == "1":
+        return
     try:
         addresses = _host_addresses(host)
     except (OSError, UnicodeError, ValueError):
@@ -211,8 +217,9 @@ def refuse_unsafe_redirect(newurl, *, origin_url) -> None:
         if reason:
             raise UnsafeRedirectError(
                 "redirect to %s refused: the host resolves to an address that "
-                "is %s; a request carrying a key follows public hosts only"
-                % (shown, reason))
+                "is %s; a request carrying a key follows public hosts only "
+                "(on a network that maps every host to a private address, set "
+                "OTR_CLOUD_RESULT_ANY_HOST=1)" % (shown, reason))
 
 
 def read_at_most(stream, max_bytes: int) -> bytes:
@@ -221,10 +228,20 @@ def read_at_most(stream, max_bytes: int) -> bytes:
     Reads ``max_bytes + 1`` so a body of exactly the cap is accepted and one
     byte more is not, without holding more than that in memory.
     """
-    body = stream.read(max_bytes + 1)
-    if body is None:
-        return b""
-    if len(body) > max_bytes:
-        raise ResponseTooLargeError(
-            "response body is larger than %d bytes; refused" % max_bytes)
-    return body
+    chunks, total = [], 0
+    while True:
+        # Chunked, so an unsized (close-delimited) body does not make the
+        # reader allocate the whole cap up front.
+        chunk = stream.read(min(_READ_CHUNK, max_bytes + 1 - total))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+        if total > max_bytes:
+            raise ResponseTooLargeError(
+                "response body is larger than %d bytes; refused" % max_bytes)
+    return b"".join(chunks)
+
+
+#: How much :func:`read_at_most` asks the stream for at a time.
+_READ_CHUNK = 1 << 20

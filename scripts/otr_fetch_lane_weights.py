@@ -613,17 +613,15 @@ def models_root() -> str:
     if os.path.isdir(sibling):
         return sibling
 
-    fallback = r"C:\ComfyUI-Models"
     sys.stderr.write(
-        "[otr-fetch] WARNING: could not resolve a models root. ComfyUI's\n"
-        "  folder_paths is only importable from inside a running ComfyUI, and\n"
-        "  no models/ directory was found beside this checkout. Falling back to\n"
-        "  %s, which is almost certainly wrong off Windows.\n"
-        "  Set OTR_COMFYUI_MODELS_ROOT to your ComfyUI models directory, e.g.\n"
+        "[otr-fetch] could not resolve a models root: no env pin, no folder\n"
+        "  named in ComfyUI's model-paths config, and no models/ directory\n"
+        "  beside this checkout. Set OTR_COMFYUI_MODELS_ROOT to your ComfyUI\n"
+        "  models directory, e.g.\n"
         "    OTR_COMFYUI_MODELS_ROOT=/root/ComfyUI/models %s ...\n"
-        % (fallback, os.path.basename(sys.argv[0] or "otr_fetch_lane_weights.py"))
+        % os.path.basename(sys.argv[0] or "otr_fetch_lane_weights.py")
     )
-    return fallback
+    raise SystemExit(2)
 
 
 def human(n: float) -> str:

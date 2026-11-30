@@ -246,6 +246,8 @@ def _env(name: str) -> str | None:
 
 #: Hosts a plain-http ``OPENROUTER_BASE_URL`` may name, and only in test mode.
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+#: Ignored values already warned about, so a render says it once.
+_BASE_URL_WARNED: set = set()
 
 
 def resolve_base_url() -> str:
@@ -276,6 +278,9 @@ def resolve_base_url() -> str:
     if (scheme == "http" and host in _LOOPBACK_HOSTS
             and otr_env.get("OTR_TEST_MODE") == "1"):
         return raw
+    if raw in _BASE_URL_WARNED:
+        return DEFAULT_BASE_URL
+    _BASE_URL_WARNED.add(raw)
     log.warning(
         "[OpenRouter] OPENROUTER_BASE_URL is not an https:// URL, so it is "
         "ignored and the default endpoint %s is used. Plain http is accepted "

@@ -184,9 +184,11 @@ def test_the_wallet_read_goes_through_the_guarded_opener(monkeypatch):
 
     class _Resp:
         status = 200
+        _body = [b'{"ok": true}']
 
         def read(self, amount=-1):
-            return b'{"ok": true}'
+            # A stream: the body once, then end of file.
+            return self._body.pop() if self._body else b""
 
         def __enter__(self):
             return self
