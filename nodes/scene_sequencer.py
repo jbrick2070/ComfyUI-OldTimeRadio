@@ -1921,10 +1921,8 @@ class EpisodeAssembler:
         # Chunk-E GATE 1: write the frozen master mix to a standalone WAV
         # so OTR_MasterAudioMux can source audio from the audio pipeline
         # directly (decoupled from the procgen MP4 / OTR_SignalLostVideo).
-        # Uses Python stdlib `wave` (always available).  Best-effort:
-        # any failure keeps the placeholder path and the episode still
-        # renders (SignalLostVideo + procgen path act as fallback until
-        # the operator re-runs with a clean ledger).
+        # Uses Python stdlib `wave` (always available). A failed save stops the
+        # run (below): the final mux refuses an episode without this file.
         output_path = "(video-only - master WAV save failed)"
         _master_wav_sha256 = ""
         try:
@@ -2006,10 +2004,13 @@ class EpisodeAssembler:
                 _master_wav_sha256[:12],
             )
         except Exception as _wav_exc:  # noqa: BLE001
-            log.warning(
-                "[EpisodeAssembler] master WAV save failed (non-fatal): %s", _wav_exc
-            )
-            output_path = "(video-only - master WAV save failed)"
+            # The final mux cannot run without this file, so going on would
+            # only spend the whole video render first (review, 2026-11-29).
+            raise RuntimeError(
+                "[EpisodeAssembler] the master WAV could not be saved (%s: %s). "
+                "The episode cannot be mixed without it, so the run stops here "
+                "rather than after the video render."
+                % (type(_wav_exc).__name__, _wav_exc)) from _wav_exc
 
         from datetime import datetime as _dt
         audio_out = {"waveform": episode_waveform, "sample_rate": sample_rate}
@@ -2035,7 +2036,11 @@ class EpisodeAssembler:
         # Schema l3 ledger write-back: phase_ms.episode_assembler +
         # audio_gates "post_episode_assembler" sha256 + BUG-LOCAL-106
         # opening-theme offset shift on lines[].start_s and
-        # clips[].start_s. Best-effort; failures are warned not raised.
+        # clips[].start_s. Best-effort; failures are warned not raised, except
+        # that the shifted timing must reach disk: video, captions and credits all
+        # read the ledger, and an unsaved shift leaves them early by the length
+        # of the opening theme (review, 2026-11-29).
+        _ledger_unsaved = None
         try:
             from . import _otr_ledger as _OTRL  # type: ignore
             _phase_ms = int((_time.time() - _phase_t0) * 1000)
@@ -2043,6 +2048,7 @@ class EpisodeAssembler:
             # walker. See _otr_ledger.in_flight_ledger_path docstring.
             _ledger_p = _OTRL.in_flight_ledger_path()
             if _ledger_p is not None:
+                _ledger_unsaved = str(_ledger_p)
                 _led = _OTRL.load_ledger_safe(_ledger_p)
                 if _led is not None:
                     if _cue_manifest is not None:
@@ -2472,7 +2478,8 @@ class EpisodeAssembler:
                     )
                     if _gc:
                         _OTRL.set_meta(_led, "git_commit", _gc)
-                    _OTRL.save_ledger_safe(_ledger_p, _led)
+                    if _OTRL.save_ledger_safe(_ledger_p, _led):
+                        _ledger_unsaved = None
                     log.info(
                         "[EpisodeAssembler] schema-l3 ledger update: "
                         "phase_ms=%d gate=post_episode_assembler dur=%.1fs",
@@ -2482,6 +2489,12 @@ class EpisodeAssembler:
             log.warning(
                 "[EpisodeAssembler] schema-l3 ledger update failed: %s", _meta_exc
             )
+        if _ledger_unsaved is not None:
+            raise RuntimeError(
+                "[EpisodeAssembler] the episode ledger %s could not be loaded or "
+                "saved after the mix, so its line timing would run early against "
+                "the audio. The run stops here rather than render out of sync."
+                % os.path.basename(_ledger_unsaved))
 
         # Path G Option D (Jeffrey 2026-05-18 follow-up to retest
         # #15): emit audio_done signal. Content is informational --

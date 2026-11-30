@@ -144,8 +144,9 @@ class TestEpisodeAssemblerWavSave:
             assert wf.getframerate() == sr
             assert wf.getnframes() == samples
 
-    def test_wav_save_failure_non_fatal(self, tmp_path):
-        """If WAV save fails, assemble must still return without raising."""
+    def test_wav_save_failure_stops_the_run(self, tmp_path):
+        """If the WAV cannot be saved, the run stops here, not after the video
+        render that the final mux would then refuse."""
         import torch
 
         from nodes import scene_sequencer as sc
@@ -167,18 +168,14 @@ class TestEpisodeAssemblerWavSave:
 
         try:
             node = sc.EpisodeAssembler()
-            result = node.assemble(
-                scene_audio=audio_in,
-                opening_theme_audio=None,
-                closing_theme_audio=None,
-            )
+            with pytest.raises(RuntimeError, match="master WAV could not be saved"):
+                node.assemble(
+                    scene_audio=audio_in,
+                    opening_theme_audio=None,
+                    closing_theme_audio=None,
+                )
         finally:
             oled.in_flight_ledger_path = original_fn
-
-        _audio_out, output_path, _info, _audio_done = result
-        # The save FAILED and the assembler said so instead of crashing: the
-        # sentinel the terminal mux then refuses as "master audio missing".
-        assert output_path == "(video-only - master WAV save failed)"
         assert not (blocker.parent / "audio").exists()
 
 
@@ -238,3 +235,27 @@ class TestTombstonesRaiseValidationError:
         wf = self._wf_with_node(node_type)
         with pytest.raises(WorkflowDeletedNodeError):
             validate_workflow_contract(wf, mappings, strict_unknown_types=False)
+
+
+def test_an_unsaved_ledger_after_the_mix_stops_the_run(tmp_path, monkeypatch):
+    """The shifted line timing must reach disk, or video and captions run
+    early against the audio (review, 2026-11-29)."""
+    import json as _json
+
+    import torch
+
+    import nodes._otr_ledger as oled
+    from nodes import scene_sequencer as sc
+
+    ledger = tmp_path / "audio" / "ep_ledger.json"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text(_json.dumps({"episode_id": "ep", "meta": {}, "lines": []}),
+                      encoding="utf-8")
+    monkeypatch.setattr(oled, "in_flight_ledger_path", lambda: ledger)
+    monkeypatch.setattr(oled, "save_ledger_safe", lambda path, led: False)
+    sr = 24000
+    audio_in = {"waveform": torch.zeros(1, 1, sr // 2), "sample_rate": sr}
+    with pytest.raises(RuntimeError, match="could not be loaded or saved"):
+        sc.EpisodeAssembler().assemble(
+            scene_audio=audio_in, opening_theme_audio=None,
+            closing_theme_audio=None)
