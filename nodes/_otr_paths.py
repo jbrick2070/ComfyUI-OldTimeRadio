@@ -775,18 +775,40 @@ def otr_clips_dir(episode_id: str) -> Path:
     return _validate_contract(otr_episodes_root() / eid / "clips")
 
 
-def otr_state_dir() -> Path:
-    """Per-machine OTR runtime-state dir:
-    ``<output>/otr/episodes/_shared/state/``.
+#: The ComfyUI system user that holds OTR's private state.
+STATE_SYSTEM_USER = "old_time_radio"
 
-    Persistent runtime state (news_history.json, node run reports, future
-    per-machine cursors) lives under the user's ComfyUI output tree, in the
-    ``episodes/_shared`` system tier (output-tree contract, OH-1) -- the
-    otr/ top level is EXACTLY ``episodes`` + ``obs``. State that's
-    per-episode goes under ``otr/episodes/<episode_id>/``.
+
+def otr_state_dir() -> Path:
+    """Per-machine OTR runtime-state dir.
+
+    Inside a ComfyUI that offers system user folders (``__old_time_radio``
+    under the user directory), which ComfyUI never serves over HTTP: this
+    state holds listener story drafts, worker error logs and run reports
+    with full paths, and the output folder is served to anyone who can reach
+    ``/view`` (registry review, 2026-11-29).
+
+    ``<output>/otr/episodes/_shared/state/`` otherwise -- an older ComfyUI,
+    a script or test run outside ComfyUI, or a run whose output folder is
+    pinned with ``OTR_OUTPUT_DIR`` (the harness keeps its state beside its
+    output). ``OTR_STATE_DIR`` pins it outright.
 
     Caller is responsible for ``mkdir(parents=True, exist_ok=True)``.
     """
+    pinned = (otr_env.get("OTR_STATE_DIR") or "").strip()
+    if pinned:
+        return Path(pinned).expanduser()
+    if not (otr_env.get("OTR_OUTPUT_DIR") or "").strip():
+        try:
+            import folder_paths  # type: ignore
+
+            system_dir = getattr(folder_paths, "get_system_user_directory", None)
+            if system_dir is not None:
+                return Path(system_dir(STATE_SYSTEM_USER))
+        except ImportError:
+            pass
+        except Exception:  # noqa: BLE001 -- the output tier still works
+            pass
     return _validate_contract(otr_shared_root() / "state")
 
 
@@ -799,7 +821,7 @@ def otr_runtime_log_path() -> Path:
     pinned = (otr_env.get("OTR_RUNTIME_LOG_PATH") or "").strip()
     if pinned:
         return Path(pinned).expanduser()
-    return _validate_contract(otr_state_dir() / "otr_runtime.log")
+    return otr_state_dir() / "otr_runtime.log"
 
 
 def otr_sidecar_stderr_path(basename: str) -> Path:
@@ -813,7 +835,7 @@ def otr_sidecar_stderr_path(basename: str) -> Path:
     override = (otr_env.get("OTR_SIDECAR_STDERR_DIR") or "").strip()
     if override:
         return Path(override).expanduser() / name
-    return _validate_contract(otr_state_dir() / name)
+    return otr_state_dir() / name
 
 
 def otr_obs_dir() -> Path:
