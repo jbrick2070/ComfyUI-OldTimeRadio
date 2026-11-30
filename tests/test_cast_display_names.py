@@ -339,3 +339,13 @@ def test_a_full_hindi_name_is_not_too_long(display):
 def test_a_name_padded_with_vowel_signs_is_still_too_long():
     assert CDN.judge_display_name(
         "VIOLA", "\u0915" + "\u093f" * 300, "hi") == "too long"
+
+
+def test_names_numbered_from_zero_are_asked_again():
+    led = _ledger("zh")
+    slot = _Slot([{"names": [{"n": 0, "display_name": "\u8587\u5965\u62c9"},
+                             {"n": 1, "display_name": "\u9a6c\u4f0f\u91cc\u5965"}]},
+                  {"names": [{"n": 1, "display_name": "\u8587\u5965\u62c9"},
+                             {"n": 2, "display_name": "\u9a6c\u4f0f\u91cc\u5965"}]}])
+    receipt = CDN.populate(led, technical_fn=slot)
+    assert len(slot.calls) == 2 and receipt["accepted"] == 2

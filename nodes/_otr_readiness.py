@@ -103,6 +103,21 @@ SYMBOL_REPLACEMENTS: dict[str, str] = {
 # handled by num2words automatically.
 _NUM_TOKEN_RE = re.compile(r"\b(\d+(?:,\d{3})*(?:\.\d+)?)\b")
 
+#: "$50" is said "fifty dollars": the amount moves in front of the unit.
+_DOLLAR_AMOUNT_RE = re.compile(
+    r"(?:\b(?:US|AU|CA|NZ|HK|A|C))?\$\s?(\d+(?:,\d{3})*(?:\.\d+)?)(?![,\d])")
+
+#: A plain whole number, not part of "1.947", "3,5", "1 234", "10:30" or "3°".
+_PLAIN_NUMBER_RE = re.compile(r"(?<![\d.,:°])(?<!\d )\d+(?![\d°]|[.,:]\d| \d)")
+
+#: The English tables above are English words. A Spanish, French, Italian or
+#: Portuguese line spells its numbers in its own language and says the percent
+#: sign its own way; every other language is left to its voice, which reads
+#: its own digits (live 2026-11-29: "1947" was spoken in English mid-Spanish).
+_NATIVE_NUMBER_WORDS = {
+    "es": "por ciento", "fr": "pour cent", "it": "per cento", "pt": "por cento",
+}
+
 
 def _try_import_num2words():
     """Lazy import. Returns the num2words callable or None."""
@@ -216,6 +231,7 @@ def phase_7_audio_readiness(led) -> AudioReadinessReport:
 
     lines = ledger_data.get("lines") or []
     rep.lines_scanned = len(lines)
+    iso = _episode_iso(ledger_data)
     for ln in lines:
         if not isinstance(ln, dict) or ln.get("skip"):
             continue
@@ -226,7 +242,7 @@ def phase_7_audio_readiness(led) -> AudioReadinessReport:
         if not canonical:
             continue
 
-        delivery, receipt = normalize_for_delivery(canonical)
+        delivery, receipt = normalize_for_delivery(canonical, iso)
         rep.abbreviations_expanded += int(receipt["abbreviations_expanded"])
         rep.symbols_expanded += int(receipt["symbols_expanded"])
         rep.numbers_expanded += int(receipt["numbers_expanded"])
@@ -291,7 +307,51 @@ def text_for_tts_source_sha256(canonical_text: str) -> str:
     return hashlib.sha256((canonical_text or "").encode("utf-8")).hexdigest()
 
 
-def normalize_for_delivery(text: str) -> "tuple[str, dict]":
+def _episode_iso(ledger_data) -> str:
+    """The episode language's code, "" for English, Off or an unreadable row."""
+    try:
+        from . import _otr_episode_languages as _EPLANG
+    except ImportError:  # pragma: no cover -- flat test imports
+        import _otr_episode_languages as _EPLANG  # type: ignore
+    try:
+        iso = str(_EPLANG.row_from_meta(
+            (ledger_data or {}).get("meta") or {}).iso or "").lower()
+    except Exception:  # noqa: BLE001 -- normalization never costs an episode
+        return ""
+    return "" if iso == _EPLANG.ENGLISH_ISO else iso
+
+
+def _normalize_native(original: str, iso: str) -> "tuple[str, dict]":
+    """A non-English line: its own number words where num2words has them."""
+    percent = _NATIVE_NUMBER_WORDS.get(iso)
+    num2words_fn = _try_import_num2words() if percent else None
+    out, unparseable = original, []
+    sym_hits = 0
+    if percent:
+        sym_hits = out.count("%")
+        out = re.sub(r"\s?%", " " + percent, out)
+        if num2words_fn is not None:
+            def _spell(match):
+                try:
+                    return num2words_fn(int(match.group()), lang=iso)
+                except Exception:  # noqa: BLE001 -- the digits stay
+                    unparseable.append(match.group())
+                    return match.group()
+            out = _PLAIN_NUMBER_RE.sub(_spell, out)
+    num_hits = (sum(1 for _ in _PLAIN_NUMBER_RE.finditer(original))
+                - len(unparseable)) if num2words_fn else 0
+    return out, {
+        "abbreviations_expanded": 0,
+        "symbols_expanded": int(sym_hits),
+        "numbers_expanded": int(max(0, num_hits)),
+        "unparseable_numbers": list(unparseable),
+        "num2words_available": num2words_fn is not None,
+        "changed": out != original,
+        "language": iso,
+    }
+
+
+def normalize_for_delivery(text: str, iso: str = "") -> "tuple[str, dict]":
     """Compute the TTS DELIVERY text from a canonical line WITHOUT
     mutating anything: the same deterministic normalization
     `phase_7_audio_readiness` applies (abbreviations -> full words,
@@ -300,15 +360,21 @@ def normalize_for_delivery(text: str) -> "tuple[str, dict]":
     absent the numeric step is skipped (receipt records it), matching the
     legacy phase-7 degradation exactly."""
     original = text or ""
+    if iso:
+        return _normalize_native(original, iso)
     num2words_fn = _try_import_num2words()
     expanded = _expand_abbreviations(original)
+    # Before the symbol table, which would leave "dollars50".
+    expanded = _DOLLAR_AMOUNT_RE.sub(r"\1 dollars", expanded)
     abbrev_hits = sum(1 for k in ABBREV_EXPANSIONS if k in original)
     expanded_2 = _expand_symbols(expanded)
     sym_hits = sum(1 for k in SYMBOL_REPLACEMENTS if k in expanded)
+    sym_hits += len(_DOLLAR_AMOUNT_RE.findall(original))
     expanded_3, unparseable = _expand_numbers(
         expanded_2, num2words_fn=num2words_fn,
     )
-    num_hits = sum(1 for _ in _NUM_TOKEN_RE.finditer(original)) - len(unparseable)
+    num_hits = (sum(1 for _ in _NUM_TOKEN_RE.finditer(expanded_2))
+                - len(unparseable)) if num2words_fn else 0
     receipt = {
         "abbreviations_expanded": int(abbrev_hits),
         "symbols_expanded": int(sym_hits),
@@ -328,6 +394,7 @@ def stamp_text_for_tts_delivery(led) -> dict:
     text and therefore cannot reject an episode.
     """
     ledger_data = led.data if hasattr(led, "data") else led
+    iso = _episode_iso(ledger_data)
     stamped = 0
     changed = 0
     for ln in ledger_data.get("lines") or []:
@@ -339,7 +406,7 @@ def stamp_text_for_tts_delivery(led) -> dict:
         canonical = str(ln.get("text") or "")
         if not canonical.strip():
             continue
-        delivery, receipt = normalize_for_delivery(canonical)
+        delivery, receipt = normalize_for_delivery(canonical, iso)
         ln["text_for_tts"] = delivery
         ln["text_for_tts_source_sha256"] = text_for_tts_source_sha256(
             canonical

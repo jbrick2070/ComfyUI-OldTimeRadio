@@ -1982,15 +1982,25 @@ def _first_sentence_end(text: str):
     # Chinese, Japanese and Hindi end a sentence with their own mark, with or
     # without a space after it.
     # A run of marks ("\uff01\uff1f") is one ending, never two.
+    closers = "\"'\u2019\u201d\u00bb\u300d\u300f\uff09)"
     for match in re.finditer(
-            r"[\u3002\uff01\uff1f\u0964][.!?\u3002\uff01\uff1f\u0964]*\s*|[.!?]+\s+",
+            r"[\u3002\uff01\uff1f\u0964][.!?\u3002\uff01\uff1f\u0964]*[%s]*\s*"
+            r"|[.!?]+[%s]*\s+" % (closers, closers),
             text):
-        head, tail = text[:match.start()], text[match.start():]
+        # The closing quote, if any, belongs to the sentence it ends. A quote
+        # followed straight by kana ("「帰ろう。」です") is part of a longer
+        # sentence, not the end of one.
+        head, tail = text[:match.end()], text[match.end():]
+        quoted_end = (match.group().rstrip()
+                      != match.group().rstrip().rstrip(closers))
+        if quoted_end and tail[:1] and (
+                "぀" <= tail[0] <= "ゟ" or tail[0].islower()):
+            continue
         # Inside a quotation that does close later, the sentence goes on.
         if any(head.count(opened) > head.count(closed) and closed in tail
                for opened, closed in ("\u300c\u300d", "\u300e\u300f", "\u201c\u201d")):
             continue
-        last_word = re.search(r"([A-Za-z]+)$", head)
+        last_word = re.search(r"([A-Za-z]+)$", text[:match.start()])
         if last_word and last_word.group(1) in _SENTENCE_SAFE_ABBREVIATIONS:
             continue
         return match.end()

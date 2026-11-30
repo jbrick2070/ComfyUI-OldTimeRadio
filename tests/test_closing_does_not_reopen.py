@@ -200,3 +200,20 @@ def test_a_title_in_quotes_still_ends_the_sentence():
 def test_a_recited_short_chinese_line_is_refused():
     line = "\u6211\u6c38\u8fdc\u4e0d\u4f1a\u518d\u56de\u53bb\u4e86"
     assert LC.closing_defect(line + "\u3002\u665a\u5b89", "", line, _meta("zh"))
+
+
+@pytest.mark.parametrize("iso, opening, rest", [
+    ("en", "Tonight, we hear \u201cThe Purloined Letter.\u201d A cold fog rolls in.",
+     "A cold fog rolls in."),
+    ("ja", "\u4eca\u591c\u306f\u300c\u76d7\u307e\u308c\u305f\u624b\u7d19\u3002\u300d\u9727\u304c\u7acb\u3061\u8fbc\u3081\u308b\u3002",
+     "\u9727\u304c\u7acb\u3061\u8fbc\u3081\u308b\u3002"),
+])
+def test_a_sentence_that_ends_inside_its_quote_keeps_the_next(iso, opening, rest):
+    spliced = LC.splice_work_frame(opening, "Macbeth", episode_meta=_meta(iso))
+    assert spliced.endswith(rest)
+
+
+
+def test_a_quotation_and_its_speaker_are_one_sentence():
+    spliced = LC.splice_work_frame('"Stop!" he said. Rain falls.', "Macbeth")
+    assert spliced.endswith(". Rain falls.") and "he said" not in spliced

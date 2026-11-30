@@ -63,14 +63,32 @@ def test_a_single_line_that_repeats_is_asked_for_again():
     heard = ["KENJI: " + FIRST]
     kept = CE.unrepeated(_Line(FIRST), heard, lambda: _Line(NEXT))
     assert kept.text == NEXT
-    assert CE.unrepeated(_Line(NEXT), heard, lambda: 1 / 0).text == NEXT
+    assert CE.unrepeated(_Line(NEXT), heard, lambda: 1 / 0).text == NEXT  # not asked
 
 
 def test_the_first_line_stands_when_the_second_is_no_better():
     heard = ["KENJI: " + FIRST]
     first = _Line(FIRST)
     assert CE.unrepeated(first, heard, lambda: _Line(FIRST)) is first
-    assert CE.unrepeated(first, heard, lambda: 1 / 0) is first
+    from nodes import _otr_line_composer as LC
+
+    def _cannot():
+        raise LC.LineCompositionFailedError(attempts=[], request=None)
+
+    assert CE.unrepeated(first, heard, _cannot) is first
+
+
+def test_a_provider_failure_on_the_second_ask_is_not_swallowed():
+    import pytest
+
+    class OpenRouterCallFailedError(RuntimeError):
+        pass
+
+    def _billing():
+        raise OpenRouterCallFailedError("402 payment required")
+
+    with pytest.raises(OpenRouterCallFailedError):
+        CE.unrepeated(_Line(FIRST), ["KENJI: " + FIRST], _billing)
 
 
 def test_an_exchange_is_judged_against_lines_older_than_its_prompt_window():

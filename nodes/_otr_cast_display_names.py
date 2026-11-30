@@ -225,6 +225,8 @@ def populate(led_data: dict, *, technical_fn: Callable[..., str]) -> dict:
             # A reply with NO usable name is sent back once with the reason;
             # a reply that names some characters is kept as it is (each bad
             # name keeps its Latin spelling on its own).
+            if any(item.n == 0 for item in reply.names):
+                return "number the names from 1, as they are listed"
             usable = [item for item in reply.names
                       if 1 <= item.n <= len(wanted)
                       and judge_display_name(wanted[item.n - 1], item.display_name, iso) is None]

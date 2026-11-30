@@ -605,7 +605,11 @@ def unrepeated(first: Any, heard_lines: Sequence[str],
     log.info("[ComposeExchange] a single line repeats the scene; asking again")
     try:
         second = compose_again()
-    except Exception as exc:  # noqa: BLE001 -- the first answer stands
+    except Exception as exc:  # noqa: BLE001 -- judged by name below
+        # The first line stands when the model could not write another; a
+        # billing, credential or provider failure is the writer's to report.
+        if type(exc).__name__ != "LineCompositionFailedError":
+            raise
         log.warning("[ComposeExchange] the second ask failed (%s)",
                     type(exc).__name__)
         return first

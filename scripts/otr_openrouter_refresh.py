@@ -27,15 +27,14 @@ from __future__ import annotations
 import os
 import sys
 
-# Import the backend module standalone -- it pulls in no ComfyUI / torch deps
-# at module scope, so a plain `import` works from a bare venv.
-_NODES = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "nodes"
-)
-if _NODES not in sys.path:
-    sys.path.insert(0, _NODES)
+# Import the backend as part of the `nodes` package, the way ComfyUI loads it:
+# it imports its neighbours relatively, so a bare top-level import fails. It
+# pulls in no ComfyUI or torch dependency, so this works from a plain venv.
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO not in sys.path:
+    sys.path.insert(0, _REPO)
 
-import _otr_openrouter_backend as orb  # noqa: E402
+from nodes import _otr_openrouter_backend as orb  # noqa: E402
 
 
 def main() -> int:
