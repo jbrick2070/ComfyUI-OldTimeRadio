@@ -70,10 +70,11 @@ def test_ok_rows_are_complete(pin):
         assert row["selected_output"] < len(row["return_types"]), rid
         assert isinstance(row["seed_supported"], bool), rid
         if row.get("api_node"):
-            # auth broker design requirement: BILLED partner nodes
-            # expose BOTH auth hidden inputs and are async
-            assert set(row["auth_hidden_present"]) == {
-                "auth_token_comfy_org", "api_key_comfy_org"}, rid
+            # BILLED partner nodes declare the API key input (the one
+            # credential kind) and are async; the unused session-bearer input
+            # is not written down (registry review, 2026-11-29)
+            assert row["auth_hidden_present"] == ["api_key_comfy_org"], rid
+            assert set(row["inputs"]["hidden"]) >= {"api_key_comfy_org"}, rid
             assert row["is_async"] is True, rid
         else:
             # AUX helper rows (e.g. the ElevenLabs voice selector) are

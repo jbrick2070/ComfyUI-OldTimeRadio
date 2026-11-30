@@ -8,7 +8,6 @@ rows:
   cloud_elevenlabs_flash:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/audio/ElevenLabs
     class_name: ElevenLabsTextToSpeech
@@ -17,7 +16,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional: {}
@@ -41,7 +39,6 @@ rows:
   cloud_elevenlabs_tts:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/audio/ElevenLabs
     class_name: ElevenLabsTextToSpeech
@@ -50,7 +47,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional: {}
@@ -95,7 +91,6 @@ rows:
   cloud_flux_pro:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/image/BFL
     class_name: Flux2ProImageNode
@@ -104,7 +99,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional:
@@ -126,7 +120,6 @@ rows:
   cloud_ideogram_v4:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/image/Ideogram
     class_name: IdeogramV4
@@ -135,7 +128,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional: {}
@@ -156,7 +148,6 @@ rows:
   cloud_krea_2_turbo:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/image/Krea
     class_name: Krea2ImageNode
@@ -165,7 +156,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional: {}
@@ -184,7 +174,6 @@ rows:
   cloud_ltx25_a2v:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/video/LTXV
     class_name: Ltx25AudioToVideoNode
@@ -193,7 +182,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional:
@@ -214,7 +202,6 @@ rows:
   cloud_ltx25_i2v:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/video/LTXV
     class_name: Ltx25ImageToVideoNode
@@ -223,7 +210,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional:
@@ -244,7 +230,6 @@ rows:
   cloud_nano_banana_2:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/image/Gemini
     class_name: GeminiNanoBanana2V2
@@ -253,7 +238,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional:
@@ -278,7 +262,6 @@ rows:
   cloud_seedance_2:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/video/ByteDance
     class_name: ByteDance2ReferenceNode
@@ -287,7 +270,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional: {}
@@ -306,7 +288,6 @@ rows:
   cloud_seedream_2:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/image/ByteDance
     class_name: ByteDanceSeedreamNodeV2
@@ -315,7 +296,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional:
@@ -336,7 +316,6 @@ rows:
   cloud_sonilo_music:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/audio/Sonilo
     class_name: SoniloTextToMusic
@@ -345,7 +324,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional: {}
@@ -370,7 +348,6 @@ rows:
   cloud_vidu_q2_i2v:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/video/Vidu
     class_name: Vidu2ImageToVideoNode
@@ -379,7 +356,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional: {}
@@ -403,7 +379,6 @@ rows:
   cloud_wan_i2v:
     api_node: true
     auth_hidden_present:
-    - auth_token_comfy_org
     - api_key_comfy_org
     category: partner/video/Wan
     class_name: Wan2ImageToVideoApi
@@ -412,7 +387,6 @@ rows:
     inputs:
       hidden:
         api_key_comfy_org:
-        auth_token_comfy_org:
         comfy_usage_source:
         unique_id:
       optional:

@@ -85,6 +85,12 @@ rem folder_paths; OTR_OUTPUT_DIR pins the OTR writers to the same tree.
 set OTR_REAL_OUTPUT=C:\Users\jeffr\Documents\ComfyUI\output
 set OTR_OUTPUT_DIR=%OTR_REAL_OUTPUT%
 set OTR_OBS_DIR=%OTR_REAL_OUTPUT%\otr\obs
+rem PRIVATE STATE (2026-11-29): OTR keeps drafts, worker logs and run reports
+rem in a ComfyUI system user folder, which is never served. This server's
+rem --user-directory below is the Documents folder itself, not its user\
+rem folder the Desktop app uses, so the state is pinned to the Desktop's copy:
+rem one known-good snapshot and one news history for both servers.
+set OTR_STATE_DIR=C:\Users\jeffr\Documents\ComfyUI\user\__old_time_radio
 rem OUTPUT HYGIENE (OH-2, output-tree contract 2026-06-11): every temp/scratch
 rem write (tempfile.* in-process AND ffmpeg children) stays UNDER the reserved
 rem system tier episodes\_shared\tmp -- the otr top level is EXACTLY

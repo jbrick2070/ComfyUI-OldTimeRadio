@@ -90,6 +90,11 @@ RULES = [
     # alone); read_bytes is the same rule family ($pathlib3).
     ("$pathlib2", re.compile(r"\bPath\([^()\n]*\)\.read_(?:text|bytes)\s*\("),
      "Path(x).read_text( / .read_bytes("),
+    # The scanner's "Prohibited string detected": the Comfy session-bearer
+    # input name, in any case, anywhere in a shipped file (it flagged an alpha
+    # once as a .py declaration; the pin table carried it 26 times after that).
+    ("$comfy_bearer_name", re.compile(r"auth_token_comfy_org", re.IGNORECASE),
+     "auth_token_comfy_org"),
 ]
 
 #: ``pip install`` as shell text: a pip token, any options, then ``install``.

@@ -53,6 +53,7 @@ from __future__ import annotations
 import logging
 import os
 import re as _re
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -825,26 +826,67 @@ def otr_state_dir() -> Path:
 
 
 _STATE_MOVE_TRIED: "set[str]" = set()
+_STATE_MOVE_LOCK = threading.Lock()
+#: Where an old file goes when the private folder already has one by its name.
+STATE_MOVE_CONFLICTS = "_moved_from_output"
 
 
 def _move_old_state(old: Path, new: Path) -> None:
-    """Move the output-tier state into the private folder once, if the
-    private folder does not exist yet. Never raises: a failed move leaves
-    the old files where they were and the new folder starts empty."""
-    key = str(new)
-    if key in _STATE_MOVE_TRIED:
-        return
-    _STATE_MOVE_TRIED.add(key)
-    try:
-        if new.exists() or not old.is_dir():
+    """Move every file of the output-tier state into the private folder,
+    once per process, so none of it stays served.
+
+    File by file, so a second server, an earlier partial move or a folder
+    that already exists cannot leave anything behind: a file the private
+    folder already has by that name goes under ``_moved_from_output/``
+    rather than overwriting it. Never raises; a file that cannot be moved
+    is named in a warning and tried again at the next start."""
+    with _STATE_MOVE_LOCK:
+        key = str(new)
+        if key in _STATE_MOVE_TRIED:
+            return
+        _STATE_MOVE_TRIED.add(key)
+        try:
+            if not old.is_dir():
+                return
+            files = sorted(p for p in old.rglob("*") if p.is_file())
+        except OSError:
             return
         import shutil
-        new.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(old), str(new))
-        _LOG.info("[OTR_Paths] moved OTR state out of the served output folder")
-    except Exception as exc:  # noqa: BLE001 -- state is never worth a run
-        _LOG.warning("[OTR_Paths] could not move old OTR state (%s); starting "
-                    "the private state folder empty", type(exc).__name__)
+        moved, stuck = 0, []
+        for src in files:
+            rel = src.relative_to(old)
+            dest = new / rel
+            if dest.exists():
+                dest = new / STATE_MOVE_CONFLICTS / rel
+            try:
+                if dest.exists():
+                    stuck.append(rel.as_posix())
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(dest))
+                moved += 1
+            except FileNotFoundError:
+                continue          # another process moved it first
+            except OSError:
+                stuck.append(rel.as_posix())
+        for folder in sorted((p for p in old.rglob("*") if p.is_dir()),
+                             key=lambda p: len(p.parts), reverse=True):
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
+        try:
+            old.rmdir()
+        except OSError:
+            pass
+        if moved:
+            _LOG.info("[OTR_Paths] moved %d OTR state file(s) out of the "
+                      "served output folder", moved)
+        if stuck:
+            _LOG.warning("[OTR_Paths] %d OTR state file(s) could not be moved "
+                         "out of the served output folder and will be tried "
+                         "at the next start: %s", len(stuck),
+                         ", ".join(stuck[:5]))
 
 
 def otr_runtime_log_path() -> Path:

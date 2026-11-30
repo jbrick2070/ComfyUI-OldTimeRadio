@@ -63,3 +63,30 @@ def test_old_state_is_moved_out_of_the_output_folder(monkeypatch, tmp_path):
     state = P.otr_state_dir()
     assert (state / "news_history.json").read_text(encoding="utf-8") == "{}"
     assert not old.exists()
+
+
+def test_the_move_never_overwrites_and_leaves_nothing_served(monkeypatch, tmp_path):
+    """A private folder that already exists (a second server, an earlier
+    partial move) still takes every old file; a clash keeps both copies."""
+    _comfy(monkeypatch, tmp_path)
+    old = tmp_path / "output" / "otr" / "episodes" / "_shared" / "state"
+    (old / "story_drafts" / "abc").mkdir(parents=True)
+    (old / "news_history.json").write_text("old", encoding="utf-8")
+    (old / "story_drafts" / "abc" / "draft.json").write_text("d", encoding="utf-8")
+    new = tmp_path / "user" / "__old_time_radio"
+    new.mkdir(parents=True)
+    (new / "news_history.json").write_text("new", encoding="utf-8")
+    monkeypatch.setattr(P, "_STATE_MOVE_TRIED", set())
+    assert P.otr_state_dir() == new
+    assert (new / "news_history.json").read_text(encoding="utf-8") == "new"
+    assert (new / P.STATE_MOVE_CONFLICTS / "news_history.json").read_text(
+        encoding="utf-8") == "old"
+    assert (new / "story_drafts" / "abc" / "draft.json").is_file()
+    assert not old.exists()
+
+
+def test_the_soak_server_shares_the_desktop_state_folder():
+    launcher = (Path(__file__).resolve().parents[1] / "scripts"
+                / "_otr_soak_server_launch.cmd").read_text(encoding="utf-8")
+    assert "set OTR_STATE_DIR=" in launcher
+    assert r"ComfyUI\user\__old_time_radio" in launcher

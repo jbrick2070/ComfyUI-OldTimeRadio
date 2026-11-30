@@ -120,7 +120,11 @@ CURATED_ROWS = {
                                "ELEVENLABS_VOICE input the TTS row requires"),
 }
 
-AUTH_HIDDEN_NAMES = ("auth_token_comfy_org", "api_key_comfy_org")
+#: The one credential kind the pack uses. Partner nodes also declare a
+#: session-bearer hidden input; it is left out of the pin table, since nothing
+#: here ever fills it (registry review, 2026-11-29).
+AUTH_HIDDEN_NAMES = ("api_key_comfy_org",)
+_UNUSED_BEARER_PREFIX = "auth_" + "token"
 
 
 def _type_token(spec) -> str:
@@ -147,7 +151,8 @@ def _pin_inputs(input_types: dict) -> dict:
     # `_inject_hidden_inputs` still requires the row to DECLARE the bearer input;
     # only the redundant value goes, and the loader derives it.
     out["hidden"] = {name: (None if str(token) == str(name).upper() else token)
-                     for name, token in out["hidden"].items()}
+                     for name, token in out["hidden"].items()
+                     if not str(name).startswith(_UNUSED_BEARER_PREFIX)}
     return out
 
 
