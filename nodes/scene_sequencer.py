@@ -1923,7 +1923,6 @@ class EpisodeAssembler:
         # directly (decoupled from the procgen MP4 / OTR_SignalLostVideo).
         # Uses Python stdlib `wave` (always available). A failed save stops the
         # run (below): the final mux refuses an episode without this file.
-        output_path = "(video-only - master WAV save failed)"
         _master_wav_sha256 = ""
         try:
             import wave as _wave_mod

@@ -651,6 +651,8 @@ def _close_seam(left: str, right: str, opens_row: bool) -> "tuple[str, str]":
     if l_core[-1:] and r_core[:1] and l_core[-1] in marks and r_core[0] in marks:
         if r_core[0] in _END_MARKS and l_core[-1] in _CLAUSE_MARKS:
             return l_core[:-1], r_core
+        if r_core[0] in _END_MARKS and r_core[0] != l_core[-1]:
+            return l_core, r_core  # "Run!" + "?" -> "Run!?"
         return l_core, r_core[1:]
     # "Then (a pause). Gone." -> "Then. Gone.": no space before a mark.
     if r_core[:1] and r_core[0] in marks and left != l_core and l_core:

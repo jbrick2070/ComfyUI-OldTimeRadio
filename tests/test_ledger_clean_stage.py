@@ -2182,3 +2182,12 @@ def test_removing_a_span_leaves_one_mark_at_the_seam(text, quote, spoken):
     spans = lcl._merge_repair_spans(text, [(start, start + len(quote))])
     got = lcl._splice_replacements(text, spans, _replacement_reply("")["replacements"])
     assert got == spoken
+
+
+
+def test_two_different_end_marks_stay_together_at_a_seam():
+    text = "Run! (beat) ? Why"
+    start = text.index("(beat)")
+    spans = lcl._merge_repair_spans(text, [(start, start + len("(beat)"))])
+    got = lcl._splice_replacements(text, spans, _replacement_reply("")["replacements"])
+    assert got == "Run!? Why"

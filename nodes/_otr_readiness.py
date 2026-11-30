@@ -105,7 +105,7 @@ _NUM_TOKEN_RE = re.compile(r"\b(\d+(?:,\d{3})*(?:\.\d+)?)\b")
 
 #: "$50" is said "fifty dollars": the amount moves in front of the unit.
 _DOLLAR_AMOUNT_RE = re.compile(
-    r"(?:\b(?:US|AU|CA|NZ|HK|A|C))?\$\s?(\d+(?:,\d{3})*)(?:\.(\d{2}))?"
+    r"(?:\b(?:US|AU|CA|NZ|HK|A|C))?\$\s?(\d+(?:,\d{3})*)(?:\.(\d{1,2}))?"
     r"(?:\s+(thousand|million|billion|trillion)\b)?(?!,?\d)")
 
 
@@ -115,11 +115,13 @@ def _dollars(match: "re.Match") -> str:
     whole, cents, scale = match.group(1), match.group(2), match.group(3)
     said = whole + (" " + scale if scale else "") + " dollars"
     if cents and int(cents):
-        said += " and %d cents" % int(cents)
+        said += " and %d cents" % int(cents.ljust(2, "0"))
     return said
 
-#: A plain whole number, not part of "1.947", "3,5", "1 234", "10:30" or "3°".
-_PLAIN_NUMBER_RE = re.compile(r"(?<![\d.,:°])(?<!\d )\d+(?![\d°]|[.,:]\d| \d)")
+#: A plain whole number, not part of "1.947", "3,5", "1 234", "10:30", "3°",
+#: "3D" or "MP3".
+_PLAIN_NUMBER_RE = re.compile(
+    r"(?<![^\W\d_])(?<![\d.,:°])(?<!\d )\d+(?![\d°]|[.,:]\d| \d)(?![^\W\d_])")
 
 #: The English tables above are English words. A Spanish, French, Italian or
 #: Portuguese line spells its numbers in its own language and says the percent

@@ -64,3 +64,13 @@ def test_a_dollar_sign_after_letters_is_not_moved():
 ])
 def test_english_dollar_amounts_read_as_spoken(text, said):
     assert R.normalize_for_delivery(text)[0] == said
+
+
+
+@pytest.mark.parametrize("text", ["Una pel\u00edcula en 3D.", "Un archivo MP3.", "El vuelo 2B."])
+def test_a_number_glued_to_letters_is_left_alone(text):
+    assert R.normalize_for_delivery(text, "es")[0] == text
+
+
+def test_one_decimal_dollar_amount():
+    assert R.normalize_for_delivery("Only $3.5 left.")[0] == "Only three dollars and fifty cents left."
