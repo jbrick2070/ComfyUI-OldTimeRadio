@@ -298,7 +298,8 @@ def test_only_the_pinned_sources_carry_a_pin():
     rows are the two H3 lanes', since 2026-09-26 the Comfy-native Gemma
     writers' text encoders (plan row 0n: E2B, then E4B and 12B), and since
     2026-09-29 the Ideogram 4 (nvfp4 and fp8) and Flux.1-dev image weights,
-    the HuMo tiers' weights and the Real-ESRGAN upscaler checkpoint."""
+    the HuMo tiers' weights and the Real-ESRGAN upscaler checkpoint, and since
+    2026-11-29 the two AnimateDiff .ckpt files."""
     from nodes import _otr_comfy_textgen_backend as native
     pinned = {(category, filename.rsplit("/", 1)[-1])
               for category, _repo, filename, *_rest in VA._PINNED_SOURCES}
@@ -334,8 +335,11 @@ def test_only_the_pinned_sources_carry_a_pin():
         ("loras", "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors"),
     }
     upscalers = {("upscale_models", "RealESRGAN_x2plus.pth")}
+    # The two AnimateDiff pickle checkpoints (registry review, 2026-11-29).
+    pickles = {("animatediff_models", "v3_sd15_mm.ckpt"),
+               ("loras", "v3_sd15_adapter.ckpt")}
     assert pinned == (EXPECTED["minimax_h3_video"] | EXPECTED["minimax_h3_audio_in"]
-                      | writers | images | humo | upscalers)
+                      | writers | images | humo | upscalers | pickles)
     for key, spec in VA.MANIFEST.items():
         if key in pinned:
             assert set(spec) == {"repo_id", "filename", "revision", "size", "sha256"}

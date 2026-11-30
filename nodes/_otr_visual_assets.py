@@ -227,6 +227,16 @@ _PINNED_SOURCES = (
     ("upscale_models", "nateraw/real-esrgan", "RealESRGAN_x2plus.pth",
      "42efb9c3eeed1f5c0c8a626cf5f7f4481dfbb094", 67_061_725,
      "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb"),
+    # THE TWO ANIMATEDIFF PICKLE CHECKPOINTS, pinned 2026-11-29 (registry
+    # review): a .ckpt is a pickle, so it is fetched only at this exact commit
+    # and only if its bytes hash to the LFS SHA-256 read from the Hub API
+    # (token-less, gated false). The copies already on the dev box match both.
+    ("animatediff_models", "guoyww/animatediff", "v3_sd15_mm.ckpt",
+     "fdfe36afa161e51b3e9c24022b0e368d59e7345e", 1_673_262_583,
+     "2412711886f61091846f53204aabc38aa6e09356d62a9808abe4daa802168343"),
+    ("loras", "guoyww/animatediff", "v3_sd15_adapter.ckpt",
+     "fdfe36afa161e51b3e9c24022b0e368d59e7345e", 102_134_097,
+     "fd2d8e26480f6ab013c1e6af86fdf1dedbb1ed5baf850ccd5f365f39d6c3472c"),
 )
 
 _SOURCES = (
@@ -338,8 +348,7 @@ _SOURCES = (
     # LFS SHA-256 is taken for THIS filename, so the 8-step file is the one
     # verified. `animatediff_models` is registered by ComfyUI-AnimateDiff-
     # Evolved, which these lanes need to run at all.
-    ("animatediff_models", "guoyww/animatediff", "v3_sd15_mm.ckpt"),  # 1,673,262,583 B
-    ("loras", "guoyww/animatediff", "v3_sd15_adapter.ckpt"),          #   102,134,097 B
+    # (The two guoyww .ckpt files moved to `_PINNED_SOURCES`, 2026-11-29.)
     ("animatediff_models", "ByteDance/AnimateDiff-Lightning",
      "animatediff_lightning_8step_comfyui.safetensors"),              #   908,929,664 B
     ("vae", "stabilityai/sd-vae-ft-mse-original",
