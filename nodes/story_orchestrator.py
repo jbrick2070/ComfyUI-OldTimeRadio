@@ -29,6 +29,7 @@ v1.0  2026-04-04  Jeffrey Brick
 v2.0  2026-05-13  voice-path-cleanbreak S23.2 (docstring scrub)
 """
 
+import io
 import json
 import logging
 import os
@@ -1005,7 +1006,10 @@ def _fetch_science_news(max_feeds=10,  # kept: max_feeds is API stability arg; c
             # fetch, and a PROCESS-GLOBAL socket.setdefaulttimeout(7) set and
             # restored by every worker in a ~30-wide thread pool is not a
             # per-feed timeout: it is whatever another thread installed last.
-            feed = feedparser.parse(fetch_feed(feed_url).text)
+            # As bytes: a string that is not markup is opened by feedparser
+            # as a URL or a local file (registry review, 2026-11-29).
+            feed = feedparser.parse(
+                io.BytesIO(fetch_feed(feed_url).text.encode("utf-8")))
 
             for entry in feed.entries[:6]:
                 title = entry.get("title", "").strip()

@@ -60,7 +60,12 @@ app.registerExtension({
                     `git clone, scripts/build_variants.py re-generates it).`;
                 console.error(
                     `${TAG}: refused -- ${verdict.reason}: ${verdict.detail}`);
-                app.ui?.dialog?.show?.(msg);
+                // As text: the message quotes names from the workflow file,
+                // and the dialog renders a string as HTML.
+                const box = document.createElement("div");
+                box.style.whiteSpace = "pre-wrap";
+                box.textContent = msg;
+                app.ui?.dialog?.show?.(box);
                 return;                      // the original loader never runs
             }
 

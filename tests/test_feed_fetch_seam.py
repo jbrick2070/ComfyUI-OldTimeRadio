@@ -365,7 +365,9 @@ class TestRssFragmentTextExtraction:
         )
 
         def parse_fetched_document(document):
-            assert document == "<rss/>"
+            # Bytes in a stream: feedparser opens a plain string that is not
+            # markup as a file or a URL (registry review, 2026-11-29).
+            assert document.read() == b"<rss/>"
             return parsed_feed
 
         monkeypatch.setitem(
@@ -847,9 +849,9 @@ class TestEveryHopRoutesThroughTheSeam:
         parses = _method_calls(tree, "feedparser", "parse")
         assert parses, "the feed hop still has to parse a feed"
         for call in parses:
-            arg = call.args[0]
-            assert isinstance(arg, ast.Attribute) and arg.attr == "text", (
-                "feedparser was handed something that is not seam-fetched text")
+            source = ast.unparse(call.args[0])
+            assert source.startswith("io.BytesIO(") and ".text.encode(" in source, (
+                "feedparser must get the seam-fetched text as bytes")
 
     def test_the_feed_hop_no_longer_sets_a_process_global_timeout(self):
         """setdefaulttimeout is process-global; a ~30-wide pool raced it, so it
@@ -864,9 +866,9 @@ class TestEveryHopRoutesThroughTheSeam:
         assert _plain_calls(tree, "looks_like_url")
         assert _plain_calls(tree, "fetch_feed")
         for call in _method_calls(tree, "feedparser", "parse"):
-            arg = call.args[0]
-            assert isinstance(arg, ast.Name) and arg.id == "document", (
-                "feedparser must parse the resolved document, not the input")
+            source = ast.unparse(call.args[0])
+            assert source.startswith("io.BytesIO(") and "document" in source, (
+                "feedparser must parse the resolved document, as bytes")
 
     def test_media_archive_still_parses_an_inline_document_without_fetching(
             self, monkeypatch):

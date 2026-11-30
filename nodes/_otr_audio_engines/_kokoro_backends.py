@@ -929,8 +929,23 @@ class TorchKokoroBackend:
             # misaki looks. Appended, never inserted, so an installed model
             # always wins; misaki then finds the shipped one the way it finds
             # an installed one (find_spec and importlib.metadata).
+            import importlib.metadata
             import importlib.util
-            if importlib.util.find_spec("en_core_web_sm") is None:
+
+            def _installed() -> bool:
+                # The question misaki asks before it runs pip
+                # (spacy.util.is_package): is there a distribution record?
+                try:
+                    importlib.metadata.distribution("en_core_web_sm")
+                    return True
+                except importlib.metadata.PackageNotFoundError:
+                    return False
+
+            import sys
+            shipped = SPACY_EN_DIR
+            # A second backend finds the copy an earlier one put on the path.
+            self._spacy_from_pack = shipped in sys.path
+            if not _installed():
                 shipped = shipped_spacy_english()
                 if shipped is None:
                     raise BackendUnavailable(
@@ -944,6 +959,15 @@ class TorchKokoroBackend:
                 if shipped not in sys.path:
                     sys.path.append(shipped)
                 importlib.invalidate_caches()
+                if not _installed():
+                    raise BackendUnavailable(
+                        "Kokoro's English phonemizer (misaki) needs spaCy's "
+                        "en_core_web_sm model, and the copy this pack ships "
+                        "has no package record, so misaki would install one in "
+                        "the middle of the render. Reinstall the pack, or "
+                        "install the model outside the render with ComfyUI's "
+                        "own interpreter: python -m spacy download "
+                        "en_core_web_sm")
                 self._spacy_from_pack = True
         from kokoro import KPipeline
 

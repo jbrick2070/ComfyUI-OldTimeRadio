@@ -164,7 +164,10 @@ def parse_media_archive_feed(
             ) from exc
         source_url = source_url or raw_or_url
 
-    feed = feedparser.parse(document)
+    # As bytes: a string that is not markup is opened by feedparser as a URL or
+    # a local file (registry review, 2026-11-29).
+    import io
+    feed = feedparser.parse(io.BytesIO(str(document).encode("utf-8")))
     feed_label = _feed_title(feed, source_url or raw_or_url)
     out: list[dict] = []
     for entry in getattr(feed, "entries", []) or []:

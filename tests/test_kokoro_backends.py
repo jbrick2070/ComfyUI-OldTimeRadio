@@ -660,10 +660,19 @@ def test_english_torch_kokoro_speaks_from_the_shipped_copy(torch_kokoro_reads_no
     (shipped / os.path.dirname(kb.SPACY_EN_SENTINEL)).mkdir(parents=True)
     (shipped / kb.SPACY_EN_SENTINEL).write_text("{}")
     monkeypatch.setattr(kb, "SPACY_EN_DIR", str(shipped))
-    real = importlib.util.find_spec
-    monkeypatch.setattr(importlib.util, "find_spec",
-                        lambda name, *a, **k: None if name == "en_core_web_sm"
-                        else real(name, *a, **k))
+    import importlib.metadata
+
+    real = importlib.metadata.distribution
+
+    def distribution(name):
+        # Installed only through the shipped copy, and only while it is whole.
+        if name == "en_core_web_sm":
+            if (str(shipped) in sys.path
+                    and (shipped / kb.SPACY_EN_SENTINEL).exists()):
+                return object()
+            raise importlib.metadata.PackageNotFoundError(name)
+        return real(name)
+    monkeypatch.setattr(importlib.metadata, "distribution", distribution)
     monkeypatch.setattr(sys, "path", list(sys.path))
     built = []
 
@@ -692,10 +701,12 @@ def test_an_installed_model_is_used_as_it_is(torch_kokoro_reads_no_files, monkey
     """When en_core_web_sm is installed, sys.path is not touched at all."""
     import importlib.util
 
-    real = importlib.util.find_spec
-    monkeypatch.setattr(importlib.util, "find_spec",
-                        lambda name, *a, **k: object() if name == "en_core_web_sm"
-                        else real(name, *a, **k))
+    import importlib.metadata
+
+    real = importlib.metadata.distribution
+    monkeypatch.setattr(importlib.metadata, "distribution",
+                        lambda name: object() if name == "en_core_web_sm"
+                        else real(name))
     monkeypatch.setattr(sys, "path", list(sys.path))
     before = list(sys.path)
 
