@@ -788,28 +788,63 @@ def otr_state_dir() -> Path:
     with full paths, and the output folder is served to anyone who can reach
     ``/view`` (registry review, 2026-11-29).
 
-    ``<output>/otr/episodes/_shared/state/`` otherwise -- an older ComfyUI,
-    a script or test run outside ComfyUI, or a run whose output folder is
-    pinned with ``OTR_OUTPUT_DIR`` (the harness keeps its state beside its
-    output). ``OTR_STATE_DIR`` pins it outright.
+    A script run outside ComfyUI (``scripts/otr_env_drift.py``) finds that
+    same folder beside the output folder, ``<base>/user/__old_time_radio``,
+    when ComfyUI has made it.
+
+    ``<output>/otr/episodes/_shared/state/`` otherwise: an older ComfyUI, a
+    test, or a script on a machine whose ComfyUI has not made the folder.
+    ``OTR_STATE_DIR`` pins it outright. (``OTR_OUTPUT_DIR`` does not decide
+    it: the pack pins that itself at every start.)
+
+    The first time the system folder is used, state an earlier version left
+    in the output tier is moved into it, so it stops being served.
 
     Caller is responsible for ``mkdir(parents=True, exist_ok=True)``.
     """
     pinned = (otr_env.get("OTR_STATE_DIR") or "").strip()
     if pinned:
         return Path(pinned).expanduser()
-    if not (otr_env.get("OTR_OUTPUT_DIR") or "").strip():
-        try:
-            import folder_paths  # type: ignore
+    output_tier = _validate_contract(otr_shared_root() / "state")
+    system_dir = None
+    try:
+        import folder_paths  # type: ignore
 
-            system_dir = getattr(folder_paths, "get_system_user_directory", None)
-            if system_dir is not None:
-                return Path(system_dir(STATE_SYSTEM_USER))
-        except ImportError:
-            pass
-        except Exception:  # noqa: BLE001 -- the output tier still works
-            pass
-    return _validate_contract(otr_shared_root() / "state")
+        system_dir = getattr(folder_paths, "get_system_user_directory", None)
+    except Exception:  # noqa: BLE001 -- outside ComfyUI
+        pass
+    if system_dir is None:
+        beside = comfy_output_dir().parent / "user" / ("__" + STATE_SYSTEM_USER)
+        return beside if beside.is_dir() else output_tier
+    try:
+        state = Path(system_dir(STATE_SYSTEM_USER))
+    except Exception:  # noqa: BLE001 -- the output tier still works
+        return output_tier
+    _move_old_state(output_tier, state)
+    return state
+
+
+_STATE_MOVE_TRIED: "set[str]" = set()
+
+
+def _move_old_state(old: Path, new: Path) -> None:
+    """Move the output-tier state into the private folder once, if the
+    private folder does not exist yet. Never raises: a failed move leaves
+    the old files where they were and the new folder starts empty."""
+    key = str(new)
+    if key in _STATE_MOVE_TRIED:
+        return
+    _STATE_MOVE_TRIED.add(key)
+    try:
+        if new.exists() or not old.is_dir():
+            return
+        import shutil
+        new.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(old), str(new))
+        _LOG.info("[OTR_Paths] moved OTR state out of the served output folder")
+    except Exception as exc:  # noqa: BLE001 -- state is never worth a run
+        _LOG.warning("[OTR_Paths] could not move old OTR state (%s); starting "
+                    "the private state folder empty", type(exc).__name__)
 
 
 def otr_runtime_log_path() -> Path:

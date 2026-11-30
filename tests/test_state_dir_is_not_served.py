@@ -34,8 +34,32 @@ def test_an_older_comfyui_keeps_the_output_tier(monkeypatch, tmp_path):
     assert P.otr_state_dir() == P.otr_shared_root() / "state"
 
 
-def test_a_pinned_output_folder_keeps_its_state_beside_it(monkeypatch, tmp_path):
+def test_the_packs_own_output_pin_does_not_keep_state_in_output(monkeypatch, tmp_path):
+    """The pack pins OTR_OUTPUT_DIR itself at every start."""
     _comfy(monkeypatch, tmp_path)
-    monkeypatch.setenv("OTR_OUTPUT_DIR", str(tmp_path / "pinned"))
-    assert P.otr_state_dir() == Path(tmp_path / "pinned" / "otr" / "episodes"
-                                     / "_shared" / "state")
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(tmp_path / "output"))
+    assert P.otr_state_dir() == tmp_path / "user" / "__old_time_radio"
+
+
+def test_a_script_outside_comfyui_finds_the_private_folder(monkeypatch, tmp_path):
+    """No folder_paths at all: the folder ComfyUI made beside output is used."""
+    module = __import__("types").ModuleType("folder_paths")
+    monkeypatch.setitem(sys.modules, "folder_paths", module)
+    monkeypatch.delenv("OTR_STATE_DIR", raising=False)
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(tmp_path / "output"))
+    assert P.otr_state_dir() == P.otr_shared_root() / "state"
+    private = tmp_path / "user" / "__old_time_radio"
+    private.mkdir(parents=True)
+    assert P.otr_state_dir() == private
+
+
+def test_old_state_is_moved_out_of_the_output_folder(monkeypatch, tmp_path):
+    _comfy(monkeypatch, tmp_path)
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(tmp_path / "output"))
+    old = tmp_path / "output" / "otr" / "episodes" / "_shared" / "state"
+    old.mkdir(parents=True)
+    (old / "news_history.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(P, "_STATE_MOVE_TRIED", set())
+    state = P.otr_state_dir()
+    assert (state / "news_history.json").read_text(encoding="utf-8") == "{}"
+    assert not old.exists()

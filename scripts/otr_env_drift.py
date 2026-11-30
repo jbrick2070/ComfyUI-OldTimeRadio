@@ -13,7 +13,7 @@ compared.
 
   python scripts/otr_env_drift.py
       this machine's newest stamped episode vs its known-good snapshot
-      (``otr/episodes/_shared/state/known_good_env.json``), "worked yesterday,
+      (``known_good_env.json`` in OTR's state folder), "worked yesterday,
       broken today"
 
   python scripts/otr_env_drift.py <episode A> <episode B>

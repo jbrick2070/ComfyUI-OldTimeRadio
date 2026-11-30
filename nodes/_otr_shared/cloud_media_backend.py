@@ -618,8 +618,9 @@ class CloudMediaSession:
         could rebuild it).
 
         It lives under ``otr_state_dir()``, which is the tier that already
-        exists for exactly this -- durable per-machine runtime state under the
-        user's output tree, never swept by the janitor (which is scoped to
+        exists for exactly this -- durable per-machine runtime state, kept in a
+        ComfyUI system user folder that is never served, never swept by the
+        janitor (which is scoped to
         ``_shared/tmp`` alone) and never treated as disposable. The cache tier
         would be the wrong home for the opposite reason: its own contract says
         "a cache entry is NEVER the only copy", and this is.

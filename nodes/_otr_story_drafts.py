@@ -108,7 +108,7 @@ class SubmissionContext:
 
 
 def drafts_root() -> Path:
-    """``<output>/otr/episodes/_shared/state/story_drafts``."""
+    """``story_drafts`` in OTR's state folder (``otr_state_dir``)."""
     return _OTRP.otr_state_dir() / DRAFTS_DIRNAME
 
 
