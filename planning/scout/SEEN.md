@@ -155,3 +155,8 @@
 2026-11-28 | Video | MAGI-2 partner nodes (core master-only, CLOUD) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/c450ed22e
 2026-11-29 | Upscale | SeedVR2 Comfy-Org repack (3B int8_convrot 3.46 GB, 7B int8_convrot 8.33 GB, core v0.46.4, Apache-2.0) | TEST | https://huggingface.co/Comfy-Org/SeedVR2
 2026-11-29 | Voice | MagpieTTS Multilingual 357M (NVIDIA, all 8 OTR languages, no cloning, GGUF q8 332 MB, NeMo) | WATCH | https://huggingface.co/nvidia/magpie_tts_multilingual_357m
+2026-11-30 | Upscale | Kandinsky ImageSR 2.0 int8_convrot repack (NidAll, 4.03 GB) + official pack kandinsky-imagesr + x1 mode (update of 11-26 row) | TEST | https://huggingface.co/NidAll/Kandinsky-ImageSR-2.0-ComfyUI
+2026-11-30 | Video | ampixa talkinghead (Ditto-distilled lip-sync, 169 MB, en/ne, Apache-2.0, no verified ComfyUI pack) | WATCH | https://huggingface.co/ampixa/talkinghead
+2026-11-30 | Upscale | H3 Chain Upscale in comfyui-h3-motion-context 0.8.0 (GPL-3.0, needs UltimateUpscale pack) | WATCH | https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context
+2026-11-30 | Video | H3 text-encoder swap (Qwen3.5/Gemma 4 adapters, news only) | WATCH | https://comfyui-wiki.com/en/news
+2026-11-30 | Voice | inworld voice-isolator (64M denoise, not TTS) | SKIP | https://huggingface.co/inworld/voice-isolator
