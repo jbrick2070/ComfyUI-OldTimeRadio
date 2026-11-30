@@ -656,6 +656,9 @@ def test_request_slot_oversized_still_attempts_the_load(monkeypatch):
         download_calls.append(repo_id)
         return f"/fake/snapshot/{repo_id}"
 
+    # An uncurated repo id downloads only with the explicit opt-in
+    # (registry review, 2026-11-29).
+    monkeypatch.setenv("OTR_MODEL_CATALOG_ALLOW_REMOTE", "1")
     monkeypatch.setattr(
         catalog, "auto_download_if_missing", counting_auto_download
     )

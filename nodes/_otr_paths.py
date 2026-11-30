@@ -490,9 +490,9 @@ def _mesh_cache_pin() -> Optional[str]:
 
 def voice_read_roots() -> list:
     """The read roots plus the models roots, where a voice bank's reference
-    WAVs live (``models/TTS/refs/...``): ComfyUI's ``models_dir``, the pack's
-    models-root authority, and the migrated ``C:\\ComfyUI-Models`` tree the
-    voice resolver also searches."""
+    WAVs live (``models/TTS/refs/...``): ComfyUI's ``models_dir`` and the
+    pack's models-root authority, which also finds a relocated (for example
+    Comfy Desktop migrated) tree through ComfyUI's own model-paths config."""
     candidates = read_roots()
     try:
         import folder_paths  # type: ignore
@@ -506,10 +506,8 @@ def voice_read_roots() -> list:
         except ImportError:  # pragma: no cover -- flat (sys.path) load
             from _otr_models_root import _models_root  # type: ignore
         candidates.append(_models_root())
-    except Exception:  # noqa: BLE001 -- ModelsRootUnresolved off Windows
+    except Exception:  # noqa: BLE001 -- ModelsRootUnresolved: nothing configured
         pass
-    if os.name == "nt":
-        candidates.append("C:\\ComfyUI-Models")
     return candidates
 
 

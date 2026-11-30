@@ -24,6 +24,7 @@ CPU-only: no model, no network (every network path is monkeypatched).
 
 from __future__ import annotations
 
+import ast
 import os
 import sys
 from pathlib import Path
@@ -45,13 +46,19 @@ def _an_empty_hub_cache(monkeypatch, tmp_path):
     import huggingface_hub.constants
 
     monkeypatch.setattr(huggingface_hub.constants, "HF_HUB_CACHE", str(tmp_path / "empty_hub"))
+    # conftest turns the fetch off for the whole run; these tests ARE the fetch,
+    # and every network path in them is monkeypatched.
+    monkeypatch.delenv("OTR_SKIP_KOKORO_PREFETCH", raising=False)
+    monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    monkeypatch.setattr(PRE, "_SETTLED", False)
 
 
-def _pin_voice_bytes(monkeypatch, data):
-    """Make ``data`` the pinned content of every voice file, for a fake hub."""
+def _pin_voice_bytes(monkeypatch, data, prefetch=PRE):
+    """Make ``data`` the pinned content of every voice file, for a fake hub.
+    ``prefetch`` picks the module instance whose pin table is changed."""
     import hashlib
 
-    pins = PRE._pins
+    pins = prefetch._pins
     repo, revision, files = pins.SOURCES[pins.KOKORO]
     row = (len(data), hashlib.sha256(data).hexdigest())
     monkeypatch.setitem(pins.SOURCES, pins.KOKORO, (repo, revision, dict(
@@ -122,10 +129,10 @@ def test_the_prefetch_targets_the_engine_s_own_voices_dir():
 # --------------------------------------------------------------------------- #
 def test_the_engine_still_refuses_to_fetch_mid_render():
     """THE LOAD-BEARING GUARANTEE. `eng_kokoro` raises a named EngineUnusable
-    rather than downloading during a render, because a mid-render hub fetch
-    once 404'd and aborted a finished episode. The prefetch lives at boot
-    precisely so this stays true -- if a future edit moved a fetch into the
-    engine, this fails."""
+    rather than downloading inside the per-line loop, because a mid-render hub
+    fetch once 404'd and aborted a finished episode. The one fetch is the
+    prefetch call in begin_episode, which runs once, before the first line --
+    if a future edit put a fetch anywhere else in the engine, this fails."""
     import inspect
 
     from nodes._otr_audio_engines import eng_kokoro
@@ -136,6 +143,16 @@ def test_the_engine_still_refuses_to_fetch_mid_render():
         assert banned not in source, (
             f"{banned} in eng_kokoro would reopen the mid-render fetch that "
             "aborted a live episode")
+    tree = ast.parse(source)
+    callers = sorted(
+        node.name for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and any(
+            isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+            and call.func.id == "_fetch_missing_files"
+            for call in ast.walk(node)))
+    assert callers == ["begin_episode"], callers
+    generate = inspect.getsource(eng_kokoro.KokoroEngine.generate_voice)
+    assert "_fetch_missing_files" not in generate and "prefetch" not in generate
 
 
 # --------------------------------------------------------------------------- #
@@ -156,7 +173,8 @@ def test_no_network_is_a_log_line_not_an_exception(monkeypatch, tmp_path):
 
     assert receipt["fetched"] == 0
     assert "getaddrinfo" in receipt["reason"]
-    PRE.prefetch_at_boot()          # must not raise
+    PRE.prefetch_before_first_use()          # must not raise
+    assert PRE._SETTLED is False             # the next episode tries again
 
 
 def test_a_missing_models_dir_is_survivable(monkeypatch):
@@ -283,15 +301,58 @@ def test_the_startup_voice_fetch_sends_no_credential(monkeypatch, tmp_path):
 
 
 # --------------------------------------------------------------------------- #
-# prestartup wiring -- an unwired prefetch is inert
+# wiring -- the fetch runs at the first Kokoro episode, and never at startup
 # --------------------------------------------------------------------------- #
-def test_prestartup_calls_it_and_cannot_die_doing_so():
+def test_startup_downloads_nothing():
+    """Registry review, 2026-11-29: up to ~354 MB was fetched at boot, before
+    the user had placed a node, on machines that might never use Kokoro."""
     text = (REPO_ROOT / "prestartup_script.py").read_text(encoding="utf-8")
+    tree = ast.parse(text)
+    imported = {alias.name for node in ast.walk(tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom))
+                for alias in node.names}
+    modules = {node.module for node in ast.walk(tree)
+               if isinstance(node, ast.ImportFrom) and node.module}
+    assert "_otr_kokoro_voice_prefetch" not in modules | imported
+    assert not hasattr(PRE, "prefetch_at_boot"), "the boot entry point is retired"
 
-    assert "prefetch_at_boot" in text, "the prefetch must actually be wired"
-    assert "except Exception" in text, (
-        "a voice is never worth a dead boot -- prestartup failure silently "
-        "skips everything below it")
+
+def test_the_first_kokoro_episode_fetches_before_any_line(monkeypatch, tmp_path):
+    """The real call site: begin_episode asks for the missing files, then
+    finds the announcer's voice on disk. The engine imports the PACKAGE
+    instance of the prefetch module, so that is the one set up here."""
+    from nodes import _otr_kokoro_voice_prefetch as prefetch
+    from nodes._otr_audio_engines import eng_kokoro
+
+    monkeypatch.setattr(prefetch, "_SETTLED", False)
+    monkeypatch.setattr(prefetch, "_models_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(prefetch, "onnx_backend_wanted", lambda: False)
+    monkeypatch.setattr(eng_kokoro, "_kokoro_model_dir",
+                        lambda: str(tmp_path / prefetch._KOKORO_MODEL_SUBDIR))
+    _pin_voice_bytes(monkeypatch, b"voice-bytes", prefetch)
+    calls = []
+
+    def _fake_download(repo_id, filename, **kwargs):
+        calls.append((filename, kwargs.get("token", "not passed")))
+        blob = tmp_path / os.path.basename(filename)
+        blob.write_bytes(b"voice-bytes")
+        return str(blob)
+
+    import huggingface_hub
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", _fake_download)
+
+    eng_kokoro.KokoroEngine().begin_episode({"episode_seed": "first-run"})
+
+    assert len(calls) == len(prefetch.admitted_kokoro_voices())
+    assert all(token is False for _name, token in calls)
+    assert prefetch._SETTLED is True
+
+    def _detonate(*_a, **_k):
+        raise AssertionError("a settled install must not touch the network")
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", _detonate)
+    eng_kokoro.KokoroEngine().begin_episode({"episode_seed": "second-run"})
 
 
 def test_both_files_stay_ASCII_only():

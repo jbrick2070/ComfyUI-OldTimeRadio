@@ -1124,3 +1124,80 @@ def test_generate_aborts_when_only_reasoning_remains(enabled_env, monkeypatch):
     with pytest.raises(orb.OpenRouterCallFailedError):
         backend.generate(entry, [{"role": "user", "content": "x"}],
                          temperature=0.5, max_new_tokens=16)
+
+
+# ---------------------------------------------------------------------------
+# OPENROUTER_BASE_URL: the bearer key rides on every request, so https only
+# ---------------------------------------------------------------------------
+
+
+def test_base_url_defaults_when_unset(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_BASE_URL", raising=False)
+    assert orb.resolve_base_url() == orb.DEFAULT_BASE_URL
+
+
+def test_https_base_url_override_reaches_load(enabled_env, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "https://proxy.example.invalid/api/v1")
+    entry = orb.OpenRouterBackend().load(orb.SLOT_A_ID, _row())
+    assert entry["base_url"] == "https://proxy.example.invalid/api/v1"
+
+
+@pytest.mark.parametrize("value", [
+    "http://proxy.example.invalid/api/v1",
+    "http://192.168.1.20:8080/v1",
+    "ftp://proxy.example.invalid/",
+    "proxy.example.invalid/api/v1",
+    "https://",
+    "http://[::1",
+])
+def test_non_https_base_url_is_ignored_with_a_warning(monkeypatch, caplog, value):
+    monkeypatch.setenv("OTR_TEST_MODE", "1")
+    monkeypatch.setenv("OPENROUTER_BASE_URL", value)
+    with caplog.at_level("WARNING", logger=orb.log.name):
+        assert orb.resolve_base_url() == orb.DEFAULT_BASE_URL
+    text = caplog.text
+    assert "OPENROUTER_BASE_URL" in text
+    # The warning names the variable, never the value it was set to.
+    assert value not in text or value == "https://"
+
+
+def test_ignored_base_url_never_reaches_load(enabled_env, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "http://proxy.example.invalid/api/v1")
+    entry = orb.OpenRouterBackend().load(orb.SLOT_A_ID, _row())
+    assert entry["base_url"] == orb.DEFAULT_BASE_URL
+
+
+@pytest.mark.parametrize("value", [
+    "http://127.0.0.1:8765/v1",
+    "http://localhost:8765/v1",
+    "http://[::1]:8765/v1",
+])
+def test_http_loopback_is_allowed_in_test_mode(monkeypatch, value):
+    monkeypatch.setenv("OTR_TEST_MODE", "1")
+    monkeypatch.setenv("OPENROUTER_BASE_URL", value)
+    assert orb.resolve_base_url() == value
+
+
+@pytest.mark.parametrize("mode", [None, "0", "true"])
+def test_http_loopback_is_refused_outside_test_mode(monkeypatch, mode):
+    if mode is None:
+        monkeypatch.delenv("OTR_TEST_MODE", raising=False)
+    else:
+        monkeypatch.setenv("OTR_TEST_MODE", mode)
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "http://127.0.0.1:8765/v1")
+    assert orb.resolve_base_url() == orb.DEFAULT_BASE_URL
+
+
+def test_catalog_refresh_uses_the_checked_base_url(monkeypatch):
+    seen = {}
+
+    def fake_fetch(*, base_url, api_key, timeout_s):
+        seen["base_url"] = base_url
+        return []
+
+    monkeypatch.setenv("OPENROUTER_BASE_URL", "http://proxy.example.invalid/api/v1")
+    monkeypatch.setattr(orb, "_fetch_models_json", fake_fetch)
+    monkeypatch.setattr(orb, "_openrouter_key", lambda: None)
+    monkeypatch.setattr(orb, "_atomic_write_catalog", lambda catalog: None)
+    orb.refresh_catalog_cache()
+    assert seen["base_url"] == orb.DEFAULT_BASE_URL

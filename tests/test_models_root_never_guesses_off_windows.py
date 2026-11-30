@@ -62,24 +62,23 @@ def test_off_windows_it_refuses_rather_than_naming_the_windows_path(monkeypatch)
     msg = str(exc.value)
     assert "OTR_COMFYUI_MODELS_ROOT" in msg, (
         "the refusal must tell the reader the knob that fixes it")
-    assert "ComfyUI-Models" in msg, (
-        "and name the path it declined to invent, so the message is "
-        "recognisable to whoever finds the stray directory")
+    assert "extra_model_paths.yaml" in msg, (
+        "and the ComfyUI config that fixes it without an env var")
 
 
-def test_on_windows_the_literal_is_still_the_last_resort(monkeypatch):
-    """The reference machine keeps working.
-
-    Its own tree exists, so in practice step 2 answers long before this. This
-    pins that the FINAL step is unchanged on Windows, which is what makes the
-    POSIX guard above safe to add.
-    """
+def test_on_windows_it_refuses_too_rather_than_naming_a_developer_folder(
+        monkeypatch):
+    """Registry review, Finding 6 (2026-11-29): the Windows last resort used to
+    be one developer's folder as a literal. The reference machine now finds
+    that folder through its own ComfyUI Desktop config, so the literal is gone
+    and Windows refuses exactly like POSIX when nothing is configured."""
     monkeypatch.setattr(g.otr_env, "get", lambda *a, **kw: None)
     monkeypatch.setattr(pathlib.Path, "is_dir", lambda self: False)
     monkeypatch.setattr(os.path, "isdir", lambda p: False)
     monkeypatch.setattr(g.os, "name", "nt")
 
-    assert str(g._models_root()).endswith("ComfyUI-Models")
+    with pytest.raises(g.ModelsRootUnresolved):
+        g._models_root()
 
 
 def test_the_sibling_models_dir_is_preferred_over_the_literal(monkeypatch, tmp_path):
@@ -94,7 +93,9 @@ def test_the_sibling_models_dir_is_preferred_over_the_literal(monkeypatch, tmp_p
     monkeypatch.setattr(g.os, "name", "posix")
     monkeypatch.setattr(os.path, "isdir", lambda p: str(p).endswith("models"))
 
+    monkeypatch.setattr(g._MC, "config_file_root", lambda *a, **kw: None)
+
     got = g._models_root()
     assert str(got).endswith("models"), got
     assert "ComfyUI-Models" not in str(got), (
-        "the sibling must win; returning the literal here is the defect")
+        "the sibling must win; returning a developer folder here is the defect")

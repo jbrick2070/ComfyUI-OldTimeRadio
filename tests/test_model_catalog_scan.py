@@ -414,10 +414,30 @@ def test_validator_admits_locally_scanned_uncurated(hub_root_with_uncurated, mon
     assert out == "meta-llama/Llama-3-8B-Instruct"
 
 
-def test_validator_admits_arbitrary_org_name_when_auto_download_enabled(empty_hub_root, monkeypatch):
+def test_validator_refuses_arbitrary_org_name_by_default(empty_hub_root, monkeypatch):
+    """Auto-download alone no longer admits an uncurated repo (registry
+    review, 2026-11-29): a saved graph cannot name any repo on the Hub."""
     monkeypatch.setenv("OTR_MODEL_CATALOG_AUTO_DOWNLOAD", "1")
+    monkeypatch.delenv("OTR_MODEL_CATALOG_ALLOW_REMOTE", raising=False)
+    with pytest.raises(UnknownModelError) as exc:
+        catalog.validate_model_id("some-user/some-model", hub_root=empty_hub_root)
+    assert "some-user/some-model" in str(exc.value)
+    assert "OTR_MODEL_CATALOG_ALLOW_REMOTE=1" in str(exc.value)
+
+
+def test_validator_admits_arbitrary_org_name_when_remote_is_allowed(empty_hub_root, monkeypatch):
+    monkeypatch.setenv("OTR_MODEL_CATALOG_AUTO_DOWNLOAD", "1")
+    monkeypatch.setenv("OTR_MODEL_CATALOG_ALLOW_REMOTE", "1")
     out = catalog.validate_model_id("some-user/some-model", hub_root=empty_hub_root)
     assert out == "some-user/some-model"
+
+
+def test_allowing_remote_does_not_override_a_disabled_download(empty_hub_root, monkeypatch):
+    monkeypatch.setenv("OTR_MODEL_CATALOG_AUTO_DOWNLOAD", "0")
+    monkeypatch.setenv("OTR_MODEL_CATALOG_ALLOW_REMOTE", "1")
+    with pytest.raises(UnknownModelError) as exc:
+        catalog.validate_model_id("some-user/some-model", hub_root=empty_hub_root)
+    assert "OTR_MODEL_CATALOG_AUTO_DOWNLOAD=0" in str(exc.value)
 
 
 def test_validator_rejects_arbitrary_when_auto_download_disabled(empty_hub_root, monkeypatch):

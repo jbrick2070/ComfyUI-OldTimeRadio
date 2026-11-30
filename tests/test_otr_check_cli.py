@@ -39,6 +39,16 @@ def _load_cli():
 cli = _load_cli()
 
 
+@pytest.fixture
+def _bundle_code_allowed(monkeypatch):
+    """Activation imports the bundle's module, which runs only when the
+    operator opted in; the probe child inherits this environment."""
+    monkeypatch.setenv(ub.ALLOW_USER_BANK_CODE_ENV, "1")
+
+
+pytestmark = pytest.mark.usefixtures("_bundle_code_allowed")
+
+
 ROW = {
     "source_bank_id": "client_probe",
     "label": "Client Probe",

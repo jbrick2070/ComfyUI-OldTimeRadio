@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import sys
 import types
 from pathlib import Path
@@ -28,12 +29,20 @@ REPO = Path(__file__).resolve().parents[1]
 
 def test_english_kokoro_refuses_before_misaki_can_download_spacy(monkeypatch, tmp_path):
     from nodes._otr_audio_engines import _kokoro_backends as KB
-    import importlib.util
-    real = importlib.util.find_spec
+    import importlib.metadata
+    real = importlib.metadata.distribution
 
-    def absent(name, *a, **k):
-        return None if name == "en_core_web_sm" else real(name, *a, **k)
-    monkeypatch.setattr(importlib.util, "find_spec", absent)
+    def absent(name):
+        # The check misaki makes before it runs pip (spacy.util.is_package):
+        # a package record. Here only the pack's own copy, when it is on
+        # sys.path and whole, provides one.
+        if name == "en_core_web_sm":
+            if (KB.SPACY_EN_DIR in sys.path
+                    and os.path.isdir(KB.SPACY_EN_DIR)):
+                return object()
+            raise importlib.metadata.PackageNotFoundError(name)
+        return real(name)
+    monkeypatch.setattr(importlib.metadata, "distribution", absent)
     touched = []
     fake = types.ModuleType("kokoro")
 
@@ -54,7 +63,7 @@ def test_english_kokoro_refuses_before_misaki_can_download_spacy(monkeypatch, tm
     # With the pack's copy in place (every real install since 2026-11-27),
     # misaki finds a model and so never reaches its own download either.
     monkeypatch.undo()
-    monkeypatch.setattr(importlib.util, "find_spec", absent)
+    monkeypatch.setattr(importlib.metadata, "distribution", absent)
     monkeypatch.setitem(sys.modules, "kokoro", fake)
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.setattr(KB, "pinned_kokoro_model", lambda device: None)

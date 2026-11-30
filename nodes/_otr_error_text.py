@@ -13,7 +13,9 @@ policy is applied once, at the node boundary, rather than at each raise:
   leaving it has every absolute path in its text reduced to the last path
   component, in place, then propagates unchanged: same type, same traceback,
   same identity, so ComfyUI's interrupt and out-of-memory handling see exactly
-  what they saw before.
+  what they saw before. A child process's captured ``output`` / ``stderr``
+  is cut too, and a pydantic ``ValidationError`` -- whose text is rendered
+  from its errors, not its ``args`` -- renders through the same rule.
   The text a node returns for the canvas (``ui["text"]``) is stored and
   served the same way, so the same wrapper applies the same rule to it.
 * ``redact_paths(text)`` is the string rule, exposed for callers that build
@@ -43,7 +45,38 @@ __all__ = ["redact_paths", "redact_exception", "guard_node_class", "guard_node_c
 
 # A drive-letter path (C:\a\b, C:/a/b) or a UNC share (\\host\share\a). The
 # drive letter must stand alone, so a URL scheme ("https:/") never matches.
-_WINDOWS_PATH = r"(?:(?<![\w])[A-Za-z]:|\\\\[^\\/\s'\"<>|]+)[\\/][^\s'\"<>|,;()\[\]{}]*"
+#
+# FOLDERS WITH A SPACE. ``D:\My Studio\Secret Folder\x.mp4`` used to stop at
+# the first space and leave "Studio\Secret Folder\x.mp4" in the text. A folder
+# name may now hold single spaces, but only where the shape cannot be prose:
+#   * the spaced name must be followed by a BACKSLASH and then more name, so
+#     the last component (the file) never takes a space and the sentence after
+#     it stays whole -- and "and/or" after a forward-slash path is not a folder;
+#   * a word before a space holds no dot, so "C:\a\x.wav into models\tts" is
+#     a file name and then prose, not a folder called "x.wav into models";
+#   * no word holds a colon (illegal in a Windows name), so a second drive
+#     path later in the line ("... to D:\b\y.wav") starts its own match.
+# A name may carry a parenthesized word, as in "Program Files (x86)".
+#: One separator: either slash, or the doubled backslash of a repr / JSON dump.
+_WIN_SEP = r"(?:\\\\|[\\/])"
+#: The characters of one folder name with no space in it.
+_WIN_NAME_CHARS = r"[^\\/\s'\"<>|,;()\[\]{}]"
+_WIN_WORD_CHARS = r"[^\\/\s:*?'\"<>|,;()\[\]{}]"
+_WIN_DOTLESS_CHARS = r"[^\\/\s:*?'\"<>|,;()\[\]{}.]"
+_WIN_WORD = r"(?:" + _WIN_WORD_CHARS + r"+|\(" + _WIN_WORD_CHARS + r"*\))"
+_WIN_DOTLESS_WORD = r"(?:" + _WIN_DOTLESS_CHARS + r"+|\(" + _WIN_DOTLESS_CHARS + r"*\))"
+#: Zero or more leading folders, each ending in its separator: a plain name
+#: with either slash, or a spaced name with a backslash and more name after it.
+_WIN_FOLDERS = (
+    r"(?:" + _WIN_NAME_CHARS + r"+" + _WIN_SEP
+    + r"|(?:" + _WIN_DOTLESS_WORD + r" ){1,5}" + _WIN_WORD
+    + r"(?:\\\\|\\)(?=" + _WIN_NAME_CHARS + r"))*"
+)
+#: The rest of the path, as before: everything up to whitespace or a stop.
+_WIN_TAIL = r"[^\s'\"<>|,;()\[\]{}]*"
+_WINDOWS_PATH = (
+    r"(?:(?<![\w])[A-Za-z]:|\\\\[^\\/\s'\"<>|]+)" + _WIN_SEP + _WIN_FOLDERS + _WIN_TAIL
+)
 # A rooted POSIX path under a filesystem top level (/home/a/b, /workspace/x).
 # Naming the top levels keeps HTTP routes (/v1/chat/completions, /api/prompt)
 # intact, and the look-behind keeps relative paths (a/b) and the tail of a
@@ -54,7 +87,15 @@ _POSIX_ROOTS = (
     "home", "Users", "Volumes", "root", "tmp", "var", "opt", "srv", "mnt", "media",
     "private", "usr", "etc", "run", "data", "workspace", "content", "kaggle",
     "notebooks", "app", "teamspace", "runpod-volume", "comfyui", "ComfyUI",
-    "Applications",
+    "Applications", "scratch", "nix",
+)
+#: Filesystem tops that are ALSO common HTTP route prefixes: macOS's system
+#: ``/Library``, ``/storage`` (Android, some pods), ``/shared``. They are
+#: paths except where the text is plainly a route: right after an HTTP verb,
+#: or with a versioned API segment next (``/storage/v1/object/...``).
+_POSIX_ROUTE_LIKE_ROOTS = ("Library", "storage", "shared")
+_HTTP_VERB_LEFT = "".join(
+    rf"(?<!{verb} )" for verb in ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
 )
 #: What may stand to the LEFT of a rooted POSIX path. Shared with the
 #: known-folder cut below, so "/root" is never matched inside a URL
@@ -64,7 +105,10 @@ _POSIX_LEFT = r"(?:(?<![\w./\\~-])|(?<=file://))"
 # it is the escape before the closing quote ("...x.wav\"") or the start of an
 # escaped newline, and taking it into the path corrupted that text.
 _POSIX_PATH = (
-    _POSIX_LEFT + r"/(?:" + "|".join(_POSIX_ROOTS) + r")/"
+    _POSIX_LEFT
+    + r"(?:/(?:" + "|".join(_POSIX_ROOTS) + r")"
+    + r"|" + _HTTP_VERB_LEFT + r"/(?:" + "|".join(_POSIX_ROUTE_LIKE_ROOTS) + r")(?!/v\d+/)"
+    + r")/"
     r"(?:[^\s/\\'\"<>|,;()\[\]{}]+/)*[^\s/\\'\"<>|,;()\[\]{}]*"
 )
 _PATH_RE = re.compile(f"{_WINDOWS_PATH}|{_POSIX_PATH}")
@@ -94,7 +138,8 @@ _HOME_PREFIXES = _home_prefixes()
 # END a folder name: "/Users/ann" matches in "/Users/ann/x" and "/Users/ann", not
 # inside "/Users/anna/x" or "/Users/ann.lee/x", which the path rule handles
 # as ordinary paths. A sentence's full stop after it still counts as its end.
-_UNDER_HOME = r"(?:(?:\\\\|[\\/])[^\s'\"<>|,;()\[\]{}]*|(?!\.?[\w-]))"
+#: Folders under it may hold a space, by the same rule as a whole path.
+_UNDER_HOME = r"(?:" + _WIN_SEP + _WIN_FOLDERS + _WIN_TAIL + r"|(?!\.?[\w-]))"
 
 
 def _spellings(folder: str) -> set:
@@ -199,6 +244,12 @@ def _cut_home(text: str) -> str:
 # Attributes some standard exceptions read their text from instead of args.
 _PATH_ATTRS = ("filename", "filename2")
 _COMMAND_ATTRS = ("cmd",)
+# A failed child process's captured text: ``subprocess.CalledProcessError`` and
+# ``TimeoutExpired`` keep it on ``output`` (``stdout`` is an alias) and
+# ``stderr``, as ``str`` or ``bytes``, and a traceback or a caller's own
+# message often prints it. Wrapper libraries (ffmpeg-python's ``Error``) use
+# the same names.
+_OUTPUT_ATTRS = ("output", "stderr")
 
 
 def _last_component(match: re.Match) -> str:
@@ -288,6 +339,112 @@ def _redact_one(exc: BaseException) -> None:
             setattr(exc, attr, _redact_value(value))
         except Exception:  # noqa: BLE001 -- read-only attribute: leave it
             pass
+    for attr in _OUTPUT_ATTRS:
+        try:
+            value = getattr(exc, attr, None)
+            if isinstance(value, (bytes, bytearray)):
+                clean = _redact_bytes(bytes(value))
+            elif isinstance(value, str):
+                clean = redact_paths(value)
+            else:
+                continue
+            if clean != value:
+                setattr(exc, attr, clean)
+        except Exception:  # noqa: BLE001 -- read-only or computed attribute: leave it
+            pass
+    _redact_rendered_text(exc)
+
+
+def _redact_bytes(value: bytes) -> bytes:
+    """``redact_paths`` over captured output bytes, keeping every byte that is
+    not part of a path: undecodable bytes round-trip as surrogates."""
+    if b"/" not in value and b"\\" not in value:
+        return value
+    text = value.decode("utf-8", errors="surrogateescape")
+    clean = redact_paths(text)
+    if clean == text:
+        return value
+    return clean.encode("utf-8", errors="surrogateescape")
+
+
+# ---------------------------------------------------------------------------
+# Exceptions whose text is NOT built from ``args``.
+# ---------------------------------------------------------------------------
+#
+# pydantic v2's ``ValidationError`` renders ``str()`` in Rust from its line
+# errors (the message, ``input_value=...`` and each nested error's text);
+# ``args`` is empty, so the args rewrite above changes nothing a reader sees.
+# Its text cannot be set in place, but its CLASS can: the exception is moved
+# to a slot-less subclass of its own type that renders the same text through
+# ``redact_paths``. Same object, same traceback, ``isinstance`` unchanged, and
+# the subclass carries the original's name and module, so the type name
+# ComfyUI reports beside the message reads exactly as before. pydantic is
+# never imported here; the type is recognized by name and module.
+
+#: original class -> its redacting subclass, built once per class.
+_RENDERED_SUBCLASSES: dict = {}
+
+
+def _renders_from_errors(cls) -> bool:
+    module = getattr(cls, "__module__", "") or ""
+    return cls.__name__ == "ValidationError" and module.split(".")[0] in ("pydantic", "pydantic_core")
+
+
+def _redact_structure(value):
+    """Deep copy of an ``errors()`` list with every string path-redacted and
+    every exception (a ``ctx["error"]``) redacted in place."""
+    if isinstance(value, str):
+        return redact_paths(value)
+    if isinstance(value, BaseException):
+        return redact_exception(value)
+    if isinstance(value, dict):
+        return {key: _redact_structure(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        items = [_redact_structure(item) for item in value]
+        return tuple(items) if isinstance(value, tuple) else items
+    return value
+
+
+def _redacting_subclass(cls):
+    sub = _RENDERED_SUBCLASSES.get(cls)
+    if sub is not None:
+        return sub
+
+    def __str__(self):
+        return redact_paths(cls.__str__(self))
+
+    def __repr__(self):
+        return redact_paths(cls.__repr__(self))
+
+    namespace = {
+        "__slots__": (),
+        "__module__": cls.__module__,
+        "__qualname__": getattr(cls, "__qualname__", cls.__name__),
+        "__otr_redacts_rendered_text__": True,
+        "__str__": __str__,
+        "__repr__": __repr__,
+    }
+    if callable(getattr(cls, "errors", None)):
+        def errors(self, *args, **kwargs):
+            return _redact_structure(cls.errors(self, *args, **kwargs))
+        namespace["errors"] = errors
+    if callable(getattr(cls, "json", None)):
+        def json(self, *args, **kwargs):
+            return redact_paths(cls.json(self, *args, **kwargs))
+        namespace["json"] = json
+    sub = type(cls.__name__, (cls,), namespace)
+    _RENDERED_SUBCLASSES[cls] = sub
+    return sub
+
+
+def _redact_rendered_text(exc: BaseException) -> None:
+    cls = type(exc)
+    if getattr(cls, "__otr_redacts_rendered_text__", False) or not _renders_from_errors(cls):
+        return
+    try:
+        exc.__class__ = _redacting_subclass(cls)
+    except Exception:  # noqa: BLE001 -- a class that refuses the swap keeps its own text
+        pass
 
 
 def redact_exception(exc: BaseException) -> BaseException:

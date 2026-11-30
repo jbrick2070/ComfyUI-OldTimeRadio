@@ -244,6 +244,46 @@ def _env(name: str) -> str | None:
     return v if v else None
 
 
+#: Hosts a plain-http ``OPENROUTER_BASE_URL`` may name, and only in test mode.
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def resolve_base_url() -> str:
+    """The OpenRouter base URL every request uses.
+
+    ``OPENROUTER_BASE_URL`` may move the lane to another endpoint, but the
+    bearer key rides on every request sent there, so the override must be
+    ``https://``. Plain ``http://`` is accepted only for a loopback host
+    (127.0.0.1, localhost, ::1) while ``OTR_TEST_MODE=1``, which is how a
+    local fake server is pointed at. Anything else is ignored with a warning
+    and the default https endpoint is used instead. The warning names the
+    variable only, never its value, so nothing configured beside it leaks
+    into the log.
+    """
+    raw = (_env("OPENROUTER_BASE_URL") or "").strip()
+    if not raw:
+        return DEFAULT_BASE_URL
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(raw)
+        scheme = (parts.scheme or "").lower()
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        scheme, host = "", ""
+    if scheme == "https" and host:
+        return raw
+    if (scheme == "http" and host in _LOOPBACK_HOSTS
+            and otr_env.get("OTR_TEST_MODE") == "1"):
+        return raw
+    log.warning(
+        "[OpenRouter] OPENROUTER_BASE_URL is not an https:// URL, so it is "
+        "ignored and the default endpoint %s is used. Plain http is accepted "
+        "only for a loopback host in test mode.", DEFAULT_BASE_URL,
+    )
+    return DEFAULT_BASE_URL
+
+
 def _int_env(name: str, default: int) -> int:
     raw = otr_env.get(name)
     if not raw:
@@ -1101,7 +1141,7 @@ def refresh_catalog_cache(*, force: bool = False) -> dict:  # noqa: ARG001 -- fo
     INPUT_TYPES. A fetch failure NEVER destroys a good cache and never raises:
     it logs and returns the existing cache. Returns the catalog dict in
     effect after the call."""
-    base_url = _env("OPENROUTER_BASE_URL") or DEFAULT_BASE_URL
+    base_url = resolve_base_url()
     timeout_s = _int_env("OPENROUTER_TIMEOUT_S", DEFAULT_TIMEOUT_S)
     try:
         api_key = _openrouter_key()
@@ -1228,7 +1268,7 @@ class OpenRouterBackend:
             "context_window": context_window,
             # optional per-slot override (FC3) -- None ⇒ caller controls
             "temperature_override": _float_env(f"OPENROUTER_{letter}_TEMP"),
-            "base_url": _env("OPENROUTER_BASE_URL") or DEFAULT_BASE_URL,
+            "base_url": resolve_base_url(),
             # no "model" / "tokenizer" keys: the generate-fn factory
             # branches on provider BEFORE requiring them (S3).
         }

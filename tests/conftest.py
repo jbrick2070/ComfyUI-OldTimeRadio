@@ -60,6 +60,11 @@ os.environ.pop("OTR_OBS_DIR", None)
 # (planning/creatoros-concepts/PLAN.md rows 1.1 and 1.3).
 os.environ.pop("OTR_NOTIFY_URL", None)
 os.environ.pop("OTR_PREVIEW_METHOD", None)
+# Kokoro fetches its missing voice files at the start of an episode
+# (`KokoroEngine.begin_episode`). A test that opens a Kokoro episode must never
+# reach the model hub, so the fetch is off for the run; the tests of the fetch
+# itself remove this with monkeypatch.
+os.environ["OTR_SKIP_KOKORO_PREFETCH"] = "1"
 for _google_key_env in ("OTR_GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
     os.environ.pop(_google_key_env, None)
 

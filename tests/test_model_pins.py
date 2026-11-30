@@ -175,7 +175,7 @@ def test_check_refuses_other_bytes_and_leaves_unpinned_names_alone(tmp_path, mon
     good.write_bytes(b"{}")
     bad.write_bytes(b"{ }")
     pins.check(pins.WHISPER_BASE, "config.json", str(good))
-    with pytest.raises(pins.PinMismatch, match="Delete it and restart ComfyUI"):
+    with pytest.raises(pins.PinMismatch, match="Delete it and the next run that needs it fetches"):
         pins.check(pins.WHISPER_BASE, "config.json", str(bad))
     pins.check(pins.WHISPER_BASE, "a_file_we_never_fetch.bin", str(bad))
 

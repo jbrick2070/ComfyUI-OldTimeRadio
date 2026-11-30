@@ -684,14 +684,37 @@ def bundle_module_name(bank_id: str, digest: str) -> str:
     return f"{_MODULE_NAME_PREFIX}{bank_id}_{digest[:16]}"
 
 
+#: The environment variable that allows a bundle's own Python to run. OFF
+#: unless it is exactly "1".
+ALLOW_USER_BANK_CODE_ENV = "OTR_ALLOW_USER_BANK_CODE"
+
+
+def user_bank_code_allowed() -> bool:
+    """True when the operator has opted in to running bundle code.
+
+    The activation receipt proves the bytes are the ones activated; it does
+    not prove whoever wrote them is trusted, and the receipt is a file beside
+    the code that anyone able to drop the code can also write. So running a
+    bundle's module is a second, explicit choice made in the environment of
+    the process that runs it (registry review, 2026-11-29). A bank whose row
+    routes every lane to a shipped implementation never reaches this gate --
+    only a lane routed to the bundle itself loads its module."""
+    try:
+        from ._otr_shared import env as otr_env
+    except ImportError:  # pragma: no cover -- flat test imports
+        from _otr_shared import env as otr_env  # type: ignore
+    return str(otr_env.get(ALLOW_USER_BANK_CODE_ENV, "") or "").strip() == "1"
+
+
 def load_bundle_module(bundle: UserBankBundle):
     """Import an ADMITTED bundle's single module. LOUD on any failure.
 
     `importlib` is imported function-locally so this module keeps its zero-I/O,
-    stdlib-leaf import posture. The module executes in-process, user-trusted,
-    like any custom node -- `otr_check bank <path> --activate` was the consent
-    act (apple/EXTENDING_OTR.md section 2), and integrity/staleness were already
-    proven at discovery. One run imports it once."""
+    stdlib-leaf import posture. The module executes in-process, like any custom
+    node, and only when ``OTR_ALLOW_USER_BANK_CODE=1`` is set
+    (:func:`user_bank_code_allowed`); `otr_check bank <path> --activate` proves
+    the bytes, and integrity/staleness were already proven at discovery. One
+    run imports it once."""
     import importlib.util
     import sys
 
@@ -699,6 +722,14 @@ def load_bundle_module(bundle: UserBankBundle):
         raise UserBankLayoutError(
             f"load_bundle_module expects an admitted UserBankBundle, got "
             f"{type(bundle).__name__}"
+        )
+    if not user_bank_code_allowed():
+        raise UserBankExecutionError(
+            f"source bank {bundle.bank_id!r} routes a lane to its own Python "
+            f"({bundle.module_path.name}), and running a source bank's own "
+            f"code is off by default. Set {ALLOW_USER_BANK_CODE_ENV}=1 in the "
+            f"environment that starts ComfyUI (and otr_check) to allow it, "
+            f"only for bundles you trust."
         )
     name = bundle_module_name(bundle.bank_id, bundle.digest)
     cached = sys.modules.get(name)
@@ -756,6 +787,7 @@ def bundle_entry_point(bundle: UserBankBundle, attr: str):
 
 __all__ = [
     "ACTIVATED",
+    "ALLOW_USER_BANK_CODE_ENV",
     "BANK_JSON_FILENAME",
     "BROKEN",
     "BUNDLE_ENTRY_ATTRS",
@@ -788,6 +820,7 @@ __all__ = [
     "repo_root",
     "snapshot_dirname",
     "snapshots_root",
+    "user_bank_code_allowed",
     "user_banks_root",
     "write_activation",
 ]

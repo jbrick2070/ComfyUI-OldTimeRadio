@@ -127,13 +127,126 @@ def test_a_namedtuple_in_args_does_not_stop_the_redaction():
 
 @pytest.mark.parametrize("text", [
     "GET /storage/v1/object/public/x failed",
-    "font from /Library/Fonts/Arial.ttf",
+    "route /storage/v1/object/public/x failed",
+    "POST /shared/upload returned 201",
+    "GET /Library/catalog returned 404",
     "POST /api/prompt returned 400",
 ])
-def test_bare_routes_and_shared_system_folders_are_left_alone(monkeypatch, text):
+def test_bare_routes_are_left_alone(monkeypatch, text):
+    """``/storage``, ``/shared`` and ``/Library`` are filesystem tops AND
+    route prefixes: after an HTTP verb, or before a versioned API segment,
+    they are a route."""
     monkeypatch.setattr(mod, "_HOME_PREFIXES", ())
     monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
     assert redact_paths(text) == text
+
+
+@pytest.mark.parametrize("text, expected", [
+    # The registry review (2026-11-29) asked for these tops. The system
+    # /Library holds installs too, and cutting a font path to its file name
+    # loses nothing a reader needs.
+    ("font from /Library/Fonts/Arial.ttf", "font from Arial.ttf"),
+    ("app at /Library/ComfyUI/models/x.safetensors", "app at x.safetensors"),
+    ("model at /storage/models/x.safetensors", "model at x.safetensors"),
+    ("cache /scratch/u123/hf/x.bin", "cache x.bin"),
+    ("python /nix/store/abc-python/bin/python3", "python python3"),
+    ("clip /shared/team/a.wav", "clip a.wav"),
+])
+def test_more_filesystem_tops_are_paths(monkeypatch, text, expected):
+    monkeypatch.setattr(mod, "_HOME_PREFIXES", ())
+    monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
+    assert redact_paths(text) == expected
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("open " + _win("D:", "My Studio", "Secret Folder", "x.mp4") + " failed",
+     "open x.mp4 failed"),
+    (_win("C:", "Program Files (x86)", "Thing App", "bin", "x.dll") + " missing",
+     "x.dll missing"),
+    ("share " + SEP + _win("", "nas", "My Media", "clips", "a.wav") + " gone",
+     "share a.wav gone"),
+    ("repr '" + (SEP * 2).join(["D:", "My Studio", "Secret Folder", "x.mp4"]) + "' end",
+     "repr 'x.mp4' end"),
+])
+def test_a_windows_folder_with_a_space_is_cut_whole(monkeypatch, text, expected):
+    """The path rule used to stop at the first space: ``D:\\My Studio\\...``
+    kept "Studio\\Secret Folder\\x.mp4" outside the home and install folders."""
+    monkeypatch.setattr(mod, "_HOME_PREFIXES", ())
+    monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
+    out = redact_paths(text)
+    assert out == expected
+    assert "Studio" not in out and "Secret" not in out and "Thing App" not in out
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("copy " + _win("C:", "a", "x.wav") + " to " + _win("D:", "b", "y.wav") + " now",
+     "copy x.wav to y.wav now"),
+    ("failed on " + _win("C:", "temp", "a.wav") + " because " + _win("models", "tts")
+     + " was empty",
+     "failed on a.wav because " + _win("models", "tts") + " was empty"),
+    ("see " + _win("C:", "x", "out.wav") + " and then retry", "see out.wav and then retry"),
+    (_win("C:", "temp") + " is full and so is " + _win("D:", "b"), "temp is full and so is b"),
+    ("C:/a/b.txt and/or something", "b.txt and/or something"),
+])
+def test_the_space_rule_never_eats_the_sentence(monkeypatch, text, expected):
+    """A file name is never a folder with a space, a second drive starts its
+    own path, and a forward slash in prose is not a folder separator."""
+    monkeypatch.setattr(mod, "_HOME_PREFIXES", ())
+    monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
+    assert redact_paths(text) == expected
+
+
+def test_a_spaced_folder_under_the_home_is_cut_whole(monkeypatch):
+    home = _win("C:", "Users", "someone")
+    monkeypatch.setattr(mod, "_HOME_PREFIXES", tuple(sorted(mod._spellings(home), key=len,
+                                                            reverse=True)))
+    monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
+    text = "open " + _win(home, "My Studio", "Secret Folder", "x.mp4") + " failed"
+    assert redact_paths(text) == "open x.mp4 failed"
+
+
+def test_captured_process_output_is_redacted_as_text_or_bytes():
+    import subprocess
+    err = subprocess.CalledProcessError(
+        1, ["ffmpeg"], output=b"wrote /home/someone/out/a.wav \xff",
+        stderr="read " + _win("C:", "Users", "someone", "x", "y.txt") + " failed")
+    redact_exception(err)
+    assert err.output == b"wrote a.wav \xff"      # undecodable bytes survive
+    assert err.stdout == err.output
+    assert err.stderr == "read y.txt failed"
+
+    timeout = subprocess.TimeoutExpired(["blender"], 5, output="at /home/someone/b.blend")
+    redact_exception(timeout)
+    assert timeout.output == "at b.blend"
+
+
+def test_a_pydantic_validation_error_renders_redacted():
+    """pydantic v2 renders ``str()`` in Rust from its errors, not ``args``."""
+    pydantic = pytest.importorskip("pydantic")
+    secret = _win("C:", "Users", "someone", "secret", "a.wav")
+
+    class Model(pydantic.BaseModel):
+        value: int
+
+        @pydantic.field_validator("value", mode="before")
+        @classmethod
+        def _check(cls, raw):
+            raise ValueError(f"no file at {raw}")
+
+    with pytest.raises(pydantic.ValidationError) as caught:
+        Model(value=secret)
+    err = caught.value
+    original_type = type(err)
+    assert "someone" in str(err)
+    assert redact_exception(err) is err
+    for shown in (str(err), repr(err), err.json(), repr(err.errors())):
+        assert "someone" not in shown and "secret" not in shown
+    assert "a.wav" in str(err)
+    assert isinstance(err, original_type) and isinstance(err, ValueError)
+    assert type(err).__name__ == original_type.__name__
+    assert type(err).__module__ == original_type.__module__
+    redact_exception(err)                      # a second pass stacks no subclass
+    assert type(err).__mro__[1] is original_type
 
 
 def test_the_install_folders_are_never_frozen(monkeypatch):

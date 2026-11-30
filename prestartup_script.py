@@ -2,8 +2,8 @@
 
 What it does, all of it: installs the pack's own log-path redaction, sets
 three library environment defaults if they are unset, picks one Hugging Face
-cache folder, fetches the Kokoro voice files once, and on Apple Silicon asks
-ComfyUI for PyTorch attention. It changes nothing in any other package: until
+cache folder, and on Apple Silicon asks ComfyUI for PyTorch attention. It
+downloads nothing (Kokoro's voice files are fetched at its first use). It changes nothing in any other package: until
 2.3.64 it also replaced ``transformers.safetensors_conversion`` in
 ``sys.modules`` for the whole process and left this pack's ``nodes`` folder at
 the front of ``sys.path``; both are gone (see ``_otr_bark_lib`` for the scoped
@@ -104,14 +104,18 @@ if environ.get("OTR_TEST_MODE") == "1" and "PYTEST_CURRENT_TEST" not in environ:
 #   2. An already-set HF_HUB_CACHE or HUGGINGFACE_HUB_CACHE that fits room.
 #   3. <comfy>/models/huggingface when this is not Windows, or it fits room,
 #      or LongPathsEnabled=1.
-#   4. C:\ComfyUI-Models\huggingface when C:\ComfyUI-Models exists, the
-#      candidate fits room, and a write probe succeeds.
+#   4. <models root>\huggingface, where the models root is the one ComfyUI's
+#      own config names (OTR_COMFYUI_MODELS_ROOT / COMFYUI_MODELS_ROOT, else
+#      download_model_base or the checkpoints parent in extra_model_paths.yaml
+#      or the Desktop app's extra_models_config.yaml), when that folder
+#      exists, the candidate fits room, and a write probe succeeds.
 #   5. The user cache (XDG_CACHE_HOME or ~/.cache, plus huggingface) when it
 #      fits room and the write probe succeeds.
 #   6. Otherwise leave HF_HOME unset and log every refused candidate.
 #
-# The C:\ComfyUI-Models existence check is duplicated in nodes/_otr_hf_env.py.
-# This file must not import nodes/ to make the choice.
+# Step 4 reads the config through nodes/_otr_models_config.py, loaded by path
+# (nodes/_otr_hf_env.py uses the same module). This file must not import the
+# nodes package to make the choice.
 #
 # tests/test_hf_home_fits_max_path.py re-derives the 162 from the real
 # _SOURCES tuples and fails if a new model outgrows this constant. Do not edit
@@ -148,49 +152,13 @@ if not _otr_pre_dup:
     print("[OldTimeRadio] prestartup OK")
 
 # ---------------------------------------------------------------------------
-# 3. One-time Kokoro English voice prefetch (operator, 2026-08-24).
-#
-# A fresh registry install has NO reference WAVs, and three of the five local
-# TTS engines clone -- they cannot speak without one. That left Bark (4.2 GB)
-# as the only zero-setup voice against Kokoro's 327 MB, a 13x tax on the 8 GB
-# tier. The whole gap was ~15 MB of 523 KB voice files.
-#
-# HERE, NOT IN THE ENGINE, and that placement is the point: `eng_kokoro`
-# refuses to fetch mid-render on purpose (V-9 / C-7) because a hub fetch once
-# 404'd and aborted a finished episode. Prestartup runs before ComfyUI loads a
-# single node, so this is not inside any render.
-#
-# DELIBERATELY LAST IN THIS FILE. The banner above is what a reader checks, and
-# this file's own docstring records that anything below a FAILING statement
-# silently never runs -- so the network-touching part goes after everything
-# load-bearing, and cannot cost the banner if it misbehaves.
-# `prefetch_at_boot` swallows everything internally; the try here is the
-# second belt, covering even an import error.
-#
-# THE PATH ENTRY IS TAKEN BACK OUT. The prefetch module loads flat (the pack
-# is not a package yet), which needs this pack's ``nodes`` folder on
-# ``sys.path`` for the length of the call. Until 2.3.64 the entry was left at
-# the FRONT of the path for the life of the process, where about three
-# hundred of this pack's module names -- bare ones such as ``video_engine``
-# among them -- sat ahead of every other pack's. Nothing in the pack needs
-# it afterwards (every flat import is the fallback arm of a relative one;
-# tests/test_prestartup_leaves_the_process_alone.py holds that).
-_otr_nodes_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nodes")
-_otr_added_path = _otr_nodes_dir not in sys.path
-try:
-    if _otr_added_path:
-        sys.path.insert(0, _otr_nodes_dir)
-    from _otr_kokoro_voice_prefetch import prefetch_at_boot as _otr_prefetch
-
-    _otr_prefetch()
-except Exception as _otr_exc:  # noqa: BLE001 -- a voice is never worth a boot
-    logging.getLogger("OTR").info(
-        "OldTimeRadio: Kokoro voice prefetch unavailable (%s); Bark needs no "
-        "voice files and is unaffected", _otr_exc)
-finally:
-    if _otr_added_path:
-        while _otr_nodes_dir in sys.path:
-            sys.path.remove(_otr_nodes_dir)
+# NO DOWNLOAD AT STARTUP (registry review, 2026-11-29). Until 2.3.65 this file
+# fetched Kokoro's voice files -- and on an ONNX machine its 326 MB model --
+# here, on every boot of a machine that lacked them, before the user had
+# placed a single node. The fetch now runs at the first Kokoro episode, from
+# ``eng_kokoro.KokoroEngine.begin_episode``, before any line is spoken (see
+# ``nodes/_otr_kokoro_voice_prefetch.py``). Same pins, same SHA-256 check, no
+# token; a machine that never uses Kokoro never downloads it.
 
 
 # ---------------------------------------------------------------------------

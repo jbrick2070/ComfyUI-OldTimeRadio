@@ -35,7 +35,16 @@ import urllib.parse
 import urllib.request
 from typing import Callable, NamedTuple, Optional
 
+try:
+    from . import credential_origin
+except ImportError:  # pragma: no cover -- flat (sys.path) load
+    from _otr_shared import credential_origin  # type: ignore
+
 log = logging.getLogger("OTR.cloud.balance")
+
+#: A wallet answer is a few hundred bytes of JSON. Anything past this is not a
+#: balance, and is refused rather than read into memory.
+BALANCE_BODY_MAX_BYTES = 1 << 20
 
 WALLET_COMFY = "comfy"
 WALLET_OPENROUTER = "openrouter"
@@ -278,9 +287,16 @@ class _BearerStaysOnOrigin(urllib.request.HTTPRedirectHandler):
     Google client has had the same guard since 2026-10-30
     (``_otr_google_api.client._KeyStaysOnOrigin``); this is the wallet read's.
     Origin means scheme AND host.
+
+    AND A REDIRECT OFF HTTPS OR INTO A PRIVATE NETWORK IS REFUSED, NOT
+    FOLLOWED (registry review, 2026-11-29): dropping the key kept the secret
+    but still made this machine fetch from wherever the 30x pointed.
+    ``credential_origin.refuse_unsafe_redirect`` raises; the wallet read
+    reports it as a transport failure, which is a warning.
     """
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        credential_origin.refuse_unsafe_redirect(newurl, origin_url=req.full_url)
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
         if new is not None:
             before = urllib.parse.urlsplit(req.full_url)
@@ -307,11 +323,13 @@ def _http_get_json(url: str, bearer: str, timeout: float = 20.0) -> tuple:
     req = urllib.request.Request(url, headers=headers)
     try:
         with _open_key_on_origin(req, timeout=timeout) as resp:
-            body = resp.read().decode("utf-8")
+            body = credential_origin.read_at_most(
+                resp, BALANCE_BODY_MAX_BYTES).decode("utf-8")
             return int(resp.status), (json.loads(body) if body.strip() else {})
     except urllib.error.HTTPError as exc:
         try:
-            body = exc.read().decode("utf-8", "replace")
+            body = credential_origin.read_at_most(
+                exc, BALANCE_BODY_MAX_BYTES).decode("utf-8", "replace")
         except Exception:  # noqa: BLE001
             body = ""
         try:

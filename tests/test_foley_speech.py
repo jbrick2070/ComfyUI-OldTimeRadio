@@ -454,3 +454,32 @@ def test_the_judge_contract_names_the_beat_ids_the_model_must_write():
     text = schema_shape_instruction(schema)
     assert "top-level keys are: b002, music_closing_001." in text
     assert "beat_0" not in text
+
+
+def test_silero_weights_load_from_the_package_in_memory_never_from_a_disk_copy(
+        monkeypatch, tmp_path):
+    """Registry review, 2026-11-29: the VAD weights were copied out of the
+    installed wheel into the models folder and ``torch.jit.load`` then ran
+    that writable copy. They load from the package bytes now, and nothing is
+    written anywhere."""
+    pytest.importorskip("silero_vad")
+    import io
+
+    import torch
+
+    models = tmp_path / "models"
+    monkeypatch.setattr(speech, "_models_dir", lambda: models / "foley_speech")
+    seen = []
+    real_load = torch.jit.load
+
+    def recording_load(source, *args, **kwargs):
+        seen.append(source)
+        return real_load(source, *args, **kwargs)
+
+    monkeypatch.setattr(torch.jit, "load", recording_load)
+    model, timestamps = speech._load_vad()
+    assert len(seen) == 1 and isinstance(seen[0], io.BytesIO)
+    assert callable(timestamps)
+    assert not models.exists()
+    with torch.inference_mode():
+        assert timestamps(torch.zeros(16000), model, sampling_rate=16000) == []

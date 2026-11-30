@@ -180,3 +180,52 @@ def test_a_utf8_bom_does_not_ride_along_into_the_key(monkeypatch, tmp_path):
     _enable_files(monkeypatch, tmp_path)
     (tmp_path / "openrouter.secret").write_bytes(b"\xef\xbb\xbfsk-or-key\r\n")
     assert keys.file_key("openrouter") == "sk-or-key"
+
+
+@pytest.mark.parametrize("lane", ["openrouter", "google"])
+@pytest.mark.parametrize("pointer", [
+    "\\\\attacker.invalid\\share\\key.txt",
+    "//attacker.invalid/share/key.txt",
+    "file://attacker.invalid/share/key.txt",
+])
+def test_a_network_pointer_is_refused_before_any_filesystem_call(
+        monkeypatch, tmp_path, lane, pointer):
+    """A UNC pointer must never be statted: on Windows that alone opens an SMB
+    session and authenticates to the host the pointer names."""
+    import os
+    import pathlib
+
+    for name in keys.LANES[lane]["env"]:
+        monkeypatch.delenv(name, raising=False)
+    _enable_files(monkeypatch, tmp_path)
+    (tmp_path / keys.LANES[lane]["location"]).write_text(
+        pointer + "\n", encoding="utf-8")
+
+    touched = []
+
+    def _remote(value):
+        text = os.fspath(value).replace("\\", "/")
+        return text.startswith("//") or "://" in text
+
+    def _recording(original):
+        def wrapper(self_or_path, *args, **kwargs):
+            if isinstance(self_or_path, (str, os.PathLike)) and _remote(self_or_path):
+                # Never delegate: the real call is the SMB session under test.
+                touched.append((original.__name__, os.fspath(self_or_path)))
+                raise AssertionError("filesystem call on a network path")
+            return original(self_or_path, *args, **kwargs)
+        return wrapper
+
+    for name in ("is_file", "stat", "exists", "read_text", "open", "resolve"):
+        monkeypatch.setattr(pathlib.Path, name,
+                            _recording(getattr(pathlib.Path, name)))
+    monkeypatch.setattr(os, "stat", _recording(os.stat))
+    monkeypatch.setattr(os.path, "isfile", _recording(os.path.isfile))
+
+    with pytest.raises(keys.KeyFileError, match="network or URL path") as raised:
+        keys.file_key(lane)
+    assert touched == []
+    message = str(raised.value)
+    assert "attacker.invalid" not in message
+    assert "No request was sent" in message
+    assert raised.value.__cause__ is None

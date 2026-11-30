@@ -53,15 +53,17 @@ try:
     from . import _otr_llm_folder as _LLM
 except ImportError:  # pragma: no cover -- flat test imports
     import _otr_llm_folder as _LLM  # type: ignore
+# ComfyUI's own model-paths config, read by a stdlib line scanner. Prestartup's
+# ``otr_hf_home_pin`` loads the same file by path, so the two agree.
+try:
+    from . import _otr_models_config as _MC
+except ImportError:  # pragma: no cover -- flat test imports
+    import _otr_models_config as _MC  # type: ignore
 
 log = logging.getLogger("OTR._otr_hf_env")
 
 _REG_KEY = "Environment"
 _REG_HF_HOME = "HF_HOME"
-#: Windows fallback when ``C:\ComfyUI-Models`` exists. The existence check is
-#: duplicated in prestartup (``otr_hf_home_pin``); prestartup must not import
-#: this module to decide.
-_DEFAULT_HF_HOME_WINDOWS = r"C:\ComfyUI-Models\huggingface"
 #: Same room as prestartup_script.py. A second copy, locked by
 #: tests/test_hf_home_fits_max_path.py, so this resolver cannot re-pin a
 #: path prestartup already refused.
@@ -90,12 +92,11 @@ def _user_hf_cache() -> str:
 def _default_hf_home() -> str:
     r"""The HF cache root to fall back to when nothing else names one.
 
-    WHY THIS IS A FUNCTION AND NOT A CONSTANT. A constant
-    ``r"C:\ComfyUI-Models\huggingface"`` is an absolute path on Windows, but
-    on macOS and Linux it is a perfectly LEGAL RELATIVE FILENAME, backslashes
-    and colon included. So instead of failing, the process would quietly
-    create a directory literally named ``C:\ComfyUI-Models\huggingface``
-    inside whatever the working directory happens to be -- the repo checkout,
+    WHY THIS IS A FUNCTION AND NOT A CONSTANT. A constant Windows drive path
+    is an absolute path on Windows, but on macOS and Linux it is a perfectly
+    LEGAL RELATIVE FILENAME, backslashes and colon included. So instead of
+    failing, the process would quietly create a directory literally named
+    after that drive path inside whatever the working directory happens to be -- the repo checkout,
     in the case that found this -- and download models into it.
 
     MEASURED 2026-09-08: 8.7 GB of duplicate cache, including a second copy of
@@ -108,13 +109,21 @@ def _default_hf_home() -> str:
     the machine already uses, so a model fetched by any of them is a model this
     pack does not fetch again.
 
-    ON WINDOWS it is ``C:\ComfyUI-Models\huggingface`` only when
-    ``C:\ComfyUI-Models`` exists. Otherwise the same user cache. Creating
-    ``C:\`` for a stranger is not this function's job. The check is duplicated
-    in prestartup because that script must not import ``nodes/``.
+    ON WINDOWS it is ``<models root>\huggingface`` when the user has
+    CONFIGURED a models root that exists: ``OTR_COMFYUI_MODELS_ROOT`` /
+    ``COMFYUI_MODELS_ROOT``, or the folder ComfyUI's model-paths config names
+    (``_otr_models_config``: ``download_model_base``, else the parent of
+    ``checkpoints``). Otherwise the same user cache. Creating a folder for a
+    stranger is not this function's job. Until 2026-11-29 the root was one
+    developer's folder as a literal (registry review, Finding 6); that folder
+    is what the reference machine's ComfyUI Desktop config names, so it
+    resolves the same path now. Prestartup (``otr_hf_home_pin``) runs the same
+    scanner, loaded by path because it must not import ``nodes/``.
     """
-    if sys.platform == "win32" and Path(_DEFAULT_HF_HOME_WINDOWS).parent.is_dir():
-        return _DEFAULT_HF_HOME_WINDOWS
+    if sys.platform == "win32":
+        root = _MC.user_models_root(otr_env.get, platform="win32")
+        if root and Path(root).is_dir():
+            return str(Path(root) / "huggingface")
     return _user_hf_cache()
 _WEIGHT_SUFFIXES = (".safetensors", ".bin")
 # Twin of _otr_model_catalog._WEIGHT_INDEX_NAMES -- keep the two in step.
@@ -161,8 +170,8 @@ def ensure_hf_home() -> str:
     Order of precedence:
         1. os.environ['HF_HOME']  (already in process env)
         2. HKCU\\Environment\\HF_HOME  (Windows User-scope)
-        3. :func:`_default_hf_home` -- 'C:\\ComfyUI-Models\\huggingface' on
-           Windows when that models root exists, otherwise the user cache
+        3. :func:`_default_hf_home` -- '<configured models root>\\huggingface'
+           on Windows when that root exists, otherwise the user cache
            ('~/.cache/huggingface', or '$XDG_CACHE_HOME/huggingface')
 
     A registry value or default longer than the Windows path room is

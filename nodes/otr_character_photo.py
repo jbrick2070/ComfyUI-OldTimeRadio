@@ -30,8 +30,10 @@ import os
 
 try:
     from ._otr_shared import character_photos as _photos
+    from ._otr_error_text import redact_paths as _redact_paths
 except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import character_photos as _photos  # type: ignore
+    from _otr_error_text import redact_paths as _redact_paths  # type: ignore
 
 #: The chain's type: ``{"version": 1, "photos": {name: [file, ...]}}``.
 CHARACTER_PHOTOS = "OTR_CHARACTER_PHOTOS"
@@ -103,7 +105,10 @@ class OTRCharacterPhoto:
         if not image:
             return f"Character Photo: pick a photo for {name}, or clear the name"
         if not _photos.resolve_photo(image):
-            return f"Character Photo: {image!r} is not a picture in ComfyUI's folders"
+            # The value is echoed to the client that queued the prompt; a
+            # typed absolute path is cut to its file name, like node errors.
+            return (f"Character Photo: {_redact_paths(image)!r} is not a picture "
+                    "in ComfyUI's folders")
         return True
 
     @classmethod

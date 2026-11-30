@@ -497,13 +497,21 @@ def _fetch_full_article(url, timeout=20):
 # repo working tree clean. The legacy path is read-only -- on first run
 # after migration the loader picks up legacy entries, the next save writes
 # only to the new path, and from then on legacy is dead but harmless.
+#
+# ONE AUTHORITY, AND NO HOME-FOLDER FALLBACK (registry review, 2026-11-29).
+# ``otr_state_dir()`` decides where private state lives in every layout. The
+# import itself cannot fail here -- this module already needs the package
+# (``from ._vram_log`` above) -- so the only failure left is the state dir
+# raising, and the answer to that is "no history this run", never a
+# ``~/.otr_state`` folder the pack was not asked to create. An empty path
+# reads as no history and skips the save; the dedup is best-effort.
 try:
     from . import _otr_paths as _OTR_PATHS  # type: ignore
     _NEWS_HISTORY_PATH = str(_OTR_PATHS.otr_state_dir() / "news_history.json")
-except Exception:  # noqa: BLE001 -- defensive at import time
-    _NEWS_HISTORY_PATH = os.path.join(
-        os.path.expanduser("~"), ".otr_state", "news_history.json",
-    )
+except Exception as _state_exc:  # noqa: BLE001 -- defensive at import time
+    log.warning("[NewsFetcher] OTR state folder unavailable (%s); news "
+                "history is not kept this session.", _state_exc)
+    _NEWS_HISTORY_PATH = ""
 _NEWS_HISTORY_LEGACY_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     "config", "news_history.json",
@@ -520,7 +528,10 @@ _NEWS_HISTORY_FILTER_DAYS = 5
 def _read_news_history_file(path: str) -> list:
     """Read and JSON-parse the news_history file at ``path``. Returns
     the raw list (or empty list on any error). Used by both the new
-    canonical path and the BUG-LOCAL-090 legacy migration fallback."""
+    canonical path and the BUG-LOCAL-090 legacy migration fallback.
+    An empty path (no state folder this session) is no history."""
+    if not path:
+        return []
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -587,6 +598,10 @@ def _record_news_usage(url: str, headline: str) -> None:
     window carries forward.
     """
     if not url:
+        return
+    if not _NEWS_HISTORY_PATH:
+        # No state folder this session (warned once at import). Nothing is
+        # written anywhere else in its place.
         return
     try:
         # Read existing entries from new path; fall back to legacy if

@@ -394,6 +394,25 @@ def test_build_blender_env_sanitized():
     assert base["PYTHONPATH"] == "C:/venv/Lib"           # pure: input untouched
 
 
+def test_a_failed_blender_stage_raises_without_its_folders(monkeypatch):
+    """Blender's stderr names the temp folder, the GLB cache and the Blender
+    install; the raised text reaches the prompt's history."""
+    leak = ("Error: cannot read /home/someone/cache/mesh/abc.glb\n"
+            "  at C:" + chr(92) + chr(92).join(["Users", "someone", "blender", "stage.py"]))
+
+    class _Failed:
+        returncode = 3
+        stderr = leak
+        stdout = ""
+
+    monkeypatch.setattr(ms.otr_proc, "run", lambda *a, **k: _Failed())
+    with pytest.raises(RuntimeError) as caught:
+        ms.MeshStageEngine._spawn_blender(["blender"])
+    text = str(caught.value)
+    assert "exit 3" in text and "abc.glb" in text and "stage.py" in text
+    assert "someone" not in text
+
+
 # --------------------------------------------------------------------------- #
 # E-4 -- validate + ATOMIC publish + stale-tmp sweep
 # --------------------------------------------------------------------------- #

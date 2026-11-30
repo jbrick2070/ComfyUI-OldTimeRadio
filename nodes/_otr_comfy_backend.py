@@ -51,8 +51,10 @@ from ._otr_generation_budget import (
 )
 
 try:
+    from ._otr_shared import credential_origin
     from ._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat test imports
+    from _otr_shared import credential_origin  # type: ignore
     from _otr_shared import env as otr_env  # type: ignore
 
 log = logging.getLogger(__name__)
@@ -94,7 +96,8 @@ DEFAULT_REMOTE_CONTEXT_WINDOW = 131072
 # proxy path carries an `/api/` segment that the pre-verification best-guess
 # omitted (BUG-LOCAL-297). Still env-overridable (OTR_COMFY_API_BASE /
 # OTR_COMFY_CHAT_PATH) so a future proxy move needs no code change; a
-# mismatch fails closed with a named error (never crashes Node 1).
+# mismatch fails closed with a named error (never crashes Node 1). The base
+# override is pinned to https on comfy.org hosts -- see _chat_url.
 DEFAULT_BASE_URL = "https://api.comfy.org"
 DEFAULT_CHAT_PATH = "/proxy/openrouter/api/v1/chat/completions"
 
@@ -525,8 +528,21 @@ def _safe_json(resp: Any) -> dict | None:
         return None
 
 
+#: Where the Comfy API key may be sent: api.comfy.org, or another https host
+#: under comfy.org (registry review, 2026-11-29 -- the override used to send
+#: the key as a Bearer header to any host it named).
+COMFY_API_HOSTS = ("api.comfy.org",)
+COMFY_API_DOMAINS = ("comfy.org",)
+
+
 def _chat_url() -> str:
-    base = (_env("OTR_COMFY_API_BASE") or DEFAULT_BASE_URL).rstrip("/")
+    # OTR_COMFY_API_BASE is honoured only on https to a comfy.org host (or a
+    # loopback fake while OTR_TEST_MODE=1); any other value is ignored with a
+    # warning and the default base is used.
+    base = credential_origin.pinned_base_url(
+        _env("OTR_COMFY_API_BASE"), default=DEFAULT_BASE_URL,
+        setting="OTR_COMFY_API_BASE",
+        allowed_hosts=COMFY_API_HOSTS, allowed_domains=COMFY_API_DOMAINS)
     path = _env("OTR_COMFY_CHAT_PATH") or DEFAULT_CHAT_PATH
     if not path.startswith("/"):
         path = "/" + path

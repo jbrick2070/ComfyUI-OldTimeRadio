@@ -201,8 +201,8 @@ def _resolve(folder, name):
     Honours ``extra_model_paths.yaml``, which matters concretely here: the LTX
     2.5 DiT lives in ``diffusion_models/`` on this box while the loader node
     asks for the ``unet`` folder key. ComfyUI's ``map_legacy`` aliases ``unet``
-    to ``diffusion_models`` and this box's headless yaml maps that key at BOTH
-    ``C:/ComfyUI-Models/diffusion_models`` and ``C:/ComfyUI-Models/unet``, so
+    to ``diffusion_models`` and the dev box's headless yaml maps that key at
+    BOTH ``<models root>/diffusion_models`` and ``<models root>/unet``, so
     the lookup succeeds -- but only THROUGH folder_paths. A hand-built path
     would miss it.
 

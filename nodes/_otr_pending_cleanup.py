@@ -34,10 +34,11 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import time
 from pathlib import Path
-from typing import List, Tuple
+from typing import Iterator, List, Tuple
 
 
 log = logging.getLogger("OTR")
@@ -72,6 +73,7 @@ class PendingSweepReport:
         self.skipped_has_lines: List[str] = []
         self.skipped_no_ledger: List[str] = []
         self.skipped_unreadable: List[str] = []
+        self.skipped_link: List[str] = []
         self.errors: List[Tuple[str, str]] = []
 
     def as_dict(self) -> dict:
@@ -83,6 +85,7 @@ class PendingSweepReport:
             "skipped_has_lines_count": len(self.skipped_has_lines),
             "skipped_no_ledger_count": len(self.skipped_no_ledger),
             "skipped_unreadable_count": len(self.skipped_unreadable),
+            "skipped_link_count": len(self.skipped_link),
             "errors_count": len(self.errors),
             "errors": [
                 {"path": p, "reason": r} for (p, r) in self.errors
@@ -98,6 +101,42 @@ LEDGER_EMPTY = "empty"            # shaped, lines=[] -- the writer never compose
 LEDGER_HAS_LINES = "has_lines"    # a real ledger; forensic evidence, keep it
 
 
+def _is_link(path) -> bool:
+    """True for a symlink OR a Windows junction. A junction is not a
+    symlink to ``is_symlink()``, and it is the link an ordinary user can make
+    on Windows without any privilege, so both are checked. ``isjunction`` is
+    Python 3.12+; on an older interpreter only symlinks are recognised.
+    Never raises: a path that cannot be inspected is treated as a link, so
+    the sweep leaves it alone rather than walking through it."""
+    try:
+        if os.path.islink(path):
+            return True
+        isjunction = getattr(os.path, "isjunction", None)
+        return bool(isjunction(path)) if isjunction is not None else False
+    except (OSError, ValueError):
+        return True
+
+
+def _walk_without_links(root: Path) -> Iterator[Tuple[Path, bool]]:
+    """Every entry beneath ``root`` as ``(path, is_link)``, never descending
+    into a symlink or junction. A pending dir lives inside the output tree;
+    a link inside it can point anywhere on the machine, and nothing outside
+    the dir is this sweep's to measure, read, or delete (registry review,
+    2026-11-29). ``Path.rglob`` on 3.12 still walks into junctions."""
+    stack = [root]
+    while stack:
+        current = stack.pop()
+        with os.scandir(current) as entries:
+            for entry in entries:
+                path = Path(entry.path)
+                if _is_link(path):
+                    yield path, True
+                    continue
+                yield path, False
+                if entry.is_dir(follow_symlinks=False):
+                    stack.append(path)
+
+
 def _ledger_state(audio_dir: Path) -> str:
     """Classify the dir's *_ledger.json as one of the four states above.
 
@@ -109,9 +148,13 @@ def _ledger_state(audio_dir: Path) -> str:
     (``os.replace`` of a ``.tmp``), so an unreadable ledger has an OUTSIDE
     cause, which is exactly the case where the contents are worth keeping.
     """
+    if _is_link(audio_dir):
+        # A linked audio/ dir is somewhere else's folder: its ledger is not
+        # read through the link, and "cannot read it" keeps the dir.
+        return LEDGER_UNREADABLE
     if not audio_dir.is_dir():
         return LEDGER_ABSENT
-    ledgers = list(audio_dir.glob("*_ledger.json"))
+    ledgers = [p for p in audio_dir.glob("*_ledger.json") if not _is_link(p)]
     if not ledgers:
         return LEDGER_ABSENT
     # Pick the most-recently-modified ledger if multiple exist
@@ -135,9 +178,13 @@ def _ledger_state(audio_dir: Path) -> str:
 def _has_any_regular_file(child: Path) -> bool:
     """POSITIVE emptiness. A directory with no ledger is deleted only when
     nothing at all is under it -- which is what a failed skeleton stamp
-    actually leaves, since ``get_ledger`` / ``new_ledger`` only mkdir."""
+    actually leaves, since ``get_ledger`` / ``new_ledger`` only mkdir.
+
+    A link beneath it counts as CONTENT: something put it there, and the dir
+    is not provably the empty skeleton this branch exists for."""
     try:
-        return any(p.is_file() for p in child.rglob("*"))
+        return any(is_link or p.is_file()
+                   for p, is_link in _walk_without_links(child))
     except OSError:
         return True   # cannot prove it empty -> treat as not empty
 
@@ -150,9 +197,11 @@ def _newest_mtime_beneath(child: Path) -> float:
     weaker than it promises."""
     newest = child.stat().st_mtime
     try:
-        for p in child.rglob("*"):
+        for p, is_link in _walk_without_links(child):
             try:
-                newest = max(newest, p.stat().st_mtime)
+                # A link's OWN mtime, never its target's.
+                st = p.lstat() if is_link else p.stat()
+                newest = max(newest, st.st_mtime)
             except OSError:
                 continue
     except OSError:
@@ -193,9 +242,18 @@ def sweep_empty_pending_dirs(
     age_cutoff_mtime = now - float(max_age_seconds)
 
     for child in episodes_root.iterdir():
-        if not child.is_dir():
-            continue
         if not child.name.startswith("pending_"):
+            continue
+        # A LINK IS NEVER WALKED, READ OR DELETED, and it is checked FIRST,
+        # before ``is_dir()`` (which follows it) and before any walk beneath
+        # it (registry review, 2026-11-29). A ``pending_*`` symlink or
+        # junction can point anywhere on the machine; what it points at is
+        # not an abandoned skeleton of this pack's.
+        if _is_link(child):
+            report.scanned += 1
+            report.skipped_link.append(str(child))
+            continue
+        if not child.is_dir():
             continue
         report.scanned += 1
 
@@ -264,13 +322,15 @@ def sweep_empty_pending_dirs(
         log.info(
             "[PendingSweep] BUG-LOCAL-290: deleted %d empty pending dir(s) "
             "(scanned=%d skipped_too_young=%d skipped_has_lines=%d "
-            "skipped_no_ledger=%d skipped_unreadable=%d errors=%d).",
+            "skipped_no_ledger=%d skipped_unreadable=%d skipped_link=%d "
+            "errors=%d).",
             len(report.deleted),
             report.scanned,
             len(report.skipped_too_young),
             len(report.skipped_has_lines),
             len(report.skipped_no_ledger),
             len(report.skipped_unreadable),
+            len(report.skipped_link),
             len(report.errors),
         )
     elif dry_run:

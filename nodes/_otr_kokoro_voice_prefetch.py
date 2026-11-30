@@ -1,4 +1,4 @@
-"""Fetch Kokoro's English voice files ONCE, at boot, so a fresh install can
+"""Fetch Kokoro's voice files ONCE, at its first use, so a fresh install can
 speak without the operator downloading anything by hand.
 
 WHY THIS EXISTS (operator, 2026-08-24). Someone installs the pack from the
@@ -13,17 +13,25 @@ That left Bark as the only zero-setup option, and Bark is 4.2 GB on disk
 against Kokoro's 327 MB -- a 13x tax on exactly the 8 GB tier that can least
 afford it. The whole gap was a handful of 523 KB files.
 
-WHAT IT DOES NOT DO, and this is the load-bearing part: it does NOT make the
-render path network. `eng_kokoro` refuses to fetch a voice mid-render and
-raises a named `EngineUnusable` instead, deliberately -- a mid-render hub
-fetch once 404'd and aborted an entire finished episode (the V-9 / C-7 rule).
-That rule is untouched. This runs from `prestartup_script.py`, BEFORE ComfyUI
-loads a single node, so it is not inside any render at all.
+WHEN IT RUNS (registry review, 2026-11-29). It used to run from
+`prestartup_script.py` on every boot that lacked the files -- up to ~354 MB
+downloaded before the user had placed a node, on machines that might never
+use Kokoro. It now runs from `KokoroEngine.begin_episode`, once per episode
+until a pass finds nothing missing (`prefetch_before_first_use`), so only a
+machine that actually renders with Kokoro downloads anything, and nothing
+runs at startup.
 
-NEVER FATAL. A prestartup failure is uniquely expensive: the banner lies, and
-anything below the failure silently never runs. So every path here is wrapped,
-a network problem is a log line and nothing more, and a machine with no
-internet boots exactly as it does today -- just without the extra voices.
+WHAT IT DOES NOT DO, and this is the load-bearing part: it does NOT put a
+fetch inside the per-line loop. `begin_episode` runs once, BEFORE the first
+line; `generate_voice` still refuses to fetch a voice mid-render and raises a
+named `EngineUnusable` instead -- a mid-render hub fetch once 404'd and aborted
+an entire finished episode (the V-9 rule). A fetch that fails here leaves the
+episode exactly where a missing file always left it: refused by name, with the
+offline fetch command, before any audio is made.
+
+NEVER FATAL. Every path here is wrapped, a network problem is a log line and
+nothing more, and a machine with no internet behaves exactly as before -- the
+engine uses whatever voices are already on disk.
 """
 
 from __future__ import annotations
@@ -72,8 +80,8 @@ KOKORO_REPO_ID = "hexgrad/Kokoro-82M"
 #: The ONNX model for the kokoro-onnx backend (Python 3.13 boxes, where the torch
 #: `kokoro` package cannot install -- PBUG-20260901-04). One file, fp32, 326 MB:
 #: the export kokoro-onnx targets, size parity with the torch `.pth`. Fetched here
-#: at boot ONLY when that backend will be used (see `onnx_backend_wanted`), never
-#: inside a render.
+#: at the first Kokoro episode ONLY when that backend will be used (see
+#: `onnx_backend_wanted`), before any line is spoken.
 KOKORO_ONNX_REPO_ID = "onnx-community/Kokoro-82M-v1.0-ONNX"
 KOKORO_ONNX_FILENAME = "onnx/model.onnx"
 #: Where `eng_kokoro` looks for it, relative to the model dir. Duplicated from
@@ -110,11 +118,10 @@ ENGLISH_VOICES = (
 )
 
 #: Where `eng_kokoro` looks. Duplicated from that module ON PURPOSE rather
-#: than imported: this runs at PRESTARTUP, before ComfyUI has loaded any node
-#: package, so importing the engine here would drag its dependency chain into
-#: the boot path -- the exact weight this file exists to avoid. The constant
-#: is small and the mismatch is guarded by `test_kokoro_prefetch_targets_the
-#: _engine_s_own_dir`.
+#: than imported: the provisioning scripts load this file standalone, outside
+#: the node package, and the engine imports THIS module, so importing the
+#: engine back would be a cycle. The constant is small and the mismatch is
+#: guarded by `test_the_prefetch_targets_the_engine_s_own_voices_dir`.
 _KOKORO_MODEL_SUBDIR = os.path.join("TTS", "KokoroTTS")
 
 
@@ -173,11 +180,12 @@ def onnx_backend_wanted() -> bool:
 
 
 def prefetch_kokoro_onnx_model(*, force: bool = False) -> "dict":
-    """Fetch the ONNX model once, at boot, when the ONNX backend will be used.
+    """Fetch the ONNX model once, at the first Kokoro episode, when the ONNX
+    backend will be used.
 
     Same contract as the voice prefetch: returns a receipt, never raises,
     honours HF_HUB_OFFLINE / OTR_SKIP_KOKORO_PREFETCH, and logs BEFORE the 326 MB
-    download starts so a first boot never reads as a hang. `local_dir` is the
+    download starts so a first episode never reads as a hang. `local_dir` is the
     engine's own KokoroTTS dir, so the file lands at
     <models>/TTS/KokoroTTS/onnx/model.onnx with no second copy in the hub cache.
     """
@@ -217,8 +225,8 @@ def prefetch_kokoro_onnx_model(*, force: bool = False) -> "dict":
     try:
         os.makedirs(kokoro_dir, exist_ok=True)
         # The pinned commit and SHA-256 (``_otr_model_pins``), with no token:
-        # a public repo, fetched while ComfyUI starts, and nothing at startup
-        # reads a credential. A copy with the wrong digest is removed from the
+        # a public repo, and a fetch nobody asked to sign in for reads no
+        # credential. A copy with the wrong digest is removed from the
         # engine's folder and reported, never used.
         got = _pins.fetch(_pins.KOKORO_ONNX, KOKORO_ONNX_FILENAME, local_dir=kokoro_dir)
         if not os.path.exists(dest):
@@ -265,9 +273,10 @@ def missing_voices(voices_dir: str, voices=None) -> "list[str]":
 def prefetch_kokoro_voices(*, force: bool = False) -> "dict":
     """Fetch any missing English voice file. Returns a small receipt.
 
-    Returns rather than raises, always. The caller is `prestartup_script.py`,
-    where an exception costs far more than a missing voice: the boot banner
-    reports failure and every statement below the raise is silently skipped.
+    Returns rather than raises, always. The caller is the engine's
+    `begin_episode` (through `prefetch_before_first_use`), where a fetch
+    problem must cost no more than the missing voice itself: the engine then
+    refuses by name, exactly as it does for a file that was never fetched.
     """
     receipt = {"attempted": 0, "fetched": 0, "skipped_offline": False,
                "reason": "", "voices_dir": ""}
@@ -323,32 +332,57 @@ def prefetch_kokoro_voices(*, force: bool = False) -> "dict":
             receipt["fetched"] += 1
         except Exception as exc:  # noqa: BLE001 -- one bad voice is not fatal
             # No internet, a 404, a read-only disk: all the same answer. Say
-            # so once, keep whatever did land, and let the boot continue.
+            # so once, keep whatever did land, and let the caller continue.
             receipt["reason"] = f"{voice}: {exc}"
             break
     return receipt
 
 
-def prefetch_at_boot() -> None:
-    """The prestartup entry point. Logs, never raises, never prints non-ASCII."""
+#: True once a pass found nothing left to fetch, so later episodes in the same
+#: process skip even the disk checks. A pass that could not finish (offline, a
+#: 404, a full disk) leaves it False, and the next Kokoro episode tries again.
+_SETTLED = False
+
+#: The one ONNX "reason" that is not a failure: this interpreter will not use
+#: the ONNX backend, so there is nothing to fetch.
+_ONNX_NOT_WANTED = "ONNX backend not selected on this interpreter"
+
+
+def prefetch_before_first_use() -> None:
+    """Fetch whatever Kokoro still lacks; the engine calls this at the start of
+    an episode (``KokoroEngine.begin_episode``), before any line is spoken.
+
+    Logs, never raises, never prints non-ASCII. Idempotent: every file already
+    on disk is skipped, and once a pass finds nothing missing the rest of the
+    process skips the check too. Every file is pinned to one commit, checked
+    against its SHA-256 and fetched with no token (``_otr_model_pins``).
+    """
+    global _SETTLED
+    if _SETTLED:
+        return
+    onnx_done = voices_done = False
     # The two fetches are independent: one failing must never skip the other.
     try:
         onnx_receipt = prefetch_kokoro_onnx_model()
+        onnx_done = bool(onnx_receipt.get("present") or onnx_receipt.get("fetched")
+                         or onnx_receipt.get("reason") == _ONNX_NOT_WANTED)
         if onnx_receipt.get("fetched"):
             log.info("OldTimeRadio: fetched the Kokoro ONNX model into %s (one-time)",
                      onnx_receipt.get("path"))
         elif onnx_receipt.get("attempted") and onnx_receipt.get("reason"):
             log.info(
-                "OldTimeRadio: Kokoro ONNX model prefetch incomplete (%s). The kokoro "
-                "engine will name the fetch command at the first voice line; Bark "
-                "needs nothing.", onnx_receipt["reason"])
+                "OldTimeRadio: Kokoro ONNX model fetch incomplete (%s). The kokoro "
+                "engine names the offline fetch command; Bark needs nothing.",
+                onnx_receipt["reason"])
     except Exception as exc:  # noqa: BLE001 -- belt and braces
-        log.info("OldTimeRadio kokoro ONNX model prefetch skipped: %s", exc)
+        log.info("OldTimeRadio kokoro ONNX model fetch skipped: %s", exc)
     try:
         receipt = prefetch_kokoro_voices()
     except Exception as exc:  # noqa: BLE001 -- belt and braces
-        log.info("OldTimeRadio kokoro voice prefetch skipped: %s", exc)
+        log.info("OldTimeRadio kokoro voice fetch skipped: %s", exc)
         return
+    voices_done = (not receipt.get("reason")
+                   and receipt.get("fetched", 0) >= receipt.get("attempted", 0))
     if receipt.get("fetched"):
         log.info(
             "OldTimeRadio: fetched %d Kokoro voice file(s) into %s "
@@ -356,6 +390,7 @@ def prefetch_at_boot() -> None:
             receipt["fetched"], receipt.get("voices_dir"))
     elif receipt.get("reason") and receipt.get("attempted"):
         log.info(
-            "OldTimeRadio: Kokoro voice prefetch incomplete (%s). Kokoro will "
+            "OldTimeRadio: Kokoro voice fetch incomplete (%s). Kokoro will "
             "still use whatever voices are already on disk; Bark needs none.",
             receipt["reason"])
+    _SETTLED = onnx_done and voices_done

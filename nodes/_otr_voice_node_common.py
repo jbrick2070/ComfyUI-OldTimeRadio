@@ -694,8 +694,8 @@ def _durable_reference_identity(voice_ref_id, voice_ref) -> str:
     """The character's reference identity, stable across boxes and renders.
 
     Prefers the bank's ``voice_ref_id``; falls back to the resolved file's BASE
-    NAME. Never the absolute path -- the models root differs per machine (it is
-    ``C:/ComfyUI-Models`` on this box, not the repo tree), and a seed derived
+    NAME. Never the absolute path -- the models root differs per machine (on
+    the dev box it is a folder outside the ComfyUI tree), and a seed derived
     from an absolute path would render one character two ways on two boxes,
     which is the very defect this seed exists to end.
     """

@@ -136,3 +136,57 @@ def test_cache_changes_when_required_obs_file_disappears(episode):
     assert before == MUX.OTRMasterAudioMux.IS_CHANGED(**args)
     obs.unlink()
     assert before != MUX.OTRMasterAudioMux.IS_CHANGED(**args)
+
+
+@pytest.fixture
+def outside_the_read_roots():
+    """A folder outside every read root. NOT beside ``tmp_path``: the
+    conftest names pytest's base temp folder as an extra output root, so a
+    sibling of ``tmp_path`` would be inside one."""
+    import shutil
+    import tempfile
+    folder = Path(tempfile.mkdtemp(prefix="otr_outside_roots_"))
+    yield folder
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+@pytest.mark.parametrize("where", ["unc", "outside"])
+def test_cache_key_never_stats_a_ledger_obs_path_outside_the_read_roots(
+        episode, monkeypatch, outside_the_read_roots, where):
+    """Registry review, 2026-11-29: IS_CHANGED read ``meta.obs_final_path``
+    from the ledger on disk and passed it to ``os.path.isfile`` / ``os.stat``
+    before any confinement, so an edited ledger -- a UNC path included --
+    could make the cache check stat anywhere. Confined first now: an
+    out-of-root value reads as "missing" and is never touched."""
+    import os
+
+    args, _, path, obs, _, _ = episode
+    MUX.OTRMasterAudioMux().mux(**args)
+    before = MUX.OTRMasterAudioMux.IS_CHANGED(**args)
+    if where == "unc":
+        bad = "\\\\otr-review-host.invalid\\share\\the_fog_bell_final.mp4"
+    else:
+        outside = outside_the_read_roots / "the_fog_bell_final.mp4"
+        outside.write_bytes(obs.read_bytes())
+        bad = str(outside)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["meta"]["obs_final_path"] = bad
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    touched = []
+
+    def recording(real):
+        def call(target, *a, **kw):
+            if not isinstance(target, int):
+                touched.append(os.fspath(target))
+            return real(target, *a, **kw)
+        return call
+
+    monkeypatch.setattr(os, "stat", recording(os.stat))
+    monkeypatch.setattr(os, "lstat", recording(os.lstat))
+    monkeypatch.setattr(os.path, "isfile", recording(os.path.isfile))
+    after = MUX.OTRMasterAudioMux.IS_CHANGED(**args)
+    normalise = lambda p: os.path.normcase(os.path.normpath(str(p)))  # noqa: E731
+    assert normalise(bad) not in {normalise(t) for t in touched}, touched
+    assert after != before   # an unprovable published file reads as "missing"
+

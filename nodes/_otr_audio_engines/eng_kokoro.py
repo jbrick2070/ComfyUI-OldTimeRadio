@@ -24,11 +24,14 @@ disagree on three of them. That re-baseline is the point, not a side effect --
 one episode, one announcer, whichever side is asked. The engine-local formula
 survives only for a bank that cannot be served at all.
 
-C-7: the voice .pt is NEVER fetched during execute, and neither is the ONNX
-model. begin_episode picks the voice and verifies its file on local disk, raising
-a NAMED EngineUnusable with an out-of-band fetch command if missing -- it never
-networks inside a render; never downloads. The fetches live in
-``_otr_kokoro_voice_prefetch`` at prestartup.
+C-7: the voice .pt is NEVER fetched inside the per-line loop, and neither is
+the ONNX model. begin_episode runs once, before the first line: it asks
+``_otr_kokoro_voice_prefetch`` for anything still missing (the first Kokoro
+episode on a fresh install; pinned, SHA-256 checked, no token, a no-op once
+settled -- registry review 2026-11-29 moved it here from prestartup), then picks
+the voice and verifies its file on local disk, raising a NAMED EngineUnusable
+with an out-of-band fetch command if it is still missing. generate_voice
+never downloads.
 
 Library + model imports are lazy (C-5). UTF-8, no BOM, ASCII-only source.
 """
@@ -173,10 +176,25 @@ def _model_pins():
     return _otr_model_pins
 
 
+def _fetch_missing_files() -> None:
+    """First use: fetch the voice files (and, on an ONNX machine, the model)
+    this install still lacks. Never raises; a no-op once everything is on disk.
+    Runs from begin_episode only -- never from the per-line loop."""
+    try:
+        try:
+            from .. import _otr_kokoro_voice_prefetch as _prefetch
+        except ImportError:  # pragma: no cover -- flat test imports
+            import _otr_kokoro_voice_prefetch as _prefetch  # type: ignore
+        _prefetch.prefetch_before_first_use()
+    except Exception as exc:  # noqa: BLE001 -- the disk check below names what is missing
+        log.info("[OTR.kokoro] voice file fetch skipped: %s", exc)
+
+
 def _onnx_model_fetch_hint() -> str:
     pins = _model_pins()
     return (
-        "Restart ComfyUI to fetch it, or fetch it OFFLINE (never during a render), "
+        "It is fetched at the start of a Kokoro episode when the model hub is "
+        "reachable; or fetch it OFFLINE, "
         "e.g.: hf download %s onnx/model.onnx --revision %s --local-dir %s"
         % (KOKORO_ONNX_REPO_ID, pins.repo_and_revision(pins.KOKORO_ONNX)[1],
            _kokoro_model_dir()))
@@ -221,10 +239,13 @@ class KokoroEngine:
         return EngineUnusable(self.name, self._role(), reason, message)
 
     def begin_episode(self, meta):
-        """Pick ONE announcer voice for the whole episode (seeded) and verify its
-        file is on local disk. C-7: a missing file is a NAMED error, never a
-        download. Runs once, before the per-line loop."""
+        """Fetch any Kokoro file this install still lacks, then pick ONE
+        announcer voice for the whole episode (seeded) and verify its file is on
+        local disk. C-7: a file still missing after that is a NAMED error. Runs
+        once, before the per-line loop."""
         from .registry import EngineUsabilityReason
+
+        _fetch_missing_files()
 
         episode_seed = "" if not meta else str(meta.get("episode_seed") or "")
         from .. import _otr_episode_languages as _EPLANG
@@ -240,8 +261,9 @@ class KokoroEngine:
             revision = pins.repo_and_revision(pins.KOKORO)[1]
             raise self._unusable(
                 EngineUsabilityReason.MISSING_MODEL,
-                f"kokoro announcer voice {voice_id!r} not found at {path}. Restart "
-                f"ComfyUI to fetch it, or fetch it OFFLINE (never during a render), "
+                f"kokoro announcer voice {voice_id!r} not found at {path}, and "
+                f"fetching it at the start of this episode did not succeed (see "
+                f"the log). Fetch it OFFLINE, "
                 f"e.g.: hf download hexgrad/Kokoro-82M voices/{voice_id}.pt "
                 f"--revision {revision} --local-dir {_kokoro_model_dir()}",
             )

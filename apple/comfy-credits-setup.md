@@ -138,7 +138,9 @@ The Comfy proxy surface is env-overridable so you can repoint it without a code
 change. The defaults were verified 2026-06-01 against the bundled partner-node
 source (`comfy_api_nodes/nodes_openrouter.py` + `util/_helpers.py`):
 
-- `OTR_COMFY_API_BASE` (default `https://api.comfy.org`)
+- `OTR_COMFY_API_BASE` (default `https://api.comfy.org`; only an https
+  `comfy.org` host is honoured, since the request carries your Comfy API key --
+  anything else is ignored with a warning)
 - `OTR_COMFY_CHAT_PATH` (default `/proxy/openrouter/api/v1/chat/completions`)
 
 If the first live run fails with a clear "confirm OTR_COMFY_API_BASE /

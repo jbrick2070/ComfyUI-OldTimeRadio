@@ -56,7 +56,8 @@ on every Python.
 RULES THIS FILE KEEPS: C-5 -- nothing heavy (torch, numpy, onnxruntime, kokoro)
 is imported at module top; the package imports ``eng_kokoro`` at init. C-7 --
 nothing here ever networks; a missing model or voice is a NAMED error raised by
-the adapter, and the fetch lives in ``_otr_kokoro_voice_prefetch`` at prestartup.
+the adapter, and the fetch lives in ``_otr_kokoro_voice_prefetch``, run before
+the first Kokoro episode.
 UTF-8, no BOM, ASCII-only source.
 """
 from __future__ import annotations

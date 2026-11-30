@@ -34,11 +34,13 @@ that in mind.
   `shell=True`, and refuses any program not on its list.
 - **It sends no telemetry.** It collects nothing about you and reports nothing
   to the author. It sets `HF_HUB_DISABLE_TELEMETRY=1` if you have not set it.
-- **It does not go looking for credentials.** No token or key is read at
-  startup, and none is copied into the process environment
-  (`tests/test_hf_token_is_never_read_from_the_registry.py`). The voice
-  files fetched at startup are requested with no token
-  (`tests/test_kokoro_voice_prefetch.py`).
+- **It reads no credential at startup.** No token or key is read when
+  ComfyUI starts, and none is copied into the process environment
+  (`tests/test_hf_token_is_never_read_from_the_registry.py`). The one place
+  it asks for a stored login is described under Credentials below.
+- **It runs no code from outside the package unless you allow it.** A user
+  source bank that ships its own Python is imported only when ComfyUI was
+  started with `OTR_ALLOW_USER_BANK_CODE=1`.
 - **It does not change other packs.** At startup it replaces no module of
   another package and leaves nothing of its own on the import path
   (`tests/test_prestartup_leaves_the_process_alone.py`).
@@ -72,11 +74,19 @@ module above, and only if you select that engine.
   file already on disk is used with no network call; Kokoro's voice files
   and ONNX model, once in the models folder, are used as they are, and a
   copy found in the Hugging Face cache is checked first. From the
-  repository's current revision: the writer
-  models, Bark, MusicGen and the AnimateDiff motion modules. The Kokoro voice
-  files, and on Python 3.13 the Kokoro ONNX model, are fetched once when
-  ComfyUI starts so the default voice works on a fresh install; set
-  `OTR_SKIP_KOKORO_PREFETCH=1` or `HF_HUB_OFFLINE=1` to stop that.
+  repository's current revision: the writer models, Bark, MusicGen,
+  Chatterbox, and these image, video and music weights (each checked
+  against the size and hash the Hub lists for it) -- Z-Image Turbo,
+  LTX-Video 0.9.8, the LTX 2.5 files (two community repositories,
+  `joeygambino/LTX-2.5-Quantized` and `yuvraj108c/LTX-2.5`), Stable Audio
+  3, SD 1.5 and its VAE, Lumina Image 2.0, AnimateDiff-Lightning and the
+  T5 text encoder. The two AnimateDiff `.ckpt` files are pinned like the
+  rest. A writer model that is not on the pack's list and not already on
+  disk is downloaded only with `OTR_MODEL_CATALOG_ALLOW_REMOTE=1`, and never
+  with your token. The Kokoro voice files, and on Python 3.13 the Kokoro
+  ONNX model, are fetched before the first Kokoro episode, not when ComfyUI
+  starts; set `OTR_SKIP_KOKORO_PREFETCH=1` or `HF_HUB_OFFLINE=1` to stop
+  that.
 - **News feeds.** Only when you pick a source bank that reads feeds. The
   reader (`nodes/_otr_feed_fetch.py`) uses https only, refuses any address
   that is not publicly routable, connects to the address it validated, and
@@ -84,7 +94,10 @@ module above, and only if you select that engine.
 - **Cloud lanes (off by default).** OpenRouter, the Google API and Comfy
   credits are used only when you enable a cloud slot in the workflow and
   supply your own key or sign-in. A key is sent only to its provider's own
-  host and is dropped if a response redirects elsewhere. The OpenRouter and
+  host, over https: an override of a provider's address that is not https
+  (or, for Comfy, not a `comfy.org` host) is ignored. A redirect to another
+  host drops the key, and a redirect to plain http or to an address that is
+  not publicly routable is refused. Replies are read up to a size cap. The OpenRouter and
   Comfy credits requests carry a title header naming this project, and the
   OpenRouter ones a referrer header pointing at this repository; neither
   says anything about you. A provider's result is downloaded over https, and
@@ -110,19 +123,26 @@ files against the Hub.
   sample, an assembly folder, a lock folder for GPU use) go in the system
   temp folder; `OTR_GPU_LEASE_DIR` moves the lock folder. With the Google
   lane on, a cache of that provider's model list goes in ComfyUI's user
-  folder, under `old_time_radio/`. If the pack cannot resolve ComfyUI's
-  output folder when it loads, its news-history file falls back to
-  `.otr_state` in your home folder.
+  folder, under `old_time_radio/`.
+- **Private state.** Run reports, worker error logs, My Story drafts, the
+  news history, the cloud billing ledger and the environment snapshot go in
+  ComfyUI's system user folder `__old_time_radio` (inside ComfyUI's user
+  folder), which ComfyUI never serves over HTTP. On an older ComfyUI that has
+  no system user folders they go under the output folder, in
+  `otr/episodes/_shared/state/`; an earlier version's files there are moved
+  across the first time the private folder is used.
 - **At startup.** If `HF_HOME` is not set, the pack picks one cache folder for
   Hugging Face downloads and checks that it can write there. On Windows that
   reads the `HF_HOME` and `LongPathsEnabled` registry values and no other.
 
 ## What it shows and records
 
-- **Errors, log lines and on-canvas text carry no absolute paths.** A path is
-  cut to its file name before it leaves a node, in the whole exception chain,
-  in the pack's log records and in the text a node draws on the canvas
-  (`nodes/_otr_error_text.py`). The type name ComfyUI reports beside an
+- **The pack's own errors, log lines and on-canvas text carry no absolute
+  paths.** A path is cut to its file name before it leaves a node, in the
+  whole exception chain (a pydantic validation error and a failed program's
+  output included), in the pack's own log records and in the text a node
+  draws on the canvas (`nodes/_otr_error_text.py`). Log lines written by
+  other libraries are theirs and are not rewritten. The type name ComfyUI reports beside an
   error is cut the same way (`tests/test_error_type_names_carry_no_path.py`).
   No value a node declares to ComfyUI is an absolute path
   (`tests/test_object_info_has_no_absolute_paths.py`).
@@ -149,7 +169,9 @@ files against the Hub.
 API keys for the OpenRouter and Google lanes come from environment variables
 or from a key file you create (`api_key.location.example` shows the layout).
 The Comfy credits lane uses the sign-in ComfyUI itself hands to the node; the
-pack stores nothing for it. A key is read when a cloud call is made, attached
+pack keeps it in memory for the prompt that is running and drops it when that
+episode ends (or, if the run dies first, when the next prompt starts), and
+writes it nowhere. A key is read when a cloud call is made, attached
 to that provider's host only, and kept out of the pack's error text and log
 lines. Never paste a key or a token into a workflow widget: a value saved in
 a workflow travels with it.
@@ -158,7 +180,10 @@ A Hugging Face token is not needed for any model the pack ships a choice for.
 If you have one (`HF_TOKEN` in the environment that started ComfyUI, or your
 `hf auth login`), the writer, image and video model downloads send it to
 huggingface.co with the download, which is what lets a gated model of your
-own work. The startup voice fetch and the speech-detection model fetch send
+own work. The pack finds a saved login only through `huggingface_hub`
+itself: when the pack has moved the Hugging Face cache, it asks that library
+once more with the library's usual login file location, and opens no token
+file of its own. The startup voice fetch and the speech-detection model fetch send
 none. Other loads go through the Hugging Face libraries, which attach a
 saved login to their own requests by default.
 

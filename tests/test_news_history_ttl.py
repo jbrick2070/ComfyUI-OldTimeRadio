@@ -260,3 +260,48 @@ def test_entries_at_exactly_ttl_boundary(m, tmp_path, monkeypatch) -> None:
     fresh = m._load_news_history()
     assert "https://inside.example/a" in fresh
     assert "https://outside.example/b" not in fresh
+
+
+def test_no_state_folder_means_no_history_and_nothing_written(
+    m, tmp_path, monkeypatch
+) -> None:
+    """Registry review, 2026-11-29: when the state folder is unavailable the
+    module used to fall back to ``~/.otr_state/news_history.json`` in the
+    user's home folder. Now the path is empty: loading yields the legacy
+    read (or nothing), recording is skipped, and no file appears anywhere."""
+    monkeypatch.setattr(m, "_NEWS_HISTORY_PATH", "")
+    monkeypatch.setattr(
+        m, "_NEWS_HISTORY_LEGACY_PATH", str(tmp_path / "legacy_does_not_exist.json")
+    )
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    assert m._load_news_history() == set()
+    m._record_news_usage(url="https://example.test/a", headline="not kept")
+    assert list(tmp_path.rglob("*")) == []
+
+
+def test_a_failing_state_folder_never_reaches_the_home_folder(
+    m, tmp_path, monkeypatch
+) -> None:
+    """The import-time resolution itself: ``otr_state_dir()`` raising leaves
+    the history path EMPTY, with no ``~/.otr_state`` stand-in.
+
+    The module is executed as a SEPARATE module object (never a reload of
+    the shared one), so no other test sees a re-created class or cache."""
+    import importlib.util
+
+    from nodes import _otr_paths
+
+    def _unavailable():
+        raise RuntimeError("state folder unavailable in this test")
+
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setattr(_otr_paths, "otr_state_dir", _unavailable)
+    spec = importlib.util.spec_from_file_location(
+        "nodes._story_orchestrator_state_probe", m.__file__)
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+    assert probe._NEWS_HISTORY_PATH == ""
+    assert not home.exists()

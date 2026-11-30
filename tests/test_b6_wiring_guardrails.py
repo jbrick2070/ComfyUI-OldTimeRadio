@@ -81,6 +81,9 @@ def test_request_slot_uses_check_vram_fit_pre_download(monkeypatch):
         return real_fit(model_id, context_cap, **kw)
 
     monkeypatch.setenv("HF_TOKEN", "fake-token")
+    # An uncurated repo id downloads only with the explicit opt-in
+    # (registry review, 2026-11-29).
+    monkeypatch.setenv("OTR_MODEL_CATALOG_ALLOW_REMOTE", "1")
     monkeypatch.setattr(
         catalog, "auto_download_if_missing", counting_auto_download,
     )

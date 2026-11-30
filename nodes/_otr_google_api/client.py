@@ -10,8 +10,10 @@ import urllib.request
 from typing import Any
 
 try:
+    from .._otr_shared import credential_origin
     from .._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat test imports
+    from _otr_shared import credential_origin  # type: ignore
     from _otr_shared import env as otr_env  # type: ignore
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
@@ -343,8 +345,7 @@ def _post_json(
     api_key: str,
     timeout_s: int,
 ) -> dict[str, Any]:
-    base_url = (_env("OTR_GOOGLE_API_BASE") or DEFAULT_BASE_URL).rstrip("/")
-    url = f"{base_url}{path}"
+    url = f"{_api_base()}{path}"
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -356,18 +357,20 @@ def _post_json(
     )
     try:
         with _open_on_origin(req, timeout=timeout_s) as resp:  # noqa: S310
-            return _safe_json(resp.read())
+            return _safe_json(_read_body(resp, POST_BODY_MAX_BYTES))
     except urllib.error.HTTPError as exc:
         # Read the body ONCE and parse best-effort. The previous _safe_json
         # call raised on a non-JSON error body BEFORE the status could be
         # classified, losing the one field that distinguishes auth from
         # quota from a content refusal.
-        parsed, raw_text = _best_effort_json(exc.read())
+        parsed, raw_text = _best_effort_json(_read_error_body(exc))
         classified = _classify_http_error(int(exc.code),
                                           parsed if parsed is not None else raw_text)
         raise _attach_evidence(classified, status=int(exc.code),
                                response_json=parsed, raw_body=raw_text,
                                headers=getattr(exc, "headers", None)) from exc
+    except credential_origin.UnsafeRedirectError as exc:
+        raise _refused(exc) from exc
     except urllib.error.URLError as exc:
         raise _attach_evidence(
             GoogleAPIError(
@@ -375,9 +378,63 @@ def _post_json(
             ), status=None) from exc
 
 
+#: Body ceilings (registry review, 2026-11-29: both paths read unbounded).
+#: A POST answer carries inline media at most -- a generated image or a music
+#: clip as base64 -- and a GET is a JSON resource or a finished video clip,
+#: which is held in memory by its caller. Generous for either; a body past
+#: them is not one of these.
+POST_BODY_MAX_BYTES = 256 * 1024 ** 2
+GET_BODY_MAX_BYTES = 512 * 1024 ** 2
+#: An error body is only read to classify the failure.
+ERROR_BODY_MAX_BYTES = 1024 ** 2
+
+
+def _api_base() -> str:
+    """The API base the key is sent to.
+
+    ``OTR_GOOGLE_API_BASE`` is honoured only over https (or to a loopback
+    fake while ``OTR_TEST_MODE=1``); a plain-http or malformed value is
+    ignored with a warning and the default is used, so the key never leaves
+    in the clear (registry review, 2026-11-29).
+    """
+    return credential_origin.pinned_base_url(
+        _env("OTR_GOOGLE_API_BASE"), default=DEFAULT_BASE_URL,
+        setting="OTR_GOOGLE_API_BASE")
+
+
+def _refused(exc: Exception) -> GoogleAPIError:
+    """A response the client refused (too large, or an unsafe redirect).
+
+    Not retryable: the same request draws the same answer, and a resend of a
+    POST may be billed again.
+    """
+    err = _attach_evidence(
+        GoogleAPIError(
+            f"Google API response refused: {exc}. No fallback was attempted."
+        ), status=None)
+    err.retryable = False
+    return err
+
+
+def _read_body(resp, max_bytes: int) -> bytes:
+    """A success body, refused past ``max_bytes`` as a named API error."""
+    try:
+        return credential_origin.read_at_most(resp, max_bytes)
+    except credential_origin.ResponseTooLargeError as exc:
+        raise _refused(exc) from exc
+
+
+def _read_error_body(exc) -> bytes:
+    """An error body, truncated to ``ERROR_BODY_MAX_BYTES``: it is read only
+    to classify the failure, so a longer one is cut rather than refused."""
+    try:
+        return exc.read(ERROR_BODY_MAX_BYTES) or b""
+    except Exception:  # noqa: BLE001 -- an unreadable error body classifies as empty
+        return b""
+
+
 def _api_origin() -> "urllib.parse.SplitResult":
-    return urllib.parse.urlsplit(
-        (_env("OTR_GOOGLE_API_BASE") or DEFAULT_BASE_URL).rstrip("/"))
+    return urllib.parse.urlsplit(_api_base())
 
 
 def _absolute_url(path_or_url: str) -> str:
@@ -407,9 +464,16 @@ class _KeyStaysOnOrigin(urllib.request.HTTPRedirectHandler):
     handler copies every header onto the new request, so a 302 to another
     host carried the key there (registry review, 2026-10-30). Origin means
     scheme AND host: https://H to http://H keeps the host and would send
-    the key in the clear. Installed on the GET and the POST path alike."""
+    the key in the clear. Installed on the GET and the POST path alike.
+
+    A redirect to a non-https URL, or to a host that resolves to a loopback,
+    private or otherwise non-public address, is REFUSED rather than followed
+    without the key (registry review, 2026-11-29): a clip download still
+    follows Google's https hop to its storage host, and nothing else.
+    """
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        credential_origin.refuse_unsafe_redirect(newurl, origin_url=req.full_url)
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
         if new is not None:
             before = urllib.parse.urlsplit(req.full_url)
@@ -445,14 +509,16 @@ def _get_bytes(
     )
     try:
         with _open_on_origin(req, timeout=timeout_s) as resp:  # noqa: S310 -- origin-checked above
-            return resp.read()
+            return _read_body(resp, GET_BODY_MAX_BYTES)
     except urllib.error.HTTPError as exc:
-        parsed, raw_text = _best_effort_json(exc.read())
+        parsed, raw_text = _best_effort_json(_read_error_body(exc))
         classified = _classify_http_error(int(exc.code),
                                           parsed if parsed is not None else raw_text)
         raise _attach_evidence(classified, status=int(exc.code),
                                response_json=parsed, raw_body=raw_text,
                                headers=getattr(exc, "headers", None)) from exc
+    except credential_origin.UnsafeRedirectError as exc:
+        raise _refused(exc) from exc
     except urllib.error.URLError as exc:
         raise _attach_evidence(
             GoogleAPIError(

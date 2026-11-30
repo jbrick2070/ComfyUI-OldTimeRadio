@@ -63,11 +63,19 @@ def _pinned_whisper_dir(model_dir, snapshot_download):
 
 
 def _load_vad():
-    """Silero ships its JIT weights; copy them into the resolved models root.
+    """Silero ships its JIT weights inside the installed package; load them
+    from there, in memory.
 
-    No torch.hub download/cache and no third-party weight mirror. Importing
-    silero_vad sets torch's global thread count, so restore the caller's value.
+    No torch.hub download/cache, no third-party weight mirror, and no copy on
+    disk (registry review, 2026-11-29): the weights used to be written to
+    ``<models>/foley_speech/silero-vad/silero_vad.jit`` and then loaded from
+    that path, which made a writable file the thing ``torch.jit.load`` ran,
+    and nothing else ever read it. The installed library's bytes are what
+    load, including after a package upgrade. Importing silero_vad sets
+    torch's global thread count, so restore the caller's value.
     """
+    import io
+
     import torch
     from importlib.resources import files
 
@@ -77,13 +85,8 @@ def _load_vad():
         weights = files("silero_vad.data").joinpath("silero_vad.jit")
     finally:
         torch.set_num_threads(threads)
-    path = _models_dir() / "silero-vad" / "silero_vad.jit"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Use the installed library's version, including after a package upgrade.
     data = weights.read_bytes()
-    if not path.is_file() or path.read_bytes() != data:
-        path.write_bytes(data)
-    model = torch.jit.load(str(path), map_location="cpu").eval()
+    model = torch.jit.load(io.BytesIO(data), map_location="cpu").eval()
     return model, get_speech_timestamps
 
 

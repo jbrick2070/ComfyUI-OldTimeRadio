@@ -9,13 +9,14 @@ depend on one optional backend. Nothing here knows or cares which writer or
 which loader is in use; it resolves a directory and raises when it honestly
 cannot.
 
-IT IS DELIBERATELY DEPENDENCY-LIGHT: stdlib plus the pack's own env shim, no
+IT IS DELIBERATELY DEPENDENCY-LIGHT: stdlib plus the pack's own env shim and
+its stdlib config scanner (``_otr_models_config``), no
 torch, no transformers, no model library, and the one runtime-only import
 (``folder_paths``) is made lazily inside the function and guarded. A caller must
 be able to ask where the models are without loading a model, and a cold import
 must stay cold.
 
-IT SITS IN ``nodes/`` ON PURPOSE. Step 4 below walks up from ``__file__`` to
+IT SITS IN ``nodes/`` ON PURPOSE. Step 5 below walks up from ``__file__`` to
 find ComfyUI's ``models/`` beside ``custom_nodes/``, so moving this file one
 level in or out silently changes which directory that step returns.
 """
@@ -28,6 +29,12 @@ try:
     from ._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import env as otr_env  # type: ignore
+# ComfyUI's own model-paths config, read with a stdlib line scanner. Stdlib
+# only, like this module.
+try:
+    from . import _otr_models_config as _MC
+except ImportError:  # pragma: no cover -- flat test imports
+    import _otr_models_config as _MC  # type: ignore
 
 #: ``_models_root`` keeps its leading underscore: sixteen call sites already
 #: import it under that name, and a second public spelling is exactly the kind
@@ -38,8 +45,8 @@ __all__ = ["ModelsRootUnresolved", "_models_root", "model_type_dir"]
 class ModelsRootUnresolved(RuntimeError):
     r"""No models root could be resolved, and guessing would create garbage.
 
-    Raised only off Windows, and only after the env vars, an existing
-    ``C:\ComfyUI-Models``, ComfyUI's ``folder_paths`` and the sibling
+    Raised only after the env vars, ComfyUI's configured tree, ComfyUI's
+    model-paths config files, ``folder_paths.models_dir`` and the sibling
     ``models/`` directory have all been tried. Callers that can carry on
     without weights should catch it; a fetcher should let it out, because
     downloading gigabytes into a guessed path is worse than stopping.
@@ -58,45 +65,51 @@ def _configured_tree() -> "Path | None":
     return Path(first).expanduser().parent
 
 
-def _has_entries(folder: Path) -> bool:
+def _comfy_base() -> "str | None":
+    """ComfyUI's base folder: ``folder_paths.base_path`` inside a running
+    ComfyUI (it honours ``--base-directory``), else None so the config scanner
+    walks up from its own file to the folder holding ``custom_nodes/``."""
     try:
-        return any(folder.iterdir())
-    except OSError:
-        return False
+        import folder_paths  # ComfyUI runtime only
+        base = getattr(folder_paths, "base_path", None)
+    except Exception:  # noqa: BLE001 -- outside ComfyUI, fall through
+        return None
+    return str(base) if isinstance(base, (str, os.PathLike)) and base else None
 
 
 def _models_root() -> Path:
-    r"""Where the weights live: env, then this box's tree, then ComfyUI's own.
+    r"""Where the weights live: env, then the user's ComfyUI configuration,
+    then ComfyUI's own models folder.
 
     The order matters and each step is here for a reason.
 
     1. The env vars win outright. That is how anyone puts weights wherever
        they like, and how every pod run is pinned.
-    1b. Inside a running ComfyUI, the tree the USER configured: the folder
+    2. Inside a running ComfyUI, the tree the USER configured: the folder
        holding the first ``checkpoints`` path, which is where
        extra_model_paths.yaml (and ComfyUI Desktop's own config) puts a
        relocated tree first. ADDED 2026-09-25 after the 4060 measured the
-       defect: a leftover, EMPTY ``C:\ComfyUI-Models`` won step 2 on bare
-       existence and sent the writer's LLM folder out of Desktop's
-       ``ComfyUI-Shared\models`` while every other category resolved there.
-       A directory existing is not a configuration. The reference machine is
-       unchanged by this step: its yaml lists ``C:\ComfyUI-Models\checkpoints``
-       first (read from its live ``/internal/folder_paths``), so the answer is
-       the same tree for a better reason.
-    2. Then the legacy literal, BUT ONLY IF IT EXISTS AND HOLDS SOMETHING.
-       Reached outside ComfyUI (fetch scripts, the provisioner), where no
-       configuration can be read. It is the reference machine's real 55-entry
-       tree and neither env var is set there, so dropping it would relocate
-       that machine's script-side root. An empty one is a leftover, not a
-       tree.
-    3. Then ComfyUI's own folder_paths -- the USER'S configuration, including
-       extra_model_paths.yaml, which is the documented way to relocate
-       models. This is the friendly default a fresh install should get, on
-       any OS, and on POSIX it also avoids creating a directory literally
-       named "C:\\ComfyUI-Models" under the working directory.
+       defect: a leftover, EMPTY models folder won on bare existence and sent
+       the writer's LLM folder out of Desktop's ``ComfyUI-Shared\models``
+       while every other category resolved there. A directory existing is not
+       a configuration. Inside ComfyUI, ask ComfyUI -- its live answer also
+       covers a ``--extra-model-paths-config`` given on the command line,
+       which no file scan can see.
+    3. Outside a running ComfyUI (fetch scripts, the provisioner), the same
+       configuration READ FROM DISK by ``_otr_models_config``:
+       ``<comfy>/extra_model_paths.yaml``, then ComfyUI Desktop's
+       ``extra_models_config.yaml``, taking ``download_model_base`` (else the
+       parent of a ``checkpoints`` path) when that folder exists. REPLACED
+       2026-11-29 (registry review, Finding 6): this step used to be one
+       developer's Windows folder as a literal, existence-gated. That folder
+       is exactly what the reference machine's Desktop config names as
+       ``download_model_base``, so the machine resolves the same tree, now
+       for a reason any other box shares.
+    4. ComfyUI's own ``folder_paths.models_dir`` -- the friendly default a
+       fresh install should get, on any OS.
 
-    WHAT MUST NEVER HAPPEN: preferring <comfy>/models over an existing tree at
-    step 2. That machine has BOTH, the second holds a plausible 34 entries,
+    WHAT MUST NEVER HAPPEN: preferring <comfy>/models over a configured tree.
+    The reference machine has BOTH, the second holds a plausible 34 entries,
     and an earlier version guessed it and returned the wrong root while
     looking verified.
     """
@@ -109,9 +122,9 @@ def _models_root() -> Path:
     configured = _configured_tree()
     if configured is not None:
         return configured
-    legacy = Path(r"C:\ComfyUI-Models")
-    if legacy.is_dir() and _has_entries(legacy):
-        return legacy
+    from_config = _MC.config_file_root(otr_env.get, comfy_base=_comfy_base())
+    if from_config:
+        return Path(from_config)
     try:
         import folder_paths  # ComfyUI runtime only
         base = getattr(folder_paths, "models_dir", None)
@@ -119,32 +132,19 @@ def _models_root() -> Path:
             return Path(base).expanduser()
     except Exception:  # noqa: BLE001 -- outside ComfyUI, fall through
         pass
-    # 4. The ComfyUI checkout puts custom_nodes/ beside models/, so when this
+    # 5. The ComfyUI checkout puts custom_nodes/ beside models/, so when this
     #    pack sits where it is installed the sibling directory IS the answer.
     #    This is the step that makes a Linux or Docker box work with no
-    #    environment variable, and it has to come before the Windows literal
-    #    because step 3 is unavailable outside a running ComfyUI -- which is
-    #    exactly when a fetch script calls this.
+    #    environment variable, because step 4 is unavailable outside a running
+    #    ComfyUI -- which is exactly when a fetch script calls this.
     #    os.path rather than pathlib on purpose: Path() binds to the host
     #    flavour, so a test that simulates POSIX cannot construct one here.
     #
     #    FOUR dirname() CALLS, COUNTED FROM THIS FILE. It was THREE until
     #    2026-09-23, which landed on <comfy>/custom_nodes/models -- a directory
-    #    INSIDE custom_nodes rather than the models/ dir beside it. The comment
-    #    above has always described the fourth; the code only ever walked three.
-    #
-    #    WHERE THE OFF-BY-ONE CAME FROM, stated correctly after a review found
-    #    an earlier version of this comment had the story backwards. Commit
-    #    fa87d1c4 (2026-09-21) INTRODUCED this step, together with the
-    #    off-Windows guard below, to fix a different and more basic defect:
-    #    before it there was no sibling lookup at all and the function ended in
-    #    an unconditional `return legacy`, which is what put 3.7 GB of weights
-    #    into a directory literally named "C:\ComfyUI-Models" inside the repo on
-    #    a Linux pod. So this step did not fail during that incident -- it did
-    #    not exist yet. It arrived with the wrong depth and has never once
-    #    resolved on a normal install, which is why nothing noticed for two
-    #    days: the guard below caught the fallout the step was meant to
-    #    prevent.
+    #    INSIDE custom_nodes rather than the models/ dir beside it. Commit
+    #    fa87d1c4 (2026-09-21) introduced this step with the wrong depth; it
+    #    never resolved on a normal install until the fix.
     #
     #    THE DEPTH IS COUNTED FROM THIS FILE'S LOCATION, so moving this module
     #    changes the answer silently. tests/test_models_root_is_one_owner.py
@@ -154,28 +154,28 @@ def _models_root() -> Path:
             os.path.abspath(__file__))))), "models")
     if os.path.isdir(sibling):
         return Path(sibling)
-    # 5. The literal, last. ADDED A GUARD 2026-09-21: returning it
-    #    unconditionally is what put 3.7 GB of AnimateDiff lane weights into a
-    #    directory literally named "C:\ComfyUI-Models" INSIDE the repo on a
-    #    Linux pod. scripts/otr_fetch_lane_weights.py has its own sibling
-    #    fallback for precisely that case and never reached it, because this
-    #    function returned a value instead of declining. On POSIX the literal
-    #    is not an absolute path at all, so it can only ever create garbage.
-    if os.name != "nt":
-        raise ModelsRootUnresolved(
-            "no models root: set OTR_COMFYUI_MODELS_ROOT (or COMFYUI_MODELS_ROOT), "
-            "or run inside ComfyUI so folder_paths is importable. Refusing to "
-            "fall back to the Windows path %r off Windows, because it is "
-            "relative here and would create a directory of that name." % str(legacy)
-        )
-    return legacy
+    # 6. Nothing resolved: refuse, on every OS. Until 2026-11-29 Windows fell
+    #    back to a hard-coded developer folder here. Returning a path nobody
+    #    configured is what put 3.7 GB of AnimateDiff lane weights into a
+    #    directory of that literal name INSIDE the repo on a Linux pod
+    #    (2026-09-21), and on Windows it would create a top-level folder a
+    #    stranger never asked for. scripts/otr_fetch_lane_weights.py has its
+    #    own fallback for precisely this case and only reaches it when this
+    #    function declines.
+    raise ModelsRootUnresolved(
+        "no models root: set OTR_COMFYUI_MODELS_ROOT (or COMFYUI_MODELS_ROOT), "
+        "point ComfyUI's extra_model_paths.yaml at your models folder, or run "
+        "inside ComfyUI so folder_paths is importable. Refusing to guess a "
+        "folder, because a guessed path would be created and filled with "
+        "downloads nobody asked for."
+    )
 
 
 #: ComfyUI's own legacy folder names (``folder_paths.map_legacy``), mirrored so
 #: the answer off the runtime matches the answer on it.
 _LEGACY_CATEGORY = {"unet": "diffusion_models", "clip": "text_encoders"}
 
-_PIN_VARS = ("OTR_COMFYUI_MODELS_ROOT", "COMFYUI_MODELS_ROOT")
+_PIN_VARS = _MC.PIN_VARS
 
 
 def _registered_dirs(category: str, folder_paths=None) -> list:
@@ -208,8 +208,8 @@ def model_type_dir(category: str, *, folder_paths=None) -> Path:
     joined a type name onto it. But extra_model_paths.yaml sets every type
     separately -- ``is_default`` applies per yaml block, to the keys that block
     declares -- so on the reference machine ``checkpoints`` resolves first to
-    ``C:\ComfyUI-Models\checkpoints`` while ``upscale_models`` resolves first
-    to the Documents tree. "Root plus type" can name a folder ComfyUI does not
+    its relocated models tree while ``upscale_models`` resolves first to the
+    Documents tree. "Root plus type" can name a folder ComfyUI does not
     read first for that type. Inside ComfyUI, ask ComfyUI.
 
     1. ``unet`` and ``clip`` become ``diffusion_models`` and ``text_encoders``.

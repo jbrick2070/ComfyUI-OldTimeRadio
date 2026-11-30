@@ -35,6 +35,21 @@ if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
 from nodes import _otr_openrouter_backend as orb  # noqa: E402
+from nodes._otr_error_text import redact_paths  # noqa: E402
+
+
+def _shown_path(path) -> str:
+    """The cache file as printed: relative to the pack when it lives inside
+    it (the default), otherwise cut by the pack's path rule to its file name,
+    so a pasted run log names no account or install folder."""
+    path = os.path.abspath(os.fspath(path))
+    try:
+        relative = os.path.relpath(path, _REPO)
+    except ValueError:  # another drive on Windows
+        relative = None
+    if relative is not None and not relative.startswith(os.pardir):
+        return relative
+    return redact_paths(path)
 
 
 def main() -> int:
@@ -57,7 +72,7 @@ def main() -> int:
         f"fetched_at={catalog.get('fetched_at')} "
         f"staleness={meta.get('staleness')}"
     )
-    print(f"[otr-refresh] cache file: {orb._catalog_cache_path()}")
+    print(f"[otr-refresh] cache file: {_shown_path(orb._catalog_cache_path())}")
     if catalog.get("source") != "live":
         print(
             "[otr-refresh] WARNING: fetch did not return a live list; the "

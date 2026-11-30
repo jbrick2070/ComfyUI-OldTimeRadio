@@ -325,10 +325,10 @@ def render() -> str:
                        "ltx25_16gb` / `ltx25_24gb` / "
                        "`ltx25_blackwell`")
             elif row["engine"] == "kokoro":
-                # Voices and the ONNX model are fetched by the boot prefetch
+                # Voices and the ONNX model are fetched before the first Kokoro episode
                 # (`_otr_kokoro_voice_prefetch`); the torch model rides the HF
                 # cache. Nothing is placed by hand and nothing fetches mid-render.
-                how = "auto (boot prefetch: voices + ONNX model; torch model via HF cache)"
+                how = "auto (first-use prefetch: voices + ONNX model; torch model via HF cache)"
             elif row["engine"] in fetchable:
                 how = "`otr_fetch_lane_weights.py %s`" % row["engine"]
             elif row["external"]:

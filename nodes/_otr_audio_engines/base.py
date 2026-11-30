@@ -125,7 +125,7 @@ def resolve_voice_ref_path(ref):
 
     WHY THIS IS SHARED. Two resolvers over one fact disagreed exactly where it
     hurts: the voice node's own ``_resolve_ref_to_disk`` knew about the
-    ``C:\\ComfyUI-Models`` root the Comfy Desktop 1.0.4 model-path migration
+    relocated models root the Comfy Desktop 1.0.4 model-path migration
     introduced, a cloning adapter's single-candidate resolver did not, so on a
     box whose refs live under the migrated root the NODE's existence check
     found the file, preflight passed, and the worker then failed to open a
@@ -206,16 +206,15 @@ def _resolve_voice_ref_unconfined(ref):
     except Exception:  # noqa: BLE001 -- non-Comfy contexts (tests / CLI)
         pass
     # The pack's models root: the tree ComfyUI is configured with inside a
-    # running server, the env/legacy chain outside one (2026-09-25).
+    # running server, ComfyUI's model-paths config read from disk outside one
+    # (2026-09-25; config-driven since 2026-11-29). That owner is what finds
+    # the Comfy Desktop 1.0.4 migrated root -- Desktop's own config names it --
+    # so no literal copy of that folder is kept here.
     try:
         from .._otr_models_root import _models_root
         candidates.append(os.path.join(os.fspath(_models_root()), stripped))
-    except Exception:  # noqa: BLE001 -- ModelsRootUnresolved off Windows
+    except Exception:  # noqa: BLE001 -- ModelsRootUnresolved: nothing configured
         pass
-    # The extra models root after the Comfy Desktop 1.0.4 model-path migration.
-    # LAST and existence-gated like every candidate here; retire it once a box
-    # other than the reference machine has resolved its refs through the owner.
-    candidates.append(os.path.join("C:\\ComfyUI-Models", stripped))
     for cand in candidates:
         if cand and os.path.exists(cand):
             return cand

@@ -29,8 +29,8 @@ only variable separating them.
 WHY THE FIX IS OURS AND NOT THE MODEL'S. Swapping Lumina for something
 shorter-named would have treated the symptom and left the seven-character cliff
 in place for the next long-named repo. We chose the deep root. We also already
-had a short default -- ``nodes/_otr_hf_env.py``'s ``C:\ComfyUI-Models\huggingface``
--- but ``resolve()`` reads ``os.environ`` first, and prestartup had already
+had a short default -- ``nodes/_otr_hf_env.py``'s configured models root plus
+``huggingface`` -- but ``resolve()`` reads ``os.environ`` first, and prestartup had already
 populated it, so our own safe default was unreachable on every live boot.
 
 WHAT THESE TESTS ARE FOR. The 162 is a CONSTANT in a file that must not import
@@ -40,6 +40,7 @@ real ``_SOURCES`` tuples and fails when it drifts -- which is the only way that
 number stays true.
 """
 import importlib.util
+import os
 import pathlib
 import re
 import sys
@@ -53,6 +54,9 @@ _ROOT = _HERE.parent
 _BUDGET = 259
 #: A hub pointer path is ``hub\models--<org>--<repo>\snapshots\<sha>\<file>``.
 _SHA_LEN = 40
+#: A short configured-models-root HF cache, as a test value. Any short root
+#: will do; the pack names no particular folder (registry review, Finding 6).
+_SHORT_ROOT = r"D:\models\huggingface"
 
 
 def _load(name, relative):
@@ -157,17 +161,12 @@ def test_a_comfy_desktop_install_is_what_made_this_bite():
         % (len(desktop_root("a" * 8)), room))
 
 
-def test_the_short_models_root_is_29_characters():
-    """29, not 27. The off-by-two is a miscount of ``huggingface``."""
-    assert len(r"C:\ComfyUI-Models\huggingface") == 29
-
-
 def test_the_short_roots_all_fit_so_the_fallback_is_worth_taking():
     """A fallback root is only a fix if it fits in the same room."""
     worst = _prestartup_constant("_OTR_LONGEST_HF_TAIL")
     room = _BUDGET - worst - 1
     for root in (r"C:\Users\christopher\.cache\huggingface",   # HF's own default
-                 r"C:\ComfyUI-Models\huggingface",            # _otr_hf_env's
+                 _SHORT_ROOT,            # a configured models root's
                  r"C:\ComfyUI_windows_portable\ComfyUI\models\huggingface"):
         assert len(root) <= room, "%s is %d chars, room is %d" % (
             root, len(root), room)
@@ -202,7 +201,7 @@ class TestTheErrorNowNamesItsCause:
     def test_a_path_within_budget_does_not_cry_wolf(self):
         scrub = _visual_assets()._scrub_transfer_error
         out = scrub(FileNotFoundError(
-            2, "no such file", r"C:\ComfyUI-Models\huggingface\hub\f.safetensors"))
+            2, "no such file", _SHORT_ROOT + r"\hub\f.safetensors"))
         assert "OVER the" not in out, out
 
     #: Every shape an adversarial review got a credential through in. The first
@@ -322,7 +321,7 @@ def _decide(log, **overrides):
         "hub_cache": None,
         "legacy_hub_cache": None,
         "long_paths_enabled": False,
-        "models_root": r"C:\ComfyUI-Models\huggingface",
+        "models_root": _SHORT_ROOT,
         "models_root_exists": False,
         "user_cache": r"C:\Users\chris\.cache\huggingface",
         "write_probe": lambda _path: True,
@@ -337,13 +336,13 @@ def test_a_short_registry_value_wins():
     log = []
     chosen = _decide(
         log,
-        registry_value=r"C:\ComfyUI-Models\huggingface",
+        registry_value=_SHORT_ROOT,
         hub_cache=r"C:\somewhere\else\huggingface",
         models_adjacent=_desktop_root("a" * 8),
         models_root_exists=True,
         long_paths_enabled=True,
     )
-    assert chosen == r"C:\ComfyUI-Models\huggingface"
+    assert chosen == _SHORT_ROOT
     assert log == []
 
 
@@ -362,7 +361,7 @@ def test_a_too_long_registry_value_is_not_kept():
 
 def test_a_short_hub_cache_wins_and_a_long_one_does_not():
     log = []
-    short = r"C:\ComfyUI-Models\huggingface"
+    short = _SHORT_ROOT
     chosen = _decide(log, hub_cache=short,
                      models_adjacent=_desktop_root("a" * 8))
     assert chosen == short
@@ -398,8 +397,8 @@ def test_too_long_adjacent_uses_comfyui_models_when_present():
         long_paths_enabled=False,
         write_probe=probe,
     )
-    assert chosen == r"C:\ComfyUI-Models\huggingface"
-    assert probed == [r"C:\ComfyUI-Models\huggingface"]
+    assert chosen == _SHORT_ROOT
+    assert probed == [_SHORT_ROOT]
     assert any(
         adjacent in line and str(len(adjacent)) in line for line in log
     ), log
@@ -417,7 +416,8 @@ def test_neither_adjacent_nor_models_root_uses_the_user_cache():
         user_cache=user,
     )
     assert chosen == user
-    assert any("does not exist" in line and "(29 characters)" in line
+    assert any("does not exist" in line
+               and "(%d characters)" % len(_SHORT_ROOT) in line
                for line in log), log
 
 
@@ -457,7 +457,7 @@ def test_off_windows_the_adjacent_root_wins_even_when_long():
     chosen = _decide(
         [],
         platform="linux",
-        registry_value=r"C:\ComfyUI-Models\huggingface",
+        registry_value=_SHORT_ROOT,
         models_adjacent=adjacent,
         long_paths_enabled=False,
     )
@@ -505,3 +505,180 @@ def test_the_header_redaction_stops_at_the_end_of_its_line():
     out = _visual_assets()._redact_credentials(
         "Authorization: Bearer Q7m9Z2x4\nERROR: No matching distribution")
     assert "Q7m9Z2x4" not in out and "No matching distribution" in out
+
+
+# ---------------------------------------------------------------------------
+# The configured models root, discovered from env and ComfyUI's own config
+# (registry review, Finding 6, 2026-11-29). Step 4 of the chooser used to name
+# one developer's folder as a literal.
+# ---------------------------------------------------------------------------
+_PIN_VARS = ("OTR_COMFYUI_MODELS_ROOT", "COMFYUI_MODELS_ROOT")
+
+
+def _decide_discovering(log, monkeypatch, **overrides):
+    """The chooser with ``models_root`` and ``models_root_exists`` left to the
+    live discovery, and the adjacent root too long so step 4 is reached."""
+    pin = _load("otr_hf_home_pin_discover", "otr_hf_home_pin.py")
+    args = {
+        "platform": "win32",
+        "registry_value": None,
+        "hub_cache": None,
+        "legacy_hub_cache": None,
+        "long_paths_enabled": False,
+        "user_cache": r"C:\Users\chris\.cache\huggingface",
+        "write_probe": lambda _path: True,
+        "log": log.append,
+    }
+    args.update(overrides)
+    return pin, pin._choose_hf_home(_desktop_root("a" * 8), _room(), **args)
+
+
+def _isolate_pin_config(monkeypatch, tmp_path):
+    """Env pins off and APPDATA in tmp. The comfy-base yaml beside this
+    checkout is read too; skip if this box has one, since it would answer."""
+    for key in _PIN_VARS:
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    comfy_base = _ROOT.parent.parent
+    if (comfy_base / "extra_model_paths.yaml").is_file():
+        pytest.skip("this box has %s, which would answer first"
+                    % (comfy_base / "extra_model_paths.yaml"))
+
+
+@pytest.fixture
+def short_dir():
+    """A real directory short enough to fit the HF room. pytest's tmp_path
+    can be longer than the 96 characters step 4 allows, which would make
+    these tests measure the length guard instead of the discovery."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="otr") as folder:
+        assert len(os.path.join(folder, "huggingface")) <= _room(), folder
+        yield pathlib.Path(folder)
+
+
+def test_step_4_uses_an_env_pinned_models_root(monkeypatch, tmp_path,
+                                               short_dir):
+    log = []
+    root = short_dir
+    _isolate_pin_config(monkeypatch, tmp_path)
+    monkeypatch.setenv("OTR_COMFYUI_MODELS_ROOT", str(root))
+    _pin, chosen = _decide_discovering(log, monkeypatch)
+    assert chosen == str(root / "huggingface")
+
+
+def test_step_4_uses_the_folder_comfyui_desktops_config_names(
+        monkeypatch, tmp_path, short_dir):
+    log = []
+    root = short_dir
+    _isolate_pin_config(monkeypatch, tmp_path)
+    config = tmp_path / "appdata" / "ComfyUI" / "extra_models_config.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text(
+        "comfyui_desktop:\n"
+        "  is_default: true\n"
+        "  download_model_base: '%s'   # where Desktop downloads go\n"
+        "  checkpoints: %s/checkpoints/\n"
+        % (root.as_posix(), (tmp_path / "elsewhere").as_posix()),
+        encoding="utf-8")
+    _pin, chosen = _decide_discovering(log, monkeypatch)
+    assert chosen == os.path.join(str(root), "huggingface")
+
+
+def test_step_4_ignores_a_configured_folder_that_does_not_exist(
+        monkeypatch, tmp_path):
+    log = []
+    _isolate_pin_config(monkeypatch, tmp_path)
+    config = tmp_path / "appdata" / "ComfyUI" / "extra_models_config.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("d:\n  download_model_base: %s\n"
+                      % (tmp_path / "gone").as_posix(), encoding="utf-8")
+    user = r"C:\Users\chris\.cache\huggingface"
+    _pin, chosen = _decide_discovering(log, monkeypatch, user_cache=user)
+    assert chosen == user
+    assert any("no configured models root" in line for line in log), log
+
+
+def test_without_a_configured_root_step_4_is_skipped_and_logged(
+        monkeypatch, tmp_path):
+    log = []
+    pin = _load("otr_hf_home_pin_unconfigured", "otr_hf_home_pin.py")
+    monkeypatch.setattr(pin, "_user_models_root", lambda: None)
+    user = r"C:\Users\chris\.cache\huggingface"
+    chosen = pin._choose_hf_home(
+        _desktop_root("a" * 8), _room(), platform="win32",
+        registry_value=None, hub_cache=None, legacy_hub_cache=None,
+        long_paths_enabled=False, user_cache=user,
+        write_probe=lambda _path: True, log=log.append)
+    assert chosen == user
+    assert any("no configured models root" in line for line in log), log
+
+
+def test_the_scanner_is_loaded_by_path_not_through_the_nodes_package():
+    """prestartup must not import ``nodes``: the pin loads one stdlib file."""
+    pin = _load("otr_hf_home_pin_scanner_path", "otr_hf_home_pin.py")
+    assert os.path.isfile(pin._SCANNER_FILE), pin._SCANNER_FILE
+    assert pathlib.Path(pin._SCANNER_FILE).resolve() == (
+        _ROOT / "nodes" / "_otr_models_config.py").resolve()
+    text = (_ROOT / "otr_hf_home_pin.py").read_text(encoding="utf-8")
+    assert "from nodes" not in text and "import nodes" not in text
+    assert "ComfyUI-Models" not in text
+
+
+class TestTheWriteProbe:
+    """``_write_probe`` creates its file EXCLUSIVELY under a unique name and
+    removes only the file it created."""
+
+    def test_it_writes_and_leaves_nothing_behind(self, tmp_path):
+        pin = _load("otr_hf_home_pin_probe_a", "otr_hf_home_pin.py")
+        target = tmp_path / "new" / "huggingface"
+        assert pin._write_probe(str(target)) is True
+        assert target.is_dir()
+        assert list(target.iterdir()) == []
+
+    def test_it_never_touches_a_file_it_did_not_create(self, tmp_path):
+        pin = _load("otr_hf_home_pin_probe_b", "otr_hf_home_pin.py")
+        old_name = tmp_path / ".otr_hf_write_probe"
+        old_name.write_text("user data", encoding="utf-8")
+        assert pin._write_probe(str(tmp_path)) is True
+        assert old_name.read_text(encoding="utf-8") == "user data"
+        assert [p.name for p in tmp_path.iterdir()] == [old_name.name]
+
+    def test_the_name_is_unique_and_opened_exclusively(self, tmp_path,
+                                                       monkeypatch):
+        pin = _load("otr_hf_home_pin_probe_c", "otr_hf_home_pin.py")
+        opened = []
+        real_open = open
+
+        def spy(path, mode="r", *args, **kwargs):
+            opened.append((os.path.basename(path), mode))
+            return real_open(path, mode, *args, **kwargs)
+
+        monkeypatch.setattr("builtins.open", spy)
+        assert pin._write_probe(str(tmp_path)) is True
+        assert pin._write_probe(str(tmp_path)) is True
+        names = [name for name, _mode in opened]
+        assert all(mode == "x" for _name, mode in opened), opened
+        assert len(set(names)) == 2, names
+        assert all(name.startswith(".otr_hf_write_probe_%d_" % os.getpid())
+                   for name in names), names
+
+    def test_a_collision_is_a_failed_probe_not_an_overwrite(self, tmp_path,
+                                                            monkeypatch):
+        pin = _load("otr_hf_home_pin_probe_d", "otr_hf_home_pin.py")
+
+        class FixedUuid:
+            hex = "f" * 32
+
+        monkeypatch.setattr(pin.uuid, "uuid4", lambda: FixedUuid())
+        clash = tmp_path / (".otr_hf_write_probe_%d_%s"
+                            % (os.getpid(), "f" * 32))
+        clash.write_text("someone else's", encoding="utf-8")
+        assert pin._write_probe(str(tmp_path)) is False
+        assert clash.read_text(encoding="utf-8") == "someone else's"
+
+    def test_an_unwritable_path_returns_false(self, tmp_path):
+        pin = _load("otr_hf_home_pin_probe_e", "otr_hf_home_pin.py")
+        blocker = tmp_path / "a-file"
+        blocker.write_text("x", encoding="utf-8")
+        assert pin._write_probe(str(blocker / "under-a-file")) is False

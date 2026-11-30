@@ -239,6 +239,46 @@ def test_auto_download_gated_with_token_proceeds(tmp_path, monkeypatch):
     assert out == str(tmp_path / "fake-snapshot")
 
 
+def test_an_uncurated_repo_is_downloaded_without_the_token(tmp_path, monkeypatch):
+    """Registry review, 2026-11-29: the user's login goes only to a repo on
+    the pack's own curated list. token=False also stops huggingface_hub from
+    reading the cached login on its own."""
+    monkeypatch.setenv("OTR_MODEL_CATALOG_AUTO_DOWNLOAD", "1")
+    monkeypatch.setattr(
+        "nodes._otr_hf_auth.resolve_hf_token_runtime", lambda: "fake-token")
+    snap = MagicMock(return_value=str(tmp_path / "fake-snapshot"))
+    api = MagicMock()
+    api.model_info.return_value = MagicMock(
+        siblings=[MagicMock(rfilename="model.safetensors", size=2 * 1024**3)])
+    monkeypatch.setattr(catalog._LLM, "download_destination", lambda _rid: None)
+    catalog.auto_download_if_missing(
+        "some-user/uncurated-model",
+        hub_root=tmp_path,
+        _snapshot_download=snap,
+        _hf_api=api,
+    )
+    snap.assert_called_once()
+    assert snap.call_args.kwargs["token"] is False
+
+
+def test_the_size_estimate_for_an_uncurated_repo_is_anonymous(monkeypatch):
+    import huggingface_hub
+
+    built = []
+
+    class _RecordingApi:
+        def __init__(self, *args, **kwargs):
+            built.append(kwargs)
+
+        def model_info(self, repo_id, files_metadata=True):
+            raise RuntimeError("no network in tests")
+
+    monkeypatch.setattr(huggingface_hub, "HfApi", _RecordingApi)
+    with pytest.raises(UnknownModelError):
+        catalog.estimate_model_size_gb("some-user/uncurated-model")
+    assert built == [{"token": False}]
+
+
 def test_auto_download_sends_the_weights_where_it_says_it_will(
     tmp_path, monkeypatch
 ):

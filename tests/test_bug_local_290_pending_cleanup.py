@@ -287,3 +287,98 @@ class TestUnreadableIsNotEmpty:
     def test_report_round_trip_carries_the_new_bucket(self, tmp_path):
         report = sweep_empty_pending_dirs(tmp_path)
         assert "skipped_unreadable_count" in report.as_dict()
+
+
+def _make_link(link: Path, target: Path, kind: str) -> None:
+    """A directory symlink or a Windows junction at ``link``. Skips the test
+    when this platform or account cannot make one."""
+    if kind == "symlink":
+        try:
+            os.symlink(target, link, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            pytest.skip(f"symlink creation not permitted here: {exc}")
+        return
+    create_junction = None
+    if os.name == "nt":
+        try:
+            import _winapi
+            create_junction = getattr(_winapi, "CreateJunction", None)
+        except ImportError:
+            create_junction = None
+    if create_junction is None:
+        pytest.skip("junctions exist only on Windows")
+    try:
+        create_junction(str(target), str(link))
+    except OSError as exc:
+        pytest.skip(f"junction creation failed here: {exc}")
+
+
+class TestLinksAreNeverWalkedOrDeleted:
+    """Registry review, 2026-11-29: the sweep walked ``pending_*`` children
+    (is_dir, rglob, ledger read) before anything rejected a symlink or a
+    junction, so a link named ``pending_*`` could steer the walk, and the
+    delete, at a folder outside the episodes tree."""
+
+    def _old(self):
+        return DEFAULT_PENDING_MAX_AGE_SECONDS + 60
+
+    @staticmethod
+    def _sweep_past_the_link_age(episodes):
+        """A link's OWN mtime counts toward the dir's age (never its
+        target's), and a link made a moment ago cannot be aged portably --
+        Windows has no ``utime`` that leaves the target alone. So the age
+        guard is set to zero after a short pause: the disposition BELOW the
+        guard is what these tests pin. A fresh link with the real guard is
+        simply too young, which also keeps the dir."""
+        time.sleep(0.05)
+        return sweep_empty_pending_dirs(episodes, max_age_seconds=0)
+
+    @pytest.mark.parametrize("kind", ["symlink", "junction"])
+    def test_a_pending_link_to_an_empty_skeleton_is_left_alone(self, tmp_path, kind):
+        episodes = tmp_path / "episodes"
+        episodes.mkdir()
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        # Exactly what the sweep WOULD delete if it were a real child dir.
+        target = _make_pending_dir(outside, "pending_20260101_060606",
+                                   lines=0, age_seconds=self._old())
+        link = episodes / "pending_20260101_070707"
+        _make_link(link, target, kind)
+        report = sweep_empty_pending_dirs(episodes)
+        assert str(link) in report.skipped_link
+        assert str(link) not in report.deleted
+        assert target.is_dir()
+        assert next((target / "audio").glob("*_ledger.json")).is_file()
+        assert report.as_dict()["skipped_link_count"] == 1
+
+    @pytest.mark.parametrize("kind", ["symlink", "junction"])
+    def test_a_link_inside_a_ledgerless_dir_is_content_not_a_path(self, tmp_path, kind):
+        episodes = tmp_path / "episodes"
+        episodes.mkdir()
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        keep = outside / "keep.txt"
+        keep.write_text("not this pack's", encoding="utf-8")
+        d = _make_pending_dir(episodes, "pending_20260101_080808",
+                              with_ledger=False, age_seconds=self._old())
+        _make_link(d / "audio" / "elsewhere", outside, kind)
+        report = self._sweep_past_the_link_age(episodes)
+        assert d.exists()
+        assert str(d) in report.skipped_no_ledger
+        assert keep.is_file()
+
+    @pytest.mark.parametrize("kind", ["symlink", "junction"])
+    def test_a_linked_audio_dir_is_not_read_through(self, tmp_path, kind):
+        episodes = tmp_path / "episodes"
+        episodes.mkdir()
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        source = _make_pending_dir(outside, "pending_20260101_090909",
+                                   lines=0, age_seconds=self._old())
+        d = episodes / "pending_20260101_101010"
+        d.mkdir()
+        _make_link(d / "audio", source / "audio", kind)
+        report = self._sweep_past_the_link_age(episodes)
+        assert d.exists()
+        assert str(d) in report.skipped_unreadable
+        assert next((source / "audio").glob("*_ledger.json")).is_file()

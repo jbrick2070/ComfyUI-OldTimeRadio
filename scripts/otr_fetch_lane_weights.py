@@ -7,7 +7,7 @@ the operator asks. The writer, image and audio models already auto-download
 through the HF cache; the video lanes were the only manual step in the pack.
 
 Kokoro VOICES are deliberately absent: `nodes/_otr_kokoro_voice_prefetch.py`
-already fetches them at BOOT from `prestartup_script.py`, and duplicating that
+already fetches them before the first Kokoro episode, and duplicating that
 here would write to a second models root the engine does not read.
 
 Every source below is UNGATED (verified against the HF API 2026-08-29): no
@@ -159,10 +159,10 @@ LANES = {
     "haunted": [
         ("Comfy-Org/stable-diffusion-v1-5-archive",
          "v1-5-pruned-emaonly-fp16.safetensors", "checkpoints"),        # 2.0 GB
-        ("guoyww/animatediff",
-         "v3_sd15_mm.ckpt", "animatediff_models"),                      # 1.67 GB
-        ("guoyww/animatediff",
-         "v3_sd15_adapter.ckpt", "loras"),                              # 0.10 GB
+        # The two pickles fetch only at the pinned commit and SHA-256
+        # (_otr_visual_assets._PINNED_SOURCES, registry review 2026-11-29).
+        _PINNED["v3_sd15_mm.ckpt"],                                     # 1.67 GB
+        _PINNED["v3_sd15_adapter.ckpt"],                                # 0.10 GB
     ],
     # THE LIGHTNING LANE'S OWN BUNDLE, AND IT IS A SEPARATE KEY ON PURPOSE.
     # `animatediff15_lightning_video` shares only the SD1.5 checkpoint with the

@@ -163,7 +163,7 @@ def mismatch_message(source: str, filename: str, path: str) -> str:
     repo, revision = repo_and_revision(source)
     size, sha256 = pin_for(source, filename)
     return ("%s is not the pinned %s/%s at commit %s (%d bytes, sha256 %s). Delete it "
-            "and restart ComfyUI to fetch the pinned copy."
+            "and the next run that needs it fetches the pinned copy."
             % (os.path.basename(path), repo, filename, revision[:12], size, sha256))
 
 

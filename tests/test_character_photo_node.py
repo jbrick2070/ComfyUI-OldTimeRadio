@@ -53,6 +53,17 @@ def test_blank_passes_through_and_half_filled_is_refused(inputs):
     assert chain["photos"] == {"Cat": ["c.png"]}
 
 
+@pytest.mark.parametrize("typed", [
+    "/home/someone/private/face.png",
+    "C:" + chr(92) + chr(92).join(["Users", "someone", "private", "face.png"]),
+])
+def test_the_refusal_never_echoes_a_typed_folder(inputs, typed):
+    """VALIDATE_INPUTS text goes back to whoever queued the prompt."""
+    message = N.OTRCharacterPhoto.VALIDATE_INPUTS(name="Jeffrey", image=typed)
+    assert "not a picture" in message and "face.png" in message
+    assert "someone" not in message and "private" not in message
+
+
 def test_a_chain_gathers_one_face_and_refuses_a_fourth(inputs):
     node = N.OTRCharacterPhoto()
     (c,) = node.add(name="Jeffrey", image="jeff.png")

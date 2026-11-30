@@ -43,8 +43,17 @@ def test_an_operator_base_keeps_its_own_scheme_and_host(monkeypatch):
         C._absolute_url("https://generativelanguage.googleapis.com/v1beta/files/y")
 
 
-def test_the_key_does_not_follow_a_redirect_off_the_origin():
+def _public_redirect_targets(monkeypatch):
+    """Answer the redirect guard's resolver from a table: no DNS in the suite."""
+    from nodes._otr_shared import credential_origin as O
+    _answers(monkeypatch, O, {"other.example": ["93.184.216.34"],
+                              "generativelanguage.googleapis.com": ["142.250.80.10"],
+                              "openrouter.ai": ["104.18.2.115"]})
+
+
+def test_the_key_does_not_follow_a_redirect_off_the_origin(monkeypatch):
     from nodes._otr_google_api import client as C
+    _public_redirect_targets(monkeypatch)
     handler = C._KeyStaysOnOrigin()
     req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/files/x",
                                  headers={"x-goog-api-key": "K"})
@@ -135,27 +144,33 @@ def test_the_post_path_keeps_the_key_on_the_origin_and_a_scheme_change_strips_it
     handler = C._KeyStaysOnOrigin()
     req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/files/x",
                                  headers={"x-goog-api-key": "K"})
-    down = handler.redirect_request(req, io.BytesIO(b""), 302, "Found", {},
-                                    "http://generativelanguage.googleapis.com/v1beta/files/x")
-    assert down is not None and not down.has_header("X-goog-api-key")
+    # A scheme change is now refused outright (registry review, 2026-11-29),
+    # not followed with the key stripped.
+    from nodes._otr_shared import credential_origin as O
+    with pytest.raises(O.UnsafeRedirectError, match="https only"):
+        handler.redirect_request(req, io.BytesIO(b""), 302, "Found", {},
+                                 "http://generativelanguage.googleapis.com/v1beta/files/x")
 
 
-def test_the_wallet_key_does_not_follow_a_redirect_off_its_origin():
+def test_the_wallet_key_does_not_follow_a_redirect_off_its_origin(monkeypatch):
     """THE DEFECT THIS PINS (shipped through 2.3.64): the balance preflight
     sent ``Authorization: Bearer <key>`` through urllib's stock opener, whose
     redirect handler copies every header to the new request -- so a 30x to
     another host, or to the same host over plain http, carried the Comfy or
     OpenRouter key there."""
     from nodes._otr_shared import cloud_balance_preflight as B
+    from nodes._otr_shared import credential_origin as O
+    _public_redirect_targets(monkeypatch)
     handler = B._BearerStaysOnOrigin()
     req = urllib.request.Request("https://openrouter.ai/api/v1/credits",
                                  headers={"Authorization": "Bearer K"})
     away = handler.redirect_request(req, io.BytesIO(b""), 302, "Found", {},
                                     "https://other.example/credits")
     assert away is not None and not away.has_header("Authorization")
-    down = handler.redirect_request(req, io.BytesIO(b""), 302, "Found", {},
-                                    "http://openrouter.ai/api/v1/credits")
-    assert down is not None and not down.has_header("Authorization")
+    # Plain http is refused outright (registry review, 2026-11-29).
+    with pytest.raises(O.UnsafeRedirectError, match="https only"):
+        handler.redirect_request(req, io.BytesIO(b""), 302, "Found", {},
+                                 "http://openrouter.ai/api/v1/credits")
     same = handler.redirect_request(req, io.BytesIO(b""), 302, "Found", {},
                                     "https://openrouter.ai/api/v1/key")
     assert same is not None and same.get_header("Authorization") == "Bearer K"
@@ -170,7 +185,7 @@ def test_the_wallet_read_goes_through_the_guarded_opener(monkeypatch):
     class _Resp:
         status = 200
 
-        def read(self):
+        def read(self, amount=-1):
             return b'{"ok": true}'
 
         def __enter__(self):

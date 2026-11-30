@@ -75,6 +75,7 @@ __all__ = [
     "get_or_create_session",
     "peek_session",
     "teardown_session",
+    "release_live_prompt",
     "provider_semaphore_size",
     "normalize_provider_id",
     "resolve_cache_root",
@@ -762,9 +763,17 @@ def _sweep_locked(now: float) -> None:
     # credential node runs at the start of the queue, and a render can outlast
     # the six-hour age (the longest logged run is 4:48:18). Everything else
     # ages out.
+    #
+    # A KEY OUTLIVES ITS PROMPT BY ONE PROMPT AT MOST (2026-11-29). ComfyUI
+    # runs one prompt at a time and the key is stashed only while its own
+    # prompt executes, so once another prompt is the live one, every other
+    # prompt's key belongs to a finished run and goes now -- even when that
+    # run died before the mux could release it. The age rule stays for a
+    # process with no live prompt to compare against.
     live = live_prompt_id()
     stale_keys = [pid for pid, (_key, at) in _PROMPT_API_KEYS.items()
-                  if now - at > SESSION_SWEEP_MAX_AGE_S and pid != live]
+                  if pid != live
+                  and (live is not None or now - at > SESSION_SWEEP_MAX_AGE_S)]
     for pid in stale_keys:
         _PROMPT_API_KEYS.pop(pid, None)
     stale = [pid for pid, s in _SESSIONS.items()
@@ -804,6 +813,17 @@ def get_or_create_session(
 def peek_session(prompt_id: str) -> Optional[CloudMediaSession]:
     with _TABLE_LOCK:
         return _SESSIONS.get(prompt_id)
+
+
+def release_live_prompt() -> None:
+    """Drop the running prompt's session and API key: the episode is done
+    (the terminal mux calls this when it returns or raises). Never raises."""
+    prompt_id = live_prompt_id()
+    if prompt_id:
+        try:
+            teardown_session(prompt_id)
+        except Exception:  # noqa: BLE001 -- releasing may never fail a render
+            pass
 
 
 def teardown_session(prompt_id: str) -> None:

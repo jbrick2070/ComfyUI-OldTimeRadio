@@ -26,6 +26,7 @@ copy and never fails a delivery.
 """
 from __future__ import annotations
 
+import functools
 import collections
 import hashlib
 import json
@@ -633,6 +634,32 @@ DEFAULT_DURATION_TOL_FRAMES = 3.0
 #: shipped episode is one of these -- `.mp4` -- and Matroska and WAV are not,
 #: so only these are gated on the capability probe.
 PCM_STRICT_CONTAINERS = frozenset({".mp4", ".m4v", ".mov", ".m4a"})
+
+
+def _release_cloud_prompt() -> None:
+    """The running prompt's Comfy API key and cloud session go when the
+    episode ends. Never raises."""
+    try:
+        from ._otr_shared.cloud_media_backend import release_live_prompt
+    except ImportError:  # pragma: no cover -- flat (sys.path) load
+        try:
+            from _otr_shared.cloud_media_backend import release_live_prompt  # type: ignore
+        except ImportError:
+            return
+    release_live_prompt()
+
+
+def _releases_cloud_prompt(method):
+    """The episode ends at the mux, so the prompt's Comfy API key and cloud
+    session are released whether it returns or raises (registry review,
+    2026-11-29: the key used to wait out a six-hour sweep)."""
+    @functools.wraps(method)
+    def wrapper(*args, **kwargs):
+        try:
+            return method(*args, **kwargs)
+        finally:
+            _release_cloud_prompt()
+    return wrapper
 
 
 def mux_master_audio(silent_video_path: str, master_audio_path: str, out_path: str,
@@ -2337,6 +2364,17 @@ class OTRMasterAudioMux:
                 led = _assert_delivery_binding(intent, stem)
                 obs = str(((led.get("meta") or {}) if isinstance(led, dict)
                            else {}).get("obs_final_path") or "")
+                # THE LEDGER IS DATA ON DISK, NOT A TRUSTED PATH (registry
+                # review, 2026-11-29): an edited ledger -- a UNC value
+                # included -- would otherwise make this fingerprint stat any
+                # path it names. Confined first; the path that is statted is
+                # the path that was proven, and "" reads as "missing", which
+                # re-runs the node.
+                try:
+                    from ._otr_paths import confined_or_empty
+                except ImportError:  # pragma: no cover -- flat (sys.path) load
+                    from _otr_paths import confined_or_empty  # type: ignore
+                obs = confined_or_empty(obs) if obs else ""
                 if obs and os.path.isfile(obs):
                     st = os.stat(obs)
                     published_key = "%s|%d|%d" % (obs, st.st_size, st.st_mtime_ns)
@@ -2349,6 +2387,7 @@ class OTRMasterAudioMux:
                  foley_key, delivery_key, published_key)
         return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
 
+    @_releases_cloud_prompt
     def mux(self, silent_video_path, master_audio_path, audio_done="",
             declared_credits_tail_s=0.0, clip_manifest_json="", fps=25,
             output_path="", video_policy_json="",

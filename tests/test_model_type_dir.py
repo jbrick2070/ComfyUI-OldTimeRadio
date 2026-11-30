@@ -173,27 +173,46 @@ class TestTheRealSitesUseIt:
 
 
 class TestTheHfCacheDefault:
-    def test_on_windows_a_present_models_root_is_the_default(
+    def test_on_windows_a_user_models_root_is_the_default(
             self, monkeypatch, tmp_path):
-        """The huggingface folder itself need not exist yet. The parent does."""
+        """The huggingface folder itself need not exist yet. The configured
+        root does -- here named by ComfyUI Desktop's own config, read from a
+        tmp APPDATA (registry review, Finding 6: no literal folder)."""
         from nodes import _otr_hf_env as hf
 
-        root = tmp_path / "huggingface"
+        root = tmp_path / "models"
+        root.mkdir()
+        config = tmp_path / "appdata" / "ComfyUI" / "extra_models_config.yaml"
+        config.parent.mkdir(parents=True)
+        config.write_text("comfyui_desktop:\n  download_model_base: %s\n"
+                          % root.as_posix(), encoding="utf-8")
+        for key in ("OTR_COMFYUI_MODELS_ROOT", "COMFYUI_MODELS_ROOT"):
+            monkeypatch.delenv(key, raising=False)
+        monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+        monkeypatch.setattr(hf._MC, "_default_comfy_base",
+                            lambda: str(tmp_path / "comfy-base"))
         monkeypatch.setattr(sys, "platform", "win32")
-        monkeypatch.setattr(hf, "_DEFAULT_HF_HOME_WINDOWS", str(root))
-        assert not root.exists()
-        assert hf._default_hf_home() == str(root)
+        assert not (root / "huggingface").exists()
+        assert hf._default_hf_home() == str(root / "huggingface")
 
-    def test_on_windows_without_that_root_it_is_the_user_cache(self, monkeypatch):
+    def test_on_windows_an_env_pinned_root_is_the_default(
+            self, monkeypatch, tmp_path):
+        from nodes import _otr_hf_env as hf
+
+        monkeypatch.setenv("OTR_COMFYUI_MODELS_ROOT", str(tmp_path))
+        monkeypatch.setattr(sys, "platform", "win32")
+        assert hf._default_hf_home() == str(tmp_path / "huggingface")
+
+    def test_on_windows_without_that_root_it_is_the_user_cache(
+            self, monkeypatch, tmp_path):
         from nodes import _otr_hf_env as hf
 
         monkeypatch.setattr(sys, "platform", "win32")
-        monkeypatch.setattr(hf, "_DEFAULT_HF_HOME_WINDOWS",
-                            r"Z:\no\such\huggingface")
+        monkeypatch.setenv("OTR_COMFYUI_MODELS_ROOT", str(tmp_path / "absent"))
         monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
         got = hf._default_hf_home()
         assert got == os.path.join(os.path.expanduser("~"), ".cache", "huggingface")
-        assert "ComfyUI-Models" not in got
+        assert "absent" not in got
 
     def test_off_windows_it_stays_the_user_cache(self, monkeypatch, tmp_path):
         from nodes import _otr_hf_env as hf

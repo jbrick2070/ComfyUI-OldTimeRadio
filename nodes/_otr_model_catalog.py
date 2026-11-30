@@ -2122,8 +2122,9 @@ def validate_model_id(
     unsafe ids, then admit on one of:
         1. curated     -- in CURATED_LLM_MODELS
         2. locally-scanned -- matches a folder in HF_HOME/hub
-        3. arbitrary org/name -- valid HF shape AND auto-download
-           enabled (default ON) OR OTR_MODEL_CATALOG_ALLOW_REMOTE=1
+        3. arbitrary org/name -- valid HF shape AND the user opted in
+           with OTR_MODEL_CATALOG_ALLOW_REMOTE=1 AND auto-download is on
+           (a repo that is not on disk can only be used by fetching it)
 
     Returns the normalized (stripped) repo id. Raises UnknownModelError
     with an actionable recovery hint otherwise. Never silently
@@ -2132,6 +2133,14 @@ def validate_model_id(
     Both auto_download_enabled / allow_remote default to reading the
     env vars OTR_MODEL_CATALOG_AUTO_DOWNLOAD (default 1) and
     OTR_MODEL_CATALOG_ALLOW_REMOTE (default 0) when None.
+
+    PATH 3 IS OPT-IN (registry review, 2026-11-29). It used to admit any
+    well-formed ``<org>/<repo>`` whenever auto-download was on -- the default
+    -- so a saved graph could name any repo on the Hub and the pack would
+    fetch it. Curated and on-disk ids are unaffected; an uncurated repo now
+    needs ``OTR_MODEL_CATALOG_ALLOW_REMOTE=1``, and when it is fetched it is
+    fetched anonymously (``auto_download_if_missing`` passes ``token=False``
+    for every repo outside the curated list).
     """
     try:
         from ._otr_model_inputs import UnknownModelError
@@ -2163,8 +2172,10 @@ def validate_model_id(
     if normalized in scan and scan[normalized].on_disk:
         return normalized
 
-    # Path 3: arbitrary org/name only when network paths are enabled
-    if _HF_REPO_ID_RE.match(normalized) and (auto_download_enabled or allow_remote):
+    # Path 3: an uncurated org/name only when the user opted in. Opting in
+    # does not override a disabled auto-download: a repo that is not on disk
+    # (Path 2 missed) is usable only by fetching it.
+    if _HF_REPO_ID_RE.match(normalized) and allow_remote and auto_download_enabled:
         return normalized
 
     # [OpenRouter S6] In-app hint: an OpenRouter handle that reached here
@@ -2204,11 +2215,28 @@ def validate_model_id(
             f"GOOGLE_API_KEY, then restart ComfyUI. No local fallback is used."
         )
 
+    if _HF_REPO_ID_RE.match(normalized):
+        if not allow_remote:
+            reason = (
+                "it is not in the curated writer list and is not on disk, and "
+                "uncurated Hugging Face repos are off by default. To allow one, "
+                "set OTR_MODEL_CATALOG_ALLOW_REMOTE=1 in the environment that "
+                "starts ComfyUI (it is then downloaded without your Hugging "
+                "Face token)"
+            )
+        else:
+            reason = (
+                "it is not on disk and auto-download is disabled via "
+                "OTR_MODEL_CATALOG_AUTO_DOWNLOAD=0"
+            )
+        raise UnknownModelError(
+            _unknown_recovery_hint(normalized, reason, hub_root=hub_root))
+
     raise UnknownModelError(
         _unknown_recovery_hint(
             normalized,
-            "did not match curated / locally-scanned / arbitrary-org-name "
-            "admit-paths (auto-download disabled or invalid HF shape)",
+            "it is not curated, not on disk, and not a valid Hugging Face "
+            "<org>/<repo> id",
             hub_root=hub_root,
         )
     )
@@ -2683,7 +2711,10 @@ def estimate_model_size_gb(repo_id: str, *, _hf_api: object | None = None) -> fl
     if _hf_api is None:
         from huggingface_hub import HfApi  # local import: defer network deps
 
-        _hf_api = HfApi()
+        # Only uncurated ids reach this line (curated rows returned above),
+        # and an uncurated repo is never sent the user's login: token=False
+        # stops the client from reading the cached token on its own.
+        _hf_api = HfApi(token=False)
     # B1d: wrap the network call. RepositoryNotFoundError, HfHubHTTPError,
     # ConnectionError, etc. all collapse to UnknownModelError carrying the
     # actionable recovery hint -- callers (e.g. auto_download_if_missing,
@@ -2876,11 +2907,17 @@ def auto_download_if_missing(
     # (_otr_model_loader.py:1150-1152); an explicit argument always wins.
     # `local_dir` is the same discipline: the folder printed above is the
     # folder passed below.
+    # THE TOKEN GOES ONLY TO A CURATED REPO (registry review, 2026-11-29).
+    # An uncurated id came from a saved graph or an opt-in env var, not from
+    # this pack's own list, so it is fetched anonymously: ``token=False``
+    # stops huggingface_hub from falling back to the cached login on its own.
+    is_curated = weights_id in _by_repo_id() or (
+        isinstance(repo_id, str) and _canonical_qwen_id(repo_id) in _by_repo_id())
     kwargs: dict[str, object] = {
         "repo_id": weights_id,
         "allow_patterns": list(ALLOW_PATTERNS),
         "ignore_patterns": list(IGNORE_PATTERNS),
-        "token": resolve_hf_token(),
+        "token": resolve_hf_token() if is_curated else False,
     }
     if local_dir is not None:
         kwargs["local_dir"] = str(local_dir)

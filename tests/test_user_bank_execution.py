@@ -34,6 +34,16 @@ from nodes import _otr_user_banks as ub
 REPO = Path(__file__).resolve().parents[1]
 CLIENT_ID = "client_selfrun"
 
+
+@pytest.fixture
+def _bundle_code_allowed(monkeypatch):
+    """These tests run client Python, which needs the operator's opt-in.
+    The tests of the opt-in itself remove it again."""
+    monkeypatch.setenv(ub.ALLOW_USER_BANK_CODE_ENV, "1")
+
+
+pytestmark = pytest.mark.usefixtures("_bundle_code_allowed")
+
 # A minimal bundle module that honours the shipped keyword contract exactly.
 GOOD_MODULE = '''
 def fetch_source(*, bank, technical_model, source_ref="",
@@ -164,6 +174,38 @@ def test_syntax_error_module_fails_loud(tmp_path, monkeypatch):
     bad = _build("client_syntax", "def fetch_source(:\n")
     with pytest.raises(ub.UserBankExecutionError):
         ub.load_bundle_module(bad)
+
+
+@pytest.mark.parametrize("value", [None, "", "0", "true", "yes"])
+def test_bundle_code_does_not_run_without_the_opt_in(bundle, monkeypatch, value):
+    """The receipt proves the bytes, not the author: running a bundle's own
+    Python needs OTR_ALLOW_USER_BANK_CODE=1, and nothing else opens it."""
+    if value is None:
+        monkeypatch.delenv(ub.ALLOW_USER_BANK_CODE_ENV, raising=False)
+    else:
+        monkeypatch.setenv(ub.ALLOW_USER_BANK_CODE_ENV, value)
+    marker = bundle.root / "ran.txt"
+    bundle.module_path.write_text(
+        f"open({str(marker)!r}, 'w').close()\n" + GOOD_MODULE, encoding="utf-8")
+    name = ub.bundle_module_name(bundle.bank_id, bundle.digest)
+    _unload(bundle)
+    with pytest.raises(ub.UserBankExecutionError) as err:
+        ub.load_bundle_module(bundle)
+    assert ub.ALLOW_USER_BANK_CODE_ENV in str(err.value)
+    with pytest.raises(ub.UserBankExecutionError):
+        ub.bundle_entry_point(bundle, ub.FETCH_ENTRY_ATTR)
+    assert not marker.exists(), "the module must not have executed"
+    assert name not in sys.modules
+
+
+def test_a_bank_on_shipped_entry_points_needs_no_opt_in(bundle, monkeypatch):
+    """A client bank whose row routes to shipped implementations never loads
+    its own module, so it works with the opt-in off."""
+    monkeypatch.delenv(ub.ALLOW_USER_BANK_CODE_ENV, raising=False)
+    reuser = _Row(CLIENT_ID, fetcher="science_rss", interpreter="news_interpreter")
+    assert osp.resolve_fetcher(reuser, owner=bundle).seed_source == "rss_fetch"
+    assert callable(osp.resolve_interpreter(reuser, owner=bundle))
+    assert ub.bundle_module_name(bundle.bank_id, bundle.digest) not in sys.modules
 
 
 def test_load_bundle_module_rejects_a_non_bundle():

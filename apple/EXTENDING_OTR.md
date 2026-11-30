@@ -225,8 +225,11 @@ user_packs/source_banks/<bank_id>/
   time, heavy imports lazy inside functions. If your code needs a third-party
   library that is not installed, the run HARD-FAILS with the ImportError --
   install the library and re-run. There is no dependency manifest.
-- Your code runs in-process, user-trusted, like any custom node. `--activate`
-  is the consent act.
+- Your code runs in-process, user-trusted, like any custom node. It runs only
+  when ComfyUI was started with `OTR_ALLOW_USER_BANK_CODE=1` (off by default,
+  so a bank folder dropped into a stranger's install never executes); with it
+  set, `--activate` is the consent act for that bank, and `--activate` itself
+  needs the variable to import your module.
 
 ## 3. What OTR provides (so you cannot break the pipeline)
 

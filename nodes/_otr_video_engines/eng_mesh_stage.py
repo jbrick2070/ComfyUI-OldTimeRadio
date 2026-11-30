@@ -72,6 +72,10 @@ try:
     from .._otr_shared import proc as otr_proc
 except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import proc as otr_proc  # type: ignore
+try:
+    from .._otr_error_text import redact_paths as _redact_paths
+except ImportError:  # pragma: no cover -- flat test imports
+    from _otr_error_text import redact_paths as _redact_paths  # type: ignore
 
 _LOG = logging.getLogger("OTR.video.eng_mesh_stage")
 
@@ -812,9 +816,13 @@ class MeshStageEngine(_CheapFamilyBase):
         proc = otr_proc.run(cmd, env=env, capture_output=True, text=True,
                               timeout=timeout)
         if proc.returncode != 0:
+            # Blender's output names the temp folder, the GLB cache and the
+            # Blender install; the message reaches the prompt's history, so
+            # it is cut by the pack's path rule before it is raised.
             raise RuntimeError(
                 "mesh_stage: Blender stage failed (exit %d):\n%s"
-                % (proc.returncode, (proc.stderr or proc.stdout or "")[-2000:]))
+                % (proc.returncode,
+                   _redact_paths((proc.stderr or proc.stdout or "")[-2000:])))
 
     # ---- render (the full E-1..E-4 chain) ----
     def render_clip(self, request, prepared=None):

@@ -105,6 +105,21 @@ def file_key(lane: str) -> str | None:
     pointer = _first_real_line(root / spec["location"])
     if not pointer:
         return None
+    # A UNC (or URL) pointer is refused BEFORE any filesystem call: on Windows
+    # merely statting \\host\share\x opens an SMB session and authenticates to
+    # that host. The message carries no path, for the same reason as below.
+    try:
+        from .._otr_paths import OtrPathContractError, reject_remote_paths
+    except ImportError:  # pragma: no cover -- flat (sys.path) load
+        from _otr_paths import OtrPathContractError, reject_remote_paths  # type: ignore
+    try:
+        reject_remote_paths(key_location=pointer)
+    except OtrPathContractError:
+        raise KeyFileError(
+            "%s key location %s names a network or URL path. Key files must "
+            "be on this machine. No request was sent."
+            % (spec["label"], spec["location"])
+        ) from None
     target = Path(pointer).expanduser()
     # The error text reaches ComfyUI's /history, which needs no login, so it
     # names the secret by file name only; the full path is in the location
