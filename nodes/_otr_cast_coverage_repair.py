@@ -60,6 +60,7 @@ from . import _otr_episode_languages as _EPLANG
 from . import _otr_ledger as _OTRL
 from . import _otr_ledger_freeze as _OTRLF
 from . import _otr_line_composer as _OTRLC
+from ._otr_script_prep import clean_spoken_text
 
 log = logging.getLogger("OTR")
 
@@ -91,9 +92,29 @@ def _next_beat_id(ledger_data: dict) -> str:
     return f"b{max_n + 1:03d}"
 
 
-def _last_lines(ledger_data: dict, *, limit: int = 2) -> list[tuple[str, str]]:
+def _new_line_slot(ledger_data: dict) -> int:
+    """Where a character who never spoke gets their line: just before the
+    last character line, so the story still ends on the exchange the closing
+    announcer answers, and never after the sign-off (a live English episode
+    put a character line after it, 2026-11-29)."""
+    lines = ledger_data.get("lines") or []
+    voiced = [index for index, row in enumerate(lines)
+              if isinstance(row, dict) and not row.get("skip")
+              and row.get("speaker_role") in ("character", "announcer")]
+    if not voiced:
+        return len(lines)
+    for role in ("character", "announcer"):
+        for index in reversed(voiced):
+            # Never in front of the opening line.
+            if index > voiced[0] and lines[index].get("speaker_role") == role:
+                return index
+    return voiced[-1] + 1
+
+
+def _last_lines(ledger_data: dict, *, limit: int = 2,
+                before: Optional[int] = None) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
-    for row in ledger_data.get("lines") or []:
+    for row in (ledger_data.get("lines") or [])[:before]:
         if not isinstance(row, dict) or row.get("skip"):
             continue
         text = str(row.get("text") or "")
@@ -196,29 +217,14 @@ def repair_zero_coverage_cast(
             # MODE 2 -- Stage 2 never allocated this character a beat.
             # Ledger-only: never appended to the pydantic Outline.beats, so
             # no outline validator is re-run over state it already approved.
+            # The row is added only once a line exists: an empty voiced row
+            # left behind by a failed ask is what the freeze gate refuses.
             beat_id = _next_beat_id(data)
-            arc_phase = ""
-            for ln in reversed(data.get("lines") or []):
-                if isinstance(ln, dict) and not ln.get("skip"):
-                    arc_phase = str(ln.get("arc_phase") or "")
-                    break
-            new_line = {
-                "line_id": beat_id, "shot_id": None, "beat_id": beat_id,
-                "speaker": name or None, "char_id": char_id, "text": "",
-                "traits": None, "boundary": None, "char_count": 0,
-                "word_count": 0, "bark_wav_path": None, "start_s": None,
-                "dur_s": None, "speaker_role": "character",
-                "arc_phase": arc_phase or None, "compose_flags": [],
-                "beat_intent": _REPAIR_INTENT, "target_words": None,
-                "dialogue_slot_id": None,
-            }
-            data.setdefault("lines", []).append(new_line)
-            data.setdefault("beats", []).append({
-                "beat_id": beat_id, "shot_id": None, "scene_id": None,
-                "speaker": name or None, "char_id": char_id,
-                "line_ids": [beat_id], "start_s": None, "dur_s": None,
-            })
-            line_id = beat_id
+            slot = _new_line_slot(data)
+            neighbour = (data.get("lines") or [])[slot] if slot < len(
+                data.get("lines") or []) else {}
+            arc_phase = str((neighbour or {}).get("arc_phase") or "")
+            line_id = None
             intent = _REPAIR_INTENT
             mood = ""
 
@@ -227,7 +233,8 @@ def repair_zero_coverage_cast(
             intent=intent,
             mood=mood,
             canon_header=canon_header,
-            last_lines=_last_lines(data),
+            last_lines=_last_lines(
+                data, before=None if line_id else slot),
             style_descriptor=style_descriptor,
             character_voice_card=voice_card,
             arc_phase=arc_phase,
@@ -247,9 +254,37 @@ def repair_zero_coverage_cast(
             receipt["failed"].append(char_id)
             continue
 
-        if not result.text.strip():
+        # Ledger cleanup has already run, so a line that is only a stage
+        # direction would reach the voice as nothing.
+        if not clean_spoken_text(result.text).strip():
             receipt["failed"].append(char_id)
             continue
+
+        if line_id is None:
+            line_id = beat_id
+            lines = data.setdefault("lines", [])
+            beats = data.setdefault("beats", [])
+            anchor = lines[slot].get("beat_id") if slot < len(lines) else None
+            lines.insert(slot, {
+                "line_id": beat_id, "shot_id": None, "beat_id": beat_id,
+                "speaker": name or None, "char_id": char_id, "text": "",
+                "traits": None, "boundary": None, "char_count": 0,
+                "word_count": 0, "bark_wav_path": None, "start_s": None,
+                "dur_s": None, "speaker_role": "character",
+                "arc_phase": arc_phase or None, "compose_flags": [],
+                "beat_intent": _REPAIR_INTENT, "target_words": None,
+                "dialogue_slot_id": None,
+            })
+            beat_at = next((i for i, b in enumerate(beats)
+                            if isinstance(b, dict) and anchor
+                            and b.get("beat_id") == anchor), len(beats))
+            neighbour_beat = beats[beat_at] if beat_at < len(beats) else {}
+            beats.insert(beat_at, {
+                "beat_id": beat_id, "shot_id": None,
+                "scene_id": (neighbour_beat or {}).get("scene_id"),
+                "speaker": name or None, "char_id": char_id,
+                "line_ids": [beat_id], "start_s": None, "dur_s": None,
+            })
 
         _OTRL.patch_line_text(data, line_id, result.text)
         # A voiced row carries an EMPTY reason, never null: this pass runs

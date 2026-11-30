@@ -633,6 +633,31 @@ def _still_holds(replacement: str, quote: str) -> bool:
     return False
 
 
+#: Clause marks, weakest first within each script; a sentence end is stronger.
+_CLAUSE_MARKS = ",\uff0c\u3001;\uff1b:\uff1a"
+_END_MARKS = ".\u3002!\uff01?\uff1f\u0964"
+
+
+def _close_seam(left: str, right: str, opens_row: bool) -> "tuple[str, str]":
+    """Where a removed span leaves two marks facing each other, keep one: the
+    sentence end if there is one, else the left mark. A span removed from the
+    very start of a row takes the mark after it too (live 2026-11-29: a
+    Mandarin closing read "电话亭里，，倒是")."""
+    marks = _CLAUSE_MARKS + _END_MARKS
+    l_core, r_core = left.rstrip(), right.lstrip()
+    # Nothing but marks is touched: every other byte of the kept text stays.
+    if opens_row and not l_core and r_core[:1] and r_core[0] in _CLAUSE_MARKS:
+        return left, r_core[1:].lstrip()
+    if l_core[-1:] and r_core[:1] and l_core[-1] in marks and r_core[0] in marks:
+        if r_core[0] in _END_MARKS and l_core[-1] in _CLAUSE_MARKS:
+            return l_core[:-1], r_core
+        return l_core, r_core[1:]
+    # "Then (a pause). Gone." -> "Then. Gone.": no space before a mark.
+    if r_core[:1] and r_core[0] in marks and left != l_core and l_core:
+        return l_core, r_core
+    return left, right
+
+
 def _splice_replacements(text: str, spans: Sequence[_RepairSpan], replacements: Sequence[Mapping[str, Any]]) -> str:
     ids = [item.get("span_id") for item in replacements]
     expected = {span.span_id for span in spans}
@@ -643,15 +668,12 @@ def _splice_replacements(text: str, spans: Sequence[_RepairSpan], replacements: 
     if any(not isinstance(value, str) for value in by_id.values()):
         raise ValueError("Each replacement must be a string")
     cursor = 0
-    pieces = []
     kept = []
     for span in spans:
         if span.start_char < cursor or text[span.start_char:span.end_char] != span.quote:
             raise ValueError("Approved spans must match the immutable original row")
-        pieces.extend((text[cursor:span.start_char], by_id[span.span_id]))
         kept.append(text[cursor:span.start_char])
         cursor = span.end_char
-    pieces.append(text[cursor:])
     kept.append(text[cursor:])
     kept_speech = " ".join(kept)
     for index, span in enumerate(spans):
@@ -674,7 +696,14 @@ def _splice_replacements(text: str, spans: Sequence[_RepairSpan], replacements: 
             "the approved spans, so the speaker would say them twice. Return only "
             "what takes each span's place -- an empty replacement removes a "
             "direction.")
-    candidate = "".join(pieces)
+    candidate = kept[0]
+    for index, span in enumerate(spans):
+        if by_id[span.span_id].strip():
+            candidate += by_id[span.span_id] + kept[index + 1]
+        else:
+            left, right = _close_seam(candidate, kept[index + 1],
+                                      opens_row=not candidate.strip())
+            candidate = left + right
     if not _says_something(candidate):
         raise ValueError("The final spoken row must contain speech")
     # THE ANSWER THAT CHANGES NOTHING: every marked piece still stands, word

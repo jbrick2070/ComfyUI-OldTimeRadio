@@ -77,9 +77,10 @@ def test_the_word_is_rewritten_and_the_rest_is_untouched():
 def test_a_rewrite_in_the_wrong_alphabet_is_refused_and_the_row_ships():
     led = _led("hi", HINDI_LINE)
     receipt = STRAY.repair(led, slot_fn=_answers("Griffin"))
-    assert led["lines"][0]["text"] == HINDI_LINE
+    # The foreign letters inside the Hindi word come out; the row is flagged.
+    assert led["lines"][0]["text"] == HINDI_LINE.replace(MIXED, "गन")
     assert STRAY.STRAY_SCRIPT_FLAG in led["lines"][0]["compose_flags"]
-    assert receipt["unfixed_words"] == 1
+    assert receipt["rows"][0]["dropped"] == [MIXED]
 
 
 def test_a_dead_model_never_stops_the_run():
@@ -87,8 +88,8 @@ def test_a_dead_model_never_stops_the_run():
         raise RuntimeError("out of memory")
 
     led = _led("hi", HINDI_LINE)
-    assert STRAY.repair(led, slot_fn=slot)["unfixed_words"] == 1
-    assert led["lines"][0]["text"] == HINDI_LINE
+    STRAY.repair(led, slot_fn=slot)
+    assert led["lines"][0]["text"] == HINDI_LINE.replace(MIXED, "गन")
 
 
 @pytest.mark.parametrize("iso", ["en", "es"])
@@ -135,7 +136,9 @@ def test_a_bad_reply_changes_nothing(reply):
 
     led = _led("hi", TWO)
     STRAY.repair(led, slot_fn=slot)
-    assert led["lines"][0]["text"] == TWO
+    # No bad reply lands. The garbled Hindi word loses its foreign letters;
+    # the whole Bengali word stays as written.
+    assert led["lines"][0]["text"] == TWO.replace(MIXED, "\u0917\u0928")
 
 
 def test_the_asks_per_episode_are_bounded():
@@ -228,3 +231,42 @@ def test_wrong_alphabet_rows_are_asked_before_english_ones():
                HINDI_LINE)
     STRAY.repair(led, slot_fn=_answers(GRIFFIN))
     assert led["lines"][-1]["text"] == HINDI_LINE.replace(MIXED, GRIFFIN)
+
+
+JAPANESE = "今宵、アリス・フランドرزと話す。"
+
+
+def test_letters_the_model_cannot_respell_come_out_of_a_japanese_name():
+    led = _led("ja", JAPANESE)
+    slot = _answers("رز")
+    receipt = STRAY.repair(led, slot_fn=slot)
+    text = led["lines"][0]["text"]
+    assert text == JAPANESE.replace("رز", "")
+    assert not STRAY.stray_spans(text, "ja")
+    assert receipt["rows"][0]["dropped"] == ["رز"]
+    assert STRAY.STRAY_SCRIPT_FLAG in led["lines"][0]["compose_flags"]
+    start = JAPANESE.index("ر")
+    assert STRAY._host_word(JAPANESE, start, start + 2).startswith(
+        "フランドرز")
+
+
+def test_a_whole_word_in_another_alphabet_stays_as_written():
+    line = "वह " + BENGALI + " है।"
+    led = _led("hi", line)
+    STRAY.repair(led, slot_fn=_answers(BENGALI))
+    assert led["lines"][0]["text"] == line
+
+
+def test_an_accented_name_keeps_its_small_joining_word():
+    assert STRAY.english_spans("\u0935\u0939 Fran\u00e7ois and Ren\u00e9 \u0917\u092f\u093e", "hi") == []
+
+
+
+@pytest.mark.parametrize("iso, line", [
+    ("zh", "\u6211\u559c\u6b22\u30a2\u30cb\u30e1\u548c\u6f2b\u753b\u3002"),
+    ("ja", "\u5f7c\u5973\u306f\ud55c\uad6d\uc5b4\u3092\u8a71\u3059\u3002"),
+])
+def test_a_whole_foreign_word_without_spaces_stays(iso, line):
+    led = _led(iso, line)
+    STRAY.repair(led, slot_fn=_answers("x"))
+    assert led["lines"][0]["text"] == line

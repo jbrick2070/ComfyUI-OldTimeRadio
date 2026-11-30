@@ -75,6 +75,11 @@ _SPEECH_ROLES = frozenset({"announcer", "character"})
 #: Banks whose words may be the listener's own, where English stays as typed.
 _KEEPS_ENGLISH = frozenset({"my_story"})
 
+#: Japanese and Chinese have no spaces, so a whole foreign word ("アニメ" in a
+#: Chinese line, "한국어" in a Japanese one) looks like a stray; only a fragment
+#: this short is taken out there when the model cannot respell it.
+_MAX_UNSPACED_DROP = 2
+
 _JOINERS = "‌‍"
 _MAX_REPLACEMENT_CHARS = 40
 _MAX_WORDS_PER_ROW = 8
@@ -206,8 +211,7 @@ def english_spans(text: str, iso: str) -> "list[tuple[int, int]]":
         low, high = sorted((index, other))
         between = text[spans[low][1]:spans[high][0]]
         word = text[slice(*spans[other])]
-        return (word.isascii() and not word.islower()
-                and not between.strip(" '-"))
+        return word[:1].isupper() and not between.strip(" '-")
 
     # Short words count toward a sentence even though none is rewritten alone.
     if sum(1 for start, end in spans
@@ -277,8 +281,34 @@ def _acceptable(replacement: str, iso: str, original: str) -> bool:
                for ch in replacement)
 
 
+def _host_word(text: str, start: int, end: int) -> str:
+    """The whole word a span sits in, so a two-letter fragment is shown to the
+    model in its place ("رز" inside "フランドرز")."""
+    while start > 0 and _in_word(text[start - 1]):
+        start -= 1
+    while end < len(text) and _in_word(text[end]):
+        end += 1
+    return text[start:end]
+
+
+def _without_foreign_letters(word: str, iso: str) -> str:
+    """``word`` with the letters of other scripts, and the marks on them,
+    taken out. Used only when the model could not respell it and the word
+    keeps letters of its own script: a clipped name is still readable, and
+    letters the voice and the font cannot handle are not."""
+    out, dropping = [], False
+    for ch in word:
+        if _is_letter(ch):
+            dropping = _is_foreign(ch, iso)
+        elif not unicodedata.category(ch).startswith("M"):
+            dropping = False
+        if not dropping:
+            out.append(ch)
+    return "".join(out)
+
+
 def _ask(text: str, words: "list[str]", iso: str, *, meta: Any, names: "list[str]",
-         slot_fn: Callable[..., str]) -> "dict[int, str]":
+         slot_fn: Callable[..., str], hosts: "list[str] | None" = None) -> "dict[int, str]":
     hint = _OTRCDN._SCRIPT_HINT.get(iso, "")
     system = (
         "One line of a radio script has words typed in the wrong alphabet. "
@@ -292,7 +322,9 @@ def _ask(text: str, words: "list[str]", iso: str, *, meta: Any, names: "list[str
             + ("CHARACTER NAMES IN THIS STORY: " + ", ".join(names) + "\n"
                if names else "")
             + "WORDS TO REWRITE:\n"
-            + "\n".join(f"{i}. {word}" for i, word in enumerate(words, 1)))
+            + "\n".join(f"{i}. {word}" + (f" (inside {hosts[i - 1]})"
+                                            if hosts and hosts[i - 1] != word else "")
+                         for i, word in enumerate(words, 1)))
 
     def _usable(item: _Word) -> bool:
         return (1 <= item.n <= len(words)
@@ -386,8 +418,10 @@ def repair(led_data: MutableMapping[str, Any], *,
         if asked and slot_fn is not None and asks < _MAX_ROWS_PER_EPISODE:
             asks += 1
             try:
-                replies = _ask(text, [w for _n, w in asked], iso, meta=meta,
-                               names=names, slot_fn=slot_fn)
+                replies = _ask(
+                    text, [w for _n, w in asked], iso, meta=meta,
+                    names=names, slot_fn=slot_fn,
+                    hosts=[_host_word(text, *spans[n - 1]) for n, _w in asked])
             except Exception as exc:  # noqa: BLE001 -- the row ships flagged
                 log.warning("[stray_script] the rewrite failed (%s)",
                             type(exc).__name__)
@@ -396,14 +430,29 @@ def repair(led_data: MutableMapping[str, Any], *,
                 if position in replies:
                     accepted[number] = known[word] = replies[position]
         fixed = text
+        dropped = []
         for number in range(len(spans), 0, -1):
+            start, end = spans[number - 1]
             if number in accepted:
-                start, end = spans[number - 1]
                 fixed = fixed[:start] + accepted[number] + fixed[end:]
+                continue
+            host = _host_word(fixed, start, end)
+            if not any(_is_letter(ch) and not _is_foreign(ch, iso)
+                       and not unicodedata.name(ch, "").startswith("LATIN")
+                       for ch in host):
+                continue
+            if iso not in _SPACED and sum(
+                    _is_letter(ch) for ch in fixed[start:end]) > _MAX_UNSPACED_DROP:
+                continue
+            # Unrespelled letters inside a word of the episode's own script.
+            kept = _without_foreign_letters(fixed[start:end], iso)
+            if kept != fixed[start:end]:
+                dropped.append(fixed[start:end])
+                fixed = fixed[:start] + kept + fixed[end:]
         if fixed != text:
             set_line_text_metrics(row, fixed)
         left = len(_faults(row, fixed))
-        if left:
+        if left or dropped:
             flags = list(row.get("compose_flags") or [])
             if STRAY_SCRIPT_FLAG not in flags:
                 row["compose_flags"] = flags + [STRAY_SCRIPT_FLAG]
@@ -412,6 +461,7 @@ def repair(led_data: MutableMapping[str, Any], *,
         receipt["rows"].append({
             "line_id": str(row.get("line_id") or ""),
             "before": text, "after": fixed, "unfixed": left,
+            "dropped": dropped,
         })
         log.warning("[stray_script] %s: %d wrong-alphabet word(s), %d left",
                     row.get("line_id") or "<no line_id>", len(words), left)

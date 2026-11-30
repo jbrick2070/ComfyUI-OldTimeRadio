@@ -2165,3 +2165,20 @@ def test_the_echo_of_a_kept_sentence_is_asked_again_through_the_pass():
     assert ledger["lines"][1]["text"] == "The sea remembers. And sometimes, it speaks what the light cannot reach."
     attempt = receipt["rows"][0]["attempts"][0]
     assert [bool(call["error"]) for call in attempt["calls"]] == [True, False]
+
+
+
+@pytest.mark.parametrize("text, quote, spoken", [
+    ("\u4eca\u665a\u7684\u90a3\u4e2a\u7535\u8bdd\u4ead\u91cc\uff0c\u90a3\u58f0\u505c\u4e0b\u6765\u7684\u8349\u6599\u58f0\uff0c\u5012\u662f\u66f4\u96be\u5fd8\u3002",
+     "\u90a3\u58f0\u505c\u4e0b\u6765\u7684\u8349\u6599\u58f0",
+     "\u4eca\u665a\u7684\u90a3\u4e2a\u7535\u8bdd\u4ead\u91cc\uff0c\u5012\u662f\u66f4\u96be\u5fd8\u3002"),
+    ("Well, (sighs), I never.", "(sighs)", "Well, I never."),
+    ("Then (a pause). Gone.", "(a pause)", "Then. Gone."),
+    ("(sighs), I never.", "(sighs)", "I never."),
+    ("Wait... (sighs) no?!", "(sighs)", "Wait...  no?!"),
+])
+def test_removing_a_span_leaves_one_mark_at_the_seam(text, quote, spoken):
+    start = text.index(quote)
+    spans = lcl._merge_repair_spans(text, [(start, start + len(quote))])
+    got = lcl._splice_replacements(text, spans, _replacement_reply("")["replacements"])
+    assert got == spoken
