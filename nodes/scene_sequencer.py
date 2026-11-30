@@ -2048,8 +2048,9 @@ class EpisodeAssembler:
             # walker. See _otr_ledger.in_flight_ledger_path docstring.
             _ledger_p = _OTRL.in_flight_ledger_path()
             if _ledger_p is not None:
-                _ledger_unsaved = str(_ledger_p)
                 _led = _OTRL.load_ledger_safe(_ledger_p)
+                if _led is None:
+                    _ledger_unsaved = str(_ledger_p)
                 if _led is not None:
                     if _cue_manifest is not None:
                         _CM.reconcile_ledger_music(
@@ -2478,8 +2479,8 @@ class EpisodeAssembler:
                     )
                     if _gc:
                         _OTRL.set_meta(_led, "git_commit", _gc)
-                    if _OTRL.save_ledger_safe(_ledger_p, _led):
-                        _ledger_unsaved = None
+                    if not _OTRL.save_ledger_safe(_ledger_p, _led):
+                        _ledger_unsaved = str(_ledger_p)
                     log.info(
                         "[EpisodeAssembler] schema-l3 ledger update: "
                         "phase_ms=%d gate=post_episode_assembler dur=%.1fs",

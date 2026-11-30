@@ -217,3 +217,9 @@ def test_a_sentence_that_ends_inside_its_quote_keeps_the_next(iso, opening, rest
 def test_a_quotation_and_its_speaker_are_one_sentence():
     spliced = LC.splice_work_frame('"Stop!" he said. Rain falls.', "Macbeth")
     assert spliced.endswith(". Rain falls.") and "he said" not in spliced
+
+
+
+def test_a_farewell_that_grows_a_character_line_is_a_closing():
+    assert not LC.closing_defect("Goodbye, friend, and good night.", "",
+                                 "Goodbye, friend.", _meta("en"))

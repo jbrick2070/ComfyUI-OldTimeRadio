@@ -1371,7 +1371,7 @@ _SENTENCE_ENDS = ".!?\u3002\uff01\uff1f\u0964"
 #: Quotes and brackets that may follow the end mark.
 _CLOSERS = "\"'\u201d\u2019\u300d\u300f\uff09)"
 #: A character line that is at least this much of a closing IS the closing.
-_QUOTED_LINE_SHARE = 0.5
+_QUOTED_LINE_SHARE = 0.6
 #: Fewer letters than this, cut from a character's line, is ordinary speech.
 #: Chinese and Japanese say as much in fewer characters.
 _QUOTED_CUT_LETTERS = 12

@@ -105,7 +105,18 @@ _NUM_TOKEN_RE = re.compile(r"\b(\d+(?:,\d{3})*(?:\.\d+)?)\b")
 
 #: "$50" is said "fifty dollars": the amount moves in front of the unit.
 _DOLLAR_AMOUNT_RE = re.compile(
-    r"(?:\b(?:US|AU|CA|NZ|HK|A|C))?\$\s?(\d+(?:,\d{3})*(?:\.\d+)?)(?![,\d])")
+    r"(?:\b(?:US|AU|CA|NZ|HK|A|C))?\$\s?(\d+(?:,\d{3})*)(?:\.(\d{2}))?"
+    r"(?:\s+(thousand|million|billion|trillion)\b)?(?!,?\d)")
+
+
+def _dollars(match: "re.Match") -> str:
+    """Say "$5" as "5 dollars", "$5 million" as "5 million dollars" and "$3.50" as
+    "3 dollars and 50 cents"; the number words follow later."""
+    whole, cents, scale = match.group(1), match.group(2), match.group(3)
+    said = whole + (" " + scale if scale else "") + " dollars"
+    if cents and int(cents):
+        said += " and %d cents" % int(cents)
+    return said
 
 #: A plain whole number, not part of "1.947", "3,5", "1 234", "10:30" or "3°".
 _PLAIN_NUMBER_RE = re.compile(r"(?<![\d.,:°])(?<!\d )\d+(?![\d°]|[.,:]\d| \d)")
@@ -365,7 +376,7 @@ def normalize_for_delivery(text: str, iso: str = "") -> "tuple[str, dict]":
     num2words_fn = _try_import_num2words()
     expanded = _expand_abbreviations(original)
     # Before the symbol table, which would leave "dollars50".
-    expanded = _DOLLAR_AMOUNT_RE.sub(r"\1 dollars", expanded)
+    expanded = _DOLLAR_AMOUNT_RE.sub(_dollars, expanded)
     abbrev_hits = sum(1 for k in ABBREV_EXPANSIONS if k in original)
     expanded_2 = _expand_symbols(expanded)
     sym_hits = sum(1 for k in SYMBOL_REPLACEMENTS if k in expanded)

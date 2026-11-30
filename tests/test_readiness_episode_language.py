@@ -53,3 +53,14 @@ def test_a_number_with_a_separator_is_left_to_the_voice(text):
 def test_a_dollar_sign_after_letters_is_not_moved():
     out, _receipt = R.normalize_for_delivery("It cost US$5.")
     assert "dollars5" not in out and "US5" not in out
+
+
+
+@pytest.mark.parametrize("text, said", [
+    ("It cost $5 million.", "It cost five million dollars."),
+    ("It was $5, not $50.", "It was five dollars, not fifty dollars."),
+    ("Only $3.50 today.", "Only three dollars and fifty cents today."),
+    ("It cost $1,500.", "It cost one thousand, five hundred dollars."),
+])
+def test_english_dollar_amounts_read_as_spoken(text, said):
+    assert R.normalize_for_delivery(text)[0] == said

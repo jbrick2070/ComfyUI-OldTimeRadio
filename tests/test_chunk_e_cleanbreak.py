@@ -259,3 +259,29 @@ def test_an_unsaved_ledger_after_the_mix_stops_the_run(tmp_path, monkeypatch):
         sc.EpisodeAssembler().assemble(
             scene_audio=audio_in, opening_theme_audio=None,
             closing_theme_audio=None)
+
+
+
+def test_an_unrelated_write_back_fault_stays_a_warning(tmp_path, monkeypatch):
+    """Only a ledger that cannot be read or written stops the run."""
+    import json as _json
+
+    import torch
+
+    import nodes._otr_ledger as oled
+    from nodes import scene_sequencer as sc
+
+    ledger = tmp_path / "audio" / "ep_ledger.json"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text(_json.dumps({"episode_id": "ep", "meta": {}, "lines": []}),
+                      encoding="utf-8")
+    monkeypatch.setattr(oled, "in_flight_ledger_path", lambda: ledger)
+
+    def _broken(*_args, **_kwargs):
+        raise ValueError("an unrelated fault")
+
+    monkeypatch.setattr(oled, "record_phase_ms", _broken)
+    sr = 24000
+    audio_in = {"waveform": torch.zeros(1, 1, sr // 2), "sample_rate": sr}
+    sc.EpisodeAssembler().assemble(
+        scene_audio=audio_in, opening_theme_audio=None, closing_theme_audio=None)
