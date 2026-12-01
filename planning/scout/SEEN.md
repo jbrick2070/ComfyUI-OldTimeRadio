@@ -160,3 +160,5 @@
 2026-11-30 | Upscale | H3 Chain Upscale in comfyui-h3-motion-context 0.8.0 (GPL-3.0, needs UltimateUpscale pack) | WATCH | https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context
 2026-11-30 | Video | H3 text-encoder swap (Qwen3.5/Gemma 4 adapters, news only) | WATCH | https://comfyui-wiki.com/en/news
 2026-11-30 | Voice | inworld voice-isolator (64M denoise, not TTS) | SKIP | https://huggingface.co/inworld/voice-isolator
+2026-12-01 | Voice | Seed Audio 1.5 partner nodes (ByteDance, CLOUD, core v0.47.0, dubbing/voice clone/text to audio) | WATCH | https://github.com/Comfy-Org/ComfyUI/commit/07ba321a6
+2026-12-01 | Writer | typewriter-1938-7B-instruct (typewriter-ai, 1938 cutoff, 14.5 GB safetensors, no card) | WATCH | https://huggingface.co/typewriter-ai/typewriter-1938-7B-instruct
