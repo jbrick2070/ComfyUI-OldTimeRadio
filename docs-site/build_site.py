@@ -112,16 +112,16 @@ class LinkRewriter:
 
     def rewrite(self, target: str, in_html: bool = False) -> str:
         bare = target[1:-1] if target.startswith("<") and target.endswith(">") else target
-        if not bare or bare.startswith(("#", "http://", "https://", "mailto:", "data:", "//")):
+        if not bare or bare.startswith(("#", "/", "http://", "https://", "mailto:", "data:")):
             return target
         path, sep, anchor = bare.partition("#")
         path, qsep, query = path.partition("?")
         if not path:
             return target
         resolved = posixpath.normpath(posixpath.join(self.base, path))
-        if resolved.startswith("../"):
+        if resolved == ".." or resolved.startswith("../"):
             return target
-        suffix = f"{sep}{anchor}" if sep else ""
+        suffix = (f"{qsep}{query}" if qsep else "") + (f"{sep}{anchor}" if sep else "")
         if resolved in SITE_FOR_SOURCE:
             site_file = SITE_FOR_SOURCE[resolved]
             return (self.served(site_file) if in_html else site_file) + suffix
@@ -145,7 +145,9 @@ def rewrite_markdown(text: str, source: str, dest: str) -> tuple[str, list[str]]
     for line in text.splitlines(keepends=True):
         match = FENCE.match(line)
         if fence:
-            if match and match.group(2)[0] == fence[0] and len(match.group(2)) >= len(fence):
+            # A closing fence is the same character, at least as long, and nothing after it.
+            closer = match and match.group(2)[0] == fence[0] and len(match.group(2)) >= len(fence)
+            if closer and not line[match.end():].strip():
                 fence = None
             out.append(line)
             continue
@@ -163,8 +165,14 @@ def rewrite_markdown(text: str, source: str, dest: str) -> tuple[str, list[str]]
 def readme_guides() -> list[str]:
     """The guides the README's own guide table lists, as repo paths."""
     readme = (REPO / "README.md").read_text(encoding="utf-8")
-    section = readme.split("## The guides that ship with it", 1)[-1].split("\n## ", 1)[0]
-    return re.findall(r"^\|\s*\[[^\]]+\]\((apple/[^)#]+\.md)\)", section, re.MULTILINE)
+    heading = "## The guides that ship with it"
+    if heading not in readme:
+        sys.exit(f"README.md has no '{heading}' section; update readme_guides() in docs-site/build_site.py.")
+    section = readme.split(heading, 1)[1].split("\n## ", 1)[0]
+    guides = re.findall(r"^\|\s*\[[^\]]+\]\((apple/[^)#]+\.md)\)", section, re.MULTILINE)
+    if not guides:
+        sys.exit("README.md's guide table lists no guides; update readme_guides() in docs-site/build_site.py.")
+    return guides
 
 
 def gallery_page() -> str:
@@ -201,8 +209,9 @@ def gallery_page() -> str:
         "Every saved workflow the pack ships, with the card it shows in ComfyUI's template",
         "browser (**Workflow -> Browse Templates -> Extensions -> Old-Time Radio**). The",
         "per-machine workflows are the default graph with the dropdowns already set for that",
-        "machine. You do not need any of them to start: the default graph runs on every",
-        "machine the README lists. Each name links to the workflow file on GitHub.",
+        "machine. On NVIDIA you can start from the default graph and grow into these; on an",
+        "Apple Silicon Mac, start from an `otr_mac16_` workflow. Each name links to the",
+        "workflow file on GitHub.",
         "",
         "This page is written from `config/workflow_matrix.json` each time the site builds,",
         "so it always matches what ships.",

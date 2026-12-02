@@ -27,7 +27,7 @@ permissions:
 
 concurrency:
   group: docs-site
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

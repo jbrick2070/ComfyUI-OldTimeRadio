@@ -26,9 +26,11 @@ theme composed in the musical style of wherever the story came from; pictures to
 watch while you listen; burned captions; and a credit roll. One workflow, one
 press of **Run**, and a finished `.mp4` lands in your output folder.
 
-Every model runs on your own machine. You need no account, no API key and no
-paid service. Paid cloud options exist for people who want them, and each one
-stays off until you turn it on.
+Every model runs on your own machine, on NVIDIA cards and on Apple Silicon. You
+need no account, no API key and no paid service. A default run reaches the
+internet only for the first model download and for the public news feeds some of
+the story banks read. Paid cloud options exist for people who want them, and
+each one stays off until you turn it on.
 
 ## Three steps to a first episode
 
@@ -40,7 +42,7 @@ In ComfyUI, open <b>Extensions -&gt; Node Manager</b>, search for <b>old time ra
 </div></div>
 <div class="otr-card"><div class="otr-card-body">
 <strong>Open the workflow</strong>
-<b>Workflow -&gt; Browse Templates -&gt; Extensions -&gt; Old-Time Radio</b>, then open <code>otr_canonical</code>. Change nothing.
+<b>Workflow -&gt; Browse Templates -&gt; Extensions -&gt; Old-Time Radio</b>, then open <code>otr_canonical</code> and change nothing. On a Mac, open an <code>otr_mac16_</code> workflow instead.
 <p><a href="workflows.md">Every saved workflow</a></p>
 </div></div>
 <div class="otr-card"><div class="otr-card-body">
@@ -79,14 +81,15 @@ English, Español, Português, Italiano, Français, हिन्दी, 日本�
 | Your machine | What to expect |
 |---|---|
 | NVIDIA, 16 GB or more | Minutes for a one-act show. Every default is proven here. |
-| NVIDIA, 8 to 15 GB | Minutes for the default workflow. |
-| Apple Silicon, 16 GB | It runs, in tens of minutes. Read [Apple Silicon](../../apple/MAC.md) first. |
+| NVIDIA, 10 to 15 GB | Minutes. Run the default workflow as shipped. |
+| NVIDIA, 8 GB | Minutes for the default workflow. The LTX 2.5 video lanes run here too, in hours rather than minutes. |
+| Apple Silicon, 16 GB | It runs, in tens of minutes, from an `otr_mac16_` workflow. Read [Apple Silicon](../../apple/MAC.md) first. |
 | AMD | It runs on Linux with ROCm. [AMD](../../apple/ROCM.md) has what is proven and what is still open. |
-| No GPU at all | Slow, but it works. Start ComfyUI with `--cpu`. |
+| No GPU at all | Slow, but it works. Start ComfyUI with `--cpu`, and read the [full README](../../README.md#the-engines) first. |
 
 You also need about 25 GB of free disk. [Which machine runs what](../../apple/MACHINES.md)
-has the details, and the [workflow gallery](workflows.md) has a saved workflow
-for each kind of machine.
+has the details, and the [workflow gallery](workflows.md) has saved workflows
+set up for particular machines.
 
 ## Find your way around
 
