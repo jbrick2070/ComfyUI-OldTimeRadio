@@ -169,7 +169,8 @@ def readme_guides() -> list[str]:
     if heading not in readme:
         sys.exit(f"README.md has no '{heading}' section; update readme_guides() in docs-site/build_site.py.")
     section = readme.split(heading, 1)[1].split("\n## ", 1)[0]
-    guides = re.findall(r"^\|\s*\[[^\]]+\]\((apple/[^)#]+\.md)\)", section, re.MULTILINE)
+    # Accepts apple/X.md, ./apple/X.md and either with an #anchor.
+    guides = re.findall(r"^\|\s*\[[^\]]+\]\((?:\./)?(apple/[^)#]+\.md)(?:#[^)]*)?\)", section, re.MULTILINE)
     if not guides:
         sys.exit("README.md's guide table lists no guides; update readme_guides() in docs-site/build_site.py.")
     return guides

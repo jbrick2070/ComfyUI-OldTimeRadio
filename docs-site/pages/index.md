@@ -26,8 +26,9 @@ theme composed in the musical style of wherever the story came from; pictures to
 watch while you listen; burned captions; and a credit roll. One workflow, one
 press of **Run**, and a finished `.mp4` lands in your output folder.
 
-Every model runs on your own machine, on NVIDIA cards and on Apple Silicon. You
-need no account, no API key and no paid service. A default run reaches the
+Everything runs on your own machine: you need no account, no API key and no
+paid service. Which engines your machine can run is in
+[Which machine runs what](../../apple/MACHINES.md). A default run reaches the
 internet only for the first model download and for the public news feeds some of
 the story banks read. Paid cloud options exist for people who want them, and
 each one stays off until you turn it on.
