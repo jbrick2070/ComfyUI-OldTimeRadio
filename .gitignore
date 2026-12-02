@@ -346,3 +346,6 @@ scripts/_tmp_*
 # .comfyignore already drops .claude/ from the registry zip (agent exhaust).
 # Keep it out of git status the same way.
 .claude/
+# The documentation site's generated pages (docs-site/build_site.py writes them).
+docs-site/_build/
+docs-site/_site/

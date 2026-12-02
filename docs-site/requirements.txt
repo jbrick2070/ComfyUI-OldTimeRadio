@@ -1,0 +1,5 @@
+# Build tools for the documentation site only. The node pack does not need
+# these; ComfyUI never reads this file.
+mkdocs==1.6.1
+mkdocs-material==9.7.7
+pymdown-extensions==12.3

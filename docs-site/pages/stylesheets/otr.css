@@ -1,0 +1,97 @@
+/* Old Time Radio colors: the station ident's night sky and its warm sign. */
+:root {
+  --md-primary-fg-color: #1b1830;
+  --md-primary-fg-color--light: #2c2850;
+  --md-primary-fg-color--dark: #110f20;
+  --md-accent-fg-color: #e8553d;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #14121f;
+  --md-typeset-a-color: #f4917f;
+}
+
+[data-md-color-scheme="default"] {
+  --md-typeset-a-color: #c43d27;
+}
+
+/* Buttons use the warm sign color, so they read on both the light and dark page. */
+.md-typeset .md-button {
+  color: var(--md-typeset-a-color);
+  border-color: currentColor;
+}
+
+.md-typeset .md-button--primary,
+.md-typeset .md-button--primary:hover,
+.md-typeset .md-button:hover {
+  background-color: #e8553d;
+  border-color: #e8553d;
+  color: #ffffff;
+}
+
+/* Home page */
+.otr-hero {
+  text-align: center;
+}
+
+.otr-hero img {
+  border-radius: 8px;
+  max-width: min(100%, 760px);
+}
+
+.otr-tagline {
+  font-size: 1.2rem;
+  margin-top: 0.5rem;
+}
+
+/* Card grid, used by the home page and the workflow gallery */
+.otr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+
+.otr-card {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--md-default-bg-color);
+}
+
+.otr-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+.otr-card-body {
+  padding: 0.6rem 0.8rem 0.8rem;
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.otr-card-body p {
+  margin: 0.4rem 0 0;
+}
+
+.otr-card-id code {
+  font-size: 0.72rem;
+}
+
+.otr-steps {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.otr-steps .otr-card-body {
+  font-size: 0.75rem;
+}
+
+.otr-steps .otr-card-body strong {
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.2rem;
+}

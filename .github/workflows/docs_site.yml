@@ -1,0 +1,60 @@
+name: Documentation site
+
+# Builds the documentation site from README.md and the guides in apple/, and
+# publishes it to GitHub Pages. Every push that touches a guide rebuilds it, so
+# the site always matches the repo.
+#
+# The build runs on every such push and fails if the site cannot be built.
+# The publish step runs only once the site is switched on: GitHub Pages set to
+# "GitHub Actions" in the repo settings, and the repository variable
+# DOCS_SITE_LIVE set to true. Until then nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "README.md"
+      - "apple/**"
+      - "docs-site/**"
+      - "config/workflow_matrix.json"
+      - "workflows/*.jpg"
+      - "assets/**"
+      - ".github/workflows/docs_site.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-site
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the site tools
+        run: python -m pip install -r docs-site/requirements.txt
+      - name: Build the site
+        run: python docs-site/build_site.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs-site/_site
+
+  deploy:
+    needs: build
+    if: vars.DOCS_SITE_LIVE == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

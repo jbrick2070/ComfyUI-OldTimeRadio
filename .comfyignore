@@ -354,3 +354,9 @@ apple/RESEARCH_PROMPT_TTS_KILLER.md
 apple/SPEC_pack_owned_vram_residency.md
 apple/RIGHTS_DECISION_LEMMY_VOICE.md
 apple/CONTEST_RADIO_PLAY_STUDIO.md
+
+# 2026-12-01: the documentation site (GitHub Pages). It is built from README.md
+# and apple/ by docs-site/build_site.py and published from GitHub; nobody
+# installing the pack needs it, and its build script runs MkDocs as a
+# subprocess, which has no business in the scanned zip.
+docs-site/

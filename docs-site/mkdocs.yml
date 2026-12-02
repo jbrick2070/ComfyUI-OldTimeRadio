@@ -1,0 +1,72 @@
+# Base settings for the OTR documentation site. build_site.py writes
+# _build/mkdocs.yml, which inherits this file and adds the page list.
+site_name: Old Time Radio
+site_description: Radio dramas written, cast, scored, drawn and cut on your own machine, inside ComfyUI.
+site_url: https://jbrick2070.github.io/ComfyUI-OldTimeRadio/
+repo_url: https://github.com/jbrick2070/ComfyUI-OldTimeRadio
+repo_name: ComfyUI-OldTimeRadio
+edit_uri: ""
+copyright: MIT License. Copyright (c) 2026 Jeffrey Brick.
+
+theme:
+  name: material
+  logo: img/assets/otr_icon_400.png
+  favicon: img/assets/otr_icon_400.png
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+extra_css:
+  - stylesheets/otr.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/jbrick2070/ComfyUI-OldTimeRadio
+      name: The repo on GitHub
+    - icon: material/package-variant
+      link: https://registry.comfy.org/nodes/comfyui-old-time-radio
+      name: The pack on the Comfy registry
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      # GitHub-style heading ids, so the guides' own anchors work on the site.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+validation:
+  omitted_files: warn
+  absolute_links: info
+  unrecognized_links: warn
+  anchors: warn
