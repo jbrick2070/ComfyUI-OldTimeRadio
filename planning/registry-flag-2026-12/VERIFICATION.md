@@ -1,5 +1,9 @@
 # Verification of the Gemini Deep Research report (2026-12-04)
 
+> Later read: CODEX_CHEAP_FIX_SHEET.md (same day) corrects parts of this file. Finding 9 and 13 fixes are
+> present in source; Finding 8 is SDK-mediated lookup that still touches shared HF token-path constants;
+> "byte caps" do not cover OpenRouter's direct requests. Use the Codex sheet where they differ.
+
 Checked by Claude Code on 2026-12-04 against: commit 9a879dc (the 2.3.72 release), the shipped
 2.3.72 zip from cdn.comfy.org, the live registry API, Comfy-Org GitHub issues, and the registry's
 public openapi.yml. Report: GEMINI_DEEP_RESEARCH_2026-12-04.md.
