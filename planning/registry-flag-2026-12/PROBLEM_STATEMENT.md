@@ -95,6 +95,24 @@ https://www.reddit.com/r/comfyui/s/U7TAPGLAkJ - u/C__reddit, Security Alert flai
 5. Subprocess, eval, auto-updating startup scripts, unpinned weights, pickle.
 6. Packs that "hijack local environments" and "hide what they are downloading".
 
+### OTR measured against the post, point by point (honest self-assessment, 2026-12-04)
+
+| Post's complaint | OTR 2.3.72 | Evidence |
+|---|---|---|
+| Breaks NODE_CLASS_MAPPINGS / renames nodes | LIKELY CLEAN | Class names are held stable by project rule (section 6); not yet audited across release history |
+| Ignores extra_model_paths.yaml / standard model folders | PARTLY | Models root resolves through ComfyUI's folder_paths and model-paths config ([_otr_paths.py#L491](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/nodes/_otr_paths.py#L491-L511)), BUT prestartup sets HF_HOME for the whole process |
+| Requirements that upgrade / downgrade torch, numpy, transformers | OPEN | Never touches torch; numpy floor is loose; transformers>=5.10.4,<6 forces a major upgrade; 30 deps for everyone |
+| Silent background downloads mid-execution | PARTLY | Model downloads happen at first use, not at install; but there is a boot-time Kokoro prefetch (11-29 Finding 12), revisions are unpinned (Finding 10), and download logging is not audited |
+| Monkey-patching execution engine, routes, samplers | CLEAN | No routes, no assignments into ComfyUI internals; the process-wide transformers patch was removed in 2.3.64 |
+| subprocess, eval, pickle, auto-update scripts | MOSTLY CLEAN | Allow-listed subprocess only, no shell=True, no eval/exec, weights_only=True, no auto-update; exec_module on user bank files is OPEN (Finding 7) |
+| "Hijacks local environments" | OPEN | prestartup: global HF_HOME, three env defaults, winreg read, probe writes, macOS attention flag |
+| "Hides what it is downloading" | OPEN | No single list of outside hosts; no download log with URL, destination and size |
+| Wants verified downloads, sandboxed network | OPEN | No hash checks; HF revisions unpinned; RSS fetches go through guarded _otr_feed_fetch but against about 25 hosts |
+
+Bottom line: the post's security-scanner items (eval, pickle, shell, route patching) are clean. Its
+"good neighbor" items (environment changes, dependency weight, download visibility) are where OTR still
+looks like the pack it describes. Plan items C4-C6 close those.
+
 Calibration from the 11-29 peer benchmark: SIZE AND FILE COUNT ARE NOT FLAG CAUSES. comfyui_controlnet_aux
 (38 MiB, 747 files) and comfyui-web-viewer (103 MiB) are Active. Every real flag in Oct-Nov 2026 named
 a code defect (path-traversal, arbitrary-file-read, ssrf, code-execution, insecure-deserialization,
@@ -167,6 +185,10 @@ one Run makes a whole episode, offline by default.
 - Node class names stay stable.
 
 ## 7. Plan
+
+DECISION (Jeffrey, 2026-12-04): WAIT IT OUT. Give 2.3.72 about 11 days in the review queue (to roughly
+2026-12-11) before treating the flag as a rejection. This document and planning/registry-review/ are the
+reference file if it fails: the fixes already made, the evidence links, and the open list.
 
 A. Ask, zero code (do first). Message Comfy-Org (Discord registry channel, or drltdata@comfy.org, the
    reviewer named in the reason). Text is in section 9.
