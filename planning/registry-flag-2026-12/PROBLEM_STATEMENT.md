@@ -1,6 +1,6 @@
 # Problem Statement: Old-Time Radio 2.3.72 is "Flagged" on the Comfy Registry
 
-Date: 2026-12-04
+Date: 2026-12-04 (rev 2: 11-29 review folder committed; verify_all.py re-run)
 Repo: https://github.com/jbrick2070/ComfyUI-OldTimeRadio (branch main)
 Registry node: comfyui-old-time-radio (publisher: fluxus) - https://registry.comfy.org/nodes/comfyui-old-time-radio
 Flagged release commit: [9a879dc "Release 2.3.72"](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/commit/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70)
@@ -37,24 +37,51 @@ they do."
 
 ## 2. Prior deep review already exists (and mostly landed)
 
-A full policy review of the 2.3.72 candidate was done on 2026-11-29:
-`planning/registry-review/report.md` (with `astra-qa-report.md`, `shipped_inventory.json`,
-`verify_all.py`). Those files are LOCAL and UNTRACKED on the 5080 box, not on GitHub yet.
+A full policy review of the 2.3.72 candidate was done on 2026-11-29, now on GitHub in
+[planning/registry-review/](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/tree/main/planning/registry-review):
+- [report.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/planning/registry-review/report.md):
+  verdict, peer benchmark (what the registry approves vs flags, with exact reasons), 14 ranked findings,
+  action plan, and a "Verified Clean - Do NOT Churn" list.
+- [astra-qa-report.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/planning/registry-review/astra-qa-report.md):
+  second-opinion QA of those findings (some confirmed, some downgraded).
+- [shipped_inventory.json](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/planning/registry-review/shipped_inventory.json):
+  every file the zip ships.
+- [verify_all.py](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/planning/registry-review/verify_all.py):
+  offline, read-only checks for findings 1-6 plus packaging. Run from the repo root with ComfyUI's Python:
+  `..\..\.venv\Scripts\python.exe planning\registry-review\verify_all.py`
 
-It predicted "likely Flagged (~80%)" and listed 14 findings. Spot check of the shipped 2.3.72 zip
-on 2026-12-04 shows the top findings were FIXED before publish:
+It predicted "likely Flagged (~80%)" and listed 14 findings.
 
-| Finding (11-29 report) | Policy category | In shipped 2.3.72? |
-|---|---|---|
-| 1. feedparser.parse(str) re-opens strings as URL / local path | arbitrary-file-read + ssrf | Fixed: now parses io.BytesIO ([_otr_media_archive_sources.py#L170](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/_otr_media_archive_sources.py#L170), [story_orchestrator.py#L1026](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/story_orchestrator.py#L1026)) |
-| 3. workflow_schema.js dialog renders workflow names as HTML | client code-execution (DOM XSS) | Fixed: builds a text div ([workflow_schema.js#L60](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/js/workflow_schema.js#L60-L66)) |
-| 4. find_spec vs spacy.util.is_package mismatch lets misaki run pip | code-install | Fixed: checks the distribution record ([_kokoro_backends.py#L938](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/_otr_audio_engines/_kokoro_backends.py#L938)) |
-| 6. Hard-coded C:\ComfyUI-Models read root | arbitrary-file-read | Fixed: string no longer present |
-| 7. spec_from_file_location + exec_module on user bank .py files | code-execution | STILL PRESENT ([_otr_user_banks.py#L749](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/_otr_user_banks.py#L749)) |
-| 2, 5, 8-14 (output/ disclosure, token read, path walks, unpinned revisions, prestartup prefetch, ...) | information-disclosure, credential-access, path-traversal | NOT re-checked yet |
+### Status on 2026-12-04 (verify_all.py re-run on main + code read of the 2.3.72 release commit)
 
-Next step for a desktop session: re-run the 11-29 checklist (`planning/registry-review/verify_all.py`)
-against the 2.3.72 zip and mark each of findings 2, 5 and 7-14 fixed or open.
+verify_all.py output on main (version still 2.3.72):
+
+    [inventory] tracked=2048 excluded=1292 shipped=756 bytes=44365187
+    [oracle] exit=0 findings=0
+    [finding-1 feedparser] str_reopen='REOPENED_LOCAL_FILE' bytesio_safe=None
+    [finding-2 /view paths] manifest_abs=True ledger_abs_keys=8
+    [finding-3 dialog-xss] frontend_dialog_uses_innerHTML=True
+    [finding-4 spacy-pip] otr_uses_find_spec=False misaki_calls_spacy_download=True
+    [finding-5 redaction] pydantic_leaked=False posix_storage_leaked=False win_space_leaked=False
+    [finding-6 win-models-root] C_ComfyUI_Models_count=1
+    [packaging] version=2.3.72 canonical_deps_equal=True (30) nodes_equal=True
+
+How to read it: findings 1 and 3 print the behavior of the LIBRARY / FRONTEND sink (feedparser still
+re-opens a str; ComfyUI's dialog still uses innerHTML for a string). Whether OTR is safe depends on
+what OTR passes in, so those two are judged from the code.
+
+| # | Finding (11-29 report) | Policy category | Status 2026-12-04 |
+|---|---|---|---|
+| 1 | feedparser.parse(str) re-opens strings as URL / local path | arbitrary-file-read + ssrf | FIXED. OTR passes io.BytesIO ([_otr_media_archive_sources.py#L170](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/_otr_media_archive_sources.py#L170), [story_orchestrator.py#L1026](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/story_orchestrator.py#L1026)) |
+| 2 | Absolute OS paths written into /view-served output/ JSON | information-disclosure | OPEN. Render manifest clip paths are absolute; 8 ledger keys hold absolute paths |
+| 3 | workflow_schema.js dialog renders workflow names as HTML | client code-execution (DOM XSS) | FIXED. OTR passes a text-only div, not a string ([workflow_schema.js#L60-L66](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/js/workflow_schema.js#L60-L66)) |
+| 4 | find_spec vs spacy.util.is_package mismatch lets misaki run pip | code-install | FIXED. Checks the distribution record ([_kokoro_backends.py#L938](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/_otr_audio_engines/_kokoro_backends.py#L938)) |
+| 5 | Paths / pydantic errors leaking through logs and errors | information-disclosure | FIXED. All three redaction probes pass |
+| 6 | Hard-coded C:\ComfyUI-Models read root | arbitrary-file-read | FIXED IN CODE. The literal is gone from nodes/; the count of 1 is this box's own configured models root, resolved through [_otr_models_root](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/nodes/_otr_paths.py#L491-L511), not a hard-coded path |
+| 7 | spec_from_file_location + exec_module on user bank .py files | code-execution | OPEN ([_otr_user_banks.py#L749](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/9a879dcb68b336c06eb2c6d7c96fdc71f8f7af70/nodes/_otr_user_banks.py#L749)) |
+| 8-14 | Token file read, path walks, unpinned HF revisions, Google transport bounds, boot-time Kokoro prefetch + macOS flag, scanner-evasion comments, home-dir fallback | credential-access, path-traversal, information-disclosure | NOT CHECKED. verify_all.py does not cover them; check each against Findings 8-14 in section 3 of report.md |
+
+Score: 4 fixed, 1 fixed in code, 2 open (2 and 7), 7 unchecked (8-14).
 
 ## 3. Context: the r/comfyui "Slop Coding Plague" post (2026-12-02)
 
@@ -146,27 +173,33 @@ A. Ask, zero code (do first). Message Comfy-Org (Discord registry channel, or dr
 B. Do not publish 2.3.73 until 2.3.72 gets a human verdict, unless the reviewer asks for changes.
 C. Meanwhile, on main, prepare fixes for the next version:
    1. Remove exec_module of user bank .py files ([_otr_user_banks.py](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/nodes/_otr_user_banks.py)).
-      Load banks as JSON/YAML data instead of Python.
-   2. Re-verify 11-29 findings 2, 5 and 8-14 against the current tree with
-      `planning/registry-review/verify_all.py`.
-   3. Shrink [prestartup_script.py](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/prestartup_script.py):
+      Load banks as JSON/YAML data instead of Python. (Finding 7.)
+   2. Stop writing absolute OS paths into output/ JSON (render manifest clip paths, the 8 ledger keys).
+      Store paths relative to the output folder. (Finding 2.)
+   3. Check findings 8-14 one by one against
+      [report.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/planning/registry-review/report.md),
+      and add a probe for each to verify_all.py so the next re-run covers all 14.
+      Respect the report's "Verified Clean - Do NOT Churn" list.
+   4. Shrink [prestartup_script.py](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/prestartup_script.py):
       no global HF_HOME (pass cache_dir= to OTR's own HF calls, or register a folder with folder_paths
       and honor extra_model_paths.yaml), no winreg or probe writes at boot, no macOS flag change without
       opt-in. Ideally delete it.
-   4. Move optional stacks in [requirements.txt](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/requirements.txt)
+   5. Move optional stacks in [requirements.txt](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/requirements.txt)
       and [pyproject.toml](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/pyproject.toml) (kept in sync by hand)
       to documented extras; loosen or justify the transformers floor.
-   5. Pin HF revisions; list every outside host in
+   6. Pin HF revisions; list every outside host in
       [SECURITY.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/SECURITY.md); log each download's URL,
       destination and size; make the news lane opt-in.
-   6. Optics: drop personal photos via .comfyignore; replace sys.path.insert with package imports.
-   7. Fill the changelog field on the next publish (empty today) with a short reviewer-facing note.
+   7. Optics: drop personal photos via .comfyignore; replace sys.path.insert with package imports.
+   8. Fill the changelog field on the next publish (empty today) with a short reviewer-facing note.
 
 ## 8. Definition of done
 
 - A published version reads NodeVersionStatusActive on
   https://api.comfy.org/nodes/comfyui-old-time-radio/versions?include_status_reason=true
-- No exec_module of user-supplied files anywhere in the shipped zip.
+- No exec_module of user-supplied files anywhere in the shipped zip (finding 7).
+- No absolute OS paths in output/ JSON (finding 2).
+- verify_all.py covers all 14 findings and reports every one fixed.
 - prestartup_script.py sets no process-wide env vars and reads no registry keys, or is gone.
 - Every outside host is listed in SECURITY.md.
 - Shipped workflows load with zero widget errors.
