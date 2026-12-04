@@ -19,6 +19,8 @@ All three are fixed now.
 
 **Your "hijacks local environments" line is fair on mine.** My prestartup script sets HF_HOME for the whole ComfyUI process, and my transformers floor forces 5.x on everyone. Both are coming out. Dependency weight is next: optional stacks become opt-in instead of installing for every user.
 
+**But it has to go both ways.** If the registry is going to hold packs to a standard, publishers need exact feedback on what they violated. Right now it is nebulous. The most you get is a short category tag like "path-traversal" or "reflag-pending-review", behind a query parameter most people will never find. There is no file, no line, no rule text, and no idea how long review will take. I found my real problems by auditing my own code, not from the registry. If you want people to fix their packs, tell them exactly what is wrong: the rule, the file and line, and what a passing version looks like. A clear rejection would teach more than any amount of Reddit shaming.
+
 What I would add: the AI tool is not the problem by itself. Shipping without review is. I now keep a written security checklist per release, with a script that re-checks every finding, and I wait for review instead of stacking new uploads on top of a flagged one.
 
 If you or anyone else wants to tear into it, the repo is https://github.com/jbrick2070/ComfyUI-OldTimeRadio. I would rather hear it here than from the reviewer.
@@ -31,3 +33,6 @@ Notes for Jeffrey:
   until they ship.
 - The repo link at the end is optional. Some subreddits read a link as self-promotion; cut it if so.
 - Deliberately left out: version numbers, the 11-day wait, and the reviewer's email.
+- 2026-12-04: Jeffrey is leaning toward NOT posting. He already raised this with Comfy's CEO directly,
+  and registry approval is not mission-critical. Kept as reference; the "both ways" paragraph also
+  works as feedback to Comfy-Org directly.
