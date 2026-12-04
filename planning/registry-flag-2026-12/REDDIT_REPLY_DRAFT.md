@@ -32,7 +32,7 @@ Notes for Jeffrey:
   changes are PLANNED, not done; the reply says "coming out" on purpose. Do not change it to "removed"
   until they ship.
 - Corrected per Jeffrey: Comfy HOSTS agents, it does not ship them.
-- 140-character version (139): Don't blame vibe coders. Comfy hosts agents. Blame vague registry feedback: give exact rules, file+line, that humans AND agents can follow.
+- SHORT VERSION (final, 141 chars, Jeffrey's pick): Even Comfy provides coding agents. We need the exact rule, file and line so our code passes the registry, like Roku's clear channel feedback.
 - The repo link at the end is optional. Some subreddits read a link as self-promotion; cut it if so.
 - Deliberately left out: version numbers, the 11-day wait, the reviewer's email, and the CEO call.
 - 2026-12-04 rev 2: reframed per Jeffrey. Do not knock vibe coders; knock the missing feedback and the
