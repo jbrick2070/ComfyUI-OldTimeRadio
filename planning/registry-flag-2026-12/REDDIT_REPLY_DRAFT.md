@@ -7,7 +7,7 @@ Status: DRAFT. Jeffrey posts it himself; edit freely. Nothing here has been post
 
 I maintain Old-Time Radio, one of the bigger packs on the registry. It writes, casts, voices, scores and cuts a radio drama in one Run, and I built it with AI coding agents. So I am one of the people this post is about, and I want to push back on where the blame lands.
 
-**Vibe coding is not the problem. Comfy is encouraging it.** They ship their own agent tooling, and AI-built nodes are where a lot of new packs are coming from. That is a good thing: more people can build. The real problem is that nobody, human or agent, gets told clearly what the rules are.
+**Vibe coding is not the problem. Comfy is encouraging it.** They host agents on their own platform, and AI-built nodes are where a lot of new packs are coming from. That is a good thing: more people can build. The real problem is that nobody, human or agent, gets told clearly what the rules are.
 
 **The registry's feedback is nebulous.** Several of my versions have been held for human review under the registry's policy v0.10. The most you get back is a short category tag like "path-traversal" or "reflag-pending-review", behind a query parameter most people will never find (`?include_status_reason=true` on `api.comfy.org/nodes/<id>/versions`). There is no rule text, no file, no line, and no idea how long review will take. I found my real problems by auditing my own code, not from the registry:
 
@@ -31,8 +31,8 @@ Notes for Jeffrey:
 - Every claim above is backed by PROBLEM_STATEMENT.md in this folder. The prestartup and transformers
   changes are PLANNED, not done; the reply says "coming out" on purpose. Do not change it to "removed"
   until they ship.
-- "They ship their own agent tooling" is your framing (Comfy's own MCP servers, comfy-mcp and the Comfy
-  Cloud MCP, are installed on this box). Name the specific product if you want it sharper.
+- Corrected per Jeffrey: Comfy HOSTS agents, it does not ship them.
+- 140-character version (139): Don't blame vibe coders. Comfy hosts agents. Blame vague registry feedback: give exact rules, file+line, that humans AND agents can follow.
 - The repo link at the end is optional. Some subreddits read a link as self-promotion; cut it if so.
 - Deliberately left out: version numbers, the 11-day wait, the reviewer's email, and the CEO call.
 - 2026-12-04 rev 2: reframed per Jeffrey. Do not knock vibe coders; knock the missing feedback and the
