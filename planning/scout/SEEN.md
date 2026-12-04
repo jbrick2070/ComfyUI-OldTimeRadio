@@ -162,3 +162,6 @@
 2026-11-30 | Voice | inworld voice-isolator (64M denoise, not TTS) | SKIP | https://huggingface.co/inworld/voice-isolator
 2026-12-01 | Voice | Seed Audio 1.5 partner nodes (ByteDance, CLOUD, core v0.47.0, dubbing/voice clone/text to audio) | WATCH | https://github.com/Comfy-Org/ComfyUI/commit/07ba321a6
 2026-12-01 | Writer | typewriter-1938-7B-instruct (typewriter-ai, 1938 cutoff, 14.5 GB safetensors, no card) | WATCH | https://huggingface.co/typewriter-ai/typewriter-1938-7B-instruct
+2026-12-04 | Voice | VelvetVoice (YatharthS, English cloning, CC-BY-4.0, CPU 2-20x RT claim, no int8, no pack) | WATCH | https://huggingface.co/YatharthS/VelvetVoice
+2026-12-04 | Upscale | Kandinsky ImageSR 2.0 official INT8 ConvRot (kandinskylab, 4.0 GB, MIT, pack kandinsky-imagesr; update of 11-30 row) | TEST | https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
+2026-12-04 | Upscale | Kandinsky Video SR 2.0 distilled2steps (official GGUF Q8 1.52 GB, community int8 ConvRot, pack kandinsky6-sr; update of 11-27 row) | TEST | https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
