@@ -165,3 +165,5 @@
 2026-12-04 | Voice | VelvetVoice (YatharthS, English cloning, CC-BY-4.0, CPU 2-20x RT claim, no int8, no pack) | WATCH | https://huggingface.co/YatharthS/VelvetVoice
 2026-12-04 | Upscale | Kandinsky ImageSR 2.0 official INT8 ConvRot (kandinskylab, 4.0 GB, MIT, pack kandinsky-imagesr; update of 11-30 row) | TEST | https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
 2026-12-04 | Upscale | Kandinsky Video SR 2.0 distilled2steps (official GGUF Q8 1.52 GB, community int8 ConvRot, pack kandinsky6-sr; update of 11-27 row) | TEST | https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+2026-12-05 | Voice | TontaubeV1.1-int4 (TontaubeAI, cloning, en/es/fr/it/pt of OTR's 8, GPTQ int4 1.8 GB, own server, custom licence, no ComfyUI pack) | WATCH | https://huggingface.co/TontaubeAI/TontaubeV1.1-int4
+2026-12-05 | Video | Kandinsky-WM-1.5-AV (autonomous-driving world model) | SKIP | https://huggingface.co/kandinskylab/Kandinsky-WM-1.5-AV
