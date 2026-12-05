@@ -18,12 +18,12 @@ activation receipt, content digest). Row SEMANTICS are parsed by the ONE
 authority via the injected `parse_row` callable, so there is exactly one bank
 schema parser in the tree and client rows can never drift from shipped ones.
 
-It also owns the EXECUTION seam for an already-admitted bundle (wave 3):
-loading the bundle's single module and handing back one declared entry point.
-That half is loud by design -- see `UserBankExecutionError`. Integrity is judged
-before anything is dropped in a dropdown; execution happens only after the
-operator selected the bank, so a failure there is a failed run, never a
-substitution.
+A client bundle is DATA ONLY: a bank row, story packs, optional fixtures. Its
+fetcher and interpreter name SHIPPED entry points; OTR never imports Python
+from a bundle. A row that still routes a lane to "self" (the retired
+bundle-owned-code lane) is quarantined as `executable_code_unsupported`. A
+leftover `<bank_id>.py` from an older bundle is never imported; it stays part
+of the authoring bytes only so an existing activation receipt keeps matching.
 
 LAZY: importing this module performs ZERO file I/O, the same posture as the
 routing authority and the pack loader. Stdlib only.
@@ -57,27 +57,13 @@ _DIGEST_EXCLUDED_DIRS = frozenset({"__pycache__", SNAPSHOTS_DIRNAME})
 RECEIPT_KEYS = frozenset({"schema_version", "source_bank_id", "digest", "snapshot"})
 RECEIPT_SCHEMA_VERSION = "v2.0"
 
-# Client-owned execution (wave 3). A bank row routes an entry point to its own
-# bundle by naming SELF_ENTRY_POINT where a shipped row names a registry id --
-# "my bundle owns this". Only a CLIENT row may say it: the shipped registries
-# in _otr_source_payload never learn this value, so a shipped row that declares
-# it still dies at the registry sweep as an unregistered typo.
-SELF_ENTRY_POINT = "self"
-FETCH_ENTRY_ATTR = "fetch_source"
-INTERPRET_ENTRY_ATTR = "interpret_source"
-# RESERVED, wired to nothing (wave 4 decision). No request type, no decision
-# type, no runtime consumer exists, so `otr_check bank --activate` does not
-# inspect it -- not even for callability. Giving it a shape now would freeze an
-# interface with nobody to keep it true. The wave that gives it a real consumer
-# defines its types and its checks in the same change.
-COMPAT_ENTRY_ATTR = "check_compatibility"
-BUNDLE_ENTRY_ATTRS = frozenset({
-    FETCH_ENTRY_ATTR, INTERPRET_ENTRY_ATTR, COMPAT_ENTRY_ATTR,
-})
-
-# sys.modules namespace for loaded bundles. The activated digest rides in the
-# name so edited bytes can never be served from a stale cache entry.
-_MODULE_NAME_PREFIX = "otr_user_bank_"
+# The lane value older bundles used to route fetcher/interpreter to their own
+# Python file. Bundle code is no longer run, so a row that still names it is
+# refused up front with a sentence the author can act on, instead of reaching
+# the registry sweep as an unexplained unregistered id.
+_RETIRED_SELF_LANE = "self"
+_LANE_KEYS = ("fetcher", "interpreter")
+EXECUTABLE_CODE_UNSUPPORTED = "executable_code_unsupported"
 
 
 @dataclass(frozen=True)
@@ -101,7 +87,6 @@ class UserBankBundle:
     authority. Everything downstream routes by this owner record."""
     bank_id: str
     root: Path
-    module_path: Path
     story_packs_dir: Path
     fixtures_dir: Path
     digest: str
@@ -113,18 +98,6 @@ class UserBankLayoutError(Exception):
 
     Bundle problems become ValidationIssue rows; this exists so a genuine
     contract violation (e.g. a non-callable parse_row) still fails loud."""
-
-
-class UserBankExecutionError(Exception):
-    """An admitted bundle's Python could not be loaded, or does not expose an
-    entry point its own bank row routed to it.
-
-    DELIBERATELY LOUD -- the one failure class in this module that raises.
-    Discovery quarantines a broken bundle long BEFORE it can reach a dropdown;
-    by the time anything executes, the operator has selected this bank and
-    pressed go. Substituting another bank, another entry point, or a canned
-    payload here would be exactly the silent routing fallback the source-payload
-    contract forbids. The run fails, named, with the path to fix."""
 
 
 class _Quarantine(Exception):
@@ -304,9 +277,29 @@ class _Authoring:
     layout the authority would refuse, or refuse one it would admit."""
     bank_id: str
     row_data: dict
-    module_path: Path
     story_packs_dir: Path
     digest: str
+
+
+def _refuse_bundle_code(row_data: dict, root: Path) -> None:
+    """Quarantine a row that routes any lane to the bundle's own Python.
+
+    Source banks are data only. A bundle written for the retired "self" lane
+    cannot run as written, and saying so by name beats an unregistered-id error
+    that leaves the author guessing what changed."""
+    self_lanes = [key for key in _LANE_KEYS
+                  if row_data.get(key) == _RETIRED_SELF_LANE]
+    if self_lanes:
+        raise _Quarantine(
+            EXECUTABLE_CODE_UNSUPPORTED,
+            f"{BANK_JSON_FILENAME} sets {' and '.join(self_lanes)} to "
+            f"{_RETIRED_SELF_LANE!r}, which asked OTR to run this bank's own "
+            f"Python file. Source banks are data only now: OTR never runs "
+            f"code from a bank folder. Set each to a shipped fetcher or "
+            f"interpreter id (listed in apple/EXTENDING.md, 'Adding your own "
+            f"source bank'), "
+            f"then re-run `otr_check bank {root} --activate`{CHECK_WHERE}",
+        )
 
 
 def _validate_authoring(root: Path, *, protected_ids) -> _Authoring:
@@ -347,16 +340,7 @@ def _validate_authoring(root: Path, *, protected_ids) -> _Authoring:
             f"bank.source_bank_id {row_data.get('source_bank_id')!r} does not "
             f"match the folder name {bank_id!r}",
         )
-
-    module_path = root / f"{bank_id}.py"
-    if not module_path.is_file():
-        raise _Quarantine(
-            "missing_module",
-            f"{bank_id}.py not found; the bundle must ship one module holding "
-            f"the entry points {BANK_JSON_FILENAME} routes to "
-            f"{SELF_ENTRY_POINT!r} ({FETCH_ENTRY_ATTR} and/or "
-            f"{INTERPRET_ENTRY_ATTR})",
-        )
+    _refuse_bundle_code(row_data, root)
     story_packs_dir = root / STORY_PACKS_DIRNAME
     if not story_packs_dir.is_dir() or not sorted(story_packs_dir.glob("*.json")):
         raise _Quarantine(
@@ -365,7 +349,6 @@ def _validate_authoring(root: Path, *, protected_ids) -> _Authoring:
         )
     digest = bundle_digest(root)
     return _Authoring(bank_id=bank_id, row_data=row_data,
-                      module_path=module_path,
                       story_packs_dir=story_packs_dir, digest=digest)
 
 
@@ -377,7 +360,6 @@ def _validate_bundle(root: Path, *, parse_row, protected_ids, snapshots: Path
     authoring = _validate_authoring(root, protected_ids=protected_ids)
     bank_id = authoring.bank_id
     row_data = authoring.row_data
-    module_path = authoring.module_path
     story_packs_dir = authoring.story_packs_dir
     digest = authoring.digest
     receipt = read_receipt(root)
@@ -406,7 +388,6 @@ def _validate_bundle(root: Path, *, parse_row, protected_ids, snapshots: Path
     return UserBankBundle(
         bank_id=bank_id,
         root=root,
-        module_path=module_path,
         story_packs_dir=story_packs_dir,
         fixtures_dir=root / FIXTURES_DIRNAME,
         digest=digest,
@@ -458,7 +439,7 @@ def discover(*, parse_row, protected_ids, root: "Path | None" = None
 # activation (wave 4)
 #
 # `otr_check bank <path> --activate` is the CONSENT ACT -- the moment a
-# client's Python becomes something this repo will import. Everything that act
+# client's bundle becomes something boot will admit. Everything that act
 # writes is defined HERE so there is exactly one owner of the receipt and
 # snapshot format. The checker never hand-rolls a second copy, because a second
 # copy is a second thing that can drift from what boot reads.
@@ -487,7 +468,6 @@ class BundlePreflight:
     bank_id: str
     ok: bool
     digest: "str | None" = None
-    module_path: "Path | None" = None
     story_packs_dir: "Path | None" = None
     fixtures_dir: "Path | None" = None
     row: object = None
@@ -539,7 +519,7 @@ def preflight_bundle(bundle_root: Path, *, parse_row, protected_ids,
             "bad_row", f"{type(exc).__name__}: {exc}"))
     return BundlePreflight(
         root=bundle_root, bank_id=authoring.bank_id, ok=True,
-        digest=authoring.digest, module_path=authoring.module_path,
+        digest=authoring.digest,
         story_packs_dir=authoring.story_packs_dir,
         fixtures_dir=bundle_root / FIXTURES_DIRNAME, row=row)
 
@@ -548,14 +528,14 @@ def preflight_bundle_record(pre: BundlePreflight) -> UserBankBundle:
     """The admitted-shape record for a bundle that PASSED preflight but is not
     activated yet.
 
-    Exists so `--activate` can probe a bundle through the EXACT loader the
-    writer will later use (`load_bundle_module` / `bundle_entry_point`) instead
-    of a second import path that could quietly disagree with it."""
+    Exists so `otr_check` can run the routing authority's
+    `validate_client_bundle_contract` on exactly the record shape boot admits,
+    instead of a second hand-built shape that could quietly disagree with it."""
     if not isinstance(pre, BundlePreflight) or not pre.ok:
         raise UserBankLayoutError(
             "preflight_bundle_record requires a passing BundlePreflight")
     return UserBankBundle(
-        bank_id=pre.bank_id, root=pre.root, module_path=pre.module_path,
+        bank_id=pre.bank_id, root=pre.root,
         story_packs_dir=pre.story_packs_dir, fixtures_dir=pre.fixtures_dir,
         digest=pre.digest, row=pre.row)
 
@@ -666,161 +646,32 @@ def activation_status(bundle_root: Path, *, base: "Path | None" = None
     return ACTIVATED, f"digest {digest[:16]}, snapshot {receipt['snapshot']}"
 
 
-# ---------------------------------------------------------------------------
-# client-owned execution (wave 3)
-#
-# Everything above judges BYTES; everything below RUNS them. The boundary is
-# deliberate: discovery never raises for a bundle problem, execution never
-# swallows one.
-# ---------------------------------------------------------------------------
-
-
-def bundle_module_name(bank_id: str, digest: str) -> str:
-    """`sys.modules` key for a bundle's module: bank id + activated digest.
-
-    The digest is part of the name ON PURPOSE. Re-activating changed bytes
-    yields a different name, so an edited bundle can never be served from a
-    cache entry built out of its old source."""
-    return f"{_MODULE_NAME_PREFIX}{bank_id}_{digest[:16]}"
-
-
-#: The environment variable that allows a bundle's own Python to run. OFF
-#: unless it is exactly "1".
-ALLOW_USER_BANK_CODE_ENV = "OTR_ALLOW_USER_BANK_CODE"
-
-
-def user_bank_code_allowed() -> bool:
-    """True when the operator has opted in to running bundle code.
-
-    The activation receipt proves the bytes are the ones activated; it does
-    not prove whoever wrote them is trusted, and the receipt is a file beside
-    the code that anyone able to drop the code can also write. So running a
-    bundle's module is a second, explicit choice made in the environment of
-    the process that runs it (registry review, 2026-11-29). A bank whose row
-    routes every lane to a shipped implementation never reaches this gate --
-    only a lane routed to the bundle itself loads its module."""
-    try:
-        from ._otr_shared import env as otr_env
-    except ImportError:  # pragma: no cover -- flat test imports
-        from _otr_shared import env as otr_env  # type: ignore
-    return str(otr_env.get(ALLOW_USER_BANK_CODE_ENV, "") or "").strip() == "1"
-
-
-def load_bundle_module(bundle: UserBankBundle):
-    """Import an ADMITTED bundle's single module. LOUD on any failure.
-
-    `importlib` is imported function-locally so this module keeps its zero-I/O,
-    stdlib-leaf import posture. The module executes in-process, like any custom
-    node, and only when ``OTR_ALLOW_USER_BANK_CODE=1`` is set
-    (:func:`user_bank_code_allowed`); `otr_check bank <path> --activate` proves
-    the bytes, and integrity/staleness were already proven at discovery. One
-    run imports it once."""
-    import importlib.util
-    import sys
-
-    if not isinstance(bundle, UserBankBundle):
-        raise UserBankLayoutError(
-            f"load_bundle_module expects an admitted UserBankBundle, got "
-            f"{type(bundle).__name__}"
-        )
-    if not user_bank_code_allowed():
-        raise UserBankExecutionError(
-            f"source bank {bundle.bank_id!r} routes a lane to its own Python "
-            f"({bundle.module_path.name}), and running a source bank's own "
-            f"code is off by default. Set {ALLOW_USER_BANK_CODE_ENV}=1 in the "
-            f"environment that starts ComfyUI (and otr_check) to allow it, "
-            f"only for bundles you trust."
-        )
-    name = bundle_module_name(bundle.bank_id, bundle.digest)
-    cached = sys.modules.get(name)
-    if cached is not None:
-        return cached
-    spec = importlib.util.spec_from_file_location(name, bundle.module_path)
-    if spec is None or spec.loader is None:
-        raise UserBankExecutionError(
-            f"source bank {bundle.bank_id!r}: cannot build an import spec for "
-            f"{bundle.module_path}"
-        )
-    module = importlib.util.module_from_spec(spec)
-    # Registered BEFORE exec so the module can import itself by name; popped
-    # again on failure so a half-executed module is never reused.
-    sys.modules[name] = module
-    try:
-        spec.loader.exec_module(module)
-    except BaseException as exc:
-        sys.modules.pop(name, None)
-        raise UserBankExecutionError(
-            f"source bank {bundle.bank_id!r}: importing "
-            f"{bundle.module_path.name} failed ({type(exc).__name__}: {exc}). "
-            f"Fix the bundle and re-run `otr_check bank {bundle.root} "
-            f"--activate`{CHECK_WHERE}."
-        ) from exc
-    return module
-
-
-def bundle_entry_point(bundle: UserBankBundle, attr: str):
-    """One declared entry point off an admitted bundle's module. LOUD.
-
-    A row that routed `attr` to its own bundle and then does not define it is a
-    broken contract, not a reason to reach for someone else's implementation."""
-    if attr not in BUNDLE_ENTRY_ATTRS:
-        raise UserBankLayoutError(
-            f"{attr!r} is not a bundle entry point; known: "
-            f"{sorted(BUNDLE_ENTRY_ATTRS)}"
-        )
-    module = load_bundle_module(bundle)
-    fn = getattr(module, attr, None)
-    if fn is None:
-        raise UserBankExecutionError(
-            f"source bank {bundle.bank_id!r}: {BANK_JSON_FILENAME} routes this "
-            f"lane to the bundle ({SELF_ENTRY_POINT!r}) but "
-            f"{bundle.module_path.name} defines no {attr!r} function"
-        )
-    if not callable(fn):
-        raise UserBankExecutionError(
-            f"source bank {bundle.bank_id!r}: "
-            f"{bundle.module_path.name}.{attr} is {type(fn).__name__}, "
-            f"not callable"
-        )
-    return fn
-
-
 __all__ = [
     "ACTIVATED",
-    "ALLOW_USER_BANK_CODE_ENV",
     "BANK_JSON_FILENAME",
     "BROKEN",
-    "BUNDLE_ENTRY_ATTRS",
-    "COMPAT_ENTRY_ATTR",
-    "FETCH_ENTRY_ATTR",
+    "EXECUTABLE_CODE_UNSUPPORTED",
     "FIXTURES_DIRNAME",
-    "INTERPRET_ENTRY_ATTR",
     "RECEIPT_FILENAME",
     "RECEIPT_SCHEMA_VERSION",
     "RECEIPT_KEYS",
-    "SELF_ENTRY_POINT",
     "STALE",
     "STORY_PACKS_DIRNAME",
     "UNCHECKED",
     "BundlePreflight",
     "UserBankActivationError",
     "UserBankBundle",
-    "UserBankExecutionError",
     "UserBankLayoutError",
     "ValidationIssue",
     "activation_status",
     "bundle_digest",
-    "bundle_entry_point",
-    "bundle_module_name",
     "discover",
-    "load_bundle_module",
     "preflight_bundle",
     "preflight_bundle_record",
     "read_receipt",
     "repo_root",
     "snapshot_dirname",
     "snapshots_root",
-    "user_bank_code_allowed",
     "user_banks_root",
     "write_activation",
 ]

@@ -809,14 +809,15 @@ def test_physical_ram_is_readable_on_windows_too(monkeypatch):
     import inspect
     from nodes._otr_video_engines import motion_common as mc
     src = inspect.getsource(mc._physical_ram_mb)
-    assert "GlobalMemoryStatusEx" in src, (
+    assert "psutil" in src, (
         "the Windows probe is gone; _physical_ram_mb is POSIX-only again and "
         "every Windows host will read as unmeasurable")
     # The POSIX branch must still be FIRST -- the Mac ceiling was calibrated
     # against it, and a reordering would silently re-anchor the measurement.
-    assert src.index("sysconf") < src.index("GlobalMemoryStatusEx")
+    assert src.index("sysconf") < src.index("psutil")
+    assert "ctypes" not in src, "the kernel32 ctypes probe is back"
     monkeypatch.delattr(os, "sysconf", raising=False)
-    mc._physical_ram_mb()          # must not raise on a non-POSIX host
+    assert mc._physical_ram_mb()   # the psutil twin answers on a non-POSIX host
 
 
 def test_the_ceiling_is_derived_from_the_host_not_hardcoded():

@@ -25,8 +25,7 @@ writer NOR news_interpreter NOR _otr_story_routing at module level (three-edge
 cycle guard, test-pinned); the heavy imports happen LAZILY inside the wrapper
 bodies. Zero file I/O at import. The ``bank`` parameter is DUCK-TYPED
 (``.fetcher`` / ``.interpreter`` / ``.source_bank_id`` attributes) -- no
-runtime routing import. ``_otr_user_banks`` (client-owned entry points) is
-likewise imported function-locally, so the import block alone proves the leaf.
+runtime routing import.
 
 Registry metadata vs execution errors:
   - the routing SWEEP (in _otr_story_routing) validates ids at registry load
@@ -64,15 +63,6 @@ class SourceContractMissingError(SourcePayloadError):
 
     Its source-payload lane is not built yet (lane-enablement checklist,
     STAGE2_SUBPLAN.md section 4b item 3). There is no fallback."""
-
-
-class ClientOwnerMissingError(SourcePayloadError):
-    """A bank row routes an entry point to its own bundle, but resolution got
-    no matching owner bundle.
-
-    Always a CALL-SITE defect (the caller forgot `owner=`, or passed another
-    bank's bundle), never client data -- an unowned or cross-owned `self` row
-    could otherwise execute the wrong bundle's code."""
 
 
 class SourcePayloadContractError(SourcePayloadError):
@@ -484,12 +474,8 @@ def build_source_interpreter_fallback(
     """Build a validated, bank-specific minimum brief from source truth.
 
     The four registered source-interpreter families each get their own
-    template.  A CLIENT-owned lane (the reserved ``self`` entry point) gets a
-    source-grounded brief built from the bank's own identity, because there is
-    no shipped dramaturgy to borrow and guessing one would author a genre the
-    client never asked for.  Router mistakes -- an interpreter id that is
-    neither registered nor the reserved client value -- and malformed source
-    payloads remain hard contract failures.
+    template.  Router mistakes -- an interpreter id that is not registered --
+    and malformed source payloads remain hard contract failures.
     """
     clean_payload = validate_source_payload(
         payload, origin="build_source_interpreter_fallback",
@@ -591,35 +577,6 @@ def build_source_interpreter_fallback(
         close = (
             "The preceding dramatization was inspired by the supplied report; "
             f"the reported source was {headline or 'the selected article'}."
-        )
-    elif interpreter_id == _user_banks().SELF_ENTRY_POINT:
-        # A CLIENT bundle owns this lane.  `_otr_story_routing` unlocks the
-        # reserved id only on an `is_client` row and never teaches it to the
-        # shipped registry, so reaching this branch proves the bank is
-        # client-owned.  There is no shipped template to borrow: the brief is
-        # built from the bank's OWN identity plus the validated payload, and
-        # asserts nothing about genre, period, or form that the client did not
-        # supply.  Without this branch a client interpreter that exhausted its
-        # structured-output ladder died on `UnknownInterpreterError` naming
-        # 'self' -- a message about OUR router for a failure that was theirs.
-        bank_label = (
-            str(getattr(bank, "label", "") or "").strip()
-            or str(getattr(bank, "source_bank_id", "") or "").strip()
-            or "this source bank"
-        )
-        casting = (
-            "Cast speakers whose roles are supported by the supplied source "
-            "material, with distinct, natural radio voices." + names_clause
-        )
-        script = (
-            "Create a compact radio drama grounded only in the supplied "
-            f"source material from {bank_label}. Treat that source as the "
-            "only authority for factual claims, keep the dramatic turn it "
-            f"supports, and resolve it there. {source_context}"
-        )
-        close = (
-            f"This broadcast was drawn from {bank_label}{headline_suffix}; "
-            "all added dramatic events are fictional."
         )
     else:
         raise UnknownInterpreterError(
@@ -921,9 +878,8 @@ _INTERPRETERS: "dict[str, object]" = {
 def registered_fetcher_ids() -> "frozenset[str]":
     """Registered fetcher ids (for the routing sweep; ids only, no execution).
 
-    SHIPPED ids only, forever. Client-owned lanes resolve through their own
-    bundle (see `resolve_fetcher`) and never enter this registry -- a client
-    bank cannot shadow, replace, or extend a shipped entry point."""
+    SHIPPED ids only, forever. A client bank names one of these ids to reuse
+    a lane; it cannot shadow, replace, or extend a shipped entry point."""
     return frozenset(_FETCHERS)
 
 
@@ -932,62 +888,13 @@ def registered_interpreter_ids() -> "frozenset[str]":
     return frozenset(_INTERPRETERS)
 
 
-# Client-owned lanes get a namespaced seed_source stamp so a ledger never
-# confuses "a client bundle fetched this" with any shipped fetcher's provenance.
-USER_BANK_SEED_SOURCE_PREFIX = "user_bank:"
-
-
-def _user_banks():
-    """The client-bundle module, imported FUNCTION-LOCALLY.
-
-    `_otr_user_banks` is another stdlib-only, zero-I/O leaf, so this could be a
-    module-level import -- it stays local so this module's documented
-    "stdlib-only at import time" posture remains provable by inspecting the
-    import block, and the leaf can never grow an edge into the authority."""
-    try:
-        from . import _otr_user_banks as _oub
-    except ImportError:  # pragma: no cover -- flat-import test harnesses
-        import _otr_user_banks as _oub  # type: ignore
-    return _oub
-
-
-def _require_owner(owner, *, bank_id: str, field: str):
-    """The admitted bundle that may execute for `bank_id`, or LOUD.
-
-    Identity is checked, not merely presence: resolving bank A's `self` lane
-    against bank B's bundle would silently run the wrong client's code."""
-    _oub = _user_banks()
-    self_id = _oub.SELF_ENTRY_POINT
-    if owner is None:
-        raise ClientOwnerMissingError(
-            f"source_bank {bank_id!r} routes its {field} to its own bundle "
-            f"({self_id!r}) but no owner bundle reached resolution; pass "
-            f"owner=_otr_story_routing.user_bank_bundle({bank_id!r})"
-        )
-    if not isinstance(owner, _oub.UserBankBundle):
-        raise ClientOwnerMissingError(
-            f"source_bank {bank_id!r}: owner must be an admitted "
-            f"UserBankBundle, got {type(owner).__name__}"
-        )
-    if owner.bank_id != bank_id:
-        raise ClientOwnerMissingError(
-            f"owner bundle {owner.bank_id!r} does not own source_bank "
-            f"{bank_id!r}; a bank may only execute its OWN bundle"
-        )
-    return owner
-
-
-def resolve_fetcher(bank, *, owner=None) -> FetcherEntry:
+def resolve_fetcher(bank) -> FetcherEntry:
     """Bank row -> its FetcherEntry. Empty id = the bank's source-payload lane
     is not built -- LOUD, never a slide into science.
 
-    `owner` is the admitted client bundle behind this bank
-    (`_otr_story_routing.user_bank_bundle(bank_id)`), or None for a shipped
-    bank. A row whose fetcher is the reserved client id resolves to its OWN
-    bundle's `fetch_source`, which obeys the identical keyword contract as a
-    shipped fetcher and whose result still passes `normalize_fetch_result`.
-    A client bank may equally declare a SHIPPED fetcher id and get the shipped
-    wrapper -- reuse is allowed, replacement is not."""
+    Shipped and client banks resolve identically: a client bank that declares
+    a shipped fetcher id gets the shipped wrapper -- reuse is allowed,
+    replacement is not."""
     fetcher_id = getattr(bank, "fetcher", "")
     bank_id = getattr(bank, "source_bank_id", "?")
     if not fetcher_id:
@@ -996,13 +903,6 @@ def resolve_fetcher(bank, *, owner=None) -> FetcherEntry:
             f"lane is not built yet. A bank declares its fetcher in bank.json "
             f"(apple/EXTENDING.md, 'Adding your own source bank'). There is no "
             f"fallback."
-        )
-    _oub = _user_banks()
-    if fetcher_id == _oub.SELF_ENTRY_POINT:
-        bundle = _require_owner(owner, bank_id=bank_id, field="fetcher")
-        return FetcherEntry(
-            fetch=_oub.bundle_entry_point(bundle, _oub.FETCH_ENTRY_ATTR),
-            seed_source=f"{USER_BANK_SEED_SOURCE_PREFIX}{bank_id}",
         )
     entry = _FETCHERS.get(fetcher_id)
     if entry is None:
@@ -1013,12 +913,10 @@ def resolve_fetcher(bank, *, owner=None) -> FetcherEntry:
     return entry
 
 
-def resolve_interpreter(bank, *, owner=None):
+def resolve_interpreter(bank):
     """Bank row -> its interpreter callable. Empty id = LOUD.
 
-    Same owner contract as `resolve_fetcher`: the reserved client id resolves
-    to the bundle's `interpret_source`, called with the identical keyword
-    contract and validated by the identical `validate_interpreter_result`."""
+    Same rule as `resolve_fetcher`: only a registered shipped id resolves."""
     interpreter_id = getattr(bank, "interpreter", "")
     bank_id = getattr(bank, "source_bank_id", "?")
     if not interpreter_id:
@@ -1028,10 +926,6 @@ def resolve_interpreter(bank, *, owner=None):
             f"interpreter in bank.json (apple/EXTENDING.md, 'Adding your own "
             f"source bank'). There is no fallback."
         )
-    _oub = _user_banks()
-    if interpreter_id == _oub.SELF_ENTRY_POINT:
-        bundle = _require_owner(owner, bank_id=bank_id, field="interpreter")
-        return _oub.bundle_entry_point(bundle, _oub.INTERPRET_ENTRY_ATTR)
     fn = _INTERPRETERS.get(interpreter_id)
     if fn is None:
         raise UnknownInterpreterError(
@@ -1042,11 +936,9 @@ def resolve_interpreter(bank, *, owner=None):
 
 
 __all__ = [
-    "ClientOwnerMissingError",
     "FetcherEntry",
     "SOURCE_PAYLOAD_KEYS",
     "SOURCE_INTERPRETER_FALLBACK_VERSION",
-    "USER_BANK_SEED_SOURCE_PREFIX",
     "SourceFetchResult",
     "SourceContractMissingError",
     "SourceInterpretError",

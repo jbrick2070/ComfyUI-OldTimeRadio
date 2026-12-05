@@ -57,12 +57,12 @@ except Exception as _otr_redact_err:  # noqa: BLE001 -- never block ComfyUI's st
     print("[OldTimeRadio] log path redaction not installed: %s" % type(_otr_redact_err).__name__)
 
 # ---------------------------------------------------------------------------
-# 1. Library environment defaults. ``setdefault`` only: a value the user or
-#    another pack already set is left alone.
+# 1. No library environment defaults here (removed 2026-12-04, registry
+#    review). This script runs before every other pack, so a default set here
+#    is a default set for all of them. The Hub telemetry opt-out lives in the
+#    pack's __init__.py; tokenizer parallelism is pinned per render by
+#    _otr_determinism; transformers advisory warnings are left to the user.
 # ---------------------------------------------------------------------------
-environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
-environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 # A pytest/agent parent shell can leak OTR_TEST_MODE=1 into a live Comfy
 # boot (Start-Process inherits the caller env). That skip-path disables

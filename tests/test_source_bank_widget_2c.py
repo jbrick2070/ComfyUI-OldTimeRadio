@@ -368,9 +368,6 @@ class TestClientBankReachesTheWidget:
                 },
             }, indent=2),
             encoding="utf-8")
-        (root / f"{self._CLIENT_ID}.py").write_text(
-            "def fetch_source(**kwargs):\n    raise NotImplementedError\n",
-            encoding="utf-8")
         pack = json.loads(self._DONOR_PACK.read_text(encoding="utf-8"))
         pack["source_bank_id"] = self._CLIENT_ID
         pack["story_model_id"] = self._CLIENT_MODEL

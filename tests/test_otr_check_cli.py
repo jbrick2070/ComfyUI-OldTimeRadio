@@ -3,9 +3,10 @@ Independent source banks v1, wave 4: the `otr_check bank` activation CLI.
 
 The law under test: activation is the CONSENT ACT. It refuses with a NAMED,
 client-actionable code rather than a traceback; it never writes a receipt for a
-bundle it could not import; it publishes the snapshot BEFORE the receipt; and
+bundle boot would refuse; it publishes the snapshot BEFORE the receipt; and
 what it publishes is exactly what boot's own `discover()` will admit -- the CLI
-owns no second copy of the format.
+owns no second copy of the format. Banks are data only: the checker never
+imports anything from a bundle.
 """
 from __future__ import annotations
 
@@ -39,22 +40,12 @@ def _load_cli():
 cli = _load_cli()
 
 
-@pytest.fixture
-def _bundle_code_allowed(monkeypatch):
-    """Activation imports the bundle's module, which runs only when the
-    operator opted in; the probe child inherits this environment."""
-    monkeypatch.setenv(ub.ALLOW_USER_BANK_CODE_ENV, "1")
-
-
-pytestmark = pytest.mark.usefixtures("_bundle_code_allowed")
-
-
 ROW = {
     "source_bank_id": "client_probe",
     "label": "Client Probe",
     "source_kind": "article",
-    "interpreter": "self",
-    "fetcher": "self",
+    "interpreter": "public_domain_interpreter",
+    "fetcher": "public_domain_source",
     "default_story_model": "client_model",
     "default_story_pipeline": "legacy_many_pass_adapt",
     "defaults": {},
@@ -62,12 +53,6 @@ ROW = {
     "runnable": True,
     "guide_ref": "",
 }
-
-GOOD_MODULE = (
-    "def fetch_source(**kwargs):\n    raise NotImplementedError\n\n\n"
-    "def interpret_source(**kwargs):\n    raise NotImplementedError\n\n\n"
-    "def check_compatibility(**kwargs):\n    return True\n"
-)
 
 MODEL_ID = "client_model"
 # The fixture pack is DERIVED from a shipped one rather than hand-rolled: the
@@ -85,8 +70,16 @@ def _pack_for(bank_id: str) -> dict:
     return pack
 
 
+# A leftover module from the retired "self" lane. Importing it would leave a
+# marker file beside it, so a test can prove nothing ever did.
+IMPORT_TRAP = (
+    "from pathlib import Path\n"
+    "Path(__file__).with_name('imported.marker').write_text('imported')\n"
+)
+
+
 def _bundle(base: Path, bank_id: str = "client_probe", *,
-            module: str = GOOD_MODULE, row: "dict | None" = None,
+            legacy_module: "str | None" = None, row: "dict | None" = None,
             story_pack: bool = True) -> Path:
     """Author a complete client bundle under a throwaway base. NOT activated --
     earning activation is what these tests are about."""
@@ -103,7 +96,8 @@ def _bundle(base: Path, bank_id: str = "client_probe", *,
     (root / ub.BANK_JSON_FILENAME).write_text(
         json.dumps({"schema_version": ub.RECEIPT_SCHEMA_VERSION,
                     "bank": payload}, indent=2), encoding="utf-8")
-    (root / f"{bank_id}.py").write_text(module, encoding="utf-8")
+    if legacy_module is not None:
+        (root / f"{bank_id}.py").write_text(legacy_module, encoding="utf-8")
     return root
 
 
@@ -165,11 +159,20 @@ def test_authoring_refusals_are_named(tmp_path, capsys, bank_id, kwargs, code):
     assert not _receipt_exists(root)
 
 
-def test_missing_module_is_named(tmp_path, capsys):
-    root = _bundle(tmp_path)
-    (root / "client_probe.py").unlink()
-    _, reports = _run([str(root)], tmp_path, capsys)
-    assert reports[0]["code"] == "missing_module"
+@pytest.mark.parametrize("lane", ["fetcher", "interpreter"])
+def test_a_self_row_is_refused_by_name(tmp_path, capsys, lane):
+    """A bundle from the retired code lane is refused before anything is
+    written, with or without --activate, and its module is never imported."""
+    row = dict(ROW)
+    row[lane] = "self"
+    root = _bundle(tmp_path, row=row, legacy_module=IMPORT_TRAP)
+    for args in ([str(root)], [str(root), "--activate"]):
+        code, reports = _run(args, tmp_path, capsys)
+        assert code == cli.EXIT_REFUSED
+        assert reports[0]["code"] == ub.EXECUTABLE_CODE_UNSUPPORTED
+        assert lane in reports[0]["detail"]
+    assert not _receipt_exists(root)
+    assert not (root / "imported.marker").exists()
 
 
 def test_bundle_outside_the_bank_root_is_refused(tmp_path, capsys):
@@ -232,8 +235,8 @@ def test_the_snapshot_holds_the_authored_bytes(tmp_path, capsys):
     snapshot = ub.snapshots_root(tmp_path) / reports[0]["snapshot"]
     assert (snapshot / ub.BANK_JSON_FILENAME).read_bytes() == \
         (root / ub.BANK_JSON_FILENAME).read_bytes()
-    assert (snapshot / "client_probe.py").read_bytes() == \
-        (root / "client_probe.py").read_bytes()
+    pack = f"{ub.STORY_PACKS_DIRNAME}/{MODEL_ID}.json"
+    assert (snapshot / pack).read_bytes() == (root / pack).read_bytes()
     assert not (snapshot / ub.RECEIPT_FILENAME).exists()
 
 
@@ -286,76 +289,30 @@ def test_a_deleted_snapshot_goes_stale(tmp_path, capsys):
     assert after[0]["status"] == ub.STALE
 
 
-# -- the bounded probe: the client's Python runs, and only under --activate --
+# -- data only: nothing in a bundle is executed -----------------------------
 
-def test_a_module_that_raises_on_import_is_refused_without_a_receipt(
+def test_a_legacy_module_beside_shipped_lanes_activates_and_is_never_imported(
         tmp_path, capsys):
-    """The property that matters most: a bundle that cannot be imported must
-    never end up with a receipt saying it was checked."""
-    root = _bundle(tmp_path, module="raise RuntimeError('boom at import')\n")
-    code, reports = _activate(root, tmp_path, capsys)
-    assert code == cli.EXIT_REFUSED
-    # Wave 3's loader already names this precisely; the CLI reports its
-    # sentence rather than inventing a second, vaguer one.
-    assert reports[0]["code"] == "bundle_execution"
-    assert "boom at import" in reports[0]["detail"]
-    assert not _receipt_exists(root)
-    assert not ub.snapshots_root(tmp_path).exists()
-
-
-def test_a_declared_lane_with_no_function_is_refused(tmp_path, capsys):
-    """The row routes fetch_source to the bundle with `self`; the module does
-    not define it. Wave 3 raises UserBankExecutionError at run time -- wave 4's
-    job is to catch it before the client ever presses go."""
-    root = _bundle(tmp_path,
-                   module="def interpret_source(**kwargs):\n    return None\n")
-    code, reports = _activate(root, tmp_path, capsys)
-    assert code == cli.EXIT_REFUSED
-    assert reports[0]["code"] == "bundle_execution"
-    assert ub.FETCH_ENTRY_ATTR in reports[0]["detail"]
-    assert not _receipt_exists(root)
-
-
-def test_a_lane_that_cannot_take_the_writers_keywords_is_refused(
-        tmp_path, capsys):
-    """Importable is not enough. A fetch_source that binds the wrong keywords
-    dies minutes into a render, after the operator committed a GPU -- so
-    activation binds the writer's real keyword set without calling anything."""
-    root = _bundle(tmp_path, module=(
-        "def fetch_source(bank, request=None):\n    return None\n\n\n"
-        "def interpret_source(**kwargs):\n    return None\n"))
-    code, reports = _activate(root, tmp_path, capsys)
-    assert code == cli.EXIT_REFUSED
-    assert reports[0]["code"] == "bad_entry_signature"
-    assert "technical_model" in reports[0]["detail"]
-    assert not _receipt_exists(root)
-
-
-def test_named_keywords_and_kwargs_both_satisfy_the_binding(tmp_path, capsys):
-    explicit = _bundle(tmp_path, "client_named", module=(
-        "def fetch_source(*, bank, technical_model, source_ref,"
-        " policy):\n    return None\n\n\n"
-        "def interpret_source(*, bank, payload, technical_fn, model_id):\n"
-        "    return None\n"))
-    assert _activate(explicit, tmp_path, capsys)[0] == cli.EXIT_OK
-    catch_all = _bundle(tmp_path, "client_kwargs", module=GOOD_MODULE)
-    assert _activate(catch_all, tmp_path, capsys)[0] == cli.EXIT_OK
-
-
-def test_check_compatibility_is_reserved_and_never_examined(tmp_path, capsys):
-    """Option A: it has no runtime consumer, so there is nothing true for
-    activation to assert about it. A bundle whose check_compatibility is a
-    plain integer still activates -- rejecting one would be enforcing an
-    interface production never touches."""
-    root = _bundle(tmp_path, module=GOOD_MODULE + "\ncheck_compatibility = 3\n")
+    """An older data-only bundle that still carries its `.py` activates; the
+    file is copied into the snapshot as authored bytes and never executed."""
+    root = _bundle(tmp_path, legacy_module=IMPORT_TRAP)
     code, reports = _activate(root, tmp_path, capsys)
     assert code == cli.EXIT_OK
-    assert "compat" not in reports[0]
+    assert not (root / "imported.marker").exists()
+    snapshot = ub.snapshots_root(tmp_path) / reports[0]["snapshot"]
+    assert (snapshot / "client_probe.py").read_bytes() == \
+        (root / "client_probe.py").read_bytes()
+    assert [bundle.bank_id for bundle in _discover(tmp_path)[0]] == [
+        "client_probe"]
 
-    bare = _bundle(tmp_path, "client_bare", module=(
-        "def fetch_source(**kwargs):\n    return None\n\n\n"
-        "def interpret_source(**kwargs):\n    return None\n"))
-    assert _activate(bare, tmp_path, capsys)[0] == cli.EXIT_OK
+
+def test_the_import_timeout_flag_is_gone(tmp_path, capsys):
+    """There is no import left to bound, so there is no knob for it."""
+    root = _bundle(tmp_path)
+    with pytest.raises(SystemExit):
+        cli.main(["bank", str(root), "--activate", "--timeout", "3",
+                  "--base", str(tmp_path)])
+    capsys.readouterr()
 
 
 def test_a_bundle_boot_would_quarantine_never_gets_a_receipt(tmp_path, capsys):
@@ -370,18 +327,9 @@ def test_a_bundle_boot_would_quarantine_never_gets_a_receipt(tmp_path, capsys):
     assert code == cli.EXIT_REFUSED
     assert reports[0]["code"] == "bad_bundle_contract"
     assert not _receipt_exists(root)
-    # and the same refusal without --activate, before any code runs
+    # and the same refusal without --activate
     assert _run([str(root)], tmp_path, capsys)[1][0]["code"] \
         == "bad_bundle_contract"
-
-
-def test_a_slow_import_is_bounded(tmp_path, capsys):
-    """A hung bundle costs itself a named refusal, never the checker."""
-    root = _bundle(tmp_path, module="import time\ntime.sleep(30)\n" + GOOD_MODULE)
-    code, reports = _activate(root, tmp_path, capsys, "--timeout", "3")
-    assert code == cli.EXIT_REFUSED
-    assert reports[0]["code"] == "probe_timeout"
-    assert not _receipt_exists(root)
 
 
 # -- fixtures are judged by the RUNTIME's validator, not a checker copy ------

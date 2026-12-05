@@ -110,8 +110,18 @@ def _clean_token(value: object) -> str | None:
     """
     if not value:
         return None
-    cleaned = str(value).replace("\ufeff", "").strip()
+    cleaned = str(value)
+    # huggingface_hub 1.32 reads the token file in the Windows code page, so a
+    # BOM arrives as the three characters below rather than as U+FEFF
+    # (2026-12-04).
+    if cleaned.startswith(_BOM_READ_AS_CP1252):
+        cleaned = cleaned[len(_BOM_READ_AS_CP1252):]
+    cleaned = cleaned.replace("\ufeff", "").strip()
     return cleaned or None
+
+
+#: A UTF-8 byte-order mark decoded as cp1252.
+_BOM_READ_AS_CP1252 = "\u00ef\u00bb\u00bf"
 
 
 def _call_hub_get_token(get_token) -> str | None:

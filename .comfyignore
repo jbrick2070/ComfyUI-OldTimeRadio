@@ -360,3 +360,9 @@ apple/CONTEST_RADIO_PLAY_STUDIO.md
 # installing the pack needs it, and its build script runs MkDocs as a
 # subprocess, which has no business in the scanned zip.
 docs-site/
+
+# 2026-12-04 (registry review): the two extra_model_paths YAMLs are setup
+# EXAMPLES (Windows: merge into your own config; Mac: an optional launch
+# addendum). Nothing in the pack reads them; they stay in git for docs.
+config/otr_windows_extra_model_paths.yaml
+config/otr_mac_extra_model_paths.yaml

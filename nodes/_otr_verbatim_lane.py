@@ -399,7 +399,7 @@ def raw_text_for_snapshot(snapshot: Any, *, source_ref: str) -> tuple[str | None
             import _otr_story_routing as _R  # type: ignore
             import _otr_source_payload as _P  # type: ignore
         bank = _R.get_bank(base)
-        entry = _P.resolve_fetcher(bank, owner=_R.user_bank_bundle(bank.source_bank_id))
+        entry = _P.resolve_fetcher(bank)
         result = entry.fetch(bank=bank, technical_model="", source_ref=str(source_ref or ""))
     except Exception as exc:  # noqa: BLE001 -- a miss is receipted, never fatal
         return None, f"re-reading {source_ref!r} through bank {base!r} failed: {exc}"

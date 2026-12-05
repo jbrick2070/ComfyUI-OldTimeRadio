@@ -503,8 +503,9 @@ def _physical_ram_mb():
     on every Windows host -- and the one caller that treats ``None`` as a
     refusal then refused every beat of the lightning lane on both of the
     operator's Windows boxes. The POSIX probe stays first (it is what the Mac
-    measurement was calibrated against); the ctypes probe is the Windows twin,
-    reading the same quantity from ``GlobalMemoryStatusEx``.
+    measurement was calibrated against); ``psutil`` is the Windows twin,
+    reading the same total. psutil is a ComfyUI core dependency; it replaced
+    a hand-built call into kernel32 (2026-12-04, registry review).
     """
     import os
     try:
@@ -513,25 +514,9 @@ def _physical_ram_mb():
     except (ValueError, OSError, AttributeError):
         pass
     try:
-        import ctypes
-
-        class _MEMORYSTATUSEX(ctypes.Structure):
-            _fields_ = [("dwLength", ctypes.c_ulong),
-                        ("dwMemoryLoad", ctypes.c_ulong),
-                        ("ullTotalPhys", ctypes.c_ulonglong),
-                        ("ullAvailPhys", ctypes.c_ulonglong),
-                        ("ullTotalPageFile", ctypes.c_ulonglong),
-                        ("ullAvailPageFile", ctypes.c_ulonglong),
-                        ("ullTotalVirtual", ctypes.c_ulonglong),
-                        ("ullAvailVirtual", ctypes.c_ulonglong),
-                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-
-        status = _MEMORYSTATUSEX()
-        status.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
-        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-            return None
-        return int(status.ullTotalPhys / (1024 * 1024))
-    except Exception:  # noqa: BLE001 -- not Windows, or the call failed
+        import psutil  # type: ignore
+        return int(psutil.virtual_memory().total / (1024 * 1024))
+    except Exception:  # noqa: BLE001 -- psutil missing or the probe failed
         return None
 
 

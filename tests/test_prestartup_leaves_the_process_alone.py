@@ -88,11 +88,10 @@ def test_no_credential_is_put_into_the_environment():
             % str(SCRIPT))
     lines = _run(code)
     assert lines[-2] == "[]"
-    # And the whole of what it adds is three library defaults (plus HF_HOME
-    # when the machine had none).
-    assert set(ast.literal_eval(lines[-1])) <= {
-        "HF_HUB_DISABLE_TELEMETRY", "TOKENIZERS_PARALLELISM",
-        "TRANSFORMERS_NO_ADVISORY_WARNINGS", "HF_HOME"}
+    # And the whole of what it adds is HF_HOME, and only when the machine had
+    # none. The three library defaults it once set for every pack are gone
+    # (2026-12-04, registry review): a prestartup default is a global default.
+    assert set(ast.literal_eval(lines[-1])) <= {"HF_HOME"}
 
 
 def test_the_only_sys_modules_entry_the_script_writes_is_its_own_guard():

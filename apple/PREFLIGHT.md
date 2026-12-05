@@ -140,12 +140,12 @@ that file before adding one — nothing else documents it.
 
 ## Your own source bank
 
-The bank shape and the two function signatures are in
+The bank shape and the shipped fetcher and interpreter ids are in
 [EXTENDING.md](EXTENDING.md). The gates:
 
-- **The fetcher binds.** `python scripts/otr_check.py bank <path>` proves your
-  functions can accept what the writer will pass, **without calling them**.
-  The keywords are in [EXTENDING.md](EXTENDING.md).
+- **The bundle validates.** `python scripts/otr_check.py bank <path>` runs the
+  same admission checks boot runs and writes nothing. A bank is data only; a
+  row that routes a lane to `"self"` is refused (`executable_code_unsupported`).
 - **Freeze policy resolves.** A bank whose policy cannot resolve fails closed.
 - **The pipeline is registered in both tables** if you add one -- `LANE_SPECS`
   and `INLINE_PIPELINES`.

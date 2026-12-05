@@ -513,6 +513,9 @@ class OTRVideoRenderBatch:
     @classmethod
     def INPUT_TYPES(cls):
         return {
+            # Every input is a wire; none is required to queue. The empty
+            # "required" key is the shape ComfyUI's node schema expects.
+            "required": {},
             "optional": {
                 "patched_ledger_json": ("STRING", {
                     "default": "{}", "multiline": True, "forceInput": True,

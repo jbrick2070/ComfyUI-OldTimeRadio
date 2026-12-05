@@ -237,6 +237,39 @@ _PINNED_SOURCES = (
     ("loras", "guoyww/animatediff", "v3_sd15_adapter.ckpt",
      "fdfe36afa161e51b3e9c24022b0e368d59e7345e", 102_134_097,
      "fd2d8e26480f6ab013c1e6af86fdf1dedbb1ed5baf850ccd5f365f39d6c3472c"),
+    # THE NATIVE LTX 2.5 STACK'S SEVEN FILES, pinned 2026-12-04 (registry
+    # review): both repos are personal Hugging Face namespaces, so a moved
+    # branch must not change the bytes a user downloads. Commit, size and LFS
+    # SHA-256 read from the Hub API that day (gated:false on both). Why these
+    # repos at all is told at the LTX rows in `_SOURCES` below.
+    ("diffusion_models", "joeygambino/LTX-2.5-Quantized",
+     "LTX25-distilled-DiT-comfy-mix4x8-13.8GB.safetensors",
+     "00f505424717d526f7b00f51c415de789c3f661c", 13_810_250_240,
+     "00c0d93a9223a25d78b08dd1828b9846d81b654cf42acb8c209055529d391fba"),
+    ("diffusion_models", "joeygambino/LTX-2.5-Quantized",
+     "LTX25-distilled-DiT-comfy-int8.safetensors",
+     "00f505424717d526f7b00f51c415de789c3f661c", 21_504_050_168,
+     "a9adb1c33604ea90c2023f7855bc5b5300b5156b257a6aa3756a2b34ba8d0326"),
+    ("diffusion_models", "joeygambino/LTX-2.5-Quantized",
+     "LTX25-distilled-DiT-comfy-nvfp4.safetensors",
+     "00f505424717d526f7b00f51c415de789c3f661c", 12_499_335_336,
+     "a1232b3abfbe8f0ae23f590bd0c07a107c790cf3c8ba0396464027cb1abe8dfc"),
+    ("text_encoders", "joeygambino/LTX-2.5-Quantized",
+     "gemma4-12b-ltx25-comfy-w4a8.safetensors",
+     "00f505424717d526f7b00f51c415de789c3f661c", 10_604_342_914,
+     "bdd2d205d795b9692d2beea357dd28f3c530cccadcdf88ce64f5d978e3573a68"),
+    ("vae", "yuvraj108c/LTX-2.5",
+     "ltx-2.5-video-vae-bf16.safetensors",
+     "9a165b41a60dd72000d756c71c32ff30a52e6ffa", 1_472_223_346,
+     "847e14ca7f3355debca0cea4eaa24ac0fbcdf0061da054ac89ca638a869ddba3"),
+    ("vae", "yuvraj108c/LTX-2.5",
+     "ltx-2.5-audio-vae-bf16.safetensors",
+     "9a165b41a60dd72000d756c71c32ff30a52e6ffa", 364_866_540,
+     "c52733d37f6a7fb7949c3dc0fb468c6cb2169e4d836983a73babb9f0d54837a5"),
+    ("latent_upscale_models", "yuvraj108c/LTX-2.5",
+     "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+     "9a165b41a60dd72000d756c71c32ff30a52e6ffa", 995_778_752,
+     "eb5a71fe4068ee87ccdb1c3aa635e547ca76bd2d30ae20ae889f2c325c0677e8"),
 )
 
 _SOURCES = (
@@ -322,20 +355,8 @@ _SOURCES = (
     # materialise on a stock ComfyUI Desktop root. At the root it is 138.
     # One DiT per card class; each lane names its own through `_dit_name()`, so a 16 GB lane
     # never pulls the 24 GB weight.
-    ("diffusion_models", "joeygambino/LTX-2.5-Quantized",
-     "LTX25-distilled-DiT-comfy-mix4x8-13.8GB.safetensors"),  # 13,810,250,240 B
-    ("diffusion_models", "joeygambino/LTX-2.5-Quantized",
-     "LTX25-distilled-DiT-comfy-int8.safetensors"),           # 21,504,050,168 B
-    ("diffusion_models", "joeygambino/LTX-2.5-Quantized",
-     "LTX25-distilled-DiT-comfy-nvfp4.safetensors"),          # 12,499,335,336 B
-    ("text_encoders", "joeygambino/LTX-2.5-Quantized",
-     "gemma4-12b-ltx25-comfy-w4a8.safetensors"),              # 10,604,342,914 B
-    ("vae", "yuvraj108c/LTX-2.5",
-     "ltx-2.5-video-vae-bf16.safetensors"),                   #  1,472,223,346 B
-    ("vae", "yuvraj108c/LTX-2.5",
-     "ltx-2.5-audio-vae-bf16.safetensors"),                   #    364,866,540 B
-    ("latent_upscale_models", "yuvraj108c/LTX-2.5",
-     "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"),  # 995,778,752 B
+    # (The seven files moved to `_PINNED_SOURCES`, 2026-12-04: both repos are
+    # personal namespaces, so they fetch only at an exact commit and SHA-256.)
     # THE ANIMATEDIFF LANES, added 2026-09-25 for the same reason as every row
     # above: a new user presses Run and the weights arrive. The SD 1.5
     # checkpoint was already the sd15 row; these are the rest of what

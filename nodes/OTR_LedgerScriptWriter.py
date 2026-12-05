@@ -4366,14 +4366,10 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                 meta=meta,
             )
         else:
-            # Wave 3: None for every shipped bank; a client bank resolves to
-            # its OWN bundle's interpret_source, called with the identical
-            # kwargs and validated by the identical validate_interpreter_result
-            # below. Resolution stays OUTSIDE the try (AST-pinned).
-            _interp_owner = _otr_story_routing.user_bank_bundle(
-                _source_bank_row.source_bank_id)
+            # Shipped and client banks resolve the same registered
+            # interpreter ids. Resolution stays OUTSIDE the try (AST-pinned).
             _interp = _otr_source_payload.resolve_interpreter(
-                _source_bank_row, owner=_interp_owner)
+                _source_bank_row)
         try:
             if _source_contract_lane:
                 briefs = _run_source_interpreter(

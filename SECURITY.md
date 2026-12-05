@@ -38,9 +38,12 @@ that in mind.
   ComfyUI starts, and none is copied into the process environment
   (`tests/test_hf_token_is_never_read_from_the_registry.py`). The one place
   it asks for a stored login is described under Credentials below.
-- **It runs no code from outside the package unless you allow it.** A user
-  source bank that ships its own Python is imported only when ComfyUI was
-  started with `OTR_ALLOW_USER_BANK_CODE=1`.
+- **It runs no code from outside the package.** A source bank you add under
+  `user_packs/source_banks/` is data only: a JSON row, story packs and
+  optional fixtures, routed to one of the pack's shipped fetchers and
+  interpreters. No Python file in a bank folder is imported, at boot, during
+  a run or by `otr_check bank --activate`. A bank that still names its own
+  code (`"self"`) is refused at load as `executable_code_unsupported`.
 - **It does not change other packs.** At startup it replaces no module of
   another package and leaves nothing of its own on the import path
   (`tests/test_prestartup_leaves_the_process_alone.py`).
@@ -69,7 +72,8 @@ module above, and only if you select that engine.
   needs them and they are not on disk, each from a repository named in the
   code. Pinned to one commit, with every downloaded file checked against
   its SHA-256: most image and video weights (`nodes/_otr_visual_assets.py`),
-  and Kokoro's model, config and voice files, its ONNX export and the
+  the LTX 2.5 files included (two community repositories,
+  `joeygambino/LTX-2.5-Quantized` and `yuvraj108c/LTX-2.5`), and Kokoro's model, config and voice files, its ONNX export and the
   Whisper speech-detection model (`nodes/_otr_model_pins.py`). A pinned
   file already on disk is used with no network call; Kokoro's voice files
   and ONNX model, once in the models folder, are used as they are, and a
@@ -77,9 +81,7 @@ module above, and only if you select that engine.
   repository's current revision: the writer models, Bark, MusicGen,
   Chatterbox, and these image, video and music weights (each checked
   against the size and hash the Hub lists for it) -- Z-Image Turbo,
-  LTX-Video 0.9.8, the LTX 2.5 files (two community repositories,
-  `joeygambino/LTX-2.5-Quantized` and `yuvraj108c/LTX-2.5`), Stable Audio
-  3, SD 1.5 and its VAE, Lumina Image 2.0, AnimateDiff-Lightning and the
+  LTX-Video 0.9.8, Stable Audio 3, SD 1.5 and its VAE, Lumina Image 2.0, AnimateDiff-Lightning and the
   T5 text encoder. The two AnimateDiff `.ckpt` files are pinned like the
   rest. A writer model that is not on the pack's list and not already on
   disk is downloaded only with `OTR_MODEL_CATALOG_ALLOW_REMOTE=1`, and never
@@ -97,7 +99,10 @@ module above, and only if you select that engine.
   host, over https: an override of a provider's address that is not https
   (or, for Comfy, not a `comfy.org` host) is ignored. A redirect to another
   host drops the key, and a redirect to plain http or to an address that is
-  not publicly routable is refused. Replies are read up to a size cap. The OpenRouter and
+  not publicly routable is refused. Google and Comfy credits replies are read
+  up to a size cap. OpenRouter requests go through the `requests` library with
+  a timeout and its default redirect handling (which drops the key when the
+  host changes) and no size cap. The OpenRouter and
   Comfy credits requests carry a title header naming this project, and the
   OpenRouter ones a referrer header pointing at this repository; neither
   says anything about you. A provider's result is downloaded over https, and
@@ -183,8 +188,8 @@ huggingface.co with the download, which is what lets a gated model of your
 own work. The pack finds a saved login only through `huggingface_hub`
 itself: when the pack has moved the Hugging Face cache, it asks that library
 once more with the library's usual login file location, and opens no token
-file of its own. The startup voice fetch and the speech-detection model fetch send
-none. Other loads go through the Hugging Face libraries, which attach a
+file of its own. The Kokoro voice fetch (before the first Kokoro episode)
+and the speech-detection model fetch send none. Other loads go through the Hugging Face libraries, which attach a
 saved login to their own requests by default.
 
 ## Third-party code and data inside the pack

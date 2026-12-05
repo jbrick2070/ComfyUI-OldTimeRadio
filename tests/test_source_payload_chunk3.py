@@ -36,7 +36,6 @@ import pytest
 from nodes import _otr_public_domain_sources as _pd_sources
 from nodes import _otr_source_payload as osp
 from nodes import _otr_story_routing as routing
-from nodes import _otr_user_banks as _ub
 
 REPO = Path(__file__).resolve().parents[1]
 WRITER_PATH = REPO / "nodes" / "OTR_LedgerScriptWriter.py"
@@ -1053,56 +1052,18 @@ def test_source_interpreter_fallback_rejects_unknown_route():
         )
 
 
-def test_source_interpreter_fallback_serves_a_client_owned_lane():
-    """The reserved client lane gets a brief, not a router-error message.
-
-    A client interpreter that exhausts its structured-output ladder used to
-    reach `UnknownInterpreterError` naming 'self' -- OUR router complaining
-    about THEIR failure. The brief is built from the client's own bank
-    identity plus the validated payload; it borrows no shipped dramaturgy.
-    """
-    bank = SimpleNamespace(
-        interpreter=_ub.SELF_ENTRY_POINT,
-        label="Lighthouse Logs",
-        source_bank_id="lighthouse_logs",
-    )
-    payload = _rich_payload()
-    fallback = osp.build_source_interpreter_fallback(
-        bank=bank,
-        payload=payload,
-        source_meta={"cast_hints": ["Keeper Nan"]},
-        attempts=2,
-        failure_reason="client interpreter schema remained malformed",
-    )
-    dump = osp.validate_interpreter_result(
-        fallback, origin="client-fallback-test")
-    assert dump["deterministic_fallback"] is True
-    assert fallback.model_id == "deterministic"
-    assert fallback.attempts == 2
-    assert fallback.key_terms == []
-    assert fallback.character_names == ["Keeper Nan"]
-    assert "Lighthouse Logs" in fallback.script_brief
-    assert "Lighthouse Logs" in fallback.news_close_brief
-    assert payload["headline"] in fallback.script_brief
-    assert payload["summary"] in fallback.script_brief
-
-
-def test_client_fallback_names_the_bank_id_when_the_row_has_no_label():
-    bank = SimpleNamespace(
-        interpreter=_ub.SELF_ENTRY_POINT,
-        label="",
-        source_bank_id="lighthouse_logs",
-    )
-    fallback = osp.build_source_interpreter_fallback(
-        bank=bank,
-        payload=_rich_payload(),
-        source_meta=None,
-        attempts=1,
-        failure_reason="exhausted",
-    )
-    osp.validate_interpreter_result(fallback, origin="client-fallback-unlabeled")
-    assert "lighthouse_logs" in fallback.script_brief
-    assert fallback.character_names == []
+def test_source_interpreter_fallback_has_no_client_code_lane():
+    """The retired "self" lane is just another unregistered route: client
+    banks name a shipped interpreter, so there is no client-owned brief."""
+    with pytest.raises(osp.UnknownInterpreterError, match="no bank-specific"):
+        osp.build_source_interpreter_fallback(
+            bank=SimpleNamespace(interpreter="self", label="Lighthouse Logs",
+                                 source_bank_id="lighthouse_logs"),
+            payload=_rich_payload(),
+            source_meta={},
+            attempts=2,
+            failure_reason="exhausted",
+        )
 
 
 class _SlotSchedulerStub:

@@ -2846,6 +2846,14 @@ def dispatch_images(ledger: dict, image_policy: dict, image_prompts: dict, *,
         meta_updates=_meta_updates,
         source="image_dispatcher",
     )
+    def _episode_relative(path, root):
+        if not path:
+            return path
+        try:
+            return os.path.relpath(path, root).replace(os.sep, "/")
+        except ValueError:          # another drive on Windows
+            return os.path.basename(path)
+
     # stills_manifest.json beside the episode stills (ST-3/W3): the durable
     # per-episode index of every still this dispatch materialized. Fail-soft.
     if ep_rows:
@@ -2864,7 +2872,11 @@ def dispatch_images(ledger: dict, image_policy: dict, image_prompts: dict, *,
                     "role": r.get("role"),
                     "char_id": r.get("char_id", ""),
                     "beat_id": r.get("beat_id", ""),
-                    "path": r.get("path"),
+                    # Episode-relative (2026-12-04, registry review): this
+                    # file sits in a /view-servable tree, so it names the
+                    # still, not the machine's folder layout. No runtime
+                    # reader resolves it; the ledger keeps the full path.
+                    "path": _episode_relative(r.get("path"), ep_dir),
                     "content_hash": (r.get("content_hash")
                                      or r.get("portrait_content_hash")),
                     "prompt_hash": r.get("prompt_hash"),

@@ -112,9 +112,6 @@ user_packs/source_banks/<bank_id>/
                      #   and guide_ref may be empty strings; runnable must be
                      #   a JSON boolean; required_seams is a list of non-empty
                      #   production seam names; unknown keys are rejected.
-  <bank_id>.py       # single file: fetch_source + interpret_source
-                     #   (keyword-only; check_compatibility is a RESERVED
-                     #   name with no consumer yet -- see section 2)
   story_packs/
     <model_id>.json  # >=1 story pack, filename == its story_model_id
   fixtures/          # optional: recorded fetch payloads, one JSON each,
@@ -134,112 +131,30 @@ user_packs/source_banks/<bank_id>/
   declare that pipeline, every `required_seams` entry must be present in it,
   and a `runnable` bank must have a real execution lane.
 
-- **Routing an entry point to your own code.** Set the row's `fetcher` and/or
-  `interpreter` to the reserved value `"self"` -- "my bundle owns this lane".
-  OTR then calls your module's `fetch_source` / `interpret_source`. Only a
-  CLIENT bundle may say `"self"`; the shipped registry never learns that value,
-  so you can neither shadow nor replace a shipped entry point. You may instead
-  name a registered shipped id (`science_rss`, `media_archive_rss`,
-  `public_domain_source`, `shakespeare_folger` / `news_interpreter`,
-  `media_archive_interpreter`, `public_domain_interpreter`,
-  `shakespeare_interpreter`) and reuse that lane wholesale, or mix -- a `"self"`
-  fetcher with a shipped interpreter is fine. Any other value is a typo and
-  quarantines the bundle. A bank only ever executes its OWN bundle.
-- **`fetch_source(*, bank, technical_model, source_ref="", policy=None)`**
-  returns the exact seven-key payload envelope --
-  `headline`, `summary`, `full_text`, `source`, `date`, `link`, `seed_text`
-  (all strings, `seed_text` non-empty; unknown key = hard error) -- either as a
-  plain dict or wrapped in `SourceFetchResult` to carry the
-  `source_meta` / `source_rights` provenance sidecars. This is the same
-  contract every shipped fetcher obeys (`SOURCE_BANK_GUIDE.md` section 5), and
-  your return value is validated by the same `normalize_fetch_result`. Your
-  lane's ledger `seed_source` stamp is `user_bank:<bank_id>`, so client-sourced
-  provenance is never mistaken for a shipped fetcher's.
-- **`interpret_source(*, bank, payload, technical_fn, model_id)`** returns the
-  interpreter surfaces the shared writer consumes: an object exposing
-  `casting_brief`, `script_brief`, `key_terms`, `attempts` and `model_dump()`
-  (with `news_close_brief` in the dump). The same
-  `validate_interpreter_result` that judges the shipped interpreters judges
-  yours, and the writer -- not you -- writes the result into the ledger.
-  If your `interpret_source` exhausts its own structured-output repair
-  ladder, raise `SourceInterpretError` CHAINED
-  (`raise SourceInterpretError(...) from cause`) from an exception whose
-  `.attempts` is the integer number of model calls consumed (or whose message
-  reads "N attempts failed"). Only then does the writer derive a
-  deterministic same-source brief from your bank's label and the validated
-  payload -- the same treatment the four registered interpreter families get
-  -- and stamp
-  `meta.source_interpreter.status = "deterministic_same_source_fallback"`.
-  That brief carries your source forward verbatim and invents no genre; it
-  keeps the episode alive, it is not a substitute for a working interpreter.
-  A bare `SourceInterpretError` with no exhaustion count, and any other
-  failure (bad config, backend down, a contract violation in your return
-  value), propagates loudly and ends the run.
-- **`check_compatibility`** is a RESERVED NAME with no contract. Nothing calls
-  it, and `otr_check bank --activate` deliberately does not inspect it -- not
-  even for callability. There is no request type, no decision type, and no
-  runtime consumer, so there is nothing about it that activation could check
-  honestly; enforcing a shape now would freeze an interface with nobody to keep
-  it true. Define it if you like and it will be ignored. If a wave ever gives
-  it a real consumer, that wave defines its types and its checks together.
-- **Activation binds your lanes' signatures.** For every entry point your row
-  routes to `"self"`, `--activate` checks that the function can ACCEPT the
-  keywords listed above -- by binding them, never by calling anything. A
-  `**kwargs` catch-all satisfies this. A function that imports cleanly but
-  takes the wrong keywords is refused at activation rather than minutes into
-  your first render.
-- **Going to the network: use the bounded seam, not your own client.** If your
-  `fetch_source` reads a feed or scrapes a page, import
-  `nodes._otr_feed_fetch` and call `fetch_feed(url)` or `fetch_article(url)`.
-  It is stdlib-only, so it costs you no dependency, and it is the same seam the
-  shipped banks use:
-
-      from nodes._otr_feed_fetch import (
-          FeedFetchUnavailable, fetch_article, fetch_feed,
-      )
-
-      document = fetch_feed(url)      # document.text is decoded and bounded
-
-  Every fetch is https-only (no silent upgrade from `http://`), connect 5s /
-  read 10s, at most 3 redirects, at most 2 MiB of DECODED body, 2 retries, one
-  ~25s monotonic deadline for the whole call, and a media-type check (a feed
-  must be RSS/Atom/XML, an article HTML/XHTML). Loopback, private, link-local,
-  multicast and reserved addresses are refused -- on every redirect hop, not
-  just the first -- and a name that resolves to a mix of public and private
-  addresses is refused outright.
-
-  **The two failure classes are different and you should treat them
-  differently.** `FeedFetchRefused` means a bound of OURS tripped: the URL or
-  the configuration is wrong. Let it propagate -- do not catch it, and never
-  turn it into an empty result. `FeedFetchUnavailable` means the remote simply
-  did not deliver (404, paywall, timeout, 503 after retries); if you have
-  another candidate to try, catching this one and moving on is legitimate.
-  `.reason` on either carries a stable machine-readable code.
-
-  Nothing forces you through the seam -- your module is ordinary Python and
-  could open its own socket. Do not. A bank that brings its own HTTP client
-  inherits none of the above, which is exactly the trap wave 5 exists to close:
-  network hardening is NOT inherited, it has to be wired on purpose.
-
-- Python discipline: single file, stdlib + the OTR contracts leaf at import
-  time, heavy imports lazy inside functions. If your code needs a third-party
-  library that is not installed, the run HARD-FAILS with the ImportError --
-  install the library and re-run. There is no dependency manifest.
-- Your code runs in-process, user-trusted, like any custom node. It runs only
-  when ComfyUI was started with `OTR_ALLOW_USER_BANK_CODE=1` (off by default,
-  so a bank folder dropped into a stranger's install never executes); with it
-  set, `--activate` is the consent act for that bank, and `--activate` itself
-  needs the variable to import your module.
+- **A bank is data only -- it names shipped entry points.** Set the row's
+  `fetcher` and `interpreter` to registered shipped ids (`science_rss`,
+  `media_archive_rss`, `public_domain_source`, `shakespeare_folger` /
+  `news_interpreter`, `media_archive_interpreter`, `public_domain_interpreter`,
+  `shakespeare_interpreter`) and reuse those lanes wholesale. Any other value is
+  a typo and quarantines the bundle, so a client bank can never shadow, replace
+  or extend a shipped entry point.
+- **OTR never runs code from a bank folder.** Older bundles could set
+  `fetcher` / `interpreter` to the reserved value `"self"` and ship a
+  `<bank_id>.py` holding their own `fetch_source` / `interpret_source`. That
+  lane is retired: a row that still says `"self"` is quarantined at load with
+  the issue `executable_code_unsupported` and stays out of the dropdown until
+  it names shipped ids. A leftover `<bank_id>.py` in an otherwise data-only
+  bank is ignored and never imported; it remains part of the bundle's
+  authoring bytes, so an existing activation receipt still matches.
 
 ## 3. What OTR provides (so you cannot break the pipeline)
 
 - **The shared writer builds the ledger on the source-contract pipelines.** A
   client row on `legacy_many_pass` or `legacy_many_pass_adapt` supplies source
-  material and briefs (its own `fetch_source` / `interpret_source`, or a
-  shipped entry-point id it names); the writer's own body authors the script,
-  owns every ledger write, and runs the shared tail, so your code never
-  touches the canonical ledger and a buggy bank cannot corrupt an episode's
-  durable state. Two neighbouring routes are NOT this one. The registry also
+  material and briefs through the shipped entry-point ids it names; the
+  writer's own body authors the script, owns every ledger write, and runs the
+  shared tail, so a bank never touches the canonical ledger and a broken bank
+  cannot corrupt an episode's durable state. Two neighbouring routes are NOT this one. The registry also
   lets a client row name the dispatched `scifi_news_pro_multipass` pipeline
   (its pack must then declare exactly that lane's six seams); that lane is a
   FIRST-PARTY runner (`nodes/_otr_scifi_news_pro.py`, dispatched by pipeline
@@ -258,17 +173,14 @@ user_packs/source_banks/<bank_id>/
   forces UTF-8), on any platform
   `python scripts/otr_check.py bank <path> --activate` with the same
   interpreter ComfyUI uses -- validates your JSON, your bank row, your story
-  packs and every cross-reference boot enforces; imports your Python in a
-  child process bounded by wall time (60 s by default, `--timeout S` to change
-  it) and killed as a process tree; binds your lanes' signatures; and
-  validates each `fixtures/*.json` as a recorded fetch payload through the
-  very `normalize_fetch_result` your live `fetch_source` output will meet. (It
-  does not CALL your functions -- fixtures are checked as data, not replayed
-  as cases.) A broken bundle is QUARANTINED with a named, actionable issue --
-  it never appears in the dropdown and never breaks ComfyUI boot.
+  packs and every cross-reference boot enforces, and validates each
+  `fixtures/*.json` as a recorded fetch payload through the very
+  `normalize_fetch_result` every live fetch result meets. Nothing in the
+  bundle is executed. A broken bundle is QUARANTINED with a named, actionable
+  issue -- it never appears in the dropdown and never breaks ComfyUI boot.
   Run `otr_check bank <path>` with no `--activate` for the same report without
-  executing a single line of your code, and `otr_check bank --all` for every
-  client bank at once (`--all` never activates; consent is per bundle).
+  writing anything, and `otr_check bank --all` for every client bank at once
+  (`--all` never activates; consent is per bundle).
   Activation writes a content-addressed snapshot plus `.otr_receipt.json`; boot
   admits your bank only when the bundle's authoring bytes still hash to that
   receipt AND the snapshot is present. Edit anything and the bank goes STALE
@@ -287,7 +199,7 @@ user_packs/source_banks/<bank_id>/
 
 ## 4. The ledger-cleanup pass (your safety net, not your license)
 
-After your fetch/interpret and the writer's passes, the shared tail runs two
+After the fetch, the interpreter and the writer's passes, the shared tail runs two
 passes back to back inside one reconciled window:
 `nodes/_otr_ledger_clean.run_ledger_clean` (a model judges each spoken row for
 words that are not dialogue -- stage business, labels, wrappers -- and a model
@@ -313,8 +225,8 @@ canonical `text` before the freeze cascade.
   safety-repair step and the G9 freeze check were both deleted 2026-08-05, and
   on an adaptation lane the author's own language is carried as written. The
   `meta.ledger_cleanup.safety` receipt key survives with `status: "retired"` so
-  no downstream reader loses a field. Do not add a content policy to your pack
-  or your interpreter. Length, style, vocabulary and quality NEVER fail a story
+  no downstream reader loses a field. Do not add a content policy to your
+  pack. Length, style, vocabulary and quality NEVER fail a story
   (the standing law: an audit may improve a story, never fail one).
 - **One prose field is filled for you.** A blank `meta.episode_title` gets one
   bounded same-story LLM title, then a title derived from your source
@@ -338,7 +250,7 @@ canonical `text` before the freeze cascade.
 ## 5. Author checks before you activate
 
 1. Read the consumer list and the authored-inputs fields above end to end.
-2. Run your fetcher against your REAL source at both size extremes -- prompts
+2. Run your bank against your REAL source at both size extremes -- prompts
    silently tune themselves to the source shape they were tested on.
 3. Extract cast FROM your source where the source has one; never let the
    model invent an adaptation's characters.
@@ -383,6 +295,6 @@ arrives on, and adding a bank changes no node, no widget and no link.
 
 *The ledger contract in section 1 applies to every bank, shipped or
 client-authored. Sections 2-6 describe the v1 authoring surface as it is
-LANDED: bundle integrity and admission, the self-owned entry points, the
-`otr_check bank --activate` CLI, the bounded fetch seam, the ledger-cleanup
-pass, and the dropdown surface above.*
+LANDED: bundle integrity and admission, data-only banks on shipped entry
+points, the `otr_check bank --activate` CLI, the bounded fetch seam, the
+ledger-cleanup pass, and the dropdown surface above.*

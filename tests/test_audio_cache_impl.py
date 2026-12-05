@@ -70,7 +70,9 @@ def test_put_get_roundtrip(tmp_path):
     assert got is not None
     assert got.cache_key == req.cache_key
     assert got.audio_sha256 == rec.audio_sha256
-    assert os.path.exists(rec.audio_path)
+    # The sidecar records the bare file name, not an absolute path.
+    assert rec.audio_path == os.path.basename(rec.audio_path)
+    assert os.path.exists(os.path.join(str(tmp_path), rec.audio_path))
 
 
 def test_get_miss_returns_none(tmp_path):

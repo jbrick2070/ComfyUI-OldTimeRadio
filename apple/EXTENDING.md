@@ -318,14 +318,19 @@ Python-version boundary, source-bank restrictions and live-proof checklist.
 
 ## Adding your own source bank
 
-This one does not touch this repository at all. A bank is a self-contained folder:
+This one does not touch this repository at all. A bank is a self-contained
+folder of data -- no Python:
 
 ```
 user_packs/source_banks/<your_bank_id>/
     bank.json
-    <your_bank_id>.py
     story_packs/
+    fixtures/        (optional)
 ```
+
+OTR never runs code from a bank folder. Your bank chooses its source by naming
+one of the shipped fetchers and interpreters; what makes it yours is the row,
+the story packs and the label.
 
 ### `bank.json`
 
@@ -333,8 +338,22 @@ Every key is required except `defaults`: `source_bank_id`, `label`,
 `source_kind`, the fetcher and interpreter entry points,
 `default_story_pipeline`, `default_story_model`, `required_seams`, `runnable`,
 `guide_ref`, and optionally `defaults`. Set `fetcher` and `interpreter` to
-`"self"` to route them to your module's `fetch_source` / `interpret_source`
-below, or to a shipped id.
+shipped ids (each column is its own list; a row may pair any fetcher with any
+interpreter):
+
+| fetcher | interpreter |
+|---|---|
+| `science_rss` | `news_interpreter` |
+| `media_archive_rss` | `media_archive_interpreter` |
+| `public_domain_source` | `public_domain_interpreter` |
+| `shakespeare_folger` | `shakespeare_interpreter` |
+
+Older bundles could set them to `"self"` and ship a `<your_bank_id>.py`
+holding their own `fetch_source` / `interpret_source`. That is no longer
+supported: a row that still says `"self"` is refused at load with the issue
+`executable_code_unsupported`, and the bank stays out of the dropdown until the
+row names shipped ids. A leftover `.py` file in an otherwise data-only bank is
+ignored -- it is never imported.
 
 Two `defaults` keys are worth knowing because nothing else announces them:
 
@@ -343,38 +362,15 @@ Two `defaults` keys are worth knowing because nothing else announces them:
   shipped rows. Set it false only to keep the bank manual-pick while you test.
 - **`story_input_mode`** — how your bank takes its input.
 
-### The two functions
-
-Keyword-only, and the writer calls them with exactly these names:
-
-```python
-def fetch_source(*, bank, technical_model, source_ref="",
-                 load_config=None, policy=None): ...
-
-def interpret_source(*, bank, payload, technical_fn, model_id): ...
-```
-
-The writer calls the fetcher with `bank`, `technical_model`, `source_ref`,
-`load_config` and `policy`, and the interpreter with `bank`, `payload`,
-`technical_fn` and `model_id`. Older notes elsewhere
-show a shorter fetcher; that signature raises `TypeError` on its first
-real call. If you are unsure, the binding check below proves it without running
-your code.
-
-When your fetcher resolves a reference, return it as `source_meta["source_ref"]`:
-the ledger's `source_ref` is what the fetcher reports (or the RSS item it chose),
-never the widget's request, which is kept beside it as `requested_source_ref`
-when it differs.
-
 ### Activate it
 
 ```bash
 python scripts/otr_check.py bank user_packs/source_banks/<your_bank_id> --activate
 ```
 
-`--activate` is a deliberate consent step: it is the moment your Python is
-allowed to be imported. Without it the bundle is inspected, not executed. Restart
-ComfyUI afterwards.
+`--activate` is a deliberate consent step: it runs every check boot runs, then
+records a receipt of exactly these bytes. Without it the bundle is inspected and
+nothing is written. Restart ComfyUI afterwards.
 
 Note that `scripts/` is not in a registry install — adding a bank wants the git
 clone.

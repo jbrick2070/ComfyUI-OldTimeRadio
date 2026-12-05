@@ -8,7 +8,7 @@ REM   3. py -3 / python        -- a plain install, last resort
 REM
 REM The venv comes before a bare `python` on purpose: the checker imports the
 REM same node modules ComfyUI does, so it must judge the bundle with the
-REM interpreter that will import it, not whichever python is first on PATH.
+REM interpreter that will admit it, not whichever python is first on PATH.
 setlocal
 set "PYTHONUTF8=1"
 set "PYTHONIOENCODING=utf-8"

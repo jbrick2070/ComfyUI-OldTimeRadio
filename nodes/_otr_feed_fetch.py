@@ -9,7 +9,8 @@ Before this seam there were THREE separate network hops, each with its own
 
   * ``story_orchestrator._fetch_full_article`` -- ``requests.get(timeout=20)``
     with no size cap, no scheme check and no address reject list. A redirect to
-    ``http://169.254.169.254/`` was a perfectly legal fetch.
+    the cloud instance-metadata address (link-local) was a perfectly legal
+    fetch.
   * ``story_orchestrator._fetch_single_feed`` -- ``feedparser.parse(url)``,
     which performs its OWN unbounded urllib fetch, wrapped in a PROCESS-GLOBAL
     ``socket.setdefaulttimeout(7)`` that a thread pool of ~30 feeds raced.
@@ -41,9 +42,9 @@ THE TWO FAILURE CLASSES (this distinction IS the contract)
 Collapsing the two would either let one paywalled article kill a run, or make a
 redirect into the private network look like a paywall. Neither is acceptable.
 
-The module is stdlib-only ON PURPOSE: a client bundle may import it without
-adding a single dependency, and activation-time import of a client module never
-drags in ``requests`` or ``feedparser``.
+The module is stdlib-only ON PURPOSE: every shipped fetcher can import it
+without adding a single dependency, and importing it never drags in
+``requests`` or ``feedparser``.
 """
 from __future__ import annotations
 

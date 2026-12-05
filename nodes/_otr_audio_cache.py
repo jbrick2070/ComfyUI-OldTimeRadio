@@ -204,7 +204,11 @@ class FileAudioCache:
         audio_path, audio_sha = self._write_audio_atomic(audio, self.cache_dir, key)
         record = record_from_request(
             request,
-            audio_path=audio_path,
+            # The bare file name, never the absolute path (2026-12-04,
+            # registry review): the sidecar lives in an output tree that
+            # /view can serve, and load() derives the payload path from
+            # cache_dir + key anyway.
+            audio_path=os.path.basename(audio_path),
             audio_sha256=audio_sha,
             prepare_text_version=_prepare_text_version(),
             delivery_projection_version=_delivery_projection_version(),
@@ -245,7 +249,7 @@ class FileAudioCache:
                 log.warning("[OTR audio cache] cache_key mismatch on load key=%s", key)
                 return None
             # r4 Fable gate SF#3: derive the payload path from cache_dir + key
-            # rather than trusting the sidecar's absolute audio_path. When an
+            # rather than trusting the sidecar's audio_path. When an
             # episode dir is renamed / moved (pipeline's rename_episode step),
             # the absolute path stored at put-time is stale but the payload
             # traveled WITH the sidecar; derivation lets the hit survive the

@@ -489,17 +489,12 @@ def _sweep_and_crossref(banks: "dict[str, SourceBank]",
 
 def _crossref_bank(bank: SourceBank, pipelines: "dict[str, StoryPipeline]",
                    pack_dirs: "dict[str, Path]",
-                   origin: "str | None" = None,
-                   *, is_client: bool = False) -> None:
+                   origin: "str | None" = None) -> None:
     """Every contract a bank row owes its pipeline + default pack.
 
-    Identical for a shipped bank and a client bundle -- only the ORIGIN label,
-    the pack OWNER, and the one entry-point exemption below differ, so a client
-    bank is held to exactly the same standard as the shipped six.
-
-    `is_client` is the ONLY thing that unlocks the reserved self-owned
-    entry-point id (wave 3). It is passed explicitly rather than inferred from
-    `origin`, so no future caller can widen the exemption by relabelling."""
+    Identical for a shipped bank and a client bundle -- only the ORIGIN label
+    and the pack OWNER differ, so a client bank is held to exactly the same
+    standard as the shipped six, entry points included."""
     if origin is None:
         origin = f"banks.json bank {bank.source_bank_id!r}"
     if bank.default_story_pipeline not in pipelines:
@@ -550,33 +545,21 @@ def _crossref_bank(bank: SourceBank, pipelines: "dict[str, StoryPipeline]",
     # Chunk 3 source-payload contract rules (after the precedence check so
     # bank.default_story_pipeline is already proven consistent). IDS ONLY
     # -- never executes wrapper bodies (lazy law).
-    # (a) Dangling non-empty ids are typos -- loud, on EVERY bank.
-    # A CLIENT row may instead route an entry point to its OWN bundle with the
-    # reserved self id (wave 3): the bundle module owns fetch_source /
-    # interpret_source. The shipped registries never learn that id, so a
-    # SHIPPED row declaring it still dies here as an unregistered typo, and a
-    # client bank can neither shadow nor extend a shipped entry point.
-    _self_id = _oub.SELF_ENTRY_POINT
-    _self_hint = (
-        f"; a client bundle may also declare {_self_id!r} to own it"
-        if is_client else ""
-    )
-    _allowed_fetchers = set(_osp.registered_fetcher_ids())
-    _allowed_interpreters = set(_osp.registered_interpreter_ids())
-    if is_client:
-        _allowed_fetchers.add(_self_id)
-        _allowed_interpreters.add(_self_id)
-    if bank.fetcher and bank.fetcher not in _allowed_fetchers:
+    # (a) Dangling non-empty ids are typos -- loud, on EVERY bank. Shipped
+    # and client rows alike may name only a registered shipped entry point, so
+    # a client bank can reuse a lane but never shadow, replace or extend one.
+    _registered_fetchers = _osp.registered_fetcher_ids()
+    _registered_interpreters = _osp.registered_interpreter_ids()
+    if bank.fetcher and bank.fetcher not in _registered_fetchers:
         raise RegistryValidationError(
             f"{origin}: fetcher {bank.fetcher!r} is not registered in "
-            f"_otr_source_payload (registered: "
-            f"{sorted(_osp.registered_fetcher_ids())}){_self_hint}"
+            f"_otr_source_payload (registered: {sorted(_registered_fetchers)})"
         )
-    if bank.interpreter and bank.interpreter not in _allowed_interpreters:
+    if bank.interpreter and bank.interpreter not in _registered_interpreters:
         raise RegistryValidationError(
             f"{origin}: interpreter {bank.interpreter!r} is not registered "
             f"in _otr_source_payload (registered: "
-            f"{sorted(_osp.registered_interpreter_ids())}){_self_hint}"
+            f"{sorted(_registered_interpreters)})"
         )
     # (b) A runnable bank must have a REAL execution lane: either its
     # pipeline consumes the source-payload contract and both ids are
@@ -641,7 +624,7 @@ def _admit_user_banks(banks: "dict[str, SourceBank]",
             _sweep_pack_dir(bundle.bank_id, bundle.story_packs_dir, pipelines)
             _crossref_bank(bundle.row, pipelines,
                            {**pack_dirs, bundle.bank_id: bundle.story_packs_dir},
-                           origin=origin, is_client=True)
+                           origin=origin)
         except Exception as exc:  # any contract failure -> quarantine, not boot death
             quarantined.append(_oub.ValidationIssue(
                 bank_id=bundle.bank_id, path=str(bundle.root),
@@ -707,6 +690,14 @@ def get_bank(source_bank_id: str) -> SourceBank:
     reg = _ensure_loaded()
     bank = reg.banks.get(source_bank_id)
     if bank is None:
+        # A saved graph can still name a client bank that was refused at load;
+        # say why, rather than calling a bank the operator authored unknown.
+        refused = next((issue for issue in reg.issues
+                        if issue.bank_id == source_bank_id), None)
+        if refused is not None:
+            raise UnknownBankError(_redact_paths(
+                f"source_bank {source_bank_id!r} was refused at load "
+                f"({refused.code}): {refused.detail}"))
         raise UnknownBankError(
             f"unknown source_bank {source_bank_id!r}; known: {sorted(reg.banks)}"
         )
@@ -778,8 +769,7 @@ def validate_client_bundle_contract(bundle) -> None:
     _sweep_pack_dir(bundle.bank_id, bundle.story_packs_dir, pipelines)
     _crossref_bank(bundle.row, pipelines,
                    {**pack_dirs, bundle.bank_id: bundle.story_packs_dir},
-                   origin=f"{bundle.root}/{_oub.BANK_JSON_FILENAME}",
-                   is_client=True)
+                   origin=f"{bundle.root}/{_oub.BANK_JSON_FILENAME}")
 
 
 def resolve_story_pack(source_bank_id: str, story_model_id: str | None = None) -> StoryPack:

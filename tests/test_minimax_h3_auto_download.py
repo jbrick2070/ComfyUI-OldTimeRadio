@@ -299,7 +299,8 @@ def test_only_the_pinned_sources_carry_a_pin():
     writers' text encoders (plan row 0n: E2B, then E4B and 12B), and since
     2026-09-29 the Ideogram 4 (nvfp4 and fp8) and Flux.1-dev image weights,
     the HuMo tiers' weights and the Real-ESRGAN upscaler checkpoint, and since
-    2026-11-29 the two AnimateDiff .ckpt files."""
+    2026-11-29 the two AnimateDiff .ckpt files, and since 2026-12-04 the seven
+    LTX 2.5 files from the two personal Hugging Face namespaces."""
     from nodes import _otr_comfy_textgen_backend as native
     pinned = {(category, filename.rsplit("/", 1)[-1])
               for category, _repo, filename, *_rest in VA._PINNED_SOURCES}
@@ -338,8 +339,19 @@ def test_only_the_pinned_sources_carry_a_pin():
     # The two AnimateDiff pickle checkpoints (registry review, 2026-11-29).
     pickles = {("animatediff_models", "v3_sd15_mm.ckpt"),
                ("loras", "v3_sd15_adapter.ckpt")}
+    # The LTX 2.5 stack (registry review, 2026-12-04).
+    ltx25 = {
+        ("diffusion_models", "LTX25-distilled-DiT-comfy-mix4x8-13.8GB.safetensors"),
+        ("diffusion_models", "LTX25-distilled-DiT-comfy-int8.safetensors"),
+        ("diffusion_models", "LTX25-distilled-DiT-comfy-nvfp4.safetensors"),
+        ("text_encoders", "gemma4-12b-ltx25-comfy-w4a8.safetensors"),
+        ("vae", "ltx-2.5-video-vae-bf16.safetensors"),
+        ("vae", "ltx-2.5-audio-vae-bf16.safetensors"),
+        ("latent_upscale_models",
+         "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"),
+    }
     assert pinned == (EXPECTED["minimax_h3_video"] | EXPECTED["minimax_h3_audio_in"]
-                      | writers | images | humo | upscalers | pickles)
+                      | writers | images | humo | upscalers | pickles | ltx25)
     for key, spec in VA.MANIFEST.items():
         if key in pinned:
             assert set(spec) == {"repo_id", "filename", "revision", "size", "sha256"}

@@ -3,7 +3,8 @@
 Independent source banks v1, wave 1. The law under test: a broken CLIENT
 bundle is QUARANTINED (named issue, boot survives, healthy siblings still
 admit) and NEVER raises -- while the shipped seed's fail-loud posture is
-untouched.
+untouched. Bundles are data only: no Python file is required, a leftover one
+is never imported, and a row that routes a lane to "self" is refused.
 """
 from __future__ import annotations
 
@@ -48,10 +49,12 @@ def _passthrough_parse(row: dict, origin: str):
 
 
 def _make_bundle(base: Path, bank_id: str, *, activate: bool = True,
-                 row: "dict | None" = None) -> Path:
+                 row: "dict | None" = None,
+                 legacy_module: "str | None" = None) -> Path:
     """Author a complete client bundle under `base` and (optionally) activate
     it -- i.e. write the content-addressed snapshot + receipt the way
-    `otr_check bank --activate` will."""
+    `otr_check bank --activate` will. `legacy_module` writes a
+    `<bank_id>.py` the way bundles from the retired "self" lane carried one."""
     root = ub.user_banks_root(base) / bank_id
     (root / ub.STORY_PACKS_DIRNAME).mkdir(parents=True)
     (root / ub.FIXTURES_DIRNAME).mkdir(parents=True)
@@ -60,9 +63,8 @@ def _make_bundle(base: Path, bank_id: str, *, activate: bool = True,
                     "bank": row if row is not None else _row(bank_id)},
                    indent=2),
         encoding="utf-8")
-    (root / f"{bank_id}.py").write_text(
-        "def fetch_source(**kwargs):\n    raise NotImplementedError\n",
-        encoding="utf-8")
+    if legacy_module is not None:
+        (root / f"{bank_id}.py").write_text(legacy_module, encoding="utf-8")
     (root / ub.STORY_PACKS_DIRNAME / "default.json").write_text(
         json.dumps({"story_model_id": "client_model"}), encoding="utf-8")
     if activate:
@@ -106,7 +108,7 @@ def test_activated_bundle_admits(tmp_path):
     assert issues == ()
     assert [b.bank_id for b in admitted] == ["client_noir"]
     bundle = admitted[0]
-    assert bundle.module_path.name == "client_noir.py"
+    assert sorted(bundle.root.glob("*.py")) == []
     assert bundle.row["source_bank_id"] == "client_noir"
     assert bundle.digest == ub.bundle_digest(bundle.root)
 
@@ -129,7 +131,8 @@ def test_digest_is_stable_across_repeated_reads(tmp_path):
 def test_digest_changes_when_any_authored_byte_changes(tmp_path):
     root = _make_bundle(tmp_path, "client_noir")
     before = ub.bundle_digest(root)
-    (root / "client_noir.py").write_text("# edited\n", encoding="utf-8")
+    (root / ub.STORY_PACKS_DIRNAME / "default.json").write_text(
+        json.dumps({"story_model_id": "edited"}), encoding="utf-8")
     assert ub.bundle_digest(root) != before
 
 
@@ -192,32 +195,6 @@ def test_unsafe_folder_name_quarantines(tmp_path, bad):
     assert _only_issue(tmp_path).code == "bad_bank_id"
 
 
-def test_missing_module_quarantines(tmp_path):
-    root = _make_bundle(tmp_path, "client_noir", activate=False)
-    (root / "client_noir.py").unlink()
-    _activate(tmp_path, root, "client_noir")
-    assert _only_issue(tmp_path).code == "missing_module"
-
-
-def test_missing_module_message_names_only_real_requirements(tmp_path):
-    """The message a client reads must be TRUE.
-
-    It used to say the module "must ship one module with fetch_source +
-    interpret_source + check_compatibility". A bundle that defines no
-    `check_compatibility` at all activates cleanly -- nothing inspects that
-    name, not even for callability -- so the sentence demanded something the
-    code has never required. Naming a reserved-but-unwired entry point in a
-    contract-bearing string is how a placeholder becomes a phantom rule that
-    clients write code to satisfy."""
-    root = _make_bundle(tmp_path, "client_noir", activate=False)
-    (root / "client_noir.py").unlink()
-    _activate(tmp_path, root, "client_noir")
-    detail = _only_issue(tmp_path).detail
-    assert ub.COMPAT_ENTRY_ATTR not in detail
-    assert ub.FETCH_ENTRY_ATTR in detail
-    assert ub.INTERPRET_ENTRY_ATTR in detail
-
-
 def test_missing_story_pack_quarantines(tmp_path):
     root = _make_bundle(tmp_path, "client_noir", activate=False)
     (root / ub.STORY_PACKS_DIRNAME / "default.json").unlink()
@@ -232,8 +209,9 @@ def test_unactivated_bundle_quarantines(tmp_path):
 
 def test_edit_after_activation_goes_stale(tmp_path):
     root = _make_bundle(tmp_path, "client_noir")
-    (root / "client_noir.py").write_text("# edited after activation\n",
-                                         encoding="utf-8")
+    (root / ub.STORY_PACKS_DIRNAME / "default.json").write_text(
+        json.dumps({"story_model_id": "edited after activation"}),
+        encoding="utf-8")
     issue = _only_issue(tmp_path)
     assert issue.code == "stale_receipt"
     assert "--activate" in issue.detail
@@ -280,7 +258,59 @@ def test_stray_file_at_the_bank_root_quarantines(tmp_path):
     assert _only_issue(tmp_path).code == "not_a_bundle_dir"
 
 
-# -- (e) isolation: one bad bundle never takes a healthy one down ------------
+# -- (e) data only: bundle Python is refused or ignored, never imported -----
+
+_IMPORT_TRAP = (
+    "raise RuntimeError('a source bank module must never be imported')\n"
+)
+
+
+@pytest.mark.parametrize("lanes", [("fetcher",), ("interpreter",),
+                                   ("fetcher", "interpreter")])
+def test_a_row_routing_a_lane_to_self_is_refused(tmp_path, lanes):
+    row = _row("client_noir")
+    for lane in lanes:
+        row[lane] = "self"
+    _make_bundle(tmp_path, "client_noir", row=row, legacy_module=_IMPORT_TRAP)
+    issue = _only_issue(tmp_path)
+    assert issue.code == ub.EXECUTABLE_CODE_UNSUPPORTED
+    assert " and ".join(lanes) in issue.detail
+    assert "data only" in issue.detail
+    assert "--activate" in issue.detail
+
+
+def test_a_self_row_is_refused_even_without_a_module_or_receipt(tmp_path):
+    """The refusal is about the row's intent, and it outranks the receipt
+    check: re-activating cannot make a self bank admissible."""
+    row = _row("client_noir")
+    row["fetcher"] = "self"
+    _make_bundle(tmp_path, "client_noir", row=row, activate=False)
+    assert _only_issue(tmp_path).code == ub.EXECUTABLE_CODE_UNSUPPORTED
+
+
+def test_a_legacy_module_in_a_data_only_bank_is_admitted_and_never_imported(
+        tmp_path):
+    """An older bundle that reused shipped lanes but still carries its
+    `<bank_id>.py` keeps working, and keeps its receipt: the file stays in the
+    authoring bytes and is never executed (the module raises on import)."""
+    before = set(sys.modules)
+    root = _make_bundle(tmp_path, "client_noir", legacy_module=_IMPORT_TRAP)
+    admitted, issues = _discover(tmp_path)
+    assert issues == ()
+    assert [b.bank_id for b in admitted] == ["client_noir"]
+    assert not any("client_noir" in name for name in set(sys.modules) - before)
+    assert not (root / "__pycache__").exists()
+
+
+def test_a_legacy_module_is_still_part_of_the_digest(tmp_path):
+    """Receipts made before code was refused keep matching byte for byte, and
+    an edit to the leftover file is still visible as a stale receipt."""
+    root = _make_bundle(tmp_path, "client_noir", legacy_module="# legacy\n")
+    (root / "client_noir.py").write_text("# edited\n", encoding="utf-8")
+    assert _only_issue(tmp_path).code == "stale_receipt"
+
+
+# -- (f) isolation: one bad bundle never takes a healthy one down ------------
 
 def test_broken_sibling_does_not_block_a_healthy_bank(tmp_path):
     _make_bundle(tmp_path, "healthy_bank")
@@ -299,7 +329,7 @@ def test_issue_renders_the_bank_the_code_and_the_path(tmp_path):
     assert "QUARANTINED" in rendered
 
 
-# -- (f) posture pins --------------------------------------------------------
+# -- (g) posture pins --------------------------------------------------------
 
 def test_discover_requires_a_real_parser():
     with pytest.raises(ub.UserBankLayoutError):

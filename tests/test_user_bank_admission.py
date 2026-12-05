@@ -3,6 +3,8 @@
 Independent source banks v1, wave 2. The asymmetry under test: a broken
 SHIPPED seed still fails loud (node registration dies), while a broken CLIENT
 bundle is quarantined -- absent from the dropdown, reported, boot survives.
+Client banks are data only: a bank that asks for its own Python ("self") is
+refused by name, and a leftover module in a data-only bank is never imported.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from nodes import _otr_source_payload as osp
 from nodes import _otr_story_routing as ROUTING
 from nodes import _otr_user_banks as ub
 
@@ -67,7 +70,7 @@ def _client_row(**overrides) -> dict:
 
 
 def _build(user_root: Path, *, row=None, activate: bool = True,
-           pack_patch=None) -> Path:
+           pack_patch=None, legacy_module: "str | None" = None) -> Path:
     bank_id = (row or _client_row())["source_bank_id"]
     root = ub.user_banks_root() / bank_id
     (root / ub.STORY_PACKS_DIRNAME).mkdir(parents=True)
@@ -75,9 +78,8 @@ def _build(user_root: Path, *, row=None, activate: bool = True,
         json.dumps({"schema_version": ub.RECEIPT_SCHEMA_VERSION,
                     "bank": row or _client_row()}, indent=2),
         encoding="utf-8")
-    (root / f"{bank_id}.py").write_text(
-        "def fetch_source(**kwargs):\n    raise NotImplementedError\n",
-        encoding="utf-8")
+    if legacy_module is not None:
+        (root / f"{bank_id}.py").write_text(legacy_module, encoding="utf-8")
     pack = json.loads(DONOR_PACK.read_text(encoding="utf-8"))
     pack["source_bank_id"] = bank_id
     pack["story_model_id"] = CLIENT_MODEL
@@ -209,7 +211,51 @@ def test_a_broken_bundle_does_not_block_a_healthy_one(user_root):
     assert [i.bank_id for i in ROUTING.list_validation_issues()] == ["client_broken"]
 
 
-# -- (d) the shipped seed keeps its fail-loud posture ------------------------
+# -- (d) data only: bundle Python is refused or ignored, never imported -----
+
+_IMPORT_TRAP = (
+    "raise RuntimeError('a source bank module must never be imported')\n"
+)
+
+
+def test_a_data_only_bank_needs_no_python(user_root):
+    root = _build(user_root)
+    assert sorted(root.glob("*.py")) == []
+    assert CLIENT_ID in ROUTING.list_bank_ids()
+    assert ROUTING.list_validation_issues() == ()
+
+
+def test_a_self_bank_is_refused_cleanly_and_named_at_run_time(user_root):
+    """An opted-in bank from the retired code lane: boot survives, the
+    dropdown simply lacks it, and a saved graph that still names it is told
+    exactly why instead of 'unknown source_bank'."""
+    _build(user_root, row=_client_row(fetcher="self", interpreter="self"),
+           legacy_module=_IMPORT_TRAP)
+    assert ROUTING.list_bank_ids() == SHIPPED_IDS
+    issue = _issue(ub.EXECUTABLE_CODE_UNSUPPORTED)
+    assert "fetcher and interpreter" in issue.detail
+    assert "data only" in issue.detail
+    with pytest.raises(ROUTING.UnknownBankError) as err:
+        ROUTING.get_bank(CLIENT_ID)
+    assert ub.EXECUTABLE_CODE_UNSUPPORTED in str(err.value)
+    assert ROUTING.user_bank_bundle(CLIENT_ID) is None
+
+
+def test_a_legacy_module_beside_shipped_lanes_is_admitted_and_never_imported(
+        user_root):
+    before = set(sys.modules)
+    root = _build(user_root, legacy_module=_IMPORT_TRAP)
+    assert CLIENT_ID in ROUTING.list_bank_ids()
+    assert ROUTING.list_validation_issues() == ()
+    bank = ROUTING.require_runnable_bank(CLIENT_ID)
+    assert osp.resolve_fetcher(bank).seed_source == "media_archive_rss"
+    assert callable(osp.resolve_interpreter(bank))
+    assert ROUTING.resolve_story_pack(CLIENT_ID).source_bank_id == CLIENT_ID
+    assert not any(CLIENT_ID in name for name in set(sys.modules) - before)
+    assert not (root / "__pycache__").exists()
+
+
+# -- (e) the shipped seed keeps its fail-loud posture ------------------------
 
 def test_shipped_seed_problem_still_raises(user_root, monkeypatch, tmp_path):
     """No client-quarantine leniency leaks onto the shipped registry."""
@@ -222,7 +268,7 @@ def test_shipped_seed_problem_still_raises(user_root, monkeypatch, tmp_path):
         stray.rmdir()
 
 
-# -- (e) atomic publish + the two-way cache reset ----------------------------
+# -- (f) atomic publish + the two-way cache reset ----------------------------
 
 def test_reentrant_load_fails_loud_instead_of_recursing(monkeypatch):
     monkeypatch.setattr(ROUTING, "_LOADING", True)
