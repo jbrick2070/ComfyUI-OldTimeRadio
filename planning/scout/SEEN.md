@@ -167,3 +167,4 @@
 2026-12-04 | Upscale | Kandinsky Video SR 2.0 distilled2steps (official GGUF Q8 1.52 GB, community int8 ConvRot, pack kandinsky6-sr; update of 11-27 row) | TEST | https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
 2026-12-05 | Voice | TontaubeV1.1-int4 (TontaubeAI, cloning, en/es/fr/it/pt of OTR's 8, GPTQ int4 1.8 GB, own server, custom licence, no ComfyUI pack) | WATCH | https://huggingface.co/TontaubeAI/TontaubeV1.1-int4
 2026-12-05 | Video | Kandinsky-WM-1.5-AV (autonomous-driving world model) | SKIP | https://huggingface.co/kandinskylab/Kandinsky-WM-1.5-AV
+2026-12-06 | nothing new
