@@ -168,3 +168,5 @@
 2026-12-05 | Voice | TontaubeV1.1-int4 (TontaubeAI, cloning, en/es/fr/it/pt of OTR's 8, GPTQ int4 1.8 GB, own server, custom licence, no ComfyUI pack) | WATCH | https://huggingface.co/TontaubeAI/TontaubeV1.1-int4
 2026-12-05 | Video | Kandinsky-WM-1.5-AV (autonomous-driving world model) | SKIP | https://huggingface.co/kandinskylab/Kandinsky-WM-1.5-AV
 2026-12-06 | nothing new
+2026-12-07 | Video | nvidia MiniMax-H3-NVFP4 (T2VA only, TensorRT-LLM, Blackwell datacenter) | SKIP | https://huggingface.co/nvidia/MiniMax-H3-NVFP4
+2026-12-07 | Video | sfumato-ai MiniMax-H3-INT4 (W4A8, needs tela runtime, no ComfyUI loader) | SKIP | https://huggingface.co/sfumato-ai/MiniMax-H3-INT4
