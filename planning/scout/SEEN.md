@@ -170,3 +170,10 @@
 2026-12-06 | nothing new
 2026-12-07 | Video | nvidia MiniMax-H3-NVFP4 (T2VA only, TensorRT-LLM, Blackwell datacenter) | SKIP | https://huggingface.co/nvidia/MiniMax-H3-NVFP4
 2026-12-07 | Video | sfumato-ai MiniMax-H3-INT4 (W4A8, needs tela runtime, no ComfyUI loader) | SKIP | https://huggingface.co/sfumato-ai/MiniMax-H3-INT4
+2026-12-09 | Voice | VoXtream3 (herimor, cloning, all 8 OTR languages, GGUF q8 CPU real-time claim, CC-BY-NC-4.0, no ComfyUI pack) | TEST | https://huggingface.co/herimor/voxtream3
+2026-12-09 | Voice | Irodori-TTS-v5-Small (Japanese only, MIT) | SKIP | https://huggingface.co/Aratako/Irodori-TTS-v5-Small
+2026-12-09 | Video | SANA-Video 2.5 (16B audio+video, en/zh speech, community int8 17.3 GB, community nodes only) | WATCH | https://huggingface.co/Efficient-Large-Model/SANA-Video_2.5
+2026-12-09 | Video | DWD UltraFrame (H3 Ref2VA 2K adapter 2.55 GB, AGPL, pack comfyui-dwd-ultraframe) | WATCH | https://huggingface.co/Relic-Studios/DWD-UltraFrame
+2026-12-09 | Video | ComfyUI core H3 MLP chunking (master-only, peak VRAM cut) | WATCH | https://github.com/Comfy-Org/ComfyUI/commit/fb589eb51
+2026-12-09 | Upscale | Steppe-H3-Video (TensorForger, 520 MB latent upscaler 2x res/2x fps for H3, pack ComfyUI-Steppe 1.4.0; update of 11-21 row) | TEST | https://huggingface.co/TensorForger/Steppe-H3-Video
+2026-12-09 | Voice | Seed TTS 3.0 partner node (ByteDance, CLOUD, master-only) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/c43d1de3e
