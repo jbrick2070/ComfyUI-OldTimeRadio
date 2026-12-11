@@ -177,3 +177,7 @@
 2026-12-09 | Video | ComfyUI core H3 MLP chunking (master-only, peak VRAM cut) | WATCH | https://github.com/Comfy-Org/ComfyUI/commit/fb589eb51
 2026-12-09 | Upscale | Steppe-H3-Video (TensorForger, 520 MB latent upscaler 2x res/2x fps for H3, pack ComfyUI-Steppe 1.4.0; update of 11-21 row) | TEST | https://huggingface.co/TensorForger/Steppe-H3-Video
 2026-12-09 | Voice | Seed TTS 3.0 partner node (ByteDance, CLOUD, master-only) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/c43d1de3e
+2026-12-11 | Video | SenseNova-Realita V1.0 (H3 audio-driven avatar fine-tune, Comfy-Org int8_convrot 20.97 GB, en/zh) | TEST | https://huggingface.co/Comfy-Org/SenseNova-Realita
+2026-12-11 | Image | Ideogram 4.6 Dev (9.3B edit + multi-reference, core v0.48.0, int8_convrot 9.59 GB official gated / 9.91 GB community ungated, non-commercial) | TEST | https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy
+2026-12-11 | Voice | TTS Audio Suite 6.0 Audio.cpp engine (registry pack, GGUF families; update of 10-29 row) | WATCH | https://github.com/diodiogod/TTS-Audio-Suite
+2026-12-11 | Video | Vidu S3 (real-time avatar, multi-GPU, no ComfyUI) | SKIP | https://huggingface.co/GensPI/Vidu-S3
