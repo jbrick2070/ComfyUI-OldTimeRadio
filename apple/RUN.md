@@ -21,6 +21,15 @@ the same list are exactly that -- the canonical with its dropdowns set for one
 machine (`otr_8gb_still`, `otr_16gb_video`, `otr_mac16_low`, ...).
 [MACHINES.md](MACHINES.md#which-workflow-do-i-open) names the one for your machine.
 
+**Want the simple form instead of the node graph?** Open **`otr_app`** from the
+same list. It opens in ComfyUI's App Mode: one form with every choice on the
+right and a **Run** button, no nodes. The per-machine workflows open the same way.
+
+**Keep it in your Apps tab.** Save it once (**Workflow → Save**, any name). ComfyUI
+saves an App Mode workflow as `<name>.app.json` and lists it in the **Apps** tab on
+the left sidebar, so next time it is one click away. A node pack cannot add itself
+to that tab; the save is what puts it there. (Checked on ComfyUI frontend 1.61.)
+
 ## Press Run
 
 The first run downloads several GB of models (what, and where it lands:
