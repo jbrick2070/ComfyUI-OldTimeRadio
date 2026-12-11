@@ -885,9 +885,8 @@ detail in its comments.
 
 **Node packs, weights and graphs that made a lane possible:**
 
-- **Kosinkadink** -- [ComfyUI-AnimateDiff-Evolved](https://github.com/Kosinkadink/ComfyUI-AnimateDiff-Evolved)
-  and [ComfyUI-VideoHelperSuite](https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite),
-  the node packs the AnimateDiff lanes build their graphs from.
+- **Kosinkadink** -- [ComfyUI-AnimateDiff-Evolved](https://github.com/Kosinkadink/ComfyUI-AnimateDiff-Evolved),
+  the node pack the AnimateDiff lanes build their graphs from.
 - **Kijai** -- hosts the 14B HuMo weights in
   [WanVideo_comfy_fp8_scaled](https://huggingface.co/Kijai/WanVideo_comfy_fp8_scaled)
   and the lightx2v distill LoRA in
