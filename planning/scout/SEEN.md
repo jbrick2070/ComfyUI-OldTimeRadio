@@ -181,3 +181,9 @@
 2026-12-11 | Image | Ideogram 4.6 Dev (9.3B edit + multi-reference, core v0.48.0, int8_convrot 9.59 GB official gated / 9.91 GB community ungated, non-commercial) | TEST | https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy
 2026-12-11 | Voice | TTS Audio Suite 6.0 Audio.cpp engine (registry pack, GGUF families; update of 10-29 row) | WATCH | https://github.com/diodiogod/TTS-Audio-Suite
 2026-12-11 | Video | Vidu S3 (real-time avatar, multi-GPU, no ComfyUI) | SKIP | https://huggingface.co/GensPI/Vidu-S3
+2026-12-12 | Video | DopeRef (CCP6, H3 fl2va+ref2va merge, LoRA 3.95 GB over shipped int8_convrot, standalone int8_convrot 20.97 GB, licence other) | TEST | https://huggingface.co/CCP6/DopeRef
+2026-12-12 | Video | ComfyUI core CUDA graphs for LTXAV/Qwen Image 2.1/Krea2 (master-only) | WATCH | https://github.com/Comfy-Org/ComfyUI/commit/c21722a1c
+2026-12-12 | Upscale | MiniMax H3 Temporal Upscaler 4x De-Smear (BobMcoy, 659 MB bf16, pack HyRo34) | WATCH | https://huggingface.co/BobMcoy/MinimaxH3_Temporal_Upscaler4x
+2026-12-12 | Voice | spero-1 (English only Qwen3-TTS LoRA) | SKIP | https://huggingface.co/cloud0day3/spero-1
+2026-12-12 | Voice | wilga (Polish/English 6M ONNX, CC-BY-NC) | SKIP | https://huggingface.co/lion-ai/wilga
+2026-12-12 | Video | Roblox MPEG-Diffusion (Wan2.1 mixed-resolution, no ComfyUI support) | SKIP | https://huggingface.co/Roblox/mpeg-diffusion
