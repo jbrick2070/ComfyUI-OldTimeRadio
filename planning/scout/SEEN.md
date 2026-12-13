@@ -187,3 +187,6 @@
 2026-12-12 | Voice | spero-1 (English only Qwen3-TTS LoRA) | SKIP | https://huggingface.co/cloud0day3/spero-1
 2026-12-12 | Voice | wilga (Polish/English 6M ONNX, CC-BY-NC) | SKIP | https://huggingface.co/lion-ai/wilga
 2026-12-12 | Video | Roblox MPEG-Diffusion (Wan2.1 mixed-resolution, no ComfyUI support) | SKIP | https://huggingface.co/Roblox/mpeg-diffusion
+2026-12-13 | Voice | MOSS-SoundEffect v2.0 (OpenMOSS 1.3B text-to-SFX, 48 kHz 30 s, bf16 ~11 GB, no int8, Apache-2.0, no ComfyUI loader) | WATCH | https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0
+2026-12-13 | Image | MOSS-Image Mini Turbo LoRAs (PotatoForge, rank-1 3/4/8-step 9.4 MB, Apache-2.0; update of 11-01 row) | WATCH | https://huggingface.co/PotatoForge/moss-image-sft-mini-turbo-loras
+2026-12-13 | Upscale | Comfyui-MMH3-UltimateUpscale (bbaudio-2025, tiled H3 video upscale pack 0.1.0, news only) | WATCH | https://github.com/bbaudio-2025/Comfyui-MMH3-UltimateUpscale
