@@ -190,3 +190,6 @@
 2026-12-13 | Voice | MOSS-SoundEffect v2.0 (OpenMOSS 1.3B text-to-SFX, 48 kHz 30 s, bf16 ~11 GB, no int8, Apache-2.0, no ComfyUI loader) | WATCH | https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0
 2026-12-13 | Image | MOSS-Image Mini Turbo LoRAs (PotatoForge, rank-1 3/4/8-step 9.4 MB, Apache-2.0; update of 11-01 row) | WATCH | https://huggingface.co/PotatoForge/moss-image-sft-mini-turbo-loras
 2026-12-13 | Upscale | Comfyui-MMH3-UltimateUpscale (bbaudio-2025, tiled H3 video upscale pack 0.1.0, news only) | WATCH | https://github.com/bbaudio-2025/Comfyui-MMH3-UltimateUpscale
+2026-12-14 | Voice | LongCat-AudioDiT2-NAR-3.5B (Meituan, cloning, en/zh, 2-step dmdr ~15 GB safetensors, MIT, no pack) | WATCH | https://huggingface.co/meituan-longcat/LongCat-AudioDiT2-NAR-3.5B
+2026-12-14 | Voice | Pocket TTS (Kyutai, 100M CPU cloning, gated card unread, news only) | WATCH | https://huggingface.co/kyutai/pocket-tts
+2026-12-14 | Upscale | MiniMax H3 Temporal Upscaler v2.0 (BobMcoy standalone pack, 4x latent, author 8 GB timings; update of 12-12 row) | WATCH | https://huggingface.co/BobMcoy/Minimax-H3-Temporal-Latent-Upscaler
