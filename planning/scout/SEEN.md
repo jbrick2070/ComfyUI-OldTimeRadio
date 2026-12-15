@@ -193,3 +193,6 @@
 2026-12-14 | Voice | LongCat-AudioDiT2-NAR-3.5B (Meituan, cloning, en/zh, 2-step dmdr ~15 GB safetensors, MIT, no pack) | WATCH | https://huggingface.co/meituan-longcat/LongCat-AudioDiT2-NAR-3.5B
 2026-12-14 | Voice | Pocket TTS (Kyutai, 100M CPU cloning, gated card unread, news only) | WATCH | https://huggingface.co/kyutai/pocket-tts
 2026-12-14 | Upscale | MiniMax H3 Temporal Upscaler v2.0 (BobMcoy standalone pack, 4x latent, author 8 GB timings; update of 12-12 row) | WATCH | https://huggingface.co/BobMcoy/Minimax-H3-Temporal-Latent-Upscaler
+2026-12-15 | Video | ComfyUI core CUDA graphs for LTXAV/Qwen Image 2.1/Krea2 now in tagged v0.49.0/v0.49.1 (update of 12-12 row) | WATCH | https://github.com/Comfy-Org/ComfyUI/commit/c21722a1c
+2026-12-15 | Image | ForceEdit (ming0531, Apache-2.0 multi-turn edit-drift LoRAs incl. flux3 klein 59 MB, ComfyUI repack theunlikely) | WATCH | https://huggingface.co/ming0531/ForceEdit
+2026-12-15 | Upscale | TaoMate-RefVSR (TaoLiveAIGC, H3 Ref2VA reference-guided 480p to 2K VSR, 3.9 GB fp32, author-measured 19.2 GiB peak, no int8) | WATCH | https://huggingface.co/TaoLiveAIGC/TaoMate-RefVSR
