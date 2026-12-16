@@ -196,3 +196,5 @@
 2026-12-15 | Video | ComfyUI core CUDA graphs for LTXAV/Qwen Image 2.1/Krea2 now in tagged v0.49.0/v0.49.1 (update of 12-12 row) | WATCH | https://github.com/Comfy-Org/ComfyUI/commit/c21722a1c
 2026-12-15 | Image | ForceEdit (ming0531, Apache-2.0 multi-turn edit-drift LoRAs incl. flux3 klein 59 MB, ComfyUI repack theunlikely) | WATCH | https://huggingface.co/ming0531/ForceEdit
 2026-12-15 | Upscale | TaoMate-RefVSR (TaoLiveAIGC, H3 Ref2VA reference-guided 480p to 2K VSR, 3.9 GB fp32, author-measured 19.2 GiB peak, no int8) | WATCH | https://huggingface.co/TaoLiveAIGC/TaoMate-RefVSR
+2026-12-16 | Voice | MOSS-TTS-Nano-100M (OpenMOSS 0.1B, CPU cloning, 7 of 8 OTR languages, Apache-2.0, fp32 235 MB, no int8; update of 11-01 family row) | TEST | https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M
+2026-12-16 | Voice | Caramel-2 (naklecha, English only, MLX, no cloning) | SKIP | https://huggingface.co/naklecha/caramel-2
