@@ -198,3 +198,6 @@
 2026-12-15 | Upscale | TaoMate-RefVSR (TaoLiveAIGC, H3 Ref2VA reference-guided 480p to 2K VSR, 3.9 GB fp32, author-measured 19.2 GiB peak, no int8) | WATCH | https://huggingface.co/TaoLiveAIGC/TaoMate-RefVSR
 2026-12-16 | Voice | MOSS-TTS-Nano-100M (OpenMOSS 0.1B, CPU cloning, 7 of 8 OTR languages, Apache-2.0, fp32 235 MB, no int8; update of 11-01 family row) | TEST | https://huggingface.co/OpenMOSS-Team/MOSS-TTS-Nano-100M
 2026-12-16 | Voice | Caramel-2 (naklecha, English only, MLX, no cloning) | SKIP | https://huggingface.co/naklecha/caramel-2
+2026-12-17 | Upscale | Kandinsky ImageSR 2.0 native ComfyUI core support (commit 8c2306cc2, master-only, no tag; official INT8 ConvRot 4.0 GB ungated MIT; update of 12-04 row) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/8c2306cc2
+2026-12-17 | Image | Comfy-Tatami (Comfy-Org PBR texture map LoRAs, not relevant) | SKIP | https://huggingface.co/Comfy-Org/Comfy-Tatami
+2026-12-17 | Voice | Fish Audio Realtime1-Mini ATD (turn detector, not TTS) | SKIP | https://huggingface.co/fishaudio/realtime1-mini-atd
