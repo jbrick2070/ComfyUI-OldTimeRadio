@@ -518,9 +518,9 @@ class TestMuxStampAndCacheKey:
             MUX._episode_stem(episode["video"]))
         saved = json.loads(episode["ledger_path"].read_text(encoding="utf-8"))
         assert "obs_final_path ->" in line
-        assert saved["final_video_path"] == episode["final"]
-        assert saved["final_audio_path"] == episode["audio"]
-        assert saved["meta"]["obs_final_path"]
+        assert saved["final_video_path"] == f"otr/episodes/{episode['ep_id']}/{Path(episode['final']).name}"
+        assert saved["final_audio_path"] == f"otr/episodes/{episode['ep_id']}/audio/{Path(episode['audio']).name}"
+        assert saved["meta"]["obs_final_path"] == "otr/obs/the_test_episode.mp4"
 
     def test_a_published_episode_stamps_the_obs_pointer(self, episode):
         self._write(episode, _CLEARED)
@@ -608,7 +608,7 @@ class TestMuxStampAndCacheKey:
         assert "rights receipt did not clear" in report
         assert "BLOCKED" not in report
         saved = json.loads(episode["ledger_path"].read_text(encoding="utf-8"))
-        assert saved["final_video_path"] == episode["final"]
+        assert saved["final_video_path"] == f"otr/episodes/{episode['ep_id']}/{Path(episode['final']).name}"
 
     def test_output_path_into_obs_is_honoured_when_rights_did_not_clear(
             self, episode, monkeypatch, tmp_path):

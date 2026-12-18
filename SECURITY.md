@@ -162,14 +162,15 @@ files against the Hub.
   included, and echoes the failing node's inputs. That is ComfyUI's behavior
   for every pack, and this pack does not alter it.
 - **An episode's record.** Each episode writes a ledger under the output
-  folder. It names the files of that episode by absolute path, because later
-  steps open them, and it stamps the software it ran on: ComfyUI's version,
-  this pack's version, Python, torch, CUDA, the GPU and its driver, and the
-  operating system. It does not list your other custom node packs unless you
-  start ComfyUI with `OTR_ENV_FINGERPRINT_PACKS=1`. Whether the ledger is
-  removed once the episode is published depends on the workflow's cleanup
-  setting, and a cleanup that is refused keeps it. Read a ledger before you
-  attach it to a public issue.
+  folder. It records the episode's files as output-relative paths
+  (`otr/episodes/<ep>/...`, `otr/obs/...`) rather than full OS absolute paths,
+  and stamps the software it ran on: ComfyUI's version, this pack's version,
+  Python, torch, CUDA, the GPU and its driver, and the operating system. Clip
+  manifests passed between video nodes use output-relative paths the same way.
+  It does not list your other custom node packs unless you start ComfyUI with
+  `OTR_ENV_FINGERPRINT_PACKS=1`. Whether the ledger is removed once the episode
+  is published depends on the workflow's cleanup setting, and a cleanup that is
+  refused keeps it. Read a ledger before you attach it to a public issue.
 - **The credits.** The finished video's credits include a SYSTEM block naming
   the machine's CPU, GPU, memory, operating system and library versions. It
   carries no host name and no account name. It is part of the video you

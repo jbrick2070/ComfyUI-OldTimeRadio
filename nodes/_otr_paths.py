@@ -563,7 +563,7 @@ def is_readable_in_roots(value, *, roots=None, base=None) -> bool:
         return False
 
 
-def confine_to_output_tree(value, field: str, *, roots=None) -> str:
+def confine_to_output_tree(value, field: str, *, roots=None, base=None) -> str:
     """``value`` resolved, PROVEN to land under a permitted write root, else raise.
 
     WHY, and it is a different defect from :func:`reject_remote_path`. That one
@@ -625,7 +625,123 @@ def confine_to_output_tree(value, field: str, *, roots=None) -> str:
         candidates += _extra_output_roots()
     else:
         candidates = list(roots)
-    return _confine(value, field, candidates, base=None, verb="write")
+    return _confine(value, field, candidates, base=base, verb="write")
+
+
+def _rel_under_root(path_text: str, root) -> Optional[str]:
+    """Return POSIX relative path when ``path_text`` sits inside ``root``, else None.
+
+    Checks lexical containment first, then realpath containment (handles
+    junctions and Windows 8.3 short paths) without ever emitting ``..``.
+    """
+    try:
+        root_text = os.path.expanduser(str(root))
+        lex_path = os.path.normpath(os.path.abspath(path_text))
+        lex_root = os.path.normpath(os.path.abspath(root_text))
+        if _inside(lex_path, lex_root):
+            rel = os.path.relpath(lex_path, lex_root).replace("\\", "/")
+            if rel != ".." and not rel.startswith("../"):
+                return rel
+        real_path = os.path.realpath(lex_path)
+        real_root = os.path.realpath(lex_root)
+        if _inside(real_path, real_root):
+            rel = os.path.relpath(real_path, real_root).replace("\\", "/")
+            if rel != ".." and not rel.startswith("../"):
+                return rel
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+def output_root_for_ledger(ledger_path) -> Optional[Path]:
+    """Infer the output root holding a per-episode ledger, or None."""
+    try:
+        p = Path(ledger_path).resolve()
+        # <output>/otr/episodes/<ep>/audio/<ep>_ledger.json
+        if (
+            len(p.parents) >= 5
+            and p.parents[2].name.lower() == "episodes"
+            and p.parents[3].name.lower() == "otr"
+        ):
+            return p.parents[4]
+        if len(p.parents) >= 4 and p.parents[2].name.lower() == "episodes":
+            return p.parents[3]
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return None
+
+
+def to_output_relative(value, *, output_root=None, obs_root=None) -> str:
+    """Convert an episode/output/OBS path to a portable output-relative POSIX string.
+
+    Avoids writing full OS absolute paths (usernames, drive letters, install
+    directories) into ledgers and clip manifests served via ComfyUI ``/view``
+    or passed across nodes (registry review Finding 2). Never emits ``..``
+    parent traversals and never raises across Windows drives.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if not os.path.isabs(text):
+        return text.replace("\\", "/")
+
+    if output_root is not None:
+        rel = _rel_under_root(text, output_root)
+        if rel is not None:
+            return rel
+
+    try:
+        rel = _rel_under_root(text, comfy_output_dir())
+        if rel is not None:
+            return rel
+    except Exception:  # noqa: BLE001
+        pass
+
+    # Structural match for `<any_output>/otr/(episodes|obs)/...` so isolated
+    # test workspaces outside OTR_OUTPUT_DIR emit identical relative spellings.
+    parts = Path(os.path.normpath(text)).parts
+    for idx in range(len(parts) - 2, -1, -1):
+        if parts[idx].lower() == "otr" and parts[idx + 1].lower() in ("episodes", "obs"):
+            return "/".join(parts[idx:])
+
+    # External OTR_OBS_DIR outside the output root: anchor under `obs/`.
+    obs_candidates = []
+    if obs_root is not None:
+        obs_candidates.append(obs_root)
+    try:
+        obs_candidates.append(otr_obs_dir())
+    except Exception:  # noqa: BLE001
+        pass
+    for obs_cand in obs_candidates:
+        rel = _rel_under_root(text, obs_cand)
+        if rel is not None:
+            return "obs" if rel == "." else f"obs/{rel}"
+
+    return text
+
+
+def resolve_output_relative(value, *, output_root=None, obs_root=None) -> str:
+    """Resolve an output-relative (or ``obs/...``) path back to an absolute path.
+
+    Purely lexical -- touches no filesystem metadata so callers can pass the
+    result into ``confine_to_read_roots`` / ``confined_or_empty`` without
+    triggering premature ``stat`` calls on untrusted or remote values.
+    Legacy absolute paths and text-refused paths pass through unchanged.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if os.path.isabs(text) or refused_by_text(text):
+        return text
+
+    norm = text.replace("\\", "/")
+    if norm == "obs" or norm.startswith("obs/"):
+        base = Path(obs_root) if obs_root is not None else otr_obs_dir()
+        tail = norm[4:] if norm.startswith("obs/") else ""
+        return str(base / tail) if tail else str(base)
+
+    base = Path(output_root) if output_root is not None else comfy_output_dir()
+    return str(base) if norm == "." else str(base / norm)
 
 
 def _validate_episode_id(episode_id: str) -> str:
@@ -965,6 +1081,9 @@ __all__ = [
     "reject_remote_paths",
     "is_remote_path",
     "confine_to_output_tree",
+    "output_root_for_ledger",
+    "to_output_relative",
+    "resolve_output_relative",
     "child_inside",
     "is_reserved_episode_entry",
     "otr_shared_root",

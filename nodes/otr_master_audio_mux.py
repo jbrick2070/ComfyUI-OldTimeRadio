@@ -2172,8 +2172,18 @@ class OTRMasterAudioMux:
             led = _OTRL.load_ledger_safe(ledger_p)
             if led is None:
                 return f"terminal path stamp skipped: could not load {ledger_p.name}"
-            led["final_audio_path"] = str(master_audio_path)
-            led["final_video_path"] = str(final_path)
+            try:
+                from ._otr_paths import output_root_for_ledger, to_output_relative
+            except ImportError:  # pragma: no cover -- direct-script fallback
+                from _otr_paths import output_root_for_ledger, to_output_relative  # type: ignore
+            _ep_out_root = output_root_for_ledger(ledger_p)
+            _obs_root = _obs_dir()
+            led["final_audio_path"] = to_output_relative(
+                master_audio_path, output_root=_ep_out_root, obs_root=_obs_root
+            )
+            led["final_video_path"] = to_output_relative(
+                final_path, output_root=_ep_out_root, obs_root=_obs_root
+            )
             meta = led.setdefault("meta", {})
             if obs_path is None:
                 meta.pop("obs_final_path", None)
@@ -2182,7 +2192,9 @@ class OTRMasterAudioMux:
                     paths.pop("obs_final", None)
                     paths.pop("obs_dir", None)
             else:
-                meta["obs_final_path"] = str(obs_path)
+                meta["obs_final_path"] = to_output_relative(
+                    obs_path, output_root=_ep_out_root, obs_root=_obs_root
+                )
             if not _OTRL.save_ledger_safe(ledger_p, led):
                 return f"terminal path stamp failed: save returned False for {ledger_p.name}"
             obs_note = (
@@ -2258,16 +2270,27 @@ class OTRMasterAudioMux:
                         "clear and its ledger cannot be located, so nothing was "
                         "deleted" % mode), False
             keep_paths = [ledger_path]
+        try:
+            from ._otr_paths import output_root_for_ledger, resolve_output_relative
+        except ImportError:  # pragma: no cover -- flat (sys.path) test import
+            from _otr_paths import output_root_for_ledger, resolve_output_relative  # type: ignore
+        _cleanup_obs_dir = _obs_dir()
+        _cleanup_out_root = output_root_for_ledger(ledger_path) if ledger_path is not None else None
+        _resolved_ledger_obs = resolve_output_relative(
+            meta.get("obs_final_path"),
+            output_root=_cleanup_out_root,
+            obs_root=_cleanup_obs_dir,
+        )
         delete, keep, refusal = _AC.plan_asset_cleanup(
             episode_dir, mode,
             episodes_root=_episodes_root(),
             obs_copy=obs_copy,
             video_paths=(silent_video_path, final),
-            obs_dir=_obs_dir(),
+            obs_dir=_cleanup_obs_dir,
             wire_token=intent.get("delivery_token"),
             ledger_token=(live_intent.get("delivery_token")
                           if isinstance(live_intent, dict) else None),
-            ledger_obs_path=meta.get("obs_final_path"),
+            ledger_obs_path=_resolved_ledger_obs,
             keep_paths=keep_paths,
         )
         if refusal:
@@ -2371,9 +2394,22 @@ class OTRMasterAudioMux:
                 # the path that was proven, and "" reads as "missing", which
                 # re-runs the node.
                 try:
-                    from ._otr_paths import confined_or_empty
+                    from ._otr_paths import (
+                        confined_or_empty,
+                        output_root_for_ledger,
+                        resolve_output_relative,
+                    )
                 except ImportError:  # pragma: no cover -- flat (sys.path) load
-                    from _otr_paths import confined_or_empty  # type: ignore
+                    from _otr_paths import (  # type: ignore
+                        confined_or_empty,
+                        output_root_for_ledger,
+                        resolve_output_relative,
+                    )
+                _led_p, _ = _inflight_episode_for_stem(stem)
+                _led_out = output_root_for_ledger(_led_p) if _led_p is not None else None
+                obs = resolve_output_relative(
+                    obs, output_root=_led_out, obs_root=_obs_dir()
+                ) if obs else ""
                 obs = confined_or_empty(obs) if obs else ""
                 if obs and os.path.isfile(obs):
                     st = os.stat(obs)
@@ -2533,7 +2569,16 @@ class OTRMasterAudioMux:
                 _led = _assert_delivery_binding(_intent, _episode_stem(silent_video_path))
                 _stamped = str(((_led.get("meta") or {}) if isinstance(_led, dict)
                                 else {}).get("obs_final_path") or "")
-                if os.path.normcase(os.path.abspath(_stamped or "")) != \
+                try:
+                    from ._otr_paths import output_root_for_ledger, resolve_output_relative
+                except ImportError:  # pragma: no cover -- flat (sys.path) load
+                    from _otr_paths import output_root_for_ledger, resolve_output_relative  # type: ignore
+                _deliv_lp, _ = _inflight_episode_for_stem(_episode_stem(silent_video_path))
+                _deliv_out = output_root_for_ledger(_deliv_lp) if _deliv_lp is not None else None
+                _stamped_resolved = resolve_output_relative(
+                    _stamped, output_root=_deliv_out, obs_root=_obs_dir()
+                ) if _stamped else ""
+                if os.path.normcase(os.path.abspath(_stamped_resolved or "")) != \
                         os.path.normcase(os.path.abspath(obs_copy)):
                     raise DeliveryContractError(
                         "OTR_MasterAudioMux: the published file is at %s but "

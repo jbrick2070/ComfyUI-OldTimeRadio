@@ -468,8 +468,9 @@ class TestDualLedgerFix:
             final, str(old_root), str(final_root),
         )
         assert stale_path_count == 0
-        assert Path(final["meta"]["paths"]["episode_root"]) == final_root
-        assert Path(final["meta"]["paths"]["audio_dir"]) == final_root / "audio"
+        assert final["meta"]["paths"]["episode_root"] == f"episodes/{new_id}"
+        assert final["meta"]["paths"]["audio_dir"] == f"episodes/{new_id}/audio"
+        assert not Path(final["meta"]["paths"]["episode_root"]).is_absolute()
         assert Path(final["renderer_receipts"]["nested_assets"][0]).is_file()
         assert Path(final["renderer_receipts"]["nested_assets"][1]).is_file()
         assert final["renderer_receipts"]["nested_assets"][2] == str(external_ref)

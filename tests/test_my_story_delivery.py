@@ -91,7 +91,7 @@ def test_renamed_episode_publishes_and_stamps_the_real_file(episode):
     assert isinstance(out.get("ui"), dict)
     assert Path(result) == final and obs.is_file()
     assert calls == ["mux", "publish"]
-    assert json.loads(path.read_text())["meta"]["obs_final_path"] == str(obs)
+    assert json.loads(path.read_text())["meta"]["obs_final_path"] == f"otr/obs/{obs.name}"
     assert "delivery OK" in report
 
 
@@ -119,7 +119,7 @@ def test_a_required_delivery_publishes_even_when_the_rights_receipt_did_not_clea
     _result, report = MUX.OTRMasterAudioMux().mux(**args)["result"]
     assert final.is_file() and obs.is_file() and calls == ["mux", "publish"]
     assert "rights receipt did not clear" in report and "delivery OK" in report
-    assert json.loads(path.read_text())["meta"]["obs_final_path"] == str(obs)
+    assert json.loads(path.read_text())["meta"]["obs_final_path"] == f"otr/obs/{obs.name}"
 
 
 def test_failed_stamp_cannot_claim_delivery(episode, monkeypatch):
