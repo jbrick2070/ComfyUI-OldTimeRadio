@@ -50,17 +50,56 @@ def test_init_skips_nodes_on_duplicate():
     assert claim_at < skip_at
 
 
-def test_prestartup_uses_the_same_prestartup_guard_string():
-    src = (REPO / "prestartup_script.py").read_text(encoding="utf-8")
-    assert PRESTARTUP_GUARD in src
-    assert "prestartup skipped" in src
-    assert PACK_GUARD not in src
+def test_prestartup_is_retired():
+    assert not (REPO / "prestartup_script.py").exists()
+    assert not (REPO / "otr_hf_home_pin.py").exists()
 
 
-def test_prestartup_clears_leaked_otr_test_mode_on_live_boot():
-    """Wiring: a live Comfy boot must unpin pytest's OTR_TEST_MODE.
-    A test that only calls the helper never proves the boot path."""
-    src = (REPO / "prestartup_script.py").read_text(encoding="utf-8")
+def test_init_clears_leaked_otr_test_mode_on_live_boot():
+    """Wiring: a live Comfy boot must unpin pytest's leaked OTR_TEST_MODE
+    through the single env owner, gated on folder_paths and absence of
+    PYTEST_CURRENT_TEST."""
+    src = (REPO / "__init__.py").read_text(encoding="utf-8")
     assert "OTR_TEST_MODE" in src
     assert "cleared leaked OTR_TEST_MODE=1" in src
-    assert 'environ.pop("OTR_TEST_MODE"' in src or "environ.pop('OTR_TEST_MODE'" in src
+    assert 'otr_env.unpin("OTR_TEST_MODE")' in src
+
+
+def test_init_uses_static_imports_for_all_registered_nodes():
+    """No importlib.import_module in __init__.py; every declared OTR_* key has
+    an explicit static NODE_CLASS_MAPPINGS['OTR_...'] = ... assignment."""
+    import ast
+    from nodes._otr_class_registry import new_node_modules_table
+
+    src = (REPO / "__init__.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert all(a.name != "importlib" for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            assert node.module != "importlib"
+
+    declared = set()
+    static_assigned = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name) and tgt.id == "_NODE_MODULES" and isinstance(node.value, ast.Dict):
+                    declared.update(
+                        k.value for k in node.value.keys
+                        if isinstance(k, ast.Constant) and isinstance(k.value, str)
+                    )
+                if (
+                    isinstance(tgt, ast.Subscript)
+                    and isinstance(tgt.value, ast.Name)
+                    and tgt.value.id == "NODE_CLASS_MAPPINGS"
+                    and isinstance(tgt.slice, ast.Constant)
+                    and isinstance(tgt.slice.value, str)
+                ):
+                    static_assigned.add(tgt.slice.value)
+    declared |= set(new_node_modules_table())
+    assert len(declared) == 23
+    assert static_assigned == declared, (
+        f"static NODE_CLASS_MAPPINGS mismatch: missing={declared - static_assigned}, "
+        f"extra={static_assigned - declared}"
+    )

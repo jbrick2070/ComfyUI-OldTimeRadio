@@ -44,9 +44,12 @@ that in mind.
   interpreters. No Python file in a bank folder is imported, at boot, during
   a run or by `otr_check bank --activate`. A bank that still names its own
   code (`"self"`) is refused at load as `executable_code_unsupported`.
-- **It does not change other packs.** At startup it replaces no module of
-  another package and leaves nothing of its own on the import path
-  (`tests/test_prestartup_leaves_the_process_alone.py`).
+- **It does not change other packs or run a prestartup script.** No
+  `prestartup_script.py` ships with the pack; at load time it replaces no
+  module of another package, changes no global ComfyUI CLI flags, reads no
+  Windows registry keys, and leaves nothing of its own on the import path
+  (`tests/test_prestartup_leaves_the_process_alone.py`,
+  `tests/test_hf_token_is_never_read_from_the_registry.py`).
 
 ## Programs it starts
 
@@ -136,9 +139,12 @@ files against the Hub.
   no system user folders they go under the output folder, in
   `otr/episodes/_shared/state/`; an earlier version's files there are moved
   across the first time the private folder is used.
-- **At startup.** If `HF_HOME` is not set, the pack picks one cache folder for
-  Hugging Face downloads and checks that it can write there. On Windows that
-  reads the `HF_HOME` and `LongPathsEnabled` registry values and no other.
+- **Hugging Face cache selection.** When a model load needs the Hugging Face
+  cache and `HF_HOME` is not already set in the process environment, the pack
+  picks `<configured models root>/huggingface` on Windows (when configured in
+  ComfyUI's model-paths YAML or environment and within Windows `MAX_PATH`
+  room) or the standard user cache (`~/.cache/huggingface`). It does not read
+  the Windows registry (`winreg`) and does not pin `HF_HOME` at ComfyUI boot.
 
 ## What it shows and records
 

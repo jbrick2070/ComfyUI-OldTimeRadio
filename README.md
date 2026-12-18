@@ -3,13 +3,13 @@
 # ComfyUI-OldTimeRadio
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/jbrick2070/ComfyUI-OldTimeRadio/main/assets/otr_icon_master.png" alt="Old Time Radio: the station ident -- Script, Voices, Music, Episode. SIGNAL LOST." width="400">
+  <img src="https://cdn.jsdelivr.net/gh/jbrick2070/ComfyUI-OldTimeRadio@main/assets/otr_icon_master.png" alt="Old Time Radio: the station ident -- Script, Voices, Music, Episode. SIGNAL LOST." width="400">
 </p>
 
 <p align="center">
   <a href="https://registry.comfy.org/nodes/comfyui-old-time-radio"><img src="https://img.shields.io/badge/install-ComfyUI%20Manager-0a7bbb" alt="Install from ComfyUI Manager"></a>
   <a href="https://registry.comfy.org/nodes/comfyui-old-time-radio"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.comfy.org%2Fnodes%2Fcomfyui-old-time-radio&query=%24.downloads&label=registry%20installs&color=0a7bbb" alt="Registry installs"></a>
-  <a href="https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjbrick2070%2FComfyUI-OldTimeRadio%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version&color=0a7bbb" alt="Version"></a>
+  <a href="https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/pyproject.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fcdn.jsdelivr.net%2Fgh%2Fjbrick2070%2FComfyUI-OldTimeRadio%40main%2Fpyproject.toml&query=%24.project.version&label=version&color=0a7bbb" alt="Version"></a>
   <a href="https://github.com/jbrick2070/ComfyUI-OldTimeRadio/stargazers"><img src="https://img.shields.io/github/stars/jbrick2070/ComfyUI-OldTimeRadio?color=0a7bbb" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/jbrick2070/ComfyUI-OldTimeRadio?color=0a7bbb" alt="License"></a>
 </p>
@@ -23,7 +23,7 @@ agent.
 > *"Good evening. This is SIGNAL LOST."*
 
 <p align="center">
-  <a href="https://youtu.be/AOn21EG9u-U"><img src="https://raw.githubusercontent.com/jbrick2070/ComfyUI-OldTimeRadio/main/assets/otr_episode_still.jpg" alt="A frame from THE SHIVERING GAUGE: two men over developing tanks in a film lab, drawn in the storybook-engraving style, with a speaker-labelled caption burned in. Click to watch the episode." width="760"></a>
+  <a href="https://youtu.be/AOn21EG9u-U"><img src="https://cdn.jsdelivr.net/gh/jbrick2070/ComfyUI-OldTimeRadio@main/assets/otr_episode_still.jpg" alt="A frame from THE SHIVERING GAUGE: two men over developing tanks in a film lab, drawn in the storybook-engraving style, with a speaker-labelled caption burned in. Click to watch the episode." width="760"></a>
 </p>
 <p align="center"><strong><a href="https://youtu.be/AOn21EG9u-U">Hear a complete episode first -- ninety seconds</a></strong></p>
 <p align="center"><em><strong>The Shivering Gauge</strong>: a film archivist and his apprentice racing

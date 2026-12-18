@@ -2,17 +2,13 @@
 _otr_hf_env.py  --  HF_HOME + canonical snapshot resolver
 ==========================================================
 
-Reads HF_HOME from the Windows user environment (HKCU\\Environment) because
-the running ComfyUI Desktop process often does not inherit the User-scope
-env vars (Electron processes started from non-Explorer parents miss them).
-
 Provides:
 
     ensure_hf_home() -> str
-        Resolve HF_HOME (registry > os.environ > default), export it back
-        into os.environ so transformers / huggingface_hub pick it up
-        without explicit ``cache_dir=`` arguments. Returns the resolved
-        path. Idempotent.
+        Resolve HF_HOME (os.environ > configured models root > user cache),
+        export it back into the process environment so transformers /
+        huggingface_hub pick it up without explicit ``cache_dir=`` arguments.
+        Returns the resolved path. Idempotent.
 
     resolve_snapshot_dir(model_id, hf_home=None) -> str | None
         Return the newest MATERIALIZED snapshot (one containing a real
@@ -53,8 +49,7 @@ try:
     from . import _otr_llm_folder as _LLM
 except ImportError:  # pragma: no cover -- flat test imports
     import _otr_llm_folder as _LLM  # type: ignore
-# ComfyUI's own model-paths config, read by a stdlib line scanner. Prestartup's
-# ``otr_hf_home_pin`` loads the same file by path, so the two agree.
+# ComfyUI's own model-paths config, read by a stdlib line scanner.
 try:
     from . import _otr_models_config as _MC
 except ImportError:  # pragma: no cover -- flat test imports
@@ -62,11 +57,8 @@ except ImportError:  # pragma: no cover -- flat test imports
 
 log = logging.getLogger("OTR._otr_hf_env")
 
-_REG_KEY = "Environment"
-_REG_HF_HOME = "HF_HOME"
-#: Same room as prestartup_script.py. A second copy, locked by
-#: tests/test_hf_home_fits_max_path.py, so this resolver cannot re-pin a
-#: path prestartup already refused.
+#: Windows MAX_PATH room budget, locked by tests/test_hf_home_fits_max_path.py
+#: against the longest Hugging Face cache tail in nodes/_otr_visual_assets.py.
 _HF_WINDOWS_PATH_BUDGET = 259
 _HF_LONGEST_TAIL = 162
 _HF_ROOM = _HF_WINDOWS_PATH_BUDGET - _HF_LONGEST_TAIL - 1
@@ -110,20 +102,24 @@ def _default_hf_home() -> str:
     pack does not fetch again.
 
     ON WINDOWS it is ``<models root>\huggingface`` when the user has
-    CONFIGURED a models root that exists: ``OTR_COMFYUI_MODELS_ROOT`` /
-    ``COMFYUI_MODELS_ROOT``, or the folder ComfyUI's model-paths config names
-    (``_otr_models_config``: ``download_model_base``, else the parent of
-    ``checkpoints``). Otherwise the same user cache. Creating a folder for a
-    stranger is not this function's job. Until 2026-11-29 the root was one
-    developer's folder as a literal (registry review, Finding 6); that folder
-    is what the reference machine's ComfyUI Desktop config names, so it
-    resolves the same path now. Prestartup (``otr_hf_home_pin``) runs the same
-    scanner, loaded by path because it must not import ``nodes/``.
+    CONFIGURED a models root that exists and fits the Windows MAX_PATH room:
+    ``OTR_COMFYUI_MODELS_ROOT`` / ``COMFYUI_MODELS_ROOT``, or the folder
+    ComfyUI's model-paths config names (``_otr_models_config``:
+    ``download_model_base``, else the parent of ``checkpoints``). Otherwise
+    the same user cache. Creating a folder for a stranger is not this
+    function's job.
     """
     if sys.platform == "win32":
         root = _MC.user_models_root(otr_env.get, platform="win32")
         if root and Path(root).is_dir():
-            return str(Path(root) / "huggingface")
+            candidate = str(Path(root) / "huggingface")
+            if _within_hf_room(candidate):
+                return candidate
+            log.warning(
+                "OldTimeRadio: configured models-root HF_HOME %s (%d characters) "
+                "exceeds the %d-character Windows room; falling back to user cache",
+                candidate, len(candidate), _HF_ROOM,
+            )
     return _user_hf_cache()
 _WEIGHT_SUFFIXES = (".safetensors", ".bin")
 # Twin of _otr_model_catalog._WEIGHT_INDEX_NAMES -- keep the two in step.
@@ -135,91 +131,49 @@ _WEIGHT_INDEX_NAMES = (
 _CACHE: dict[str, str | None] = {"hf_home": None, "resolved": False}
 
 
-def _read_hf_home_from_winreg() -> str | None:
-    """Look up HF_HOME in HKEY_CURRENT_USER\\Environment.
-
-    Returns the string value or None when the key is absent, the
-    platform is not Windows, or the lookup raises for any reason.
-    """
-    try:
-        import winreg  # Windows-only stdlib module
-    except ImportError:
-        return None
-
-    try:
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER,
-            _REG_KEY,
-            0,
-            winreg.KEY_READ,
-        ) as key:
-            value, _type = winreg.QueryValueEx(key, _REG_HF_HOME)
-            if isinstance(value, str) and value.strip():
-                return value.strip()
-    except FileNotFoundError:
-        return None
-    except Exception as exc:  # noqa: BLE001
-        log.debug("_otr_hf_env: winreg HF_HOME lookup failed: %s", exc)
-        return None
-    return None
-
-
 def ensure_hf_home() -> str:
-    """Resolve HF_HOME and export it into os.environ.
+    """Resolve HF_HOME and export it into the process environment.
 
     Order of precedence:
-        1. os.environ['HF_HOME']  (already in process env)
-        2. HKCU\\Environment\\HF_HOME  (Windows User-scope)
-        3. :func:`_default_hf_home` -- '<configured models root>\\huggingface'
-           on Windows when that root exists, otherwise the user cache
-           ('~/.cache/huggingface', or '$XDG_CACHE_HOME/huggingface')
+        1. Process ``HF_HOME`` (already set by the user or launcher)
+        2. :func:`_default_hf_home` -- ``<configured models root>\\huggingface``
+           on Windows when that root exists and fits Windows MAX_PATH room,
+           otherwise the user cache (``~/.cache/huggingface``, or
+           ``$XDG_CACHE_HOME/huggingface``)
 
-    A registry value or default longer than the Windows path room is
-    refused and not exported. An empty return means HF_HOME stays unset.
-    A value already in the process environment is kept.
+    A default longer than the Windows path room is refused and not exported.
+    An empty return means HF_HOME stays unset. A value already in the process
+    environment is kept.
 
     Result is cached for the lifetime of the process. Idempotent --
     safe to call from multiple module init paths.
 
     Returns the absolute HF_HOME path, or '' when nothing short enough
     remains. Also writes, when a path is chosen:
-        os.environ['HF_HOME']      = resolved value
-        os.environ['HF_HUB_CACHE'] = <resolved value> / 'hub'
+        HF_HOME      = resolved value
+        HF_HUB_CACHE = <resolved value> / 'hub'
     """
     if _CACHE["resolved"]:
         return _CACHE["hf_home"] or ""
 
-    # 1. Already in process env? Prestartup owns that choice.
+    # 1. Already in process env? Respect the caller's setting.
     env_val = (otr_env.get("HF_HOME") or "").strip()
     if env_val:
         resolved = env_val
-        source = "os.environ"
+        source = "env"
     else:
-        # 2. Windows registry, only when it fits the same room.
-        reg_val = _read_hf_home_from_winreg()
-        if reg_val and not _within_hf_room(reg_val):
+        # 2. Default, respecting Windows MAX_PATH room. A miss leaves HF_HOME unset.
+        resolved = _default_hf_home()
+        source = "default"
+        if not _within_hf_room(resolved):
             log.warning(
-                "OldTimeRadio: refused HKCU HF_HOME %s (%d characters); "
-                "longer than the %d-character room",
-                reg_val, len(reg_val), _HF_ROOM,
+                "OldTimeRadio: refused default HF_HOME %s "
+                "(%d characters); leaving HF_HOME unset",
+                resolved, len(resolved),
             )
-            reg_val = None
-        if reg_val:
-            resolved = reg_val
-            source = "HKCU\\Environment"
-        else:
-            # 3. Default, same room. A miss leaves HF_HOME unset.
-            resolved = _default_hf_home()
-            source = "default"
-            if not _within_hf_room(resolved):
-                log.warning(
-                    "OldTimeRadio: refused default HF_HOME %s "
-                    "(%d characters); leaving HF_HOME unset",
-                    resolved, len(resolved),
-                )
-                _CACHE["hf_home"] = ""
-                _CACHE["resolved"] = True
-                return ""
+            _CACHE["hf_home"] = ""
+            _CACHE["resolved"] = True
+            return ""
 
     # Export so downstream HF tooling picks it up automatically.
     otr_env.pin("HF_HOME", resolved)

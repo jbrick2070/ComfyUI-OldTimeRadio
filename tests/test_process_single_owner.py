@@ -38,7 +38,7 @@ OWNER = NODES / "_otr_shared" / "proc.py"
 #: and were outside every guard. A ratchet that cannot see a shipped file cannot
 #: stop that file growing a second `os.environ` read.
 ROOTS = (NODES, REPO / "config", REPO / "tools",
-         REPO / "__init__.py", REPO / "prestartup_script.py")
+         REPO / "__init__.py")
 
 #: The subprocess entry points that start a child.
 _SPAWN_CALLS = frozenset({"run", "Popen", "call", "check_call", "check_output"})

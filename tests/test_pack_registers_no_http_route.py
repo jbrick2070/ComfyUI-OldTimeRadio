@@ -74,10 +74,11 @@ def _route_sites(tree: ast.AST) -> list:
 
 def test_the_shipped_set_is_read_by_this_test():
     """Wiring: the finder must actually reach the files that ship, the
-    package entry point first among them."""
+    package entry point first among them, and no prestartup script ships."""
     shipped = _shipped_python_files()
     assert "__init__.py" in shipped
-    assert "prestartup_script.py" in shipped
+    assert "prestartup_script.py" not in shipped
+    assert "otr_hf_home_pin.py" not in shipped
     assert any(p.startswith("nodes/") for p in shipped)
 
 

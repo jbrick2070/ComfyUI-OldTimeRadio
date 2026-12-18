@@ -305,8 +305,10 @@ def test_the_startup_voice_fetch_sends_no_credential(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- #
 def test_startup_downloads_nothing():
     """Registry review, 2026-11-29: up to ~354 MB was fetched at boot, before
-    the user had placed a node, on machines that might never use Kokoro."""
-    text = (REPO_ROOT / "prestartup_script.py").read_text(encoding="utf-8")
+    the user had placed a node, on machines that might never use Kokoro.
+    prestartup_script.py is retired; __init__.py must never import prefetch."""
+    assert not (REPO_ROOT / "prestartup_script.py").exists()
+    text = (REPO_ROOT / "__init__.py").read_text(encoding="utf-8")
     tree = ast.parse(text)
     imported = {alias.name for node in ast.walk(tree)
                 if isinstance(node, (ast.Import, ast.ImportFrom))
@@ -355,11 +357,9 @@ def test_the_first_kokoro_episode_fetches_before_any_line(monkeypatch, tmp_path)
     eng_kokoro.KokoroEngine().begin_episode({"episode_seed": "second-run"})
 
 
-def test_both_files_stay_ASCII_only():
-    """Load-bearing here: a non-ASCII character in prestartup raised
-    UnicodeEncodeError on a cp1252 console and made EVERY boot log a failure
-    while the mock had actually worked -- a banner that lied."""
-    for rel in ("prestartup_script.py", "nodes/_otr_kokoro_voice_prefetch.py"):
-        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
-        offenders = [c for c in text if ord(c) > 127]
-        assert not offenders, f"{rel} carries non-ASCII: {offenders[:5]}"
+def test_prefetch_stays_ASCII_only():
+    """Keep the prefetch module strictly ASCII for cp1252 Windows consoles."""
+    rel = "nodes/_otr_kokoro_voice_prefetch.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    offenders = [c for c in text if ord(c) > 127]
+    assert not offenders, f"{rel} carries non-ASCII: {offenders[:5]}"

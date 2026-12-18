@@ -15,8 +15,11 @@ short instrumental sci-fi cues -- see _SA3_* constants + generate_clip().
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import logging
+import sys
+import threading
 
 from .registry import EngineUnusable, EngineUsabilityReason, register
 
@@ -230,6 +233,100 @@ def _sa3_clip_window(prompt: str, dur: float, context_s: float):
     return start, ctx
 
 
+_SA3_VAE_ATTN_LOCK = threading.Lock()
+
+
+def _mps_pytorch_attention_wanted() -> bool:
+    """True on macOS when Stable Audio 3 should use PyTorch SDPA attention.
+
+    PBUG-20260907-09b: ComfyUI defaults Apple Silicon (MPS) to sub-quadratic
+    attention, whose baddbmm(beta=0) path produces broadband noise on SA3.
+    PBUG-20260908-05: forcing PyTorch SDPA process-wide via comfy.cli_args at
+    boot fixed SA3 but slowed MPS video diffusion ~14x and mutated global
+    ComfyUI state for other packs. Scoping SDPA strictly to SA3 sampling and
+    VAE decode fixes both bugs together with zero boot-time mutation.
+
+    Respects OTR_MPS_PYTORCH_ATTENTION=0/false/no and any explicit ComfyUI
+    --use-split-cross-attention / --use-quad-cross-attention launch flag.
+    """
+    if sys.platform != "darwin":
+        return False
+    raw = str(otr_env.get("OTR_MPS_PYTORCH_ATTENTION", "1")).strip().lower()
+    if raw in ("0", "false", "no"):
+        log.info("[OTR.sa3] mps: OTR_MPS_PYTORCH_ATTENTION=%s -- leaving "
+                 "ComfyUI's stock attention selection", raw)
+        return False
+    try:
+        import comfy.cli_args as comfy_cli_args
+        cli_args = getattr(comfy_cli_args, "args", None)
+    except Exception:  # noqa: BLE001
+        cli_args = None
+    if cli_args is not None and (
+        getattr(cli_args, "use_split_cross_attention", False)
+        or getattr(cli_args, "use_quad_cross_attention", False)
+    ):
+        log.warning("[OTR.sa3] mps: explicit split/quad attention CLI flag "
+                    "detected -- respecting user flag (SA3 on MPS may clip)")
+        return False
+    return True
+
+
+def _with_mps_pytorch_attention(model):
+    """Return a cloned ModelPatcher using PyTorch SDPA on macOS, else ``model``.
+
+    Uses ComfyUI's native ``transformer_options['optimized_attention_override']``
+    hook (comfy/ldm/modules/attention.py::wrap_attn) on a clone so neither the
+    global attention backend nor any other pack's model is mutated.
+    """
+    if not _mps_pytorch_attention_wanted():
+        return model
+    try:
+        from comfy.ldm.modules.attention import attention_pytorch
+    except Exception:  # noqa: BLE001 -- absent or stubbed ComfyUI runtime
+        return model
+
+    def _sa3_sdpa_override(_orig_fn, *args, **kwargs):
+        return attention_pytorch(*args, **kwargs)
+
+    cloned = model.clone() if hasattr(model, "clone") else model
+    opts = getattr(cloned, "model_options", None)
+    if isinstance(opts, dict):
+        t_opts = dict(opts.get("transformer_options") or {})
+        t_opts["optimized_attention_override"] = _sa3_sdpa_override
+        opts["transformer_options"] = t_opts
+    return cloned
+
+
+@contextmanager
+def _mps_sa3_vae_pytorch_attention():
+    """Scope PyTorch SDPA to SA3's audio VAE decode on macOS and always restore.
+
+    comfy/ldm/audio/vae_sa3.py invokes ``optimized_attention`` directly without
+    forwarding ``transformer_options``. Serialized with a module lock and
+    restored unconditionally in ``finally`` so no other pack or model sees it.
+    """
+    if not _mps_pytorch_attention_wanted():
+        yield
+        return
+    try:
+        from comfy.ldm.modules.attention import attention_pytorch
+        import comfy.ldm.audio.vae_sa3 as vae_sa3
+    except Exception:  # noqa: BLE001 -- older ComfyUI or test stub without vae_sa3
+        yield
+        return
+
+    with _SA3_VAE_ATTN_LOCK:
+        original = getattr(vae_sa3, "optimized_attention", None)
+        if original is None or original is attention_pytorch:
+            yield
+            return
+        vae_sa3.optimized_attention = attention_pytorch
+        try:
+            yield
+        finally:
+            vae_sa3.optimized_attention = original
+
+
 @register
 class StableAudio3Engine:
     name = "stable_audio_3"
@@ -403,10 +500,12 @@ class StableAudio3Engine:
         pos, neg = audio_nodes.ConditioningStableAudio().append(
             pos, neg, seconds_start, seconds_total)
         latent = audio_nodes.EmptyLatentAudio().generate(dur, 1)[0]
+        sample_model = _with_mps_pytorch_attention(model)
         sampled = comfy_nodes.KSampler().sample(
-            model, seed, steps, cfg, sampler, scheduler,
+            sample_model, seed, steps, cfg, sampler, scheduler,
             pos, neg, latent, denoise)[0]
-        audio = audio_nodes.VAEDecodeAudio().decode(vae, sampled)[0]
+        with _mps_sa3_vae_pytorch_attention():
+            audio = audio_nodes.VAEDecodeAudio().decode(vae, sampled)[0]
         # traceability for A/B listens (no determinism impact)
         _phash = hashlib.blake2s((pos_text + "||" + neg_text).encode()).hexdigest()[:8]
         log.info("[OTR.sa3] cue_window start=%.1fs%s total=%.1fs dur=%.1fs seed=%d "

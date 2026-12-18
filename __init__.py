@@ -20,7 +20,6 @@ v1.0  2026-04-04  Jeffrey Brick — initial release
 v1.4  2026-04-10  Jeffrey Brick — VRAM Hardening (v1.4 Flagship, 2GB Sovereignty)
 """
 
-import importlib
 import logging
 import os
 import warnings
@@ -30,8 +29,7 @@ log = logging.getLogger("OTR")
 # NO ABSOLUTE PATHS IN OTR'S LOG LINES. ComfyUI serves its log at
 # /internal/logs with no login; nodes/_otr_error_text.py installs a logging
 # record factory that cuts every path in a record from this pack down to its
-# last component. prestartup_script.py installs it first; this call is the
-# harmless second (idempotent), for an install whose prestartup did not run.
+# last component before any line is emitted.
 try:
     from .nodes._otr_error_text import install_log_redaction as _otr_install_log_redaction
     from .nodes._otr_error_text import redact_paths as _otr_redact
@@ -55,11 +53,6 @@ except Exception as _otr_redact_err:  # noqa: BLE001 -- never block the pack loa
 # filterwarnings calls as a belt-and-suspenders fallback.
 # ─────────────────────────────────────────────────────────────────────────────
 
-# ─────────────────────────────────────────────────────────────────────────────
-# SAFETENSORS CONVERSION MOCK — NOW HANDLED IN prestartup_script.py (earlier)
-# ─────────────────────────────────────────────────────────────────────────────
-# (the nuclear mock runs before this file is even executed)
-
 # THE ENV OWNER. Imported HERE -- above the first write below, and OUTSIDE the
 # two swallowing try/excepts further down -- because it is stdlib-only and
 # CANNOT fail. If it ever did, the boot must say so loudly rather than skip the
@@ -68,6 +61,24 @@ try:
     from .nodes._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat load
     from nodes._otr_shared import env as otr_env  # type: ignore
+
+# Clear leaked OTR_TEST_MODE=1 on a live ComfyUI boot (inside ComfyUI, outside
+# pytest). A pytest/agent parent shell can leak OTR_TEST_MODE=1 into a live
+# server process, disabling durable ledger stamps and pending_ wav re-resolve.
+# Gated on folder_paths so standalone offline scripts outside ComfyUI keep
+# their explicit test mode.
+if (
+    otr_env.get("OTR_TEST_MODE") == "1"
+    and not otr_env.get("PYTEST_CURRENT_TEST")
+):
+    try:
+        import folder_paths as _otr_boot_fp  # noqa: F401 -- live ComfyUI check
+    except ImportError:
+        _otr_boot_fp = None
+    if _otr_boot_fp is not None:
+        otr_env.unpin("OTR_TEST_MODE")
+        print("[OldTimeRadio] cleared leaked OTR_TEST_MODE=1 "
+              "(live Comfy must not inherit pytest test mode)")
 
 # 1. Hub telemetry — disable before any transformers/huggingface_hub import
 otr_env.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
@@ -282,20 +293,180 @@ except Exception as _otr_audio_reg_exc:  # noqa: BLE001
         _otr_audio_reg_exc,
     )
 
+def _otr_log_node_skip(node_name, err):
+    log.warning("[OldTimeRadio] Failed to load '%s': %s", node_name, err)
+    print(f"[OldTimeRadio] Skipped '{node_name}': {_otr_redact(str(err))}")
+
+
+# Explicit per-node static imports (no importlib.import_module / dynamic
+# reflection). Each node stays isolated in its own try/except (ComfyUI
+# Survival Guide Section 8) while exposing every canonical OTR_* key directly
+# on NODE_CLASS_MAPPINGS for static AST extractors.
 if _otr_dup is None:
-    for node_name, (module_path, class_name, display_name) in _NODE_MODULES.items():
+    try:
+        from .nodes.OTR_LedgerScriptWriter import OTR_LedgerScriptWriter
+        NODE_CLASS_MAPPINGS["OTR_LedgerScriptWriter"] = OTR_LedgerScriptWriter
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_LedgerScriptWriter"] = _NODE_MODULES["OTR_LedgerScriptWriter"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_LedgerScriptWriter", _otr_err)
+
+    try:
+        from .nodes.OTR_LedgerFreezeCascade import OTR_LedgerFreezeCascade
+        NODE_CLASS_MAPPINGS["OTR_LedgerFreezeCascade"] = OTR_LedgerFreezeCascade
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_LedgerFreezeCascade"] = _NODE_MODULES["OTR_LedgerFreezeCascade"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_LedgerFreezeCascade", _otr_err)
+
+    try:
+        from .nodes.scene_sequencer import SceneSequencer
+        NODE_CLASS_MAPPINGS["OTR_SceneSequencer"] = SceneSequencer
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_SceneSequencer"] = _NODE_MODULES["OTR_SceneSequencer"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_SceneSequencer", _otr_err)
+
+    try:
+        from .nodes.scene_sequencer import EpisodeAssembler
+        NODE_CLASS_MAPPINGS["OTR_EpisodeAssembler"] = EpisodeAssembler
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_EpisodeAssembler"] = _NODE_MODULES["OTR_EpisodeAssembler"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_EpisodeAssembler", _otr_err)
+
+    try:
+        from .nodes.audio_enhance import AudioEnhance
+        NODE_CLASS_MAPPINGS["OTR_AudioEnhance"] = AudioEnhance
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_AudioEnhance"] = _NODE_MODULES["OTR_AudioEnhance"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_AudioEnhance", _otr_err)
+
+    try:
+        from .nodes.video_engine import SignalLostVideoRenderer
+        NODE_CLASS_MAPPINGS["OTR_SignalLostVideo"] = SignalLostVideoRenderer
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_SignalLostVideo"] = _NODE_MODULES["OTR_SignalLostVideo"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_SignalLostVideo", _otr_err)
+
+    try:
+        from .nodes._otr_workflow_validator import WorkflowValidator
+        NODE_CLASS_MAPPINGS["OTR_WorkflowValidator"] = WorkflowValidator
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_WorkflowValidator"] = _NODE_MODULES["OTR_WorkflowValidator"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_WorkflowValidator", _otr_err)
+
+    try:
+        from .nodes.otr_comfy_credential import OTR_ComfyCredential
+        NODE_CLASS_MAPPINGS["OTR_ComfyCredential"] = OTR_ComfyCredential
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_ComfyCredential"] = _NODE_MODULES["OTR_ComfyCredential"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_ComfyCredential", _otr_err)
+
+    try:
+        from .nodes.otr_video_director import OTRVideoDirector
+        NODE_CLASS_MAPPINGS["OTR_VideoDirector"] = OTRVideoDirector
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_VideoDirector"] = _NODE_MODULES["OTR_VideoDirector"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_VideoDirector", _otr_err)
+
+    try:
+        from .nodes.otr_shot_lock import OTRShotLock
+        NODE_CLASS_MAPPINGS["OTR_ShotLock"] = OTRShotLock
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_ShotLock"] = _NODE_MODULES["OTR_ShotLock"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_ShotLock", _otr_err)
+
+    try:
+        from .nodes.otr_image_director import OTRImageDirector
+        NODE_CLASS_MAPPINGS["OTR_ImageDirector"] = OTRImageDirector
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_ImageDirector"] = _NODE_MODULES["OTR_ImageDirector"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_ImageDirector", _otr_err)
+
+    try:
+        from .nodes.otr_character_photo import OTRCharacterPhoto
+        NODE_CLASS_MAPPINGS["OTR_CharacterPhoto"] = OTRCharacterPhoto
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_CharacterPhoto"] = _NODE_MODULES["OTR_CharacterPhoto"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_CharacterPhoto", _otr_err)
+
+    try:
+        from .nodes.otr_meta_brief_image_prompt import OTRMetaBriefImagePromptGen
+        NODE_CLASS_MAPPINGS["OTR_MetaBriefImagePromptGen"] = OTRMetaBriefImagePromptGen
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_MetaBriefImagePromptGen"] = _NODE_MODULES["OTR_MetaBriefImagePromptGen"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_MetaBriefImagePromptGen", _otr_err)
+
+    try:
+        from .nodes.otr_image_gen_dispatcher import OTRImageGenDispatcher
+        NODE_CLASS_MAPPINGS["OTR_ImageGenDispatcher"] = OTRImageGenDispatcher
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_ImageGenDispatcher"] = _NODE_MODULES["OTR_ImageGenDispatcher"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_ImageGenDispatcher", _otr_err)
+
+    try:
+        from .nodes.otr_silent_composite import OTRSilentComposite
+        NODE_CLASS_MAPPINGS["OTR_SilentComposite"] = OTRSilentComposite
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_SilentComposite"] = _NODE_MODULES["OTR_SilentComposite"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_SilentComposite", _otr_err)
+
+    try:
+        from .nodes.otr_caption_burn import OTRCaptionBurn
+        NODE_CLASS_MAPPINGS["OTR_CaptionBurn"] = OTRCaptionBurn
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_CaptionBurn"] = _NODE_MODULES["OTR_CaptionBurn"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_CaptionBurn", _otr_err)
+
+    try:
+        from .nodes.otr_master_audio_mux import OTRMasterAudioMux
+        NODE_CLASS_MAPPINGS["OTR_MasterAudioMux"] = OTRMasterAudioMux
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_MasterAudioMux"] = _NODE_MODULES["OTR_MasterAudioMux"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_MasterAudioMux", _otr_err)
+
+    try:
+        from .nodes.otr_video_render_batch import OTRVideoRenderBatch
+        NODE_CLASS_MAPPINGS["OTR_VideoRenderBatch"] = OTRVideoRenderBatch
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_VideoRenderBatch"] = _NODE_MODULES["OTR_VideoRenderBatch"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_VideoRenderBatch", _otr_err)
+
+    try:
+        from .nodes.otr_credits_roll import OTRCreditsRoll
+        NODE_CLASS_MAPPINGS["OTR_CreditsRoll"] = OTRCreditsRoll
+        NODE_DISPLAY_NAME_MAPPINGS["OTR_CreditsRoll"] = _NODE_MODULES["OTR_CreditsRoll"][2]
+    except Exception as _otr_err:
+        _otr_log_node_skip("OTR_CreditsRoll", _otr_err)
+
+    if "OTR_BatchCharacterVoices" in _NODE_MODULES:
         try:
-            mod = importlib.import_module(module_path, package=__name__)
-            cls = getattr(mod, class_name)
+            from .nodes.batch_character_voices import BatchCharacterVoices
+            NODE_CLASS_MAPPINGS["OTR_BatchCharacterVoices"] = BatchCharacterVoices
+            NODE_DISPLAY_NAME_MAPPINGS["OTR_BatchCharacterVoices"] = _NODE_MODULES["OTR_BatchCharacterVoices"][2]
+        except Exception as _otr_err:
+            _otr_log_node_skip("OTR_BatchCharacterVoices", _otr_err)
 
-            # Single canonical registration (OTR_ prefix only); no bare-name
-            # alias or parallel legacy-workflow path.
-            NODE_CLASS_MAPPINGS[node_name] = cls
-            NODE_DISPLAY_NAME_MAPPINGS[node_name] = display_name
+    if "OTR_AnnouncerVoice" in _NODE_MODULES:
+        try:
+            from .nodes.announcer_voice import AnnouncerVoice
+            NODE_CLASS_MAPPINGS["OTR_AnnouncerVoice"] = AnnouncerVoice
+            NODE_DISPLAY_NAME_MAPPINGS["OTR_AnnouncerVoice"] = _NODE_MODULES["OTR_AnnouncerVoice"][2]
+        except Exception as _otr_err:
+            _otr_log_node_skip("OTR_AnnouncerVoice", _otr_err)
 
-        except Exception as e:
-            log.warning("[OldTimeRadio] Failed to load '%s': %s", node_name, e)
-            print(f"[OldTimeRadio] Skipped '{node_name}': {_otr_redact(str(e))}")
+    if "OTR_StableAudioTheme" in _NODE_MODULES:
+        try:
+            from .nodes.stable_audio_theme import StableAudioTheme
+            NODE_CLASS_MAPPINGS["OTR_StableAudioTheme"] = StableAudioTheme
+            NODE_DISPLAY_NAME_MAPPINGS["OTR_StableAudioTheme"] = _NODE_MODULES["OTR_StableAudioTheme"][2]
+        except Exception as _otr_err:
+            _otr_log_node_skip("OTR_StableAudioTheme", _otr_err)
+
+    if "OTR_CastLock" in _NODE_MODULES:
+        try:
+            from .nodes.cast_lock import CastLock
+            NODE_CLASS_MAPPINGS["OTR_CastLock"] = CastLock
+            NODE_DISPLAY_NAME_MAPPINGS["OTR_CastLock"] = _NODE_MODULES["OTR_CastLock"][2]
+        except Exception as _otr_err:
+            _otr_log_node_skip("OTR_CastLock", _otr_err)
 
     # Error text a node hands back reaches /history, the websocket and the
     # served log, so absolute paths are cut to their last component at the

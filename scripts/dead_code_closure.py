@@ -50,7 +50,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CODE_DIRS = ["nodes", "scripts"]
-ROOT_FILES = ["__init__.py", "prestartup_script.py"]
+ROOT_FILES = ["__init__.py"]
 
 #: Docs that can PROTECT a symbol the code no longer references. A name that
 #: appears in one of these is reported separately and never as a clean

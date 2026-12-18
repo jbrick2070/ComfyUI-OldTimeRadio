@@ -35,9 +35,7 @@ site:
 
 Stdlib only, and it imports nothing from the pack, so it is a leaf: any
 module may import it at any point in boot, including the package
-``__init__`` before its first write. ``prestartup_script.py`` is the one
-deliberate exception -- it runs with no package context, before the pack
-exists -- and keeps its own inline writes.
+``__init__`` before its first write.
 """
 from __future__ import annotations
 
