@@ -201,3 +201,4 @@
 2026-12-17 | Upscale | Kandinsky ImageSR 2.0 native ComfyUI core support (commit 8c2306cc2, master-only, no tag; official INT8 ConvRot 4.0 GB ungated MIT; update of 12-04 row) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/8c2306cc2
 2026-12-17 | Image | Comfy-Tatami (Comfy-Org PBR texture map LoRAs, not relevant) | SKIP | https://huggingface.co/Comfy-Org/Comfy-Tatami
 2026-12-17 | Voice | Fish Audio Realtime1-Mini ATD (turn detector, not TTS) | SKIP | https://huggingface.co/fishaudio/realtime1-mini-atd
+2026-12-18 | Video | Loxi-Edit (Soul-AILab, 1.3B real-time reference-guided character replacement on driving video, bf16 2x2.84 GB, Apache-2.0, pack LoxiEdit, no int8) | WATCH | https://huggingface.co/Soul-AILab/Loxi-Edit
