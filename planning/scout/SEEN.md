@@ -202,3 +202,6 @@
 2026-12-17 | Image | Comfy-Tatami (Comfy-Org PBR texture map LoRAs, not relevant) | SKIP | https://huggingface.co/Comfy-Org/Comfy-Tatami
 2026-12-17 | Voice | Fish Audio Realtime1-Mini ATD (turn detector, not TTS) | SKIP | https://huggingface.co/fishaudio/realtime1-mini-atd
 2026-12-18 | Video | Loxi-Edit (Soul-AILab, 1.3B real-time reference-guided character replacement on driving video, bf16 2x2.84 GB, Apache-2.0, pack LoxiEdit, no int8) | WATCH | https://huggingface.co/Soul-AILab/Loxi-Edit
+2026-12-19 | Video | Minimax-h3_Singularity V2/V3 (H3 fine-tune, pruned int8 20.97 GB ungated, Apache-2.0 V2) | WATCH | https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
+2026-12-19 | Video | H3 Character Swap LoRA V1.5 video (akatz-ai, needs driving video) | WATCH | https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA
+2026-12-19 | Upscale | ComfyUI-PCK-VFI 1.2.0 (GIMM-VFI/BiM-VFI, non-commercial, Flagged) | WATCH | https://github.com/PineCookie/ComfyUI-PCK-VFI
