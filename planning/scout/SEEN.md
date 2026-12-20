@@ -205,3 +205,4 @@
 2026-12-19 | Video | Minimax-h3_Singularity V2/V3 (H3 fine-tune, pruned int8 20.97 GB ungated, Apache-2.0 V2) | WATCH | https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
 2026-12-19 | Video | H3 Character Swap LoRA V1.5 video (akatz-ai, needs driving video) | WATCH | https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA
 2026-12-19 | Upscale | ComfyUI-PCK-VFI 1.2.0 (GIMM-VFI/BiM-VFI, non-commercial, Flagged) | WATCH | https://github.com/PineCookie/ComfyUI-PCK-VFI
+2026-12-20 | nothing new
