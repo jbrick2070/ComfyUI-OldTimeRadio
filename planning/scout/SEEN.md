@@ -206,3 +206,7 @@
 2026-12-19 | Video | H3 Character Swap LoRA V1.5 video (akatz-ai, needs driving video) | WATCH | https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA
 2026-12-19 | Upscale | ComfyUI-PCK-VFI 1.2.0 (GIMM-VFI/BiM-VFI, non-commercial, Flagged) | WATCH | https://github.com/PineCookie/ComfyUI-PCK-VFI
 2026-12-20 | nothing new
+2026-12-21 | Upscale | Kandinsky ImageSR 2.0 Flash INT8 ConvRot (2.08 GB ungated MIT, 2B; Flash core loading unverified, master-only; update of 12-17 row) | WATCH | https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot
+2026-12-21 | Voice | sanoTTS (ampixa, 0.1-2.3M param tiny voices, 17 languages, GPL-3.0, no cloning) | SKIP | https://huggingface.co/ampixa/sanoTTS
+2026-12-21 | Video | Muse Video 2 / Seedance 2.6 (core partner nodes, CLOUD) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/7a2fcaf02
+2026-12-21 | Image | Muse Image 2 / MOSS Image partner nodes (CLOUD) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/1d52500c4
