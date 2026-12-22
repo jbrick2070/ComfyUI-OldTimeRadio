@@ -210,3 +210,5 @@
 2026-12-21 | Voice | sanoTTS (ampixa, 0.1-2.3M param tiny voices, 17 languages, GPL-3.0, no cloning) | SKIP | https://huggingface.co/ampixa/sanoTTS
 2026-12-21 | Video | Muse Video 2 / Seedance 2.6 (core partner nodes, CLOUD) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/7a2fcaf02
 2026-12-21 | Image | Muse Image 2 / MOSS Image partner nodes (CLOUD) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/1d52500c4
+2026-12-22 | Writer | Relic-Y2K-20B-Chat (General Reasoning, 20B from scratch on pre-2000 text, Apache-2.0, bf16 40.7 GB, GGUF Q4_0 12.2 GB, trust_remote_code attention) | TEST | https://huggingface.co/GeneralReasoning/Relic-Y2K-20B-Chat
+2026-12-22 | Upscale | BobMcoy Minimax-H3-Temporal-Latent-Upscaler (H3 latent, card not read) | SKIP | https://huggingface.co/BobMcoy/Minimax-H3-Temporal-Latent-Upscaler
