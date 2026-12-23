@@ -212,3 +212,5 @@
 2026-12-21 | Image | Muse Image 2 / MOSS Image partner nodes (CLOUD) | SKIP | https://github.com/Comfy-Org/ComfyUI/commit/1d52500c4
 2026-12-22 | Writer | Relic-Y2K-20B-Chat (General Reasoning, 20B from scratch on pre-2000 text, Apache-2.0, bf16 40.7 GB, GGUF Q4_0 12.2 GB, trust_remote_code attention) | TEST | https://huggingface.co/GeneralReasoning/Relic-Y2K-20B-Chat
 2026-12-22 | Upscale | BobMcoy Minimax-H3-Temporal-Latent-Upscaler (H3 latent, card not read) | SKIP | https://huggingface.co/BobMcoy/Minimax-H3-Temporal-Latent-Upscaler
+2026-12-23 | Video | ForecastCache (core node dd235f0d0, step-skip forecast for MiniMax H3, 1.92x claim from news only; in v0.50.0 version commit, tag unconfirmed) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/dd235f0d0
+2026-12-23 | Voice | ZONOS3-Small (Zyphra, 61B MoE 3.9B active, Apache-2.0, smallest file 33 GB nvfp4, no int8) | WATCH | https://huggingface.co/Zyphra/ZONOS3-Small
