@@ -647,9 +647,9 @@ class CloudMediaSession:
             return self._ledger_path
 
         try:
-            from .._otr_paths import otr_state_dir
+            from .._otr_paths import _realpath, otr_state_dir
         except ImportError:  # pragma: no cover -- flat (sys.path) load
-            from _otr_paths import otr_state_dir  # type: ignore
+            from _otr_paths import _realpath, otr_state_dir  # type: ignore
         dest_dir = Path(otr_state_dir()) / "cloud_media"
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest = dest_dir / "billing_ledger.jsonl"
@@ -661,8 +661,8 @@ class CloudMediaSession:
         if not override:
             try:
                 at_default_cache = (
-                    Path(self.cache_root).resolve()
-                    == resolve_cache_root().resolve()
+                    Path(_realpath(self.cache_root))
+                    == Path(_realpath(resolve_cache_root()))
                 )
             except OSError:
                 at_default_cache = False

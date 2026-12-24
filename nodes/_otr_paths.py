@@ -868,12 +868,12 @@ def _validate_episode_id(episode_id: str) -> str:
 
 
 def _validate_contract(p: Path) -> Path:
-    """Assert ``p`` lands under ``otr/{episodes,obs}`` (resolve() +
-    relative_to -- the OH-1 output-helper guard). Scoped to OUTPUT
+    """Assert ``p`` lands under ``otr/{episodes,obs}`` (links
+    followed + relative_to -- the OH-1 output-helper guard). Scoped to OUTPUT
     helpers ONLY; input/models/log/HF resolvers never call this."""
-    base = (comfy_output_dir() / "otr").resolve()
+    base = Path(_realpath(comfy_output_dir() / "otr"))
     try:
-        rel = p.resolve().relative_to(base)
+        rel = Path(_realpath(p)).relative_to(base)
     except ValueError:
         raise OtrPathContractError(
             "output path %s escapes the otr/ root %s" % (p, base))

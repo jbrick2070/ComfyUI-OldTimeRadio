@@ -350,6 +350,9 @@ def test_the_long_spelling_of_a_path_is_the_same_place(roots, monkeypatch):
     try:
         assert P.confine_to_output_tree(str(clip), "clip restore") == str(clip)
         assert P.child_inside(clip, roots["episodes"])
+        assert P._validate_contract(clip) == clip
+        with pytest.raises(OtrPathContractError, match="escapes"):
+            P._validate_contract(junction / "shot.mp4")
         assert not P.child_inside(junction / "shot.mp4", roots["episodes"])
         with pytest.raises(OtrPathContractError, match="link"):
             P.confine_to_output_tree(str(junction / "shot.mp4"), "clip restore")

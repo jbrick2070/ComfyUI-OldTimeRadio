@@ -18,6 +18,7 @@ lose spend history.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -78,6 +79,30 @@ def test_an_existing_ledger_is_COPIED_forward_and_the_original_survives(
     assert path.is_file(), "the ledger was not copied forward"
     assert json.loads(path.read_text(encoding="utf-8").strip())["usd"] == 0.42
     assert legacy.is_file(), "the original must be left in place, not moved"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has the long spelling")
+def test_the_packs_old_ledger_is_copied_whichever_way_the_cache_is_spelled(
+        pinned, tmp_path, monkeypatch):
+    """The cache folder can be created while its path is looked up, and Python
+    then answers in the long spelling once."""
+    old = tmp_path / "pack"
+    old.mkdir()
+    (old / "billing_ledger.jsonl").write_text('{"usd": 0.42}\n', encoding="utf-8")
+    monkeypatch.setattr(cmb, "_legacy_pack_cloud_media_cache_root", lambda: old)
+    session = _Session(cmb.resolve_cache_root())
+    plain, raced = os.path.realpath, []
+
+    def realpath(path, **kw):
+        real = plain(path, **kw)
+        if Path(path) == session.cache_root and not raced:
+            raced.append(path)
+            return "\\\\?\\" + real
+        return real
+
+    monkeypatch.setattr(os.path, "realpath", realpath)
+    assert json.loads(session.ledger_path().read_text(encoding="utf-8"))["usd"] == 0.42
+    assert raced
 
 
 def test_an_existing_destination_is_never_overwritten(pinned, tmp_path):
