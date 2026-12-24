@@ -42,6 +42,10 @@ try:
 except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import env as otr_env  # type: ignore
 try:
+    from ._otr_shared.scope_draw import add_grain, crt_post
+except ImportError:  # pragma: no cover -- flat test imports
+    from _otr_shared.scope_draw import add_grain, crt_post  # type: ignore
+try:
     from ._otr_shared import proc as otr_proc
 except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import proc as otr_proc  # type: ignore
@@ -991,31 +995,13 @@ class _CRTRenderer:
                   fill=CRT_DARK, font=self.f_small)
 
         # -- 8. CRT post-processing (numpy; runs UNDER the text) ------
-        img = Image.alpha_composite(img.convert("RGBA"),
-                                     self._scanlines).convert("RGB")
-
-        # In place on arrays this frame owns (np.array() copies the image,
-        # the noise is freshly drawn): no full-frame temporary per step.
-        arr = np.array(img, dtype=np.float32)
-        arr *= self._vignette[:, :, np.newaxis]
-        np.clip(arr, 0, 255, out=arr)
-        u8 = arr.astype(np.uint8)
-
+        u8 = crt_post(img, CRT_BG, self._scanlines, self._vignette)
         if vol > 0.3:
-            # Widen the uint8 frame directly for the noise; it used to become
-            # a PIL image first only to be read straight back (VC-01 pattern,
-            # 2026-10-14; pixels byte-compared).
-            arr = u8.astype(np.int16)
             intensity = int(vol * 12)
-            # Seeded (was unseeded np.random in v1) so the frame is
-            # deterministic per (title, fi).
-            noise = self._rng(fi, "noise").integers(
-                -intensity, intensity + 1, size=arr.shape, dtype=np.int16)
-            arr += noise
-            np.clip(arr, 0, 255, out=arr)
-            img = Image.fromarray(arr.astype(np.uint8))
-        else:
-            img = Image.fromarray(u8)
+            # Seeded, so the frame is the same every time for (title, fi).
+            u8 = add_grain(u8, self._rng(fi, "noise").integers(
+                -intensity, intensity + 1, size=u8.shape, dtype=np.int16))
+        img = Image.fromarray(u8)
 
         # -- 1. SECTION-1 TEXT / HERO CARD (drawn AFTER the vignette) -
         # Text-exemption: the always-on vignette multiply above can never dim

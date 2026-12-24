@@ -247,6 +247,57 @@ def _freq_bars_wide(draw, freq, x, y, w, h, vol):
         draw.rectangle([(bx, by), (bx + bw, y + h)], fill=col)
 
 
+#: One entry: the finished flat background for the clip being painted.
+_CRT_POST_CACHE: list = []
+
+
+def crt_post(img, bg, scanlines, vignette):
+    """Scanlines and vignette over an RGB frame drawn on the flat color ``bg``,
+    as a new HxWx3 uint8 array.
+
+    Most of a scope frame is that flat color, which always comes out the same,
+    so it is finished once and each frame then finishes only the pixels drawn
+    on it. The bytes equal finishing the whole frame
+    (tests/test_crt_post_matches_the_whole_frame.py). ``scanlines`` must be
+    black, with one opacity per row, as :func:`build_scanlines` makes it.
+    """
+    hit = _CRT_POST_CACHE[0] if _CRT_POST_CACHE else None
+    if (hit is None or hit[0] is not scanlines or hit[1] is not vignette
+            or hit[2] != bg):
+        flat = Image.new("RGBA", img.size, tuple(bg) + (255,))
+        flat = np.array(Image.alpha_composite(flat, scanlines).convert("RGB"),
+                        dtype=np.float32)
+        flat *= vignette[:, :, np.newaxis]
+        flat = np.clip(flat, 0, 255).astype(np.uint8)
+        # What Pillow makes of each value 0-255 under each scanline opacity.
+        ramp = Image.fromarray(np.repeat(
+            np.arange(256, dtype=np.uint8).reshape(1, 256, 1), 3, axis=2)).convert("RGBA")
+        opacity = np.asarray(scanlines)[:, 0, 3]
+        under = np.tile(np.arange(256, dtype=np.uint8), (256, 1))
+        for a in np.unique(opacity):
+            lined = Image.alpha_composite(ramp, Image.new("RGBA", (256, 1), (0, 0, 0, int(a))))
+            under[int(a)] = np.asarray(lined.convert("RGB"))[0, :, 0]
+        hit = (scanlines, vignette, bg, flat, under, opacity.astype(np.intp))
+        _CRT_POST_CACHE[:] = [hit]
+    flat, under, opacity = hit[3:]
+    raw = np.asarray(img)
+    drawn = np.flatnonzero(raw != np.array(bg, dtype=np.uint8))
+    pixel = drawn // 3
+    values = under[opacity[pixel // raw.shape[1]], raw.reshape(-1)[drawn]]
+    out = flat.copy()
+    out.reshape(-1)[drawn] = (values.astype(np.float32)
+                              * vignette.reshape(-1)[pixel]).astype(np.uint8)
+    return out
+
+
+def add_grain(frame, noise):
+    """``frame`` plus int16 ``noise``, clipped to uint8. Reuses ``noise``."""
+    noise += frame
+    np.maximum(noise, 0, out=noise)
+    np.minimum(noise, 255, out=noise)
+    return noise.astype(np.uint8)
+
+
 def paint_frame(w, h, fi, total, fps, vol, freq, wave, signal, loss,
                 scanlines, vignette, rng_key="visualizer", font_small=None):
     """Paint ONE full-frame 16:9 CRT visualizer picture (sections 2-8 of the
@@ -329,24 +380,12 @@ def paint_frame(w, h, fi, total, fps, vol, freq, wave, signal, loss,
               fill=CRT_DARK, font=f_small)
 
     # -- 8. CRT post (scanlines composite + vignette multiply + noise) --
-    img = Image.alpha_composite(img.convert("RGBA"), scanlines).convert("RGB")
-    arr = np.array(img, dtype=np.float32)
-    arr *= vignette[:, :, np.newaxis]
-    np.clip(arr, 0, 255, out=arr)
-    u8 = arr.astype(np.uint8)
+    u8 = crt_post(img, CRT_BG, scanlines, vignette)
     if vol > 0.3:
-        # Widen the uint8 frame directly for the noise; it used to become a PIL
-        # image first only to be read straight back (VC-01 pattern, 2026-10-14).
-        a = u8.astype(np.int16)
         intensity = int(vol * 12)
-        noise = _rng(rng_key, fi, "noise").integers(
-            -intensity, intensity + 1, size=a.shape, dtype=np.int16)
-        a += noise
-        np.clip(a, 0, 255, out=a)
-        img = Image.fromarray(a.astype(np.uint8))
-    else:
-        img = Image.fromarray(u8)
-    return img
+        u8 = add_grain(u8, _rng(rng_key, fi, "noise").integers(
+            -intensity, intensity + 1, size=u8.shape, dtype=np.int16))
+    return Image.fromarray(u8)
 
 
 def _hue_rgb(hue, sat, val):
@@ -426,21 +465,10 @@ def paint_rainbow_frame(w, h, fi, total, fps, vol, freq, wave, signal, loss,
               fill=CRT_DARK, font=f_small)
 
     # -- CRT post: scanlines + vignette + film grain (same period look) --
-    img = Image.alpha_composite(img.convert("RGBA"), scanlines).convert("RGB")
-    arr = np.array(img, dtype=np.float32)
-    arr *= vignette[:, :, np.newaxis]
-    np.clip(arr, 0, 255, out=arr)
-    # Truncate to uint8 exactly as before, then widen for the grain -- without
-    # the PIL image this used to build and read straight back (two full-frame
-    # copies per frame, identical values; viz_camera review VC-01, 2026-10-14).
-    a = arr.astype(np.uint8).astype(np.int16)
+    u8 = crt_post(img, CRT_BG, scanlines, vignette)
     intensity = int(4 + float(vol) * 10)
-    noise = _rng(rng_key, fi, "grain").integers(
-        -intensity, intensity + 1, size=a.shape, dtype=np.int16)
-    a += noise
-    np.clip(a, 0, 255, out=a)
-    img = Image.fromarray(a.astype(np.uint8))
-    return img
+    return Image.fromarray(add_grain(u8, _rng(rng_key, fi, "grain").integers(
+        -intensity, intensity + 1, size=u8.shape, dtype=np.int16)))
 
 
 def _golden_mix(a, b, t):
@@ -629,20 +657,10 @@ def paint_golden_camera_frame(w, h, fi, total, fps, vol, freq, wave, signal, los
         draw.line((x, y0, x + int(rng.integers(-2, 3)), y1),
                   fill=(255, 210, 110, int(rng.integers(22, 58))), width=1)
 
-    img = Image.alpha_composite(img.convert("RGBA"), scanlines).convert("RGB")
-    arr = np.array(img, dtype=np.float32)
-    arr *= vignette[:, :, np.newaxis]
-    np.clip(arr, 0, 255, out=arr)
-    # Truncate to uint8 exactly as before, then widen for the grain -- without
-    # the PIL image this used to build and read straight back (two full-frame
-    # copies per frame, identical values; viz_camera review VC-01, 2026-10-14).
-    a = arr.astype(np.uint8).astype(np.int16)
+    u8 = crt_post(img, bg, scanlines, vignette)
     intensity = int(4 + float(vol) * 10)
-    noise = _rng(rng_key, fi, "grain").integers(
-        -intensity, intensity + 1, size=a.shape, dtype=np.int16)
-    a += noise
-    np.clip(a, 0, 255, out=a)
-    return Image.fromarray(a.astype(np.uint8))
+    return Image.fromarray(add_grain(u8, _rng(rng_key, fi, "grain").integers(
+        -intensity, intensity + 1, size=u8.shape, dtype=np.int16)))
 
 
 # --------------------------------------------------------------------------- #
