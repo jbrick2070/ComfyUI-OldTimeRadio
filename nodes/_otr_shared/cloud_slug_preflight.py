@@ -19,6 +19,14 @@ from typing import Callable, NamedTuple, Optional
 from urllib.parse import urlparse
 from urllib.request import urlopen  # the pack's stdlib transport; every caller is listed in the network-sites guard
 
+try:
+    from . import credential_origin
+except ImportError:  # pragma: no cover -- flat (sys.path) load
+    import credential_origin  # type: ignore
+
+#: Far above any provider's model list.
+CATALOG_BODY_MAX_BYTES = 64 * 1024 ** 2
+
 log = logging.getLogger("OTR.cloud.slug")
 
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
@@ -275,7 +283,8 @@ def _live_openrouter_get_json(url: str) -> dict:
     req = urllib.request.Request(
         url, headers={"User-Agent": "OTR-cloud-slug-preflight"})
     with urlopen(req, timeout=CATALOG_TIMEOUT_S) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        return json.loads(credential_origin.read_at_most(
+            resp, CATALOG_BODY_MAX_BYTES).decode("utf-8"))
 
 
 def _live_google_get_json(path: str) -> dict:

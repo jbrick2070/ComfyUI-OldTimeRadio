@@ -353,6 +353,8 @@ def test_the_mux_cleans_the_bound_folder_and_leaves_the_receipt_on_the_ledger(tm
     assert final_removed is True and obs.is_file()
     receipt = json.loads(ledger_path.read_text(encoding="utf-8"))["meta"]["asset_cleanup_receipt"]
     assert receipt["state"] == "done" and receipt["mode"] == "partial"
+    # It is written after the last save made the record's paths relative.
+    assert receipt["removed"] and str(tmp_path) not in json.dumps(receipt).replace("\\\\", "\\")
 
 
 def test_the_mux_says_nothing_and_touches_nothing_when_off(tmp_path, monkeypatch):

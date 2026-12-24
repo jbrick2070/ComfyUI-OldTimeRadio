@@ -770,6 +770,12 @@ def relative_output_paths(value, output_root):
     and the nodes open these paths as they stand.
     """
     roots = {os.path.normpath(str(output_root)), os.path.realpath(str(output_root))}
+    # A ledger's root arrives with links followed; the rows were written with
+    # the output folder as ComfyUI spells it, which can be a link to it.
+    spelled = os.path.abspath(str(comfy_output_dir()))
+    if (os.path.realpath(os.path.join(spelled, "otr"))
+            == os.path.realpath(os.path.join(str(output_root), "otr"))):
+        roots.add(spelled)
 
     def convert(text):
         if not os.path.isabs(text):

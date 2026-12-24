@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import io
 from pathlib import Path
 
 import pytest
@@ -838,19 +839,9 @@ def test_the_live_catalog_pings_are_short_and_never_sleep_on_a_429(monkeypatch):
     assert csp._live_google_get_json("/v1beta/models?pageSize=1000")["models"]
     assert seen["google_timeout"] == csp.CATALOG_TIMEOUT_S
 
-    class _Resp:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_a):
-            return False
-
-        def read(self):
-            return b'{"data": [{"id": "x/y"}]}'
-
     def fake_urlopen(_req, timeout=None):
         seen["openrouter_timeout"] = timeout
-        return _Resp()
+        return io.BytesIO(b'{"data": [{"id": "x/y"}]}')
 
     monkeypatch.setattr(csp, "urlopen", fake_urlopen)
     csp._live_openrouter_get_json(csp.OPENROUTER_MODELS_URL)

@@ -153,7 +153,8 @@ def causal_env() -> Dict[str, str]:
     :data:`_ENV_NOT_CAUSAL_RE` matches, none of which changes what a clip
     shows. A value is kept as its hash: a changed setting still changes the
     key, and the saved record shows no folder or word the user put in one."""
-    return {name: hashlib.sha256(value.encode("utf-8")).hexdigest()[:16] for name, value in sorted(otr_env.snapshot().items())
+    return {name: hashlib.sha256(value.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+            for name, value in sorted(otr_env.snapshot().items())
             if name.startswith("OTR_") and name not in _ENV_NOT_CAUSAL
             and not _ENV_NOT_CAUSAL_RE.search(name)}
 

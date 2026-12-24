@@ -111,3 +111,16 @@ def test_a_replay_opens_the_pictures_in_its_own_folder(output, relative):
         assert Path(value) == root / name
         assert Path(value).is_file()
     assert Path(portrait["pool_path"]) == shared
+
+
+def test_an_output_folder_that_is_a_link_is_recognized_by_either_name(tmp_path, monkeypatch):
+    real, link = tmp_path / "disk", tmp_path / "output"
+    (real / "otr" / "episodes" / "ep").mkdir(parents=True)
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(real), str(link))
+    else:
+        link.symlink_to(real, target_is_directory=True)
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(link))
+    rows = [str(root / "otr" / "episodes" / "ep" / "a.png") for root in (real, link)]
+    assert relative_output_paths(rows, real) == ["otr/episodes/ep/a.png"] * 2

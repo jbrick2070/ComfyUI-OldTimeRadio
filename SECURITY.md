@@ -105,11 +105,11 @@ module above, and only if you select that engine.
   host, over https, unless you name another https address yourself in the
   environment (`OPENROUTER_BASE_URL`, `OTR_GOOGLE_API_BASE`); for Comfy
   only a `comfy.org` host is accepted. The OpenRouter and Comfy credits
-  writers go through the `requests` library and follow no redirect. On the Google lane a redirect to another host
-  drops the key, and one to plain http or to an address that is not publicly
-  routable is refused. Every reply is read up to a size cap, except the
-  OpenRouter model list, which only `scripts/otr_openrouter_refresh.py` asks
-  for. The OpenRouter and
+  writers go through the `requests` library and follow no redirect. On the
+  Google lane and in the balance check, a redirect to another host drops the
+  key, and one to plain http or to an address that is not publicly routable is
+  refused. The check that a model still exists sends OpenRouter no key. Every
+  reply is read up to a size cap. The OpenRouter and
   Comfy credits requests carry a title header naming this project, and the
   OpenRouter ones a referrer header pointing at this repository; neither
   says anything about you. A provider's result is downloaded over https, and

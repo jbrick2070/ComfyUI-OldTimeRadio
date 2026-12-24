@@ -979,6 +979,8 @@ def lookup_git_commit(repo_root: Path) -> Optional[str]:
     global _GIT_COMMIT_CACHE
     if _GIT_COMMIT_CACHE is not None:
         return _GIT_COMMIT_CACHE
+    if not (Path(repo_root) / ".git").exists():
+        return None  # a registry install; git would answer for a folder above it
     try:
         out = otr_proc.run(
             ["git", "rev-parse", "--short", "HEAD"],

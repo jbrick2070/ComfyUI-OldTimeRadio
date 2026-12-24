@@ -55,11 +55,9 @@ NETWORK_CALLERS = {
         "the Google API transport: a POST and a GET through one opener whose "
         "redirect handler keeps the key on the origin, each with its own "
         "error mapping, which a shared helper would flatten"),
-    "nodes/_otr_openrouter_backend.py": (
-        "the OpenRouter model catalog, read only when the user refreshes it"),
-    "nodes/_otr_shared/chat_post.py": (
-        "the one POST both cloud chat writers use: no redirect is followed and "
-        "the reply is capped"),
+    "nodes/_otr_shared/provider_http.py": (
+        "the one JSON request of the OpenRouter and Comfy credits lanes: no "
+        "redirect is followed and the reply is capped"),
     "nodes/_otr_shared/cloud_balance_preflight.py": (
         "reads the wallet before a cloud run -- the Comfy customer balance "
         "and the two OpenRouter key/credits endpoints -- so a run that "

@@ -2281,9 +2281,11 @@ class OTRMasterAudioMux:
                         "deleted" % mode), False
             keep_paths = [ledger_path]
         try:
-            from ._otr_paths import output_root_for_ledger, resolve_output_relative
+            from ._otr_paths import (output_root_for_ledger, relative_output_paths,
+                                     resolve_output_relative)
         except ImportError:  # pragma: no cover -- flat (sys.path) test import
-            from _otr_paths import output_root_for_ledger, resolve_output_relative  # type: ignore
+            from _otr_paths import (output_root_for_ledger,  # type: ignore
+                                    relative_output_paths, resolve_output_relative)
         _cleanup_obs_dir = _obs_dir()
         _cleanup_out_root = output_root_for_ledger(ledger_path) if ledger_path is not None else None
         _resolved_ledger_obs = resolve_output_relative(
@@ -2315,6 +2317,9 @@ class OTRMasterAudioMux:
             current = _OTRL.load_ledger_safe(ledger_path)
             if not isinstance(current, dict):
                 return False
+            # Written after the last save made the record's paths relative.
+            if _cleanup_out_root is not None:
+                receipt = relative_output_paths(receipt, _cleanup_out_root)
             current.setdefault("meta", {})["asset_cleanup_receipt"] = receipt
             return bool(_OTRL.save_ledger_safe(ledger_path, current))
 

@@ -1,4 +1,4 @@
-"""The cloud chat writers' one POST: no redirect followed, no endless reply.
+"""The OpenRouter and Comfy credits lanes' one request: no redirect, a size cap.
 
 Runs against real local HTTP servers, so what is checked is what is sent.
 """
@@ -12,7 +12,7 @@ import pytest
 
 from nodes import _otr_comfy_backend as COMFY
 from nodes import _otr_openrouter_backend as OPENROUTER
-from nodes._otr_shared import chat_post
+from nodes._otr_shared import credential_origin, provider_http
 
 
 @pytest.fixture
@@ -20,8 +20,11 @@ def server():
     seen, answer = [], {"status": 200, "headers": {}, "body": b"{}"}
 
     class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.do_POST()
+
         def do_POST(self):
-            body = self.rfile.read(int(self.headers["Content-Length"]))
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
             seen.append((self.path, dict(self.headers), body))
             reply = answer if self.path != "/elsewhere" else {
                 "status": 200, "headers": {}, "body": b'{"moved": true}'}
@@ -76,7 +79,7 @@ def test_a_redirect_is_the_failure_it_is_and_sends_nothing_on(server, post):
 
 def test_a_reply_past_the_cap_is_refused(server, monkeypatch):
     base, _seen, answer = server
-    monkeypatch.setattr(chat_post, "REPLY_MAX_BYTES", 1 << 20)
+    monkeypatch.setattr(provider_http, "REPLY_MAX_BYTES", 1 << 20)
     answer["body"] = b"x" * (3 << 20)
     with pytest.raises(ValueError, match="larger than 1 MB"):
         _comfy(base)
@@ -87,3 +90,33 @@ def test_a_reply_that_is_not_json_keeps_its_text(server):
     answer.update(status=502, body=b"<html>bad gateway</html>")
     assert _comfy(base) == {"status_code": 502, "json": None,
                             "text": "<html>bad gateway</html>"}
+
+
+#: Taken at import: conftest blocks the real one in every test, and here it
+#: only ever talks to the local server above.
+_FETCH_MODELS = OPENROUTER._fetch_models_json
+
+
+def _model_list(base):
+    return _FETCH_MODELS(base_url=base, api_key="test-key", timeout_s=10)
+
+
+def test_the_model_list_is_read_the_same_way(server):
+    base, seen, answer = server
+    answer["body"] = b'{"data": [{"id": "x/y"}]}'
+    assert _model_list(base) == [{"id": "x/y"}]
+    assert seen[0][0] == "/models" and seen[0][1]["Authorization"] == "Bearer test-key"
+    answer.update(status=307, headers={"Location": base + "/elsewhere"}, body=b"{}")
+    with pytest.raises(OSError, match="HTTP 307"):
+        _model_list(base)
+    assert len(seen) == 2
+
+
+def test_the_preflights_model_list_is_capped(monkeypatch):
+    import io
+    from nodes._otr_shared import cloud_slug_preflight
+    monkeypatch.setattr(cloud_slug_preflight, "CATALOG_BODY_MAX_BYTES", 1000)
+    monkeypatch.setattr(cloud_slug_preflight, "urlopen",
+                        lambda _req, timeout=None: io.BytesIO(b"x" * 5000))
+    with pytest.raises(credential_origin.ResponseTooLargeError):
+        cloud_slug_preflight._live_openrouter_get_json("https://example.com/models")

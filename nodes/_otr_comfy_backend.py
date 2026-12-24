@@ -51,10 +51,10 @@ from ._otr_generation_budget import (
 )
 
 try:
-    from ._otr_shared import chat_post, credential_origin
+    from ._otr_shared import credential_origin, provider_http
     from ._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat test imports
-    from _otr_shared import chat_post, credential_origin  # type: ignore
+    from _otr_shared import credential_origin, provider_http  # type: ignore
     from _otr_shared import env as otr_env  # type: ignore
 
 log = logging.getLogger(__name__)
@@ -501,8 +501,8 @@ def _post_comfy_chat_completion(
     """POST one chat-completion to the Comfy proxy and return parsed JSON.
 
     Isolated so tests patch it with a fake (no network in CI)."""
-    return chat_post.post_json(
-        url, payload=payload, timeout_s=timeout_s,
+    return provider_http.request_json(
+        "POST", url, payload=payload, timeout_s=timeout_s,
         headers={"Authorization": f"Bearer {bearer}", "X-Title": "OldTimeRadio"})
 
 

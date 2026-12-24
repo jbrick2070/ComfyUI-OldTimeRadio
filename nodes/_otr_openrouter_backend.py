@@ -45,11 +45,11 @@ from ._otr_generation_budget import (
 )
 
 try:
-    from ._otr_shared import chat_post
     from ._otr_shared import env as otr_env
+    from ._otr_shared import provider_http
 except ImportError:  # pragma: no cover -- flat test imports
-    from _otr_shared import chat_post  # type: ignore
     from _otr_shared import env as otr_env  # type: ignore
+    from _otr_shared import provider_http  # type: ignore
 
 log = logging.getLogger(__name__)
 
@@ -1113,17 +1113,14 @@ def _slim_model(raw: dict) -> dict | None:
 
 def _fetch_models_json(*, base_url: str, api_key: str | None, timeout_s: int) -> list[dict]:
     """Mockable network seam (tests patch this): GET ``/models`` and return the
-    raw ``data`` list. ``requests`` is imported lazily so the module stays
-    import-safe + network-free. ONLY ``refresh_catalog_cache`` calls this --
-    never INPUT_TYPES, never at import."""
-    import requests  # lazy: keep module import-safe + network-free
-    url = f"{base_url.rstrip('/')}/models"
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    resp = requests.request("GET", url, headers=headers, timeout=timeout_s)
-    resp.raise_for_status()
-    body = resp.json()
+    raw ``data`` list. ONLY ``refresh_catalog_cache`` calls this -- never
+    INPUT_TYPES, never at import."""
+    reply = provider_http.request_json(
+        "GET", f"{base_url.rstrip('/')}/models", timeout_s=timeout_s,
+        headers={"Authorization": f"Bearer {api_key}"} if api_key else {})
+    if reply["status_code"] != 200 or reply["json"] is None:
+        raise OSError("the OpenRouter model list answered HTTP %s" % reply["status_code"])
+    body = reply["json"]
     data = body.get("data") if isinstance(body, dict) else body
     return data if isinstance(data, list) else []
 
@@ -1180,8 +1177,8 @@ def _post_chat_completion(
     """POST one chat-completion request and return the parsed JSON.
 
     Isolated so the tests can patch it with a fake (no network in CI)."""
-    return chat_post.post_json(
-        f"{base_url.rstrip('/')}/chat/completions", payload=payload,
+    return provider_http.request_json(
+        "POST", f"{base_url.rstrip('/')}/chat/completions", payload=payload,
         timeout_s=timeout_s,
         headers={
             "Authorization": f"Bearer {api_key}",
