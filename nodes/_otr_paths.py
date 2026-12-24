@@ -346,6 +346,21 @@ def _refuse_by_text(text: str, field: str) -> None:
                 "%s names an alternate data stream or device (%r)." % (field, text))
 
 
+def _realpath(path) -> str:
+    """``os.path.realpath``, always in the plain spelling.
+
+    On Windows Python can return ``\\\\?\\C:\\...`` when another thread creates a
+    folder of a path that did not exist yet. That is the same place, but it
+    compares as outside every root: of two cloud clips restored at once, one
+    was refused and filmed, and paid for, again (2026-12-23)."""
+    real = os.path.realpath(path)
+    if real.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + real[8:]
+    if real.startswith("\\\\?\\") and _DRIVE_ABSOLUTE.match(real[4:]):
+        return real[4:]
+    return real
+
+
 def _inside(path: str, root: str) -> bool:
     """Is ``path`` ``root`` or below it? Case-insensitive where the OS is."""
     try:
@@ -361,8 +376,8 @@ def child_inside(child, parent) -> bool:
     them leads anywhere, and ``stat``, ``open`` and ffmpeg all follow it
     (registry review, 2026-10-30). Never raises."""
     try:
-        real_parent = os.path.normcase(os.path.realpath(str(parent)))
-        real_child = os.path.normcase(os.path.realpath(str(child)))
+        real_parent = os.path.normcase(_realpath(str(parent)))
+        real_child = os.path.normcase(_realpath(str(child)))
         return os.path.commonpath([real_child, real_parent]) == real_parent
     except (OSError, ValueError):
         return False
@@ -393,7 +408,7 @@ def _confine(value, field: str, candidates, *, base=None, verb: str = "read") ->
         try:
             root_text = os.path.expanduser(str(root))
             roots.append((os.path.normpath(os.path.abspath(root_text)),
-                          os.path.realpath(root_text)))
+                          _realpath(root_text)))
         except Exception:  # noqa: BLE001 -- an unusable root simply does not match
             continue
     # EITHER SPELLING OF A ROOT ADMITS, THE REAL LOCATION DECIDES (Sonnet QA,
@@ -410,7 +425,7 @@ def _confine(value, field: str, candidates, *, base=None, verb: str = "read") ->
     if any(_inside(lexical, lex_root) or _inside(lexical, real_root)
            for lex_root, real_root in roots):
         try:
-            real = os.path.realpath(lexical)
+            real = _realpath(lexical)
         except Exception as exc:  # noqa: BLE001 -- a malformed path is a refusal
             _LOG.warning("[OTR paths] %s %r is not a usable path: %s",
                          field, text, exc)
@@ -642,8 +657,8 @@ def _rel_under_root(path_text: str, root) -> Optional[str]:
             rel = os.path.relpath(lex_path, lex_root).replace("\\", "/")
             if rel != ".." and not rel.startswith("../"):
                 return rel
-        real_path = os.path.realpath(lex_path)
-        real_root = os.path.realpath(lex_root)
+        real_path = _realpath(lex_path)
+        real_root = _realpath(lex_root)
         if _inside(real_path, real_root):
             rel = os.path.relpath(real_path, real_root).replace("\\", "/")
             if rel != ".." and not rel.startswith("../"):
@@ -781,8 +796,8 @@ def relative_output_paths(value, output_root):
     root = os.path.normpath(str(output_root))
     # The output folder, or only its otr folder, can be a link, and a node may
     # have recorded either spelling.
-    folders = {root: "", os.path.realpath(root): "",
-               os.path.realpath(os.path.join(root, "otr")): "otr/"}
+    folders = {root: "", _realpath(root): "",
+               _realpath(os.path.join(root, "otr")): "otr/"}
 
     def convert(text):
         if not os.path.isabs(text):

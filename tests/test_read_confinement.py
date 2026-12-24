@@ -335,6 +335,28 @@ def test_a_kokoro_voice_id_is_a_bare_name(bad):
     assert os.path.basename(k._kokoro_voice_path("af_heart")) == "af_heart.pt"
 
 
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has the long spelling")
+def test_the_long_spelling_of_a_path_is_the_same_place(roots, monkeypatch):
+    """Python's realpath keeps a \\\\?\\ prefix when a folder of the path is
+    created while it looks. An episode's own file is still inside; a junction
+    that leads out is still refused."""
+    import _winapi
+    junction = roots["episodes"] / "looks_local"
+    _winapi.CreateJunction(str(roots["outside"]), str(junction))
+    plain = os.path.realpath
+    monkeypatch.setattr(os.path, "realpath", lambda path, **kw: (
+        "\\\\?\\" + plain(path, **kw) if str(path).endswith(".mp4") else plain(path, **kw)))
+    clip = roots["episodes"] / "clips" / "shot.mp4"
+    try:
+        assert P.confine_to_output_tree(str(clip), "clip restore") == str(clip)
+        assert P.child_inside(clip, roots["episodes"])
+        assert not P.child_inside(junction / "shot.mp4", roots["episodes"])
+        with pytest.raises(OtrPathContractError, match="link"):
+            P.confine_to_output_tree(str(junction / "shot.mp4"), "clip restore")
+    finally:
+        os.rmdir(str(junction))
+
+
 @pytest.mark.skipif(os.name != "nt", reason="NTFS junctions are Windows-only")
 def test_a_root_typed_through_a_junction_still_admits_its_real_spelling(
         tmp_path, monkeypatch):
