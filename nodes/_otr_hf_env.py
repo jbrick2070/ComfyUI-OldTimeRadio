@@ -88,7 +88,8 @@ def _earlier_hf_home() -> str | None:
     Until 2.3.74 a prestartup script chose HF_HOME: the value of HF_HUB_CACHE or
     HUGGINGFACE_HUB_CACHE, else ``<comfy>/models/huggingface``. Weights already
     in one of those stay in use, so an update neither downloads them again nor
-    fails offline. A root that holds no model is never chosen or created here.
+    fails offline. A root that holds no model is never chosen or created here,
+    and on Windows neither is one too long for the MAX_PATH room.
     """
     adjacent = Path(_MC._default_comfy_base()) / "models" / "huggingface"
     for root in (otr_env.get("HF_HUB_CACHE"),
@@ -102,6 +103,14 @@ def _earlier_hf_home() -> str | None:
         except OSError:
             continue
     return None
+
+
+def earlier_hub_cache() -> str | None:
+    """The hub folder of the root in use, else of one an earlier version filled.
+
+    Reads only: it neither resolves nor exports HF_HOME."""
+    root = _CACHE["hf_home"] or _earlier_hf_home()
+    return str(Path(root) / "hub") if root else None
 
 
 def _default_hf_home() -> str:

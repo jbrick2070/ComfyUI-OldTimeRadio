@@ -20,9 +20,8 @@ Two things follow from a commit pin, both wanted:
   digest is wrong is refused, never used, and there is no fallback to another
   revision.
 
-Stdlib only, and no package-relative import, so ``prestartup_script.py`` can
-load it by file before ComfyUI imports any node package. ``huggingface_hub`` is
-imported inside ``fetch``.
+Stdlib only at import. ``huggingface_hub`` and the pack's cache resolver are
+imported where they are used.
 """
 from __future__ import annotations
 
@@ -183,16 +182,20 @@ def cached_copy(source: str, filename: str, cache_dir: "str | None" = None) -> "
     old unpinned code under an earlier commit holds the same bytes for a file
     that did not change, and an offline box must keep working from it. The
     pinned commit's snapshot is tried first. Each candidate is hashed before
-    it is trusted; one with other bytes is skipped, never deleted."""
+    it is trusted; one with other bytes is skipped, never deleted.
+
+    With no ``cache_dir``, the library's own cache is searched, then the one an
+    earlier version of this pack filled: the library fixes its folder when it is
+    imported, so it does not follow the root the pack resolves later."""
+    if cache_dir is None:
+        for folder in _default_cache_dirs():
+            found = cached_copy(source, filename, folder)
+            if found:
+                return found
+        return None
     pin = pin_for(source, filename)
     if pin is None:
         return None
-    if cache_dir is None:
-        try:
-            from huggingface_hub import constants
-            cache_dir = constants.HF_HUB_CACHE
-        except Exception:  # noqa: BLE001 -- no hub library: nothing cached by it
-            return None
     repo, revision = repo_and_revision(source)
     snapshots = os.path.join(str(cache_dir), "models--" + repo.replace("/", "--"), "snapshots")
     try:
@@ -205,6 +208,24 @@ def cached_copy(source: str, filename: str, cache_dir: "str | None" = None) -> "
         if os.path.isfile(candidate) and file_matches(candidate, *pin):
             return candidate
     return None
+
+
+def _default_cache_dirs() -> list:
+    """Hub cache folders to search when the caller names none. Read-only."""
+    folders = []
+    try:
+        from huggingface_hub import constants
+        folders.append(constants.HF_HUB_CACHE)
+    except Exception:  # noqa: BLE001 -- no hub library: nothing cached by it
+        pass
+    try:
+        from . import _otr_hf_env
+    except ImportError:  # pragma: no cover -- flat test imports
+        import _otr_hf_env  # type: ignore
+    earlier = _otr_hf_env.earlier_hub_cache()
+    if earlier and earlier not in folders:
+        folders.append(earlier)
+    return folders
 
 
 def fetch(source: str, filename: str, **hub_kwargs) -> str:

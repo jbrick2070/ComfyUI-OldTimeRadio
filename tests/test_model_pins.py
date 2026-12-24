@@ -67,16 +67,15 @@ def test_the_pins_name_the_repositories_the_code_uses():
     assert pins.repo_and_revision(pins.WHISPER_BASE)[0] == "Systran/faster-whisper-base"
 
 
-def test_the_module_loads_by_file_with_no_package():
-    """prestartup loads the prefetch, and so this module, before ComfyUI has
-    imported any node package: stdlib only, no relative import."""
+def test_importing_the_module_imports_only_the_standard_library():
+    """huggingface_hub fixes its cache folder when it is imported, so reading
+    the pin table must not be what imports it."""
     import ast
 
     tree = ast.parse(open(pins.__file__, encoding="utf-8").read())
-    for node in ast.walk(tree):
+    for node in tree.body:
         if isinstance(node, ast.ImportFrom):
-            assert node.level == 0, "a relative import cannot load by file"
-            assert node.module in ("__future__", "huggingface_hub"), node.module
+            assert node.module == "__future__", node.module
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 assert alias.name in ("hashlib", "os", "threading"), alias.name
@@ -167,6 +166,34 @@ def test_a_cached_copy_from_an_older_commit_is_used_offline(monkeypatch, tmp_pat
     assert pins.fetch(pins.KOKORO, "kokoro-v1_0.pth") == str(old / "kokoro-v1_0.pth")
     # The copy with other bytes is skipped, never deleted.
     assert (wrong / "kokoro-v1_0.pth").read_bytes() == b"other weights"
+
+
+def test_a_copy_in_an_earlier_versions_cache_is_used_offline(monkeypatch, tmp_path):
+    """The library fixes its cache folder when it is imported, so it does not
+    look under <comfy>/models/huggingface, where versions before 2.3.74 put
+    these files. They are found there, and HF_HOME is left alone."""
+    from nodes import _otr_hf_env as hf
+
+    old = (tmp_path / "models" / "huggingface" / "hub" / "models--hexgrad--Kokoro-82M"
+           / "snapshots" / ("a" * 40))
+    old.mkdir(parents=True)
+    (old / "kokoro-v1_0.pth").write_bytes(b"weights")
+
+    def detonate(**_kwargs):
+        raise AssertionError("a verified cached copy must not touch the network")
+
+    for name in ("HF_HOME", "HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setitem(hf._CACHE, "hf_home", None)
+    monkeypatch.setattr(hf, "_HF_ROOM", 1000)  # pytest's tmp_path is long
+    monkeypatch.setattr(hf._MC, "_default_comfy_base", lambda: str(tmp_path))
+    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(
+        hf_hub_download=detonate,
+        constants=types.SimpleNamespace(HF_HUB_CACHE=str(tmp_path / "library"))))
+    _pin(monkeypatch, pins.KOKORO, "kokoro-v1_0.pth", b"weights")
+
+    assert pins.fetch(pins.KOKORO, "kokoro-v1_0.pth") == str(old / "kokoro-v1_0.pth")
+    assert "HF_HOME" not in os.environ
 
 
 def test_check_refuses_other_bytes_and_leaves_unpinned_names_alone(tmp_path, monkeypatch):
