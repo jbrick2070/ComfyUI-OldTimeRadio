@@ -319,13 +319,16 @@ def test_master_audio_mux_terminal_stamp_owns_all_final_paths(
     saved = json.loads(ledger_path.read_text(encoding="utf-8"))
 
     assert "stamped ledger" in status
-    assert saved["final_audio_path"] == str(final_audio)
-    assert saved["final_video_path"] == str(final_video)
-    assert saved["meta"]["obs_final_path"] == str(obs_video.resolve())
-    assert saved["meta"]["paths"]["obs_final"] == str(obs_video.resolve())
+    assert saved["final_audio_path"] == f"otr/episodes/{ep_id}/audio/{final_audio.name}"
+    assert saved["final_video_path"] == f"otr/episodes/{ep_id}/{final_video.name}"
+    assert saved["meta"]["obs_final_path"] == f"otr/obs/{obs_video.name}"
+    assert saved["meta"]["paths"]["obs_final"] == f"otr/obs/{obs_video.name}"
+    out_base = otr_root.parent
     for key in ("final_audio_path", "final_video_path"):
-        assert pathlib.Path(saved[key]).is_file()
-    assert pathlib.Path(saved["meta"]["paths"]["obs_final"]).is_file()
+        assert not pathlib.Path(saved[key]).is_absolute()
+        assert (out_base / saved[key]).is_file()
+    assert not pathlib.Path(saved["meta"]["paths"]["obs_final"]).is_absolute()
+    assert (out_base / saved["meta"]["paths"]["obs_final"]).is_file()
 
 
 def _publishable_episode(tmp_path, monkeypatch, ep_id):

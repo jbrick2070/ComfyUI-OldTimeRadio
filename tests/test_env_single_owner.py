@@ -71,8 +71,7 @@ def _reincluded_by_comfyignore():
 
 
 ROOTS = (NODES, REPO / "config", REPO / "tools",
-         REPO / "__init__.py", REPO / "prestartup_script.py"
-         ) + _reincluded_by_comfyignore()
+         REPO / "__init__.py") + _reincluded_by_comfyignore()
 
 #: The ``os`` attributes that read or write the process environment. ``environb``
 #: is deliberately absent: it does not exist on Windows and nothing here uses it;
@@ -83,14 +82,10 @@ _ENV_ATTRS = frozenset({"environ", "getenv", "putenv", "unsetenv"})
 #: serve them. Retiring one shrinks this dict; a new one is a reviewed decision.
 ALLOWED = {
     "nodes/_otr_shared/env.py": "the owner itself",
-    "prestartup_script.py": (
-        "runs before the pack is a package -- there is no package context to "
-        "import an owner from -- so it keeps its inline writes by decision, "
-        "and stays exactly one finding"),
     "tools/engine_matrix.py": (
-        "the same shape as prestartup: it sets OTR_TEST_MODE at :35 BEFORE "
-        "putting the repo on sys.path at :36, deliberately, so that no adapter "
-        "reaches for a GPU while the matrix is only asking what it declares. "
+        "sets OTR_TEST_MODE at :35 BEFORE putting the repo on sys.path at :36, "
+        "deliberately, so that no adapter reaches for a GPU while the matrix "
+        "is only asking what it declares. "
         "Importing the owner first would need the path insert first, which is "
         "exactly the ordering the flag exists to get in front of. It no longer "
         "SHIPS -- `tools/` was added to .comfyignore on 2026-09-04 -- but the "

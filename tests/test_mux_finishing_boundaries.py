@@ -879,7 +879,8 @@ def test_the_renamed_episode_still_stamps(episodes, monkeypatch, tmp_path):
         ep + "_silent_procgen_blended_captioned_with_credits")
     assert line.startswith("stamped ledger"), line
     saved = json.loads(ledger.read_text(encoding="utf-8"))
-    assert saved["final_video_path"] == str(final)
+    assert saved["final_video_path"] == f"otr/episodes/{ep}/{final.name}"
+    assert not Path(saved["final_video_path"]).is_absolute()
 
 
 def test_a_singleton_that_moves_mid_run_is_not_written(

@@ -282,6 +282,20 @@ def plan_asset_cleanup(
             return refused("the published copy %s is missing or empty" % obs_copy)
     except OSError as exc:
         return refused("the published copy cannot be read: %s" % exc)
+    if ledger_obs_path and not os.path.isabs(str(ledger_obs_path)):
+        try:
+            from ._otr_paths import resolve_output_relative
+        except ImportError:  # pragma: no cover -- flat (sys.path) load
+            from _otr_paths import resolve_output_relative  # type: ignore
+        ep_root_path = Path(episodes_root).resolve() if episodes_root is not None else None
+        inferred_out = (
+            ep_root_path.parent.parent
+            if (ep_root_path is not None and ep_root_path.parent.name.lower() == "otr")
+            else (ep_root_path.parent if ep_root_path is not None else None)
+        )
+        ledger_obs_path = resolve_output_relative(
+            ledger_obs_path, output_root=inferred_out, obs_root=obs_dir
+        )
     if not ledger_obs_path or _norm(ledger_obs_path) != _norm(obs_copy):
         return refused("the ledger does not record %s as the published copy" % obs_copy)
 

@@ -55,7 +55,7 @@ STANDALONE_LOADED = {
         # broken; only this stricter probe saw it. The probe stays, because a
         # module that needs an ambient sys.path insert to import is one edit
         # away from breaking.
-        "prestartup_script.py (which inserts nodes/ itself, so boot was safe)",
+        "standalone load hygiene (originally prestartup_script.py)",
     "nodes/_otr_visual_assets.py":
         "scripts/otr_fetch_lane_weights.py::_queue_time_pinned_specs (the H3 "
         "lanes) + scripts/otr_dropdown_matrix.py::graph_fetched_engines",

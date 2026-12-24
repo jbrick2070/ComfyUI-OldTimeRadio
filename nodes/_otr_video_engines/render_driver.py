@@ -7347,6 +7347,11 @@ def build_clip_manifest(result, *, episode_id=""):
     canvas = section.get("canonical_canvas") or {}
     lines = {str(ln.get("line_id")): ln for ln in (led.get("lines") or [])
              if isinstance(ln, dict) and ln.get("line_id")}
+    try:
+        from .._otr_paths import to_output_relative as _to_rel_path
+    except ImportError:  # pragma: no cover -- flat test imports
+        from _otr_paths import to_output_relative as _to_rel_path  # type: ignore
+
     # ST-4: init observability joins the manifest rows via the trace (the
     # request stamps run_episode copied; keyed by shot_id).
     trace_by_shot = {str(r.get("shot_id") or ""): r
@@ -7414,15 +7419,15 @@ def build_clip_manifest(result, *, episode_id=""):
                        else _receipt.STATUS_OK),
             "role": str(shot.get("role") or ""),
             "family": clip.get("family") or shot.get("family") or "",
-            "path": path,
+            "path": _to_rel_path(path),
             "type": ctype,
             "frame_count": int(clip.get("frame_count") or 0),
             "target_frame_count": tfc,
             "start_s": start_s,
             "char_id": row_char,
-            "init_image": _portrait_index(led).get(row_char, ""),
+            "init_image": _to_rel_path(_portrait_index(led).get(row_char, "")),
             "init_source": str(trow.get("init_source") or ""),
-            "init_image_used": str(trow.get("init_image") or ""),
+            "init_image_used": _to_rel_path(str(trow.get("init_image") or "")),
             "exists": exists,
             # S-B/E5 recipe receipt: the render engine threads recipe / quant /
             # LoRA / canvas / measured peak into the canonical clip; carry it onto
@@ -7479,7 +7484,10 @@ def build_clip_manifest(result, *, episode_id=""):
             # silent row must not acquire six nulls, because absence is what
             # tells the mux "this beat has no bed" and a null would read as a
             # bed that failed to write.
-            **{k: clip[k] for k in _FOLEY_RECEIPT_KEYS if k in clip},
+            **{
+                k: (_to_rel_path(clip[k]) if k == "foley_path" else clip[k])
+                for k in _FOLEY_RECEIPT_KEYS if k in clip
+            },
             # WHICH CLOCK ``start_s`` ABOVE IS ON. Carried so the mux can
             # PROVE a foley stem's placement instead of assuming it: the
             # assembler rewrites the ledger's line rows from "scene_audio" to
@@ -7527,7 +7535,7 @@ def build_clip_manifest(result, *, episode_id=""):
             _plate = _confined_ledger_path(_still_index(led).get(bid, ""),
                                            "bg_still_path")
             if _plate and os.path.isfile(_plate):
-                row["bg_still_path"] = _plate
+                row["bg_still_path"] = _to_rel_path(_plate)
             else:
                 _LOG.warning(
                     "[OTR.render_driver] mesh_stage beat %s has NO scene plate "

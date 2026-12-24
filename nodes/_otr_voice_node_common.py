@@ -500,20 +500,22 @@ def _audio_cache_dir_for(meta: dict) -> str:
     paths = (meta or {}).get("paths") or {}
     audio_dir = paths.get("audio_dir") or ""
     if audio_dir:
-        cache_dir = os.path.abspath(os.path.join(audio_dir, "audio_cache"))
         # THE CACHE DIR MUST LAND IN THE OUTPUT TREE (2026-09-05). `meta` is
         # parsed from the `ledger_json` / `script_json` workflow STRING, so
-        # `meta.paths.audio_dir` is caller-chosen, and the cache writer below
-        # `os.makedirs` it and `os.replace`s files into it. The env override
-        # above is operator configuration and is deliberately NOT confined --
-        # same rule as every other env knob in this pack. A refusal returns ""
-        # here, which the caller already treats as "no cache dir resolved".
+        # `meta.paths.audio_dir` is caller-chosen (relative to comfy_output_dir
+        # or legacy absolute), and the cache writer below `os.makedirs` it and
+        # `os.replace`s files into it. Anchor relative values at
+        # comfy_output_dir() before confining so process CWD never hijacks them.
         try:
-            from ._otr_paths import confine_to_output_tree
+            from ._otr_paths import comfy_output_dir, confine_to_output_tree
         except ImportError:  # pragma: no cover -- flat (sys.path) load
-            from _otr_paths import confine_to_output_tree  # type: ignore
+            from _otr_paths import comfy_output_dir, confine_to_output_tree  # type: ignore
         try:
-            confine_to_output_tree(cache_dir, "meta.paths.audio_dir")
+            cache_dir = confine_to_output_tree(
+                os.path.join(audio_dir, "audio_cache"),
+                "meta.paths.audio_dir",
+                base=comfy_output_dir(),
+            )
         except Exception as exc:  # noqa: BLE001 -- a refusal disables the cache, never raises
             log.warning("[OTR voice cache] audio_dir refused (%s); no cache dir", exc)
             return ""
@@ -789,11 +791,13 @@ def _persist_ledger_stamps(meta, stamps, log_) -> int:
         ledger_path = str(in_flight)
     elif ledger_path:
         try:
-            from ._otr_paths import confine_to_output_tree
+            from ._otr_paths import comfy_output_dir, confine_to_output_tree
         except ImportError:  # pragma: no cover -- flat (sys.path) load
-            from _otr_paths import confine_to_output_tree  # type: ignore
+            from _otr_paths import comfy_output_dir, confine_to_output_tree  # type: ignore
         try:
-            ledger_path = confine_to_output_tree(ledger_path, "meta.paths.ledger_path")
+            ledger_path = confine_to_output_tree(
+                ledger_path, "meta.paths.ledger_path", base=comfy_output_dir()
+            )
         except Exception as exc:  # noqa: BLE001 -- a refusal skips stamping, never raises here
             log_.warning("[OTR voice cache] ledger_path refused (%s); stamps skipped", exc)
             ledger_path = ""

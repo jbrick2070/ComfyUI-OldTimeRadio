@@ -81,15 +81,12 @@ def test_install_is_idempotent(factory):
     assert logging.getLogRecordFactory() is factory
 
 
-def test_both_entry_points_install_it_before_anything_logs():
+def test_init_installs_redaction_before_anything_logs():
     with open(os.path.join(_REPO, "__init__.py"), encoding="utf-8") as fh:
         init = fh.read()
     assert "_otr_install_log_redaction()" in init
     assert init.index("_otr_install_log_redaction()") < init.index("_otr_claim_pack(")
-    with open(os.path.join(_REPO, "prestartup_script.py"), encoding="utf-8") as fh:
-        pre = fh.read()
-    assert "install_log_redaction()" in pre
-    assert pre.index("install_log_redaction()") < pre.index("HF_HOME=%s")
+    assert not os.path.exists(os.path.join(_REPO, "prestartup_script.py"))
 
 
 def test_the_prestartup_by_file_load_really_installs_the_factory():

@@ -54,18 +54,19 @@ class TestBuildMetaPathsPerEpisode:
 
     def test_all_six_per_episode_dirs_stamped(self, workspace):
         paths = OTRL._build_meta_paths(workspace["ledger_path"], workspace["ep_id"])
-        ep = workspace["ep_dir"].resolve()
-        assert Path(paths["episode_root"]) == ep
-        assert Path(paths["audio_dir"]) == ep / "audio"
-        assert Path(paths["stills_dir"]) == ep / "stills"
-        assert Path(paths["portraits_dir"]) == ep / "portraits"
-        assert Path(paths["videos_dir"]) == ep / "clips"
+        ep_id = workspace["ep_id"]
+        assert paths["episode_root"] == f"otr/episodes/{ep_id}"
+        assert paths["audio_dir"] == f"otr/episodes/{ep_id}/audio"
+        assert paths["stills_dir"] == f"otr/episodes/{ep_id}/stills"
+        assert paths["portraits_dir"] == f"otr/episodes/{ep_id}/portraits"
+        assert paths["videos_dir"] == f"otr/episodes/{ep_id}/clips"
+        for k in ("episode_root", "audio_dir", "stills_dir", "portraits_dir", "videos_dir"):
+            assert not Path(paths[k]).is_absolute(), k
 
     def test_obs_final_stamped_when_obs_dir_exists(self, workspace):
         paths = OTRL._build_meta_paths(workspace["ledger_path"], workspace["ep_id"])
-        otr = workspace["otr_root"].resolve()
-        assert Path(paths["obs_final"]) == otr / "obs" / f"{workspace['ep_id']}.mp4"
-        assert Path(paths["obs_dir"]) == otr / "obs"
+        assert paths["obs_final"] == f"otr/obs/{workspace['ep_id']}.mp4"
+        assert paths["obs_dir"] == "otr/obs"
 
     def test_published_obs_filename_replaces_planned_alias(self, workspace):
         published = (
@@ -78,8 +79,8 @@ class TestBuildMetaPathsPerEpisode:
             workspace["ep_id"],
             published_obs_path=published,
         )
-        assert Path(paths["obs_final"]) == published.resolve()
-        assert Path(paths["obs_dir"]) == published.parent.resolve()
+        assert paths["obs_final"] == f"otr/obs/{published.name}"
+        assert paths["obs_dir"] == "otr/obs"
 
     @pytest.mark.parametrize("candidate_name", [
         "another_episode_final.mp4",
@@ -96,16 +97,13 @@ class TestBuildMetaPathsPerEpisode:
             workspace["ep_id"],
             published_obs_path=candidate,
         )
-        expected = (
-            workspace["otr_root"] / "obs" /
-            f"{workspace['ep_id']}.mp4"
-        )
-        assert Path(paths["obs_final"]) == expected.resolve()
+        assert paths["obs_final"] == f"otr/obs/{workspace['ep_id']}.mp4"
 
-    def test_ledger_path_stamped_as_absolute(self, workspace):
+    def test_ledger_path_stamped_as_output_relative(self, workspace):
         paths = OTRL._build_meta_paths(workspace["ledger_path"], workspace["ep_id"])
-        assert Path(paths["ledger_path"]) == workspace["ledger_path"].resolve()
-        assert Path(paths["ledger_path"]).is_absolute()
+        ep_id = workspace["ep_id"]
+        assert paths["ledger_path"] == f"otr/episodes/{ep_id}/audio/{ep_id}_ledger.json"
+        assert not Path(paths["ledger_path"]).is_absolute()
 
 
 # ---------------------------------------------------------------------------
@@ -215,8 +213,10 @@ def test_save_ledger_safe_synchronizes_terminal_obs_surfaces(tmp_path):
 
     assert OTRL.save_ledger_safe(ledger_path, led)
     saved = json.loads(ledger_path.read_text(encoding="utf-8"))
-    assert saved["meta"]["obs_final_path"] == str(obs_path.resolve())
-    assert saved["meta"]["paths"]["obs_final"] == str(obs_path.resolve())
+    expected_rel = f"otr/obs/{obs_path.name}"
+    assert saved["meta"]["obs_final_path"] == expected_rel
+    assert saved["meta"]["paths"]["obs_final"] == expected_rel
+    assert not Path(saved["meta"]["obs_final_path"]).is_absolute()
 
 
 # ---------------------------------------------------------------------------
@@ -317,19 +317,19 @@ class TestPublishedNameBindsTheEpisode:
     def _obs_final(self, workspace, candidate):
         paths = OTRL._build_meta_paths(
             workspace["ledger_path"], self.EP, published_obs_path=candidate)
-        return Path(paths["obs_final"])
+        return paths["obs_final"]
 
     def test_the_watching_name_is_adopted(self, workspace):
         candidate = (workspace["otr_root"] / "obs" /
                      "the_test_episode_20260904_094319__anime__still_motion"
                      "__lumina_image__bark__media_archive_final.mp4")
         candidate.write_bytes(b"published")
-        assert self._obs_final(workspace, candidate) == candidate.resolve()
+        assert self._obs_final(workspace, candidate) == f"otr/obs/{candidate.name}"
 
     def test_the_archival_name_is_still_adopted(self, workspace):
         candidate = workspace["otr_root"] / "obs" / f"{self.EP}_final.mp4"
         candidate.write_bytes(b"published")
-        assert self._obs_final(workspace, candidate) == candidate.resolve()
+        assert self._obs_final(workspace, candidate) == f"otr/obs/{candidate.name}"
 
     @pytest.mark.parametrize("other", [
         "the_other_episode_20260904_094319__anime__wan_final.mp4",  # another title
@@ -339,8 +339,7 @@ class TestPublishedNameBindsTheEpisode:
     def test_another_episodes_name_cannot_redirect(self, workspace, other):
         candidate = workspace["otr_root"] / "obs" / other
         candidate.write_bytes(b"not this episode")
-        planned = workspace["otr_root"] / "obs" / f"{self.EP}.mp4"
-        assert self._obs_final(workspace, candidate) == planned.resolve()
+        assert self._obs_final(workspace, candidate) == f"otr/obs/{self.EP}.mp4"
 
     def test_the_mux_writes_the_name_the_ledger_accepts(self, workspace, monkeypatch):
         """The pairing contract end to end: whatever `_obs_basename` produces
@@ -353,4 +352,67 @@ class TestPublishedNameBindsTheEpisode:
         assert name.startswith("the_test_episode_20260904_094319__"), name
         candidate = workspace["otr_root"] / "obs" / name
         candidate.write_bytes(b"published")
-        assert self._obs_final(workspace, candidate) == candidate.resolve()
+        assert self._obs_final(workspace, candidate) == f"otr/obs/{candidate.name}"
+
+
+def test_output_relative_roundtrip_for_ledger_voice_cache_and_clip_manifest(
+        tmp_path, monkeypatch):
+    """Finding 2 contract: meta.paths, clip_manifest_json, and voice-cache
+    lookups operate cleanly on output-relative POSIX paths with zero OS
+    absolute path leakage."""
+    from nodes import _otr_paths as P
+    from nodes import _otr_voice_node_common as VC
+    from nodes._otr_video_engines import render_driver as RD
+
+    out_root = tmp_path / "output"
+    ep_id = "rel_roundtrip_ep"
+    ep_dir = out_root / "otr" / "episodes" / ep_id
+    audio_dir = ep_dir / "audio"
+    clips_dir = ep_dir / "clips"
+    audio_dir.mkdir(parents=True)
+    clips_dir.mkdir(parents=True)
+    (out_root / "otr" / "obs").mkdir(parents=True)
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(out_root))
+    monkeypatch.delenv("OTR_AUDIO_CACHE_DIR", raising=False)
+
+    ledger_path = audio_dir / f"{ep_id}_ledger.json"
+    clip_path = clips_dir / "s1.mp4"
+    foley_path = audio_dir / "s1_foley.wav"
+    clip_path.write_bytes(b"mp4")
+    foley_path.write_bytes(b"wav")
+
+    assert OTRL.save_ledger_safe(ledger_path, {"episode_id": ep_id, "lines": []})
+    saved = json.loads(ledger_path.read_text(encoding="utf-8"))
+    for k, v in saved["meta"]["paths"].items():
+        if k != "layout":
+            assert not Path(v).is_absolute(), f"{k}={v!r} must be relative"
+
+    # Voice cache resolves relative audio_dir against comfy_output_dir(), not CWD
+    cache_dir = VC._audio_cache_dir_for(saved["meta"])
+    assert Path(cache_dir).resolve() == (audio_dir / "audio_cache").resolve()
+
+    # Clip manifest emits output-relative clip + foley paths
+    manifest = RD.build_clip_manifest({
+        "ledger": {
+            "lines": [{"line_id": "b1", "start_s": 0.0}],
+            "video": {
+                "canonical_canvas": {"fps": 25},
+                "shots": [{"shot_id": "s1", "beat_id": "b1", "target_frame_count": 25}],
+            },
+        },
+        "clips": {
+            "s1": {
+                "path": str(clip_path),
+                "type": "video",
+                "frame_count": 25,
+                "foley_path": str(foley_path),
+            }
+        },
+        "trace": [],
+    }, episode_id=ep_id)
+    row = manifest["clips"][0]
+    assert row["exists"] is True
+    assert row["path"] == f"otr/episodes/{ep_id}/clips/s1.mp4"
+    assert row["foley_path"] == f"otr/episodes/{ep_id}/audio/s1_foley.wav"
+    assert Path(P.confine_to_read_roots(row["path"], "clip")).resolve() == clip_path.resolve()
+    assert Path(P.confine_to_read_roots(row["foley_path"], "foley")).resolve() == foley_path.resolve()

@@ -910,6 +910,12 @@ def mix_foley_under_master(master, master_rate, rows, *, fps,
         path = str((row or {}).get("foley_path") or "")
         if not path:
             continue
+        if not os.path.isabs(path):
+            try:
+                from .._otr_paths import resolve_output_relative
+            except ImportError:  # pragma: no cover -- flat test imports
+                from _otr_paths import resolve_output_relative  # type: ignore
+            path = resolve_output_relative(path)
         space = str((row or {}).get("start_s_space") or "")
         if space and space != "master_mix":
             # PROVEN, NOT ASSUMED. A scene-audio offset in a master-mix

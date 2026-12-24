@@ -556,9 +556,7 @@ def test_every_caller_imports_the_owner_at_its_real_site():
         src = inspect.getsource(importlib.import_module(name))
         assert needle in src, "%s should import %r" % (name, needle)
     pin = pathlib.Path(mr.__file__).resolve().parents[1] / "otr_hf_home_pin.py"
-    pin_src = pin.read_text(encoding="utf-8")
-    assert '"_otr_models_config.py"' in pin_src
-    assert "user_models_root(environ.get)" in pin_src
+    assert not pin.exists(), "otr_hf_home_pin.py should remain retired"
 
 
 def test_the_owner_stays_cold_import_clean():

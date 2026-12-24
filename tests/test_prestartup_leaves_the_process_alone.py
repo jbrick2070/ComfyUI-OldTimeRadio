@@ -1,114 +1,29 @@
-"""The startup script changes nothing that belongs to another package.
+"""No prestartup script ships, and pack guards stay strictly scoped.
 
-Through 2.3.64 ``prestartup_script.py`` did two things to the whole ComfyUI
-process, on every start, for every other pack:
-
-* it replaced ``transformers.safetensors_conversion`` in ``sys.modules`` with a
-  module of no-ops, switching a transformers feature off process-wide to keep
-  one noisy thread out of Bark's first download; and
-* it put this pack's ``nodes`` folder at the FRONT of ``sys.path`` and left it
-  there, with about three hundred module names (bare ones such as
-  ``video_engine`` among them) ahead of every other pack's.
-
-The registry's standards ask a pack not to interfere with other custom nodes,
-and three reviewers of the published zip named both. The first is now a guard
-scoped to Bark's one Hub load (``_otr_bark_lib._no_background_conversion``);
-the second is taken back out as soon as the boot fetch has been imported.
-
-Each process-level case runs the real script in a FRESH interpreter. CPU only.
-UTF-8 no BOM.
+Through 2.3.73 ``prestartup_script.py`` ran before ComfyUI loaded any node
+pack (formerly mutating ``sys.modules``, ``sys.path``, ``os.environ``, and
+``comfy.cli_args``). The prestartup script and its ``otr_hf_home_pin.py``
+helper are now retired completely: nothing executes before ComfyUI imports
+the pack, Bark's safetensors-conversion guard stays scoped to Bark's Hub load,
+and no module under ``nodes/`` relies on an ambient ``sys.path`` entry.
+CPU only. UTF-8 no BOM.
 """
 from __future__ import annotations
 
 import ast
 import os
-import subprocess
 import sys
 import types
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "prestartup_script.py"
 NODES = REPO / "nodes"
 
-_ENV = dict(os.environ, PYTHONUTF8="1", OTR_SKIP_KOKORO_PREFETCH="1",
-            HF_HUB_OFFLINE="1", OTR_TEST_MODE="1")
-_ENV.pop("HF_TOKEN", None)
-_ENV.pop("HUGGING_FACE_HUB_TOKEN", None)
 
-
-def _run(code: str) -> list:
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True,
-                         text=True, encoding="utf-8", env=_ENV, cwd=str(REPO),
-                         timeout=180)
-    assert out.returncode == 0, out.stderr[-2000:]
-    return out.stdout.strip().splitlines()
-
-
-def test_the_nodes_folder_is_not_left_on_the_import_path():
-    code = ("import os, runpy, sys\n"
-            "before = list(sys.path)\n"
-            "runpy.run_path(%r, run_name='prestartup_script')\n"
-            "nodes = os.path.normcase(%r)\n"
-            "print([p for p in sys.path if os.path.normcase(p) == nodes])\n"
-            "print(sys.path == before)\n" % (str(SCRIPT), str(NODES)))
-    lines = _run(code)
-    assert lines[-2] == "[]"
-    assert lines[-1] == "True"
-
-
-def test_a_path_entry_that_was_already_there_is_left_alone():
-    """Someone else's entry is not ours to remove."""
-    code = ("import os, runpy, sys\n"
-            "sys.path.append(%r)\n"
-            "runpy.run_path(%r, run_name='prestartup_script')\n"
-            "print(%r in sys.path)\n" % (str(NODES), str(SCRIPT), str(NODES)))
-    assert _run(code)[-1] == "True"
-
-
-def test_no_transformers_module_is_replaced():
-    code = ("import runpy, sys\n"
-            "runpy.run_path(%r, run_name='prestartup_script')\n"
-            "print(sorted(n for n in sys.modules if n.startswith('transformers')))\n"
-            % str(SCRIPT))
-    assert _run(code)[-1] == "[]"
-
-
-def test_no_credential_is_put_into_the_environment():
-    # The delta, not the whole environment: the machine running the suite may
-    # carry token variables of its own, which are none of this script's doing.
-    # TOKEN as a whole word of the name (HF_TOKEN, HUGGING_FACE_HUB_TOKEN):
-    # TOKENIZERS_PARALLELISM is a library switch, not a credential.
-    code = ("import os, runpy\n"
-            "before = set(os.environ)\n"
-            "runpy.run_path(%r, run_name='prestartup_script')\n"
-            "added = sorted(set(os.environ) - before)\n"
-            "print(sorted(k for k in added if 'TOKEN' in k.upper().split('_')))\n"
-            "print(added)\n"
-            % str(SCRIPT))
-    lines = _run(code)
-    assert lines[-2] == "[]"
-    # And the whole of what it adds is HF_HOME, and only when the machine had
-    # none. The three library defaults it once set for every pack are gone
-    # (2026-12-04, registry review): a prestartup default is a global default.
-    assert set(ast.literal_eval(lines[-1])) <= {"HF_HOME"}
-
-
-def test_the_only_sys_modules_entry_the_script_writes_is_its_own_guard():
-    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
-    written = []
-    for node in ast.walk(tree):
-        targets = []
-        if isinstance(node, ast.Assign):
-            targets = node.targets
-        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
-            targets = [node.target]
-        for target in targets:
-            if (isinstance(target, ast.Subscript)
-                    and isinstance(target.value, ast.Attribute)
-                    and target.value.attr == "modules"):
-                written.append(ast.unparse(target.slice))
-    assert written == ["_OTR_PRESTARTUP_GUARD"], written
+def test_no_prestartup_script_ships():
+    """Zero prestartup_script.py or otr_hf_home_pin.py in the repository."""
+    assert not (REPO / "prestartup_script.py").exists()
+    assert not (REPO / "otr_hf_home_pin.py").exists()
 
 
 def test_every_flat_import_in_the_pack_is_only_a_fallback():

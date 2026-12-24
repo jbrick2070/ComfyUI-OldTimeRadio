@@ -50,19 +50,17 @@ def _snapshot(home: Path, revision: str) -> Path:
     return path
 
 
-def test_a_too_long_registry_value_falls_through_to_the_default(monkeypatch):
-    """Prestartup refuses this pin. ensure_hf_home must not put it back."""
+def test_winreg_lookup_is_retired_and_short_default_is_used(monkeypatch):
+    """ensure_hf_home does not read Windows registry and uses a short default."""
+    assert not hasattr(hf_env, "_read_hf_home_from_winreg")
     _reset_hf_cache()
     monkeypatch.delenv("HF_HOME", raising=False)
     monkeypatch.setattr(sys, "platform", "win32")
-    too_long = "R:\\" + ("r" * 120)
     short = r"C:\ComfyUI-Models\huggingface"
-    monkeypatch.setattr(hf_env, "_read_hf_home_from_winreg", lambda: too_long)
     monkeypatch.setattr(hf_env, "_default_hf_home", lambda: short)
 
     assert hf_env.ensure_hf_home() == short
     assert os.environ["HF_HOME"] == short
-    assert too_long not in os.environ["HF_HOME"]
 
 
 def test_a_too_long_default_leaves_hf_home_unset(monkeypatch):
@@ -70,7 +68,6 @@ def test_a_too_long_default_leaves_hf_home_unset(monkeypatch):
     monkeypatch.delenv("HF_HOME", raising=False)
     monkeypatch.setattr(sys, "platform", "win32")
     too_long = "U:\\" + ("u" * 120)
-    monkeypatch.setattr(hf_env, "_read_hf_home_from_winreg", lambda: None)
     monkeypatch.setattr(hf_env, "_default_hf_home", lambda: too_long)
 
     assert hf_env.ensure_hf_home() == ""

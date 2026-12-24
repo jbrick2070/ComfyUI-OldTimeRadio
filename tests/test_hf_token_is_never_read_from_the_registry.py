@@ -74,26 +74,27 @@ def test_finding_a_token_changes_nothing_in_the_process_environment(monkeypatch,
 
 
 def test_the_pack_entry_points_do_not_touch_the_token():
-    """No token is resolved at import: not in __init__, not at prestartup."""
-    for name in ("__init__.py", "prestartup_script.py"):
-        tree = ast.parse((REPO / name).read_text(encoding="utf-8"))
-        names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
-        names |= {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
-        imported = {alias.name for node in ast.walk(tree)
-                    if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
-        for banned in ("ensure_hf_token", "resolve_hf_token", "resolve_hf_token_runtime"):
-            assert banned not in names | imported, "%s resolves a token at load" % name
+    """No token is resolved at import, and no prestartup script ships."""
+    assert not (REPO / "prestartup_script.py").exists()
+    assert not (REPO / "otr_hf_home_pin.py").exists()
+    tree = ast.parse((REPO / "__init__.py").read_text(encoding="utf-8"))
+    names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    names |= {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    imported = {alias.name for node in ast.walk(tree)
+                if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
+    for banned in ("ensure_hf_token", "resolve_hf_token", "resolve_hf_token_runtime"):
+        assert banned not in names | imported, "__init__.py resolves a token at load"
     assert not (REPO / "nodes" / "_otr_shared" / "hf_token.py").exists()
 
 
-def test_no_shipped_module_reads_a_token_from_the_registry():
-    """`winreg` stays in use for two non-credential facts (the HF cache folder
-    and the long-path switch). Wherever it is imported, the file must not
-    name the token."""
+def test_no_shipped_module_imports_winreg():
+    """No shipped module reads the Windows registry for any purpose."""
     offenders = []
-    for path in list((REPO / "nodes").rglob("*.py")) + [
-            REPO / "__init__.py", REPO / "prestartup_script.py", REPO / "otr_hf_home_pin.py"]:
-        text = path.read_text(encoding="utf-8", errors="replace")
-        if "import winreg" in text and "HF_TOKEN" in text:
-            offenders.append(str(path.relative_to(REPO)))
+    for path in list((REPO / "nodes").rglob("*.py")) + [REPO / "__init__.py"]:
+        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import) and any(a.name == "winreg" for a in node.names):
+                offenders.append(str(path.relative_to(REPO)))
+            elif isinstance(node, ast.ImportFrom) and node.module == "winreg":
+                offenders.append(str(path.relative_to(REPO)))
     assert offenders == []

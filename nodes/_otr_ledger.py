@@ -205,12 +205,38 @@ def _published_obs_path(
     if not raw:
         return None
     try:
-        candidate = Path(raw).expanduser().resolve()
         roots = [inferred_obs_root.resolve()]
         explicit_root = otr_env.get("OTR_OBS_DIR", "").strip()
         if explicit_root:
             roots.append(Path(explicit_root).expanduser().resolve())
-        if not any(candidate.parent == root for root in roots):
+        if os.path.isabs(raw):
+            candidates = [Path(raw).expanduser().resolve()]
+        else:
+            norm = raw.replace("\\", "/")
+            if "\x00" in norm or ":" in norm or ".." in Path(norm).parts:
+                return None
+            candidates = []
+            if norm.startswith("otr/obs/"):
+                tail = norm[len("otr/obs/"):]
+                if (
+                    inferred_obs_root.name.lower() == "obs"
+                    and inferred_obs_root.parent.name.lower() == "otr"
+                ):
+                    candidates.append((inferred_obs_root / tail).resolve())
+                if explicit_root:
+                    candidates.append((Path(explicit_root).expanduser() / tail).resolve())
+            elif norm.startswith("obs/"):
+                tail = norm[len("obs/"):]
+                if explicit_root:
+                    candidates.append((Path(explicit_root).expanduser() / tail).resolve())
+                candidates.append((inferred_obs_root / tail).resolve())
+            else:
+                candidates.append((inferred_obs_root / norm).resolve())
+        candidate = next(
+            (c for c in candidates if any(c.parent == root for root in roots) and c.is_file()),
+            None,
+        )
+        if candidate is None:
             return None
         ep = str(episode_id or "").strip().casefold()
         stem = candidate.stem.casefold()
@@ -293,27 +319,48 @@ def _build_meta_paths(
     audio_dir = ledger_path.parent
     ep_dir = audio_dir.parent
 
+    try:
+        from ._otr_paths import to_output_relative as _to_rel
+    except ImportError:  # pragma: no cover -- flat import harnesses
+        from _otr_paths import to_output_relative as _to_rel  # type: ignore
+
+    parent_of_ep = ep_dir.parent
+    is_per_episode = parent_of_ep.name.lower() == "episodes"
+    otr_root = parent_of_ep.parent
+    is_otr_tree = is_per_episode and otr_root.name.lower() == "otr"
+
+    if is_otr_tree:
+        anchor = otr_root.parent
+    elif is_per_episode:
+        anchor = parent_of_ep.parent
+    else:
+        anchor = ep_dir
+
+    explicit_obs = otr_env.get("OTR_OBS_DIR", "").strip()
+    obs_anchor = Path(explicit_obs).expanduser() if explicit_obs else None
+
+    def _rel(p: Path) -> str:
+        return _to_rel(p, output_root=anchor, obs_root=obs_anchor)
+
     paths: dict = {
-        "ledger_path": str(ledger_path),
-        "episode_root": str(ep_dir),
-        "audio_dir": str(audio_dir),
+        "ledger_path": _rel(ledger_path),
+        "episode_root": _rel(ep_dir),
+        "audio_dir": _rel(audio_dir),
     }
 
     # Per-episode workspace layout detection: ep_dir's parent must be
     # named "episodes" (case-insensitive on Windows but stored as-is).
-    parent_of_ep = ep_dir.parent
-    if parent_of_ep.name.lower() == "episodes":
-        paths["stills_dir"] = str(ep_dir / "stills")
-        paths["portraits_dir"] = str(ep_dir / "portraits")
-        paths["videos_dir"] = str(ep_dir / "clips")
+    if is_per_episode:
+        paths["stills_dir"] = _rel(ep_dir / "stills")
+        paths["portraits_dir"] = _rel(ep_dir / "portraits")
+        paths["videos_dir"] = _rel(ep_dir / "clips")
         # OBS final lives in the sibling output/otr/obs directory (or the
         # explicitly configured OTR_OBS_DIR split tree). Before publication,
         # keep the historical planned <episode_id>.mp4 pointer. Once the
         # terminal mux publishes, its validated exact filename wins so
         # meta.paths cannot regress to a shorter nonexistent alias on save.
-        otr_root = parent_of_ep.parent
-        obs_root = otr_root / "obs"
-        if otr_root.name.lower() == "otr":
+        if is_otr_tree:
+            obs_root = otr_root / "obs"
             published = _published_obs_path(
                 published_obs_path,
                 inferred_obs_root=obs_root,
@@ -322,8 +369,8 @@ def _build_meta_paths(
                 episode_iso=episode_iso,
             )
             chosen_obs = published or (obs_root / f"{episode_id}.mp4")
-            paths["obs_final"] = str(chosen_obs)
-            paths["obs_dir"] = str(chosen_obs.parent)
+            paths["obs_final"] = _rel(chosen_obs)
+            paths["obs_dir"] = _rel(chosen_obs.parent)
         paths["layout"] = "per-episode-workspace"
     else:
         paths["layout"] = "legacy-flat"
@@ -467,19 +514,29 @@ def save_ledger_safe(path: Path, ledger: dict) -> bool:
             obs_title_gloss=_gloss,
             episode_iso=_iso,
         )
-        # A validated terminal publication has one canonical spelling at both
-        # metadata surfaces. Pre-publication ledgers intentionally have no
-        # obs_final_path claim and retain only the historical planned path.
+        # A validated terminal publication has one canonical relative spelling
+        # at both metadata surfaces. Pre-publication ledgers intentionally have
+        # no obs_final_path claim and retain only the historical planned path.
         if meta.get("obs_final_path"):
-            chosen_obs = str(meta["paths"].get("obs_final") or "")
+            _lp = Path(path).resolve()
+            _inferred_obs_root = (
+                _lp.parents[3] / "obs"
+                if (
+                    len(_lp.parents) >= 4
+                    and _lp.parents[2].name.lower() == "episodes"
+                    and _lp.parents[3].name.lower() == "otr"
+                )
+                else _lp.parent
+            )
             candidate = _published_obs_path(
                 meta.get("obs_final_path"),
-                inferred_obs_root=Path(meta["paths"].get("obs_dir") or "."),
+                inferred_obs_root=_inferred_obs_root,
                 episode_id=str(episode_id),
                 obs_title_gloss=_gloss,
                 episode_iso=_iso,
             )
-            if candidate is not None and str(candidate) == chosen_obs:
+            chosen_obs = str(meta["paths"].get("obs_final") or "")
+            if candidate is not None and chosen_obs:
                 meta["obs_final_path"] = chosen_obs
         # Every finished episode is published to OBS (operator ruling
         # 2026-10-15), so the ledger no longer strips its OBS pointers when the

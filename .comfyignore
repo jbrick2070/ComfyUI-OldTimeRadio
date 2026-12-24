@@ -366,3 +366,6 @@ docs-site/
 # addendum). Nothing in the pack reads them; they stay in git for docs.
 config/otr_windows_extra_model_paths.yaml
 config/otr_mac_extra_model_paths.yaml
+
+# Local tool caches (e.g. comfy node validate / ruff) must never ship.
+.ruff_cache/
