@@ -101,6 +101,7 @@ _CHAR_VOICE_ENGINES = (
 _ANNOUNCER_VOICE_ENGINES = (
     "auto", "kokoro", "chatterbox", "cloud_elevenlabs", "bark",
     "google_tts")
+
 # google_tts stays last in the COMBO (draft google_* profiles need it) but is
 # never a CastLock default and must not be pinned by any otr_cloud_* profile.
 
@@ -110,6 +111,15 @@ _ANNOUNCER_VOICE_ENGINES = (
 _VOICE_ENGINE_ALIASES = {"elevenlabs": "cloud_elevenlabs"}
 _DEFAULT_ANNOUNCER_ENGINE = "kokoro"
 _DEFAULT_CHAR_ENGINE = "kokoro"
+
+
+def _char_engine_menu() -> list:
+    """The character engines this copy of the pack has. The registry download
+    comes without IndexTTS2, and picking an engine that is not here fails only
+    after the script is written."""
+    from ._otr_audio_engines import is_registered
+    return [name for name in _CHAR_VOICE_ENGINES
+            if name == "auto" or is_registered(name)]
 
 
 #: Cast-row fields cleared before the claimed row is re-stamped at a DIFFERENT
@@ -521,10 +531,8 @@ class CastLock:
                     "default": "{}",
                     "forceInput": True,
                     "tooltip": (
-                        "Frozen v2 ledger JSON from OTR_LedgerFreezeCascade "
-                        "(its v2_ledger_json output). CastLock rewrites it into the "
-                        "canonical ledger_json; the legacy raw path keeps "
-                        "reading this untouched string."
+                        "The approved script, from Script Review and Freeze. Cast "
+                        "Lock adds the voices and passes it on as ledger_json."
                     ),
                 }),
             },
@@ -551,7 +559,7 @@ class CastLock:
                         "gender right, can still reuse one rather than stop."
                     ),
                 }),
-                "char_voice_engine": (list(_CHAR_VOICE_ENGINES), {
+                "char_voice_engine": (_char_engine_menu(), {
                     "default": "auto",
                     "tooltip": (
                         "Which engine speaks the characters. auto keeps the "
@@ -617,6 +625,10 @@ class CastLock:
         # lists depend on what this machine has installed, and the run path
         # checks them. Every other widget is checked when the run is queued.
         # (**kwargs would switch the check off for every input.)
+        picked = cls._normalize_voice_engine(char_voice_engine)
+        if picked in _CHAR_VOICE_ENGINES and picked not in _char_engine_menu():
+            return (f"The {picked} voice engine is not in this copy of the pack. "
+                    "Pick another char_voice_engine on Cast Lock.")
         return True
 
     # ------------------------------------------------------------------ #

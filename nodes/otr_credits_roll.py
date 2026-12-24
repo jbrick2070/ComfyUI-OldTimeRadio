@@ -2118,10 +2118,11 @@ class OTRCreditsRoll:
             "video_path": ("STRING", {
                 "forceInput": True,
                 "tooltip": "The finished video, with captions already burned in. "
-                           "Comes from Caption Burn."}),
+                           "Comes from Captions."}),
             "clip_manifest_json": ("STRING", {
                 "forceInput": True,
-                "tooltip": "Node 92 slot 1 (third fan-out consumer)."}),
+                "tooltip": "The list of rendered clips, from Video Render. The "
+                           "credits name the engines it records."}),
         }}
 
     def roll(self, video_path, clip_manifest_json):

@@ -784,7 +784,10 @@ def vendored_text(root, iso, source_ref, min_confidence=0.8):
                        scene=scene, min_confidence=min_confidence)
     if not row:
         return "", None
-    path = os.path.join(str(root or ""), str(row.get("file") or ""))
+    path = os.path.realpath(os.path.join(str(root or ""), str(row.get("file") or "")))
+    # A row names a file INSIDE the corpus folder; anything else is a miss.
+    if not path.startswith(os.path.join(os.path.realpath(str(root or "")), "")):
+        return "", None
     # A FILE WE CANNOT DECODE IS A FILE WE CANNOT VERIFY, which is the quiet
     # miss, not an error: the sha256 below would refuse it anyway. OSError is
     # not enough -- `read()` raises UnicodeDecodeError on bytes that are not

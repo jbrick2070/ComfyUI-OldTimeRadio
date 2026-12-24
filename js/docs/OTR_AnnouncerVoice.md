@@ -13,13 +13,13 @@ The shipped workflows set these; most people never change them.
 
 **`script_json`** -- a connection from another node (`STRING`).
 
-Frozen v2 ledger JSON from OTR_LedgerFreezeCascade (its script_json output). Passed VERBATIM to the legacy engine on the byte-identical batch path.
+The approved script, from Script Review and Freeze.
 
 ### Optional
 
 **`ledger_json`** -- a connection from another node (`STRING`).
 
-Cast-locked ledger from OTR_CastLock (carries voice_ref_id / episode_seed). Read on the per-line path; the batch path ignores it and delegates the raw script_json. No episode_seed widget (I-4).
+The script with its voices assigned, from Cast Lock. Engines that speak one line at a time read the voices and the seed from here.
 
 **`gate_in`** -- a connection from another node (`STRING`).
 

@@ -31,7 +31,7 @@ OTR_CreditsRoll's declared silent-credits tail duration. Makes the tail guard cr
 
 **`clip_manifest_json`** -- a connection from another node (`STRING`).
 
-Retired connector kept for topology compatibility (rip-sfx 2026-08-06). The manifest is hashed by IS_CHANGED but has no effect on the output.
+Retired: no longer used. Kept so saved workflows still connect; it has no effect on the output.
 
 **`fps`** -- a whole number from 1 to 120; starts as `25`.
 

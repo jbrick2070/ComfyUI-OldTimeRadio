@@ -5,7 +5,7 @@ Puts the dialogue track and the theme cues together into the episode's master au
 
 ## What it does
 
-Assembles sequenced scene dialogue with opening and closing theme music into the final episode audio track. Normalizes broadcast delivery loudness, writes the master WAV file, and emits the topological audio-done signal that unblocks video generation. Adjust opening and closing theme durations, crossfade timing, or connect custom music cue audio and manifest inputs.
+Assembles sequenced scene dialogue with opening and closing theme music into the final episode audio track. Normalizes broadcast delivery loudness, writes the master WAV file, and signals that the audio is done, which starts video generation. Adjust opening and closing theme durations, crossfade timing, or connect custom music cue audio and manifest inputs.
 
 ## Inputs
 
@@ -47,7 +47,7 @@ Cue manifest JSON from OTR_StableAudioTheme (maps placement -> batch row).
 
 **`video_policy_json`** -- a connection from another node (`STRING`).
 
-Video policy JSON from OTR_VideoDirector. Read for ONE question: is any role on the LTX 2.5 foley lane? If so this node writes an UN-LEVELLED provisional master WAV and OTR_MasterAudioMux does the single delivery loudness pass after mixing the bed in. Empty -> today's behaviour, unchanged.
+Video policy JSON from OTR_VideoDirector. Read for ONE question: is any role on the LTX 2.5 foley lane? If so this node writes an unleveled provisional master WAV and OTR_MasterAudioMux does the single delivery loudness pass after mixing the bed in. Empty means no foley: the master is leveled here.
 
 **`replay_descriptor`** -- a connection from another node (`STRING`).
 

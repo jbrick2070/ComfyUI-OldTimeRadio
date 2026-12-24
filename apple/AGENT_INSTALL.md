@@ -159,8 +159,8 @@ Select-String -Pattern OldTimeRadio <comfyui console log>    # Windows PowerShel
   prints `[OldTimeRadio] OK - All <n> nodes loaded successfully` (n is the pack's node count); a few skips
   below that number is a missing library, not a broken pack.
 * **Zero nodes and no `[OldTimeRadio]` lines at all** -> the pack is not being
-  loaded. It is in the wrong directory, ComfyUI is not scanning it, or
-  `prestartup_script.py` died. **Do not chase missing libraries for this
+  loaded. It is in the wrong directory, or ComfyUI is not scanning it.
+  **Do not chase missing libraries for this
   outcome** -- a dependency problem cannot produce a total zero.
 
 ### Run one episode

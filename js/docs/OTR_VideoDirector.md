@@ -67,7 +67,7 @@ Recorded on the episode receipt only. No video engine currently reads it to choo
 
 **`max_render_frames`** -- a whole number from 0 to 240; starts as `0`.
 
-Absolute per-clip RENDER-length ceiling in frames for local video engines (0 = unpinned = the engine's own maximum). Beat LENGTH is never changed by it -- this caps what an engine renders, never what the episode plays. TWO LANES CONSUME IT DIFFERENTLY. ltx_8gb takes it as a COVERAGE-PLANNING cap: the beat is partitioned into real clips of at most this many frames and chained, so the ceiling decides how many clips cover the beat. The 8GB Wan tier takes it as an adapter-side NATIVE cap: it pins 17, renders 17 real frames, and ping-pong-extends them to the beat's audio length rather than requesting the whole 177-frame span and dying in the VRAM cost model. A value at or above an engine's own maximum has no effect on that engine.
+The longest single clip, in frames, that the 8 GB LTX lanes (ltx098_low_video, razzle_ltx_8gb) may render. A longer beat is covered by several clips joined end to end, so the episode's length never changes. 0 leaves it to the engine. Other lanes ignore it.
 
 **Randomize video (16 GB+)** (`roll_video_lanes`) -- on or off; starts as off.
 

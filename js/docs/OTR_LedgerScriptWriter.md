@@ -63,7 +63,7 @@ The announcer says it out loud and the closing credits print it. Leave it empty 
 
 **Acts** (`act_count`) -- a choice from the dropdown.
 
-Number of acts, 1-7. This is the only knob that shapes episode length, and your pick is always honoured.
+Number of acts, 1-7. This is the only knob that shapes episode length, and your pick is always honored.
 
 More acts means a story with more turns in it -- each act gets its own beat skeleton and its own pass. The episode ends up as long as the story needs; length is reported afterwards, never requested up front.
 
@@ -102,7 +102,7 @@ How much the radio-drama SCAFFOLD shapes the story. off = a story drawn straight
 
 min_p sampling threshold (HuggingFace transformers).
 
-0.05 (default) cuts the long tail of low-probability tokens that produce the occasional off-key word in an otherwise good line on 7B-14B small local LLMs (Mistral-Nemo, Gemma-2, Qwen2.5). Tier 2 fix #17 (2026-05-11) flipped this from 0.0 — preserving an unvalidated baseline is not preservation. 0.0 = disabled.
+0.05 (default) cuts the long tail of low-probability tokens that produce the occasional off-key word in an otherwise good line on 7B-14B small local LLMs (Mistral-Nemo, Gemma-2, Qwen2.5). 0.0 turns it off.
 
 Aggressive: 0.10. Pairs with the model's own top_p — when both are active the tail cut is the union.
 
@@ -110,13 +110,11 @@ Aggressive: 0.10. Pairs with the model's own top_p — when both are active the 
 
 Repetition penalty for HuggingFace transformers generate.
 
-1.03 (default) is gentle and helps small local LLMs avoid looping on character names / high-frequency tokens in short outputs. Tier 2 fix #17 (2026-05-11) flipped this from 1.0 — preserving an unvalidated baseline is not preservation. 1.0 = disabled. Values above 1.08 commonly damage short generations on the 7B-14B class.
+1.03 (default) is gentle and helps small local LLMs avoid looping on character names / high-frequency tokens in short outputs. 1.0 turns it off. Values above 1.08 commonly damage short generations on the 7B-14B class.
 
 **`max_new_tokens_cap`** -- a whole number from 40 to 400; starts as `200`.
 
-Per-line max_new_tokens ceiling on the composer hot-path.
-
-Default 200 preserves current behavior. The Attempt-1 uses this cap directly; attempt-2 retry uses the full cap. It is a per-CALL decode budget, not a length target -- it was scaled from target_words until 2026-08-14, which made it a token ceiling derived from a word request.
+The most tokens the writer may produce for one spoken line. It is a safety limit per model call, not a target length for the line or the episode.
 
 **Writer - story** (`creative_writing_model`) -- a choice from the dropdown.
 
@@ -154,11 +152,11 @@ nv8 / nv16 / nv24: fits an NVIDIA card of that many GB at full precision; -nf4: 
 
 **Cloud writer - OpenRouter A** (`openrouter_slot_a_model`) -- a choice from the dropdown.
 
-OpenRouter model slug bound to the 'openrouter:slot-a' handle (the creative slot). Passive: only used when creative_writing_model is set to 'openrouter:slot-a'. Choices are the curated '~family-latest' aliases (which resolve upstream, so they never go stale) plus your favourites from the cached catalog; run the refresh script or set OTR_OPENROUTER_FULL_CATALOG=1 to browse every cached slug. Shows '(enable OpenRouter)' until OPENROUTER_API_KEY is set. A saved slug is preserved even if absent from a stale cache. See https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/openrouter-setup.md.
+OpenRouter model slug bound to the 'openrouter:slot-a' handle (the creative slot). Passive: only used when creative_writing_model is set to 'openrouter:slot-a'. Choices are the curated '~family-latest' aliases (which resolve upstream, so they never go stale) plus your favorites from the cached catalog; run the refresh script or set OTR_OPENROUTER_FULL_CATALOG=1 to browse every cached slug. Shows '(enable OpenRouter)' until OPENROUTER_API_KEY is set. A saved slug is preserved even if absent from a stale cache. See https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/openrouter-setup.md.
 
 **Cloud writer - OpenRouter B** (`openrouter_slot_b_model`) -- a choice from the dropdown.
 
-OpenRouter model slug bound to the 'openrouter:slot-b' handle (the technical slot). Passive: only used when technical_model is set to 'openrouter:slot-b'. Choices are the curated '~family-latest' aliases plus your favourites from the cached catalog; shows '(enable OpenRouter)' until remote is enabled. OTR_OPENROUTER_SLOT_B_REQUIRE_JSON=1 limits the CACHED CATALOG rows to structured-output models; the curated aliases are policy, not catalog discovery, so they are still offered -- check the family before binding one here. See https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/openrouter-setup.md.
+OpenRouter model slug bound to the 'openrouter:slot-b' handle (the technical slot). Passive: only used when technical_model is set to 'openrouter:slot-b'. Choices are the curated '~family-latest' aliases plus your favorites from the cached catalog; shows '(enable OpenRouter)' until remote is enabled. OTR_OPENROUTER_SLOT_B_REQUIRE_JSON=1 limits the CACHED CATALOG rows to structured-output models; the curated aliases are policy, not catalog discovery, so they are still offered -- check the family before binding one here. See https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/openrouter-setup.md.
 
 **Cloud writer - Comfy Credits A** (`comfy_slot_a_model`) -- a choice from the dropdown.
 
@@ -194,19 +192,19 @@ Pre-download VRAM-fit ceiling (GB). 0 DISABLES the gate (cpu tier only).
 
 **`use_exchange`** -- on or off; starts as off.
 
-Build 4 grouped-exchange dialogue. OFF (default) keeps the per-beat composer; PD1 byte-identity holds. ON groups 2-3 consecutive voiced beats and renders each as one exchange (compose_exchange) with the Build 3 contracts + Build 2 Tier-A check; one block per slot, one repair-by-group, then legacy fallback. ANNOUNCER/MUSIC + trailing singletons keep their pass. Any failure falls back to legacy per beat -- audio is never blocked. Validate VRAM <= 14.5 GB + zero slot drift on a live N=3 run.
+OFF (default): each spoken line is written in its own model call. ON: two or three lines in a row are written together as one exchange. The announcer, music and any line left over are still written one at a time, and an exchange that comes back malformed is rewritten line by line.
 
 **`enable_production_stage3_validators`** -- on or off; starts as off.
 
-OFF (default): no validator runs. ON: a narrow telemetry check on character lines written by the per-line composer (lines the grouped exchange pass wrote skip it). It flags only an empty spoken line or one decorated with transport/speaker markup -- the old pronoun, length, style and content checks are retired. Findings are saved under meta.stage3_findings_per_beat; NOTHING is regenerated, rerolled or rejected, and it costs no extra LLM call. A diagnostic, not a story control.
+OFF (default): no validator runs. ON: a narrow telemetry check on character lines written by the per-line composer (lines the grouped exchange pass wrote skip it). It flags only an empty spoken line or one decorated with transport/speaker markup -- the old pronoun, length, style and content checks are retired. Findings are saved in the episode's ledger; NOTHING is regenerated, rerolled or rejected, and it costs no extra LLM call. A diagnostic, not a story control.
 
 **`news_briefs_required`** -- on or off; starts as on.
 
-ON (default): typed non-quality source-interpreter failures stay fail-loud. OFF: the legacy branch may degrade to raw news_seed. Rejected/malformed LLM briefs do not reach this switch: they rotate through fresh technical/creative repair passes and end at a validated bank-specific source floor.
+What happens when the news story cannot be read into a brief. ON (default): the run stops with the reason. OFF: the writer may carry on from the raw news text. A brief the model merely wrote badly does not reach this switch; it is repaired either way.
 
 **`replay_from`** -- text; starts as empty.
 
-CANONICAL REPLAY (2026-09-02). Empty = normal authorship. A frozen replay bundle directory (scripts/otr_freeze_replay_bundle.py, in a git clone) = re-render THAT episode's ledger through the whole canonical graph as a new episode: no writer, no TTS, no music, no stills minted; same seeds, same audio, only the video phase runs, on the engine the bundle froze (derive a bundle with --derive-engine to replay on another lane). The A/A null.
+Leave empty to write a new episode. To film a finished episode again, give the folder of its replay bundle (made with scripts/otr_freeze_replay_bundle.py, in a git clone): the script, voices, music and stills are reused as they were, and only the video is rendered, on the engine saved in the bundle (make the bundle with --derive-engine to use another).
 
 **Language** (`episode_language`) -- a choice from the dropdown.
 

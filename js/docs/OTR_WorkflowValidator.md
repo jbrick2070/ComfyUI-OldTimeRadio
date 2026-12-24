@@ -5,7 +5,7 @@ An optional first node that checks the workflow against what this machine can ru
 
 ## What it does
 
-Opt-in execution-time workflow contract validator. Place as the first node in a workflow to catch contract drift at queue time. Reads the workflow JSON from disk and runs the same validate_workflow_contract check that runs in CI.
+Checks the workflow before anything loads, so a broken wire or a setting saved in the wrong place stops the run at the start instead of partway through. Place it as the first node.
 
 ## Inputs
 

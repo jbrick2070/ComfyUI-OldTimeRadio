@@ -1,23 +1,11 @@
-"""
-ComfyUI-OldTimeRadio — AI-Powered Sci-Fi Radio Drama Generator
-================================================================
+"""ComfyUI-OldTimeRadio: writes, voices, scores and films a radio play.
 
-Generates full-length sci-fi anthology radio dramas using:
-  - LLM local inference (Gemma series, Nemo, etc.) for story writing + director
-  - Bark (Suno) TTS with emotional bracket tags [sighs] [whispers] etc.
-  - 48kHz stereo audio mastering; optional spatial effects (off by default)
+This file sets a few process defaults, refuses a second copy of the pack, and
+registers the nodes. Each node module is imported on its own, so one missing
+library skips the node that needs it, by name, and the rest still load.
 
-Self-contained: drop into custom_nodes/ and go. No external node deps.
-
-Audio:  LedgerScriptWriter -> FreezeCascade -> BatchBark -> SceneSequencer -> AudioEnhance -> EpisodeAssembler
-Video:  EpisodeAssembler -> SignalLostVideo -> .mp4 + _treatment.txt (cast, voices, full script, stats)
-
-BEST PRACTICE (per comfyui-custom-node-survival-guide Section 8):
-  Uses isolated per-node loading so a broken dependency in one node
-  doesn't prevent the rest from loading.
-
-v1.0  2026-04-04  Jeffrey Brick — initial release
-v1.4  2026-04-10  Jeffrey Brick — VRAM Hardening (v1.4 Flagship, 2GB Sovereignty)
+Open ``workflows/otr_canonical.json`` for the whole graph and ``README.md`` for
+how to run it.
 """
 
 import logging

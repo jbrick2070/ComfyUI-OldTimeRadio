@@ -553,6 +553,8 @@ def _analyze_audio(audio_np, sample_rate, total_frames, fps):
     grid, the signal EMA, the grain and the title-card fallback timing.
     """
     spf = sample_rate // fps  # samples per frame
+    if not np.isfinite(audio_np).all():  # one NaN would blank the whole curve
+        audio_np = np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0)
     volume = []
 
     for i in range(total_frames):
@@ -2184,7 +2186,7 @@ class SignalLostVideoRenderer:
                     # agree or the captions drift against the picture.
                     "default": 25, "min": 12, "max": 60, "step": 1,
                     "tooltip": "Frames per second. Keep it equal to the rate on "
-                               "Caption Burn and Mux and Publish -- they are "
+                               "Captions and Final Audio Mux -- they are "
                                "timing declarations, not converters."
                 }),
                 # 2026-05-03 EVENING (BUG-LOCAL-030 Phase B, Jeffrey
@@ -2203,7 +2205,7 @@ class SignalLostVideoRenderer:
                 # (composite everything small, then upscale it together).
                 "resolution": (["1920x1080", "1280x720", "832x480", "854x480", "3840x2160"], {
                     "default": "1920x1080",
-                    "tooltip": "Procgen output resolution. 1920x1080 = delivery res (BUG-030 Phase B default). 832x480 was the prior default (rendered cheap, then upscaled with everything else; legacy mode). 1280x720 / 854x480 / 3840x2160 retained for one-off needs."
+                    "tooltip": "Size of the animated background picture. 1920x1080 matches the finished episode; a smaller size renders faster and is scaled up."
                 }),
                 # No `episode_title` widget here: OTR_LedgerScriptWriter owns
                 # episode_title, and this node reads the ledger through

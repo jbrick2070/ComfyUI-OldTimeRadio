@@ -27,13 +27,9 @@ THE ORDER, first match wins:
 3. Nothing: ``None``. The caller decides what its own fallback is.
 
 STDLIB ONLY, NO PACK IMPORTS, NO ENVIRONMENT ACCESS OF ITS OWN. Two callers
-with different rules share it: ``nodes/_otr_models_root.py`` and
-``nodes/_otr_hf_env.py`` pass the pack's env owner, and the repo-root
-``otr_hf_home_pin.py`` -- which runs in prestartup and must not import the
-``nodes`` package -- loads THIS FILE by path and passes ``os.environ.get``.
-That path load is why this module may never grow a relative import or a
-third-party dependency; ``tests/test_models_root_is_one_owner.py`` holds it to
-that.
+share it, ``nodes/_otr_models_root.py`` and ``nodes/_otr_hf_env.py``; each
+passes its own environment reader. ``tests/test_models_root_is_one_owner.py``
+holds it to that.
 
 NO YAML LIBRARY. ComfyUI's model-path files are a flat two-level shape --
 top-level blocks of ``key: value`` lines, with ``|`` block scalars for

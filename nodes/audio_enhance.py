@@ -409,6 +409,13 @@ class AudioEnhance:
         log.info("[OTR_AudioEnhance] Input: %dHz %dch %d samples (%.1fs)",
                  orig_sr, orig_channels, orig_samples, orig_duration)
 
+        # A replay hands this node an EMPTY batch: its audio is already mastered
+        # and frozen. There is nothing to process, and writing a gate here would
+        # overwrite the frozen episode's own record.
+        if orig_samples == 0:
+            return ({"waveform": _mono_to_stereo(waveform.cpu().float()),
+                     "sample_rate": target_sample_rate},)
+
         # -- DSP runs on CPU (invariant I-11) --
         # Post-engine audio DSP must never touch CUDA: a GPU op after the
         # engine forward makes the audio baseline vary under the non-strict

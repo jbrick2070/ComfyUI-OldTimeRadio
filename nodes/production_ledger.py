@@ -228,6 +228,9 @@ def _git_head_short() -> str:
     try:
         here = os.path.dirname(os.path.abspath(__file__))
         repo_root = os.path.dirname(here)
+        if not os.path.exists(os.path.join(repo_root, ".git")):
+            _GIT_HEAD_CACHE = "unknown"  # a registry install has no commit
+            return _GIT_HEAD_CACHE
         out = otr_proc.run(
             ["git", "-C", repo_root, "rev-parse", "--short", "HEAD"],
             stdout=otr_proc.PIPE,
@@ -879,7 +882,14 @@ def import_replay_bundle(bundle_dir: str, new_episode_id: Optional[str] = None) 
         data[key] = None
     for key in ("obs_publish", "obs_path", "published_path"):
         meta.pop(key, None)
-    # rebase every episode-local absolute path onto the new root
+    # Point every episode-local path at the new folder. A finished episode's
+    # record holds them output-relative; one from before 2026-12-23 holds
+    # absolute paths under its old folder.
+    try:
+        from ._otr_paths import episode_paths_under
+    except ImportError:  # pragma: no cover -- flat (sys.path) load
+        from _otr_paths import episode_paths_under  # type: ignore
+    data = episode_paths_under(data, source_id, new_root)
     if old_root:
         data, _n = _rebase_episode_local_paths(data, old_root, new_root)
     led.data = data

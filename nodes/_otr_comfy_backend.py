@@ -51,10 +51,10 @@ from ._otr_generation_budget import (
 )
 
 try:
-    from ._otr_shared import credential_origin
+    from ._otr_shared import chat_post, credential_origin
     from ._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat test imports
-    from _otr_shared import credential_origin  # type: ignore
+    from _otr_shared import chat_post, credential_origin  # type: ignore
     from _otr_shared import env as otr_env  # type: ignore
 
 log = logging.getLogger(__name__)
@@ -500,32 +500,10 @@ def _post_comfy_chat_completion(
 ) -> dict:
     """POST one chat-completion to the Comfy proxy and return parsed JSON.
 
-    Isolated so tests patch it with a fake (no network in CI). `requests`
-    is imported lazily so the module stays import-safe + network-free."""
-    import requests  # lazy: keep module import-safe + network-free
-
-    resp = requests.request("POST", 
-        url,
-        headers={
-            "Authorization": f"Bearer {bearer}",
-            "Content-Type": "application/json",
-            "X-Title": "OldTimeRadio",
-        },
-        data=json.dumps(payload).encode("utf-8"),
-        timeout=timeout_s,
-    )
-    return {
-        "status_code": resp.status_code,
-        "json": _safe_json(resp),
-        "text": resp.text,
-    }
-
-
-def _safe_json(resp: Any) -> dict | None:
-    try:
-        return resp.json()
-    except Exception:  # noqa: BLE001 -- a non-JSON error body is tolerated
-        return None
+    Isolated so tests patch it with a fake (no network in CI)."""
+    return chat_post.post_json(
+        url, payload=payload, timeout_s=timeout_s,
+        headers={"Authorization": f"Bearer {bearer}", "X-Title": "OldTimeRadio"})
 
 
 #: Where the Comfy API key may be sent: api.comfy.org, or another https host

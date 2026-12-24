@@ -41,6 +41,10 @@ from pathlib import Path
 import logging
 
 try:
+    from ._otr_error_text import redact_paths as _redact_paths
+except ImportError:  # pragma: no cover -- flat (sys.path) load
+    from _otr_error_text import redact_paths as _redact_paths  # type: ignore
+try:
     from ._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import env as otr_env  # type: ignore
@@ -1903,7 +1907,7 @@ class OTRMasterAudioMux:
                 }),
                 "clip_manifest_json": ("STRING", {
                     "default": "", "forceInput": True,
-                    "tooltip": "Retired connector kept for topology compatibility (rip-sfx 2026-08-06). The manifest is hashed by IS_CHANGED but has no effect on the output.",
+                    "tooltip": "Retired: no longer used. Kept so saved workflows still connect; it has no effect on the output.",
                 }),
                 "fps": ("INT", {
                     "default": 25, "min": 1, "max": 120,
@@ -2173,9 +2177,11 @@ class OTRMasterAudioMux:
             if led is None:
                 return f"terminal path stamp skipped: could not load {ledger_p.name}"
             try:
-                from ._otr_paths import output_root_for_ledger, to_output_relative
+                from ._otr_paths import (output_root_for_ledger, relative_output_paths,
+                                         to_output_relative)
             except ImportError:  # pragma: no cover -- direct-script fallback
-                from _otr_paths import output_root_for_ledger, to_output_relative  # type: ignore
+                from _otr_paths import (output_root_for_ledger,  # type: ignore
+                                        relative_output_paths, to_output_relative)
             _ep_out_root = output_root_for_ledger(ledger_p)
             _obs_root = _obs_dir()
             led["final_audio_path"] = to_output_relative(
@@ -2195,6 +2201,10 @@ class OTRMasterAudioMux:
                 meta["obs_final_path"] = to_output_relative(
                     obs_path, output_root=_ep_out_root, obs_root=_obs_root
                 )
+            # Every node that opens a recorded path has run by now, so the record
+            # that stays on disk can drop the machine's own folders.
+            if _ep_out_root is not None:
+                led = relative_output_paths(led, _ep_out_root)
             if not _OTRL.save_ledger_safe(ledger_p, led):
                 return f"terminal path stamp failed: save returned False for {ledger_p.name}"
             obs_note = (
@@ -2668,8 +2678,8 @@ class OTRMasterAudioMux:
         delivered = obs_copy if (final_removed and obs_copy) else final
         return {"ui": ui,
                 "result": (delivered,
-                           "OTR_MasterAudioMux OK -> " + delivered + "\n"
-                           + "\n".join(report))}
+                           _redact_paths("OTR_MasterAudioMux OK -> " + delivered + "\n"
+                                         + "\n".join(report)))}
 
 
 __all__ = ["OTRMasterAudioMux", "mux_master_audio", "audio_pcm_sha",

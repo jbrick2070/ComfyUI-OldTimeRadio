@@ -43,12 +43,11 @@ import logging
 import sys as _sys
 from pathlib import Path
 
-# Sibling-module bootstrap: in production ComfyUI imports this as
-# ``nodes._otr_vram_levers``; tests load node files standalone with no
-# parent package. Prepending the nodes dir makes ``_otr_model_loader``
-# and ``_otr_bark_lib`` reachable as top-level modules in both contexts.
+# Tests load node files standalone, with no parent package; only then does the
+# nodes folder go on the import path. Inside ComfyUI it must not: every pack
+# shares that path, and plain names in here would shadow theirs.
 _NODES_DIR = Path(__file__).resolve().parent
-if str(_NODES_DIR) not in _sys.path:
+if not __package__ and str(_NODES_DIR) not in _sys.path:
     _sys.path.insert(0, str(_NODES_DIR))
 
 log = logging.getLogger("OTR.nodes._otr_vram_levers")

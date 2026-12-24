@@ -48,6 +48,10 @@ except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import proc as otr_proc  # type: ignore
 
 try:
+    from ._otr_error_text import redact_paths as _redact_paths
+except ImportError:  # pragma: no cover -- flat (sys.path) load
+    from _otr_error_text import redact_paths as _redact_paths  # type: ignore
+try:
     from ._otr_shared.scope_draw import cfr_flags
 except ImportError:  # non-package contexts (tests / CLI)
     from _otr_shared.scope_draw import cfr_flags  # type: ignore
@@ -668,8 +672,9 @@ class OTRCaptionBurn:
             )
             return (
                 video_path,
-                f"OTR_CaptionBurn: capability gap ({exc}); passthrough (clean "
-                f"master{', title card NOT burned' if title_required else ''})",
+                _redact_paths(
+                    f"OTR_CaptionBurn: capability gap ({exc}); passthrough (clean "
+                    f"master{', title card NOT burned' if title_required else ''})"),
             )
         except ValueError as exc:
             if title_required:
@@ -682,12 +687,13 @@ class OTRCaptionBurn:
                 ) from exc
             # Best-effort: captions never block the deliverable -- pass through.
             log.warning("[OTR_CaptionBurn] %s; passthrough", exc)
-            return (video_path, f"OTR_CaptionBurn: {exc}; passthrough (clean master)")
+            return (video_path, _redact_paths(
+                f"OTR_CaptionBurn: {exc}; passthrough (clean master)"))
         log.info("[OTR_CaptionBurn] %s -> %s", report, final)
         head = "OTR_CaptionBurn OK -> " + final
         if title_required:
             head += f"\n{plan_report}"
-        return (final, head + "\n" + report)
+        return (final, _redact_paths(head + "\n" + report))
 
 
 __all__ = ["OTRCaptionBurn", "burn_captions_on_video", "CaptionCapabilityGapError",

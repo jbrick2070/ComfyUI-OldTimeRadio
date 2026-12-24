@@ -34,8 +34,8 @@ class BatchCharacterVoices(OTRVoiceNodeBase):
         "voice assignments from the production ledger. Dispatches character lines to "
         "the chosen speech engine and packs the resulting audio into a batch for "
         "sequencing. The engine is chosen on OTR_CastLock (char_voice_engine), which "
-        "casts every voice before this node runs -- IndexTTS2, Chatterbox, Bark, "
-        "Kokoro or a cloud voice."
+        "casts every voice before this node runs -- Kokoro, Bark, Chatterbox or "
+        "a cloud voice."
     )
 
     ROLE = "char_voice"

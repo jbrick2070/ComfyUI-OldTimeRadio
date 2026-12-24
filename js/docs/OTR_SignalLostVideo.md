@@ -27,11 +27,11 @@ News JSON (pipeline compat)
 
 **`fps`** -- a whole number from 12 to 60; starts as `25`.
 
-Frames per second. Keep it equal to the rate on Caption Burn and Mux and Publish -- they are timing declarations, not converters.
+Frames per second. Keep it equal to the rate on Captions and Final Audio Mux -- they are timing declarations, not converters.
 
 **`resolution`** -- a choice from the dropdown.
 
-Procgen output resolution. 1920x1080 = delivery res (BUG-030 Phase B default). 832x480 was the prior default (rendered cheap, then upscaled with everything else; legacy mode). 1280x720 / 854x480 / 3840x2160 retained for one-off needs.
+Size of the animated background picture. 1920x1080 matches the finished episode; a smaller size renders faster and is scaled up.
 
 ## Outputs
 

@@ -23,7 +23,6 @@ import sys
 import types
 
 PACK_GUARD = "_comfyui_old_time_radio_singleton"
-PRESTARTUP_GUARD = "_comfyui_old_time_radio_prestartup_singleton"
 
 
 def _norm(path: str) -> str:

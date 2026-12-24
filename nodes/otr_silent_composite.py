@@ -35,6 +35,10 @@ except ImportError:  # pragma: no cover -- flat test imports
     from _otr_shared import proc as otr_proc  # type: ignore
 
 try:
+    from ._otr_error_text import redact_paths as _redact_paths
+except ImportError:  # pragma: no cover -- flat (sys.path) load
+    from _otr_error_text import redact_paths as _redact_paths  # type: ignore
+try:
     from ._otr_shared.scope_draw import cfr_flags
 except ImportError:  # non-package contexts (tests / CLI)
     from _otr_shared.scope_draw import cfr_flags  # type: ignore
@@ -1553,8 +1557,8 @@ class OTRSilentComposite:
 
     DESCRIPTION = (
         "Assembles rendered video clips and the procedural CRT base into one standardized, "
-        "silent, CFR video stream tagged for BT.709 color. Strips existing audio to preserve the "
-        "audio-is-king pipeline contract and performs optional per-clip AI upscaling. Adjust "
+        "silent video at a steady frame rate, tagged for BT.709 color. Drops the clips' own audio (the "
+        "finished soundtrack is added later) and can upscale each clip with AI. Adjust "
         "canvas dimensions, fallback frame rate, or the upscale model engine and device."
     )
 
@@ -1571,8 +1575,8 @@ class OTRSilentComposite:
                 "base_video_path": ("STRING", {
                     "default": "", "forceInput": True,
                     "tooltip": (
-                        "Base video to normalize (M1: the OTR_SignalLostVideo "
-                        "radio-floor mp4). Any audio is STRIPPED here (V-1)."
+                        "The background video from Signal Lost Video. Its audio "
+                        "is dropped here."
                     ),
                 }),
             },
@@ -1624,10 +1628,8 @@ class OTRSilentComposite:
                 "upscale_engine": (list(_upscale_engine_names()) or ["off"], {
                     "default": "off",
                     "tooltip": (
-                        "Post-render upscale/enhance stage. Runs INSIDE the "
-                        "composite per-clip (sharpen=True branch only); floor / "
-                        "directory / black paths are unchanged. off = today's "
-                        "lanczos+unsharp, byte-identical. spandrel_esrgan = "
+                        "AI upscaling for each rendered clip. off = a plain "
+                        "resize with light sharpening. spandrel_esrgan = "
                         "Real-ESRGAN x2 (any device, slow). rtx_vsr = NVIDIA "
                         "RTX Video Super Resolution (RTX card; NVIDIA's ~540 MB "
                         "nvidia-vfx package comes with the pack's requirements on "
@@ -1641,7 +1643,7 @@ class OTRSilentComposite:
                     "tooltip": (
                         "cpu | cuda | cuda:N. Composite itself runs on CPU "
                         "(ffmpeg); this widget selects the device the model "
-                        "loads on. Rejected invalid tokens fail loud. rtx_vsr "
+                        "loads on; anything else stops the run. rtx_vsr "
                         "runs on the NVIDIA GPU whatever this says (cpu means "
                         "cuda:0 for it)."
                     ),
@@ -2010,7 +2012,7 @@ class OTRSilentComposite:
                     )
             except ValueError as exc:
                 log.error("[OTR_SilentComposite] %s", exc)
-                return ("", f"error: {exc}")
+                return ("", _redact_paths(f"error: {exc}"))
             except OSError as exc:
                 # A FAILED SPAWN MUST NOT DISCARD A FINISHED EPISODE.
                 #
@@ -2042,7 +2044,7 @@ class OTRSilentComposite:
                     "[OTR_SilentComposite] could not run the video toolchain: "
                     "%s -- the episode is rendered but cannot be composited",
                     exc)
-                return ("", f"error: {exc}")
+                return ("", _redact_paths(f"error: {exc}"))
         finally:
             if _engine_active:
                 engine.unload()
@@ -2053,8 +2055,9 @@ class OTRSilentComposite:
                       else " upscale=%s@%s" % (engine.name, upscale_device))
         if _upscale_fallback:
             engine_tag = " upscale %s" % _upscale_fallback
-        return (silent, "OTR_SilentComposite OK (%s%s) -> %s\n%s"
-                % (mode, engine_tag, silent, "\n".join(report)))
+        return (silent, _redact_paths(
+            "OTR_SilentComposite OK (%s%s) -> %s\n%s"
+            % (mode, engine_tag, silent, "\n".join(report))))
 
 
 __all__ = ["OTRSilentComposite", "normalize_to_silent_canonical",

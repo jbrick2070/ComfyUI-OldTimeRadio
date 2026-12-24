@@ -381,8 +381,8 @@ class CloudAuth:
 NO_CREDENTIAL_HINT = (
     "no Comfy API key reached this queue (api_key_comfy_org is empty), so "
     "no request was sent. A Google or email sign-in to the Comfy app is not "
-    "enough: custom node packs cannot use that sign-in (the Comfy Registry "
-    "flags any pack that asks for it). Two steps: 1) create an API key at "
+    "enough: custom node packs cannot use that sign-in. "
+    "Two steps: 1) create an API key at "
     "https://platform.comfy.org on the account whose credits should pay; "
     "2) in ComfyUI sign out, sign in again choosing 'Comfy API Key', and "
     "paste it. Headless: `comfy run --workflow <file>` with COMFY_API_KEY set "

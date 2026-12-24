@@ -56,19 +56,27 @@ __all__ = ["redact_paths", "redact_exception", "guard_node_class", "guard_node_c
 #     a file name and then prose, not a folder called "x.wav into models";
 #   * no word holds a colon (illegal in a Windows name), so a second drive
 #     path later in the line ("... to D:\b\y.wav") starts its own match.
-# A name may carry a parenthesized word, as in "Program Files (x86)".
+# A name may carry a closed bracket pair, as in "Program Files (x86)",
+# "ComfyUI(1)" or "ComfyUI[old]"; an unclosed one still ends the path, so
+# "open(C:\a\b.wav)" keeps its parenthesis.
 #: One separator: either slash, or the doubled backslash of a repr / JSON dump.
 _WIN_SEP = r"(?:\\\\|[\\/])"
 #: The characters of one folder name with no space in it.
 _WIN_NAME_CHARS = r"[^\\/\s'\"<>|,;()\[\]{}]"
 _WIN_WORD_CHARS = r"[^\\/\s:*?'\"<>|,;()\[\]{}]"
 _WIN_DOTLESS_CHARS = r"[^\\/\s:*?'\"<>|,;()\[\]{}.]"
-_WIN_WORD = r"(?:" + _WIN_WORD_CHARS + r"+|\(" + _WIN_WORD_CHARS + r"*\))"
-_WIN_DOTLESS_WORD = r"(?:" + _WIN_DOTLESS_CHARS + r"+|\(" + _WIN_DOTLESS_CHARS + r"*\))"
+#: A closed bracket pair inside a folder name, with no space or separator in it.
+_BRACKETED = r"\(" + _WIN_WORD_CHARS + r"*\)|\[" + _WIN_WORD_CHARS + r"*\]"
+_WIN_WORD = r"(?:" + _WIN_WORD_CHARS + r"|" + _BRACKETED + r")+"
+_WIN_DOTLESS_WORD = r"(?:" + _WIN_DOTLESS_CHARS + r"|" + _BRACKETED + r")+"
+#: Folder names with a space that are fixed by the operating system, so they
+#: are a folder wherever they stand, with either slash.
+_SYSTEM_FOLDERS = r"(?:Application Support|Mobile Documents|Program Files(?: \(x86\))?)"
 #: Zero or more leading folders, each ending in its separator: a plain name
 #: with either slash, or a spaced name with a backslash and more name after it.
 _WIN_FOLDERS = (
-    r"(?:" + _WIN_NAME_CHARS + r"+" + _WIN_SEP
+    r"(?:" + _SYSTEM_FOLDERS + _WIN_SEP
+    + r"|(?:" + _WIN_NAME_CHARS + r"|" + _BRACKETED + r")+" + _WIN_SEP
     + r"|(?:" + _WIN_DOTLESS_WORD + r" ){1,5}" + _WIN_WORD
     + r"(?:\\\\|\\)(?=" + _WIN_NAME_CHARS + r"))*"
 )
@@ -104,14 +112,34 @@ _POSIX_LEFT = r"(?:(?<![\w./\\~-])|(?<=file://))"
 # A backslash is NOT a path character in the POSIX rule: in JSON or repr text
 # it is the escape before the closing quote ("...x.wav\"") or the start of an
 # escaped newline, and taking it into the path corrupted that text.
-_POSIX_PATH = (
-    _POSIX_LEFT
-    + r"(?:/(?:" + "|".join(_POSIX_ROOTS) + r")"
+_POSIX_TOP = (
+    r"(?:/(?:" + "|".join(_POSIX_ROOTS) + r")"
     + r"|" + _HTTP_VERB_LEFT + r"/(?:" + "|".join(_POSIX_ROUTE_LIKE_ROOTS) + r")(?!/v\d+/)"
     + r")/"
-    r"(?:[^\s/\\'\"<>|,;()\[\]{}]+/)*[^\s/\\'\"<>|,;()\[\]{}]*"
+)
+_POSIX_PATH = (
+    _POSIX_LEFT + _POSIX_TOP
+    + r"(?:(?:" + _SYSTEM_FOLDERS + r"|(?:[^\s/\\'\"<>|,;()\[\]{}]|" + _BRACKETED + r")+)/)*"
+    r"[^\s/\\'\"<>|,;()\[\]{}]*"
 )
 _PATH_RE = re.compile(f"{_WINDOWS_PATH}|{_POSIX_PATH}")
+
+# A path IN QUOTES, which is how Python's own file errors print one:
+# ``No such file or directory: '/Volumes/My Drive/ComfyUI/x.json'``. The quotes
+# say where it ends, so its folders may hold a space with either slash. A name
+# may not hold a colon (a second drive path), end in a space ("x to /home/b"),
+# or hold a file name and then a space ("x.wav and/or y"): those are a quoted
+# sentence, which is left to the rules above.
+_QUOTED_FOLDER = (
+    r"(?![^\\/'\"\r\n]*\.[A-Za-z][A-Za-z0-9]{1,4}\s)"
+    r"[^\\/:*?'\"<>|\r\n]*[^\\/:*?'\"<>|\r\n\s]"
+)
+_QUOTED_PATH_RE = re.compile(
+    r"(?P<quote>['\"])(?P<path>(?:(?:[A-Za-z]:|\\\\[^\\/\s'\"<>|]+)" + _WIN_SEP
+    + r"(?:" + _QUOTED_FOLDER + _WIN_SEP + r")*"
+    + r"|" + _POSIX_TOP + r"(?:" + _QUOTED_FOLDER + r"/)*)"
+    + r"[^\\/'\"\r\n]*)(?P=quote)"
+)
 
 
 def _home_prefixes() -> tuple[str, ...]:
@@ -154,8 +182,8 @@ def _spellings(folder: str) -> set:
 #: as it stands. None (always, in production) means "work it out".
 _INSTALL_PREFIXES = None
 #: (the folders the answer was built from, the answer). Rebuilt whenever the
-#: folders differ, so nothing is frozen: not the partial answer of a call at
-#: prestartup, before ComfyUI's ``folder_paths`` is loaded, and not a stubbed
+#: folders differ, so nothing is frozen: not the partial answer of a call made
+#: before ComfyUI's ``folder_paths`` is loaded, and not a stubbed
 #: ``folder_paths`` a test left behind.
 _INSTALL_CACHE: tuple = ((), ())
 
@@ -186,11 +214,12 @@ def _install_folders() -> tuple:
 def _install_prefixes() -> tuple:
     """This install's own folders that the path rule cannot cut whole.
 
-    The path rule stops at whitespace, so an install under a folder with a
-    space in its name -- ``D:\\AI Tools\\ComfyUI_windows_portable`` is a
-    common one -- left everything after the first space in the text. Like the
-    home folder, these are cut as known prefixes first. Only folders with a
-    space are listed; every other path is already handled by the rule.
+    The path rule stops at whitespace and at punctuation, so an install under
+    a folder with a space in its name -- ``D:\\AI Tools\\ComfyUI_windows_portable``
+    is a common one -- left everything after the first space in the text. Like
+    the home folder, these are cut as known prefixes first. So is an install
+    under a Linux top level the rule does not name (``/comfy/mnt/ComfyUI``).
+    The rule handles every other path.
     """
     global _INSTALL_CACHE
     if _INSTALL_PREFIXES is not None:
@@ -201,7 +230,9 @@ def _install_prefixes() -> tuple:
     found = set()
     for folder in folders:
         folder = folder.rstrip("\\/")
-        if len(folder) < 4 or not re.search(r"\s", folder):
+        unnamed_top = folder.startswith("/") and folder.split("/")[1] not in _POSIX_ROOTS
+        if len(folder) < 4 or not (
+                unnamed_top or re.search(r"[\s'<>|,;()\[\]{}]", folder)):
             continue
         bare = re.split(r"[\\/]", folder)[-1] or "<path>"
         for spelling in _spellings(folder):
@@ -266,11 +297,30 @@ def _last_component(match: re.Match) -> str:
     return tail
 
 
+def _cut_quoted(text: str) -> str:
+    """Cut each quoted path to its last component, quotes kept.
+
+    The account's home folder itself, and this install's own folders, are left
+    for ``_cut_home``: their last component is the account name, or a name
+    ``_cut_home`` already chose.
+    """
+    known = {prefix.lower() for prefix in _HOME_PREFIXES}
+    known.update(prefix.lower() for prefix, _bare in _install_prefixes())
+
+    def _tail(match: re.Match) -> str:
+        path = match.group("path").rstrip("\\/")
+        if path.lower() in known:
+            return match.group(0)
+        quote = match.group("quote")
+        return quote + (re.split(r"[\\/]", path)[-1] or "<path>") + quote
+    return _QUOTED_PATH_RE.sub(_tail, text)
+
+
 def redact_paths(text: str) -> str:
     """Return ``text`` with every absolute path cut to its last component."""
     if not isinstance(text, str) or ("/" not in text and "\\" not in text):
         return text
-    return _PATH_RE.sub(_last_component, _cut_home(text))
+    return _PATH_RE.sub(_last_component, _cut_home(_cut_quoted(text)))
 
 
 def _redact_value(value):
@@ -649,8 +699,7 @@ def _redact_record(record: logging.LogRecord) -> logging.LogRecord:
 def install_log_redaction() -> bool:
     """Wrap the logging record factory so OTR's own records carry no absolute
     paths. Idempotent: returns True when it installed, False when an OTR
-    factory was already in place (prestartup installs first; ``__init__``
-    calls again harmlessly)."""
+    factory was already in place."""
     previous = logging.getLogRecordFactory()
     if getattr(previous, "__otr_redacts_paths__", False):
         return False

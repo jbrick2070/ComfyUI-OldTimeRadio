@@ -49,15 +49,18 @@ that in mind.
   module of another package, changes no global ComfyUI CLI flags, reads no
   Windows registry keys, and leaves nothing of its own on the import path
   (`tests/test_prestartup_leaves_the_process_alone.py`,
-  `tests/test_hf_token_is_never_read_from_the_registry.py`).
+  `tests/test_voice_menu_offers_only_installed_engines.py`,
+  `tests/test_hf_token_is_never_read_from_the_registry.py`). It does quiet
+  some log lines and warnings of the Hugging Face and transformers libraries,
+  and that applies to the whole ComfyUI process.
 
 ## Programs it starts
 
 | Program | Why | When |
 |---|---|---|
 | `ffmpeg`, `ffprobe` | every encode, mux, caption burn and probe | every episode |
-| `git` | the commit stamp in an episode's record | when the pack is a git checkout |
-| `nvidia-smi` | GPU name and driver version | when torch cannot answer |
+| `git` | the commit stamp in an episode's record | only when the pack is a git checkout |
+| `nvidia-smi` | the driver version in an episode's record, and the GPU's name and memory when torch cannot answer | when an episode renders |
 | `vm_stat`, `sysctl` | free and total memory | macOS only |
 | `blender` | the `mesh_stage` video engine | only if you select that engine and point `OTR_BLENDER_EXE` at Blender |
 | `python` | the Chatterbox voice engine's worker, run by the interpreter in that engine's own folder (`chatterbox`, in ComfyUI's root, outside this pack) | only if you select that engine and that folder exists; `OTR_CHATTERBOX_VENV` names a different interpreter |
@@ -99,13 +102,14 @@ module above, and only if you select that engine.
 - **Cloud lanes (off by default).** OpenRouter, the Google API and Comfy
   credits are used only when you enable a cloud slot in the workflow and
   supply your own key or sign-in. A key is sent only to its provider's own
-  host, over https: an override of a provider's address that is not https
-  (or, for Comfy, not a `comfy.org` host) is ignored. A redirect to another
-  host drops the key, and a redirect to plain http or to an address that is
-  not publicly routable is refused. Google and Comfy credits replies are read
-  up to a size cap. OpenRouter requests go through the `requests` library with
-  a timeout and its default redirect handling (which drops the key when the
-  host changes) and no size cap. The OpenRouter and
+  host, over https, unless you name another https address yourself in the
+  environment (`OPENROUTER_BASE_URL`, `OTR_GOOGLE_API_BASE`); for Comfy
+  only a `comfy.org` host is accepted. The OpenRouter and Comfy credits
+  writers go through the `requests` library and follow no redirect. On the Google lane a redirect to another host
+  drops the key, and one to plain http or to an address that is not publicly
+  routable is refused. Every reply is read up to a size cap, except the
+  OpenRouter model list, which only `scripts/otr_openrouter_refresh.py` asks
+  for. The OpenRouter and
   Comfy credits requests carry a title header naming this project, and the
   OpenRouter ones a referrer header pointing at this repository; neither
   says anything about you. A provider's result is downloaded over https, and
@@ -123,10 +127,15 @@ files against the Hub.
 ## Files
 
 - **Reads.** A path that arrives through a node input is confined to ComfyUI's
-  input, output and temp folders, its saved-workflow folders and the pack's
-  own folders before it is opened (`nodes/_otr_paths.py`).
+  input and temp folders, its `otr/` folders under output, its saved-workflow
+  folders, the pack's own folders, the models folders (for a voice's reference
+  recording), and any folder you add yourself in the environment
+  (`OTR_EXTRA_OUTPUT_ROOTS`, `OTR_MESH_CACHE_DIR`) before it is opened
+  (`nodes/_otr_paths.py`).
 - **Writes.** Episodes and their working files go under ComfyUI's output
-  folder, in `otr/`. Models go under ComfyUI's models folder and the Hugging
+  folder, in `otr/`. Some video engines take their still and sound through
+  ComfyUI's own loaders, so a copy of each is left in ComfyUI's input folder.
+  Models go under ComfyUI's models folder and the Hugging
   Face cache. Short-lived scratch files (an ffmpeg error log, a probe
   sample, an assembly folder, a lock folder for GPU use) go in the system
   temp folder; `OTR_GPU_LEASE_DIR` moves the lock folder. With the Google
@@ -154,7 +163,10 @@ files against the Hub.
   paths.** A path is cut to its file name before it leaves a node, in the
   whole exception chain (a pydantic validation error and a failed program's
   output included), in the pack's own log records and in the text a node
-  draws on the canvas (`nodes/_otr_error_text.py`). Log lines written by
+  draws on the canvas (`nodes/_otr_error_text.py`). On Linux a path is
+  recognized by its first folder (`/home`, `/mnt`, `/workspace` and similar) or
+  by being in this ComfyUI's own folders; one under another top-level folder is
+  not. Log lines written by
   other libraries are theirs and are not rewritten. The type name ComfyUI reports beside an
   error is cut the same way (`tests/test_error_type_names_carry_no_path.py`).
   No value a node declares to ComfyUI is an absolute path
@@ -164,11 +176,15 @@ files against the Hub.
   included, and echoes the failing node's inputs. That is ComfyUI's behavior
   for every pack, and this pack does not alter it.
 - **An episode's record.** Each episode writes a ledger under the output
-  folder. It records the episode's files as output-relative paths
-  (`otr/episodes/<ep>/...`, `otr/obs/...`) rather than full OS absolute paths,
-  and stamps the software it ran on: ComfyUI's version, this pack's version,
-  Python, torch, CUDA, the GPU and its driver, and the operating system. Clip
-  manifests passed between video nodes use output-relative paths the same way.
+  folder. Once the episode is finished, the ledger names every file in the
+  output folder by its output-relative path (`otr/episodes/<ep>/...`,
+  `otr/obs/...`). While the episode is still rendering, and in one that stopped
+  partway, it can hold full paths, because the nodes open them. A path outside
+  the output folder, such as a replay bundle you chose, is kept as you gave it,
+  and a replay bundle's own manifest names the folder it was made from.
+  The ledger also stamps the software it ran on: ComfyUI's version, this pack's
+  version, Python, torch, CUDA, the GPU and its driver, and the operating
+  system. Clip manifests passed between video nodes use output-relative paths.
   It does not list your other custom node packs unless you start ComfyUI with
   `OTR_ENV_FINGERPRINT_PACKS=1`. Whether the ledger is removed once the episode
   is published depends on the workflow's cleanup setting, and a cleanup that is
@@ -185,8 +201,9 @@ or from a key file you create (`api_key.location.example` shows the layout).
 The Comfy credits lane uses the sign-in ComfyUI itself hands to the node; the
 pack keeps it in memory for the prompt that is running and drops it when that
 episode ends (or, if the run dies first, when the next prompt starts), and
-writes it nowhere. A key is read when a cloud call is made, attached
-to that provider's host only, and kept out of the pack's error text and log
+writes it nowhere. ComfyUI's page load also checks whether an OpenRouter or
+Google key exists, to fill the model menus. A key is attached to its provider's
+requests only, and kept out of the pack's error text and log
 lines. Never paste a key or a token into a workflow widget: a value saved in
 a workflow travels with it.
 

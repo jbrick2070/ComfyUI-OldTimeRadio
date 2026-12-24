@@ -13,7 +13,7 @@ On the shipped workflows these are the widgets a person changes; the ones on the
 
 **`script_json`** -- a connection from another node (`STRING`).
 
-Frozen v2 ledger JSON from OTR_LedgerFreezeCascade. Passed VERBATIM to the legacy engine on the batch path; read for cue mood on the clip path.
+The approved script, from Script Review and Freeze. The mood of each music cue is read from it.
 
 **Music - composer** (`engine`) -- a choice from the dropdown.
 

@@ -2446,7 +2446,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                         "tooltip": (
                             "Number of acts, 1-7. This is the only knob "
                             "that shapes episode length, and your pick "
-                            "is always honoured.\n\n"
+                            "is always honored.\n\n"
                             "More acts means a story with more turns in "
                             "it -- each act gets its own beat skeleton "
                             "and its own pass. The episode ends up as "
@@ -2581,10 +2581,8 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                         "low-probability tokens that produce the "
                         "occasional off-key word in an otherwise "
                         "good line on 7B-14B small local LLMs "
-                        "(Mistral-Nemo, Gemma-2, Qwen2.5). Tier 2 fix "
-                        "#17 (2026-05-11) flipped this from 0.0 — "
-                        "preserving an unvalidated baseline is not "
-                        "preservation. 0.0 = disabled.\n\n"
+                        "(Mistral-Nemo, Gemma-2, Qwen2.5). 0.0 turns it "
+                        "off.\n\n"
                         "Aggressive: 0.10. Pairs with the model's own "
                         "top_p — when both are active the tail cut is "
                         "the union."
@@ -2598,10 +2596,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                         "1.03 (default) is gentle and helps small "
                         "local LLMs avoid looping on character "
                         "names / high-frequency tokens in short "
-                        "outputs. Tier 2 fix #17 (2026-05-11) "
-                        "flipped this from 1.0 — preserving an "
-                        "unvalidated baseline is not preservation. "
-                        "1.0 = disabled. Values above 1.08 commonly "
+                        "outputs. 1.0 turns it off. Values above 1.08 commonly "
                         "damage short generations on the 7B-14B "
                         "class."
                     ),
@@ -2609,14 +2604,9 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                 "max_new_tokens_cap": ("INT", {
                     "default": 200, "min": 40, "max": 400, "step": 10,
                     "tooltip": (
-                        "Per-line max_new_tokens ceiling on the "
-                        "composer hot-path.\n\n"
-                        "Default 200 preserves current behavior. The "
-                        "Attempt-1 uses this cap directly; attempt-2 "
-                        "retry uses the full cap. It is a per-CALL decode "
-                        "budget, not a length target -- it was scaled from "
-                        "target_words until 2026-08-14, which made it a "
-                        "token ceiling derived from a word request."
+                        "The most tokens the writer may produce for one "
+                        "spoken line. It is a safety limit per model call, "
+                        "not a target length for the line or the episode."
                     ),
                 }),
                 # BUG-LOCAL-260: operator control for the LEMMY cameo.
@@ -2688,7 +2678,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                             "is set to 'openrouter:slot-a'. Choices are the "
                             "curated '~family-latest' aliases (which resolve "
                             "upstream, so they never go stale) plus your "
-                            "favourites from the cached catalog; run the "
+                            "favorites from the cached catalog; run the "
                             "refresh script or set OTR_OPENROUTER_FULL_CATALOG=1 "
                             "to browse every cached slug. Shows "
                             "'(enable OpenRouter)' until OPENROUTER_API_KEY is "
@@ -2709,7 +2699,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                             "'openrouter:slot-b' handle (the technical slot). "
                             "Passive: only used when technical_model is set "
                             "to 'openrouter:slot-b'. Choices are the curated "
-                            "'~family-latest' aliases plus your favourites "
+                            "'~family-latest' aliases plus your favorites "
                             "from the cached catalog; shows "
                             "'(enable OpenRouter)' until remote is enabled. "
                             "OTR_OPENROUTER_SLOT_B_REQUIRE_JSON=1 limits the "
@@ -2882,17 +2872,12 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                 "use_exchange": ("BOOLEAN", {
                     "default": False,
                     "tooltip": (
-                        "Build 4 grouped-exchange dialogue. OFF (default) "
-                        "keeps the per-beat composer; PD1 byte-identity "
-                        "holds. ON groups 2-3 consecutive voiced beats and "
-                        "renders each as one exchange (compose_exchange) "
-                        "with the Build 3 contracts + Build 2 Tier-A "
-                        "check; one block per slot, one repair-by-group, "
-                        "then legacy fallback. ANNOUNCER/MUSIC + trailing "
-                        "singletons keep their pass. Any failure falls "
-                        "back to legacy per beat -- audio is never "
-                        "blocked. Validate VRAM <= 14.5 GB + zero slot "
-                        "drift on a live N=3 run."
+                        "OFF (default): each spoken line is written in its "
+                        "own model call. ON: two or three lines in a row are "
+                        "written together as one exchange. The announcer, "
+                        "music and any line left over are still written one "
+                        "at a time, and an exchange that comes back "
+                        "malformed is rewritten line by line."
                     ),
                 }),
                 # Sprint 10B Wave 1 Agent B (2026-05-27): in-line
@@ -2925,8 +2910,8 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                         "wrote skip it). It flags only an empty spoken line "
                         "or one decorated with transport/speaker markup -- "
                         "the old pronoun, length, style and content checks "
-                        "are retired. Findings are saved under "
-                        "meta.stage3_findings_per_beat; NOTHING is "
+                        "are retired. Findings are saved in the episode's "
+                        "ledger; NOTHING is "
                         "regenerated, rerolled or rejected, and it costs no "
                         "extra LLM call. A diagnostic, not a story control."
                     ),
@@ -2941,12 +2926,11 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                 "news_briefs_required": ("BOOLEAN", {
                     "default": True,
                     "tooltip": (
-                        "ON (default): typed non-quality source-interpreter "
-                        "failures stay fail-loud. OFF: the legacy branch may "
-                        "degrade to raw news_seed. Rejected/malformed LLM "
-                        "briefs do not reach this switch: they rotate through "
-                        "fresh technical/creative repair passes and end at a "
-                        "validated bank-specific source floor."
+                        "What happens when the news story cannot be read into "
+                        "a brief. ON (default): the run stops with the reason. "
+                        "OFF: the writer may carry on from the raw news text. "
+                        "A brief the model merely wrote badly does not reach "
+                        "this switch; it is repaired either way."
                     ),
                 }),
                 # S2 (2026-06-01): the two OpenRouter slot-slug pickers,
@@ -2964,14 +2948,13 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                 "replay_from": ("STRING", {
                     "default": "",
                     "tooltip": (
-                        "CANONICAL REPLAY (2026-09-02). Empty = normal authorship. "
-                        "A frozen replay bundle directory (scripts/"
-                        "otr_freeze_replay_bundle.py, in a git clone) = re-render THAT episode's "
-                        "ledger through the whole canonical graph as a new episode: "
-                        "no writer, no TTS, no music, no stills minted; same seeds, "
-                        "same audio, only the video phase runs, on the engine the "
-                        "bundle froze (derive a bundle with --derive-engine to "
-                        "replay on another lane). The A/A null."),
+                        "Leave empty to write a new episode. To film a finished "
+                        "episode again, give the folder of its replay bundle "
+                        "(made with scripts/otr_freeze_replay_bundle.py, in a "
+                        "git clone): the script, voices, music and stills are "
+                        "reused as they were, and only the video is rendered, on "
+                        "the engine saved in the bundle (make the bundle with "
+                        "--derive-engine to use another)."),
                 }),
                 # THE MULTILINGUAL ONE-SWITCH (2026-09-18). The ONLY language
                 # control in the pack, APPENDED after replay_from and before

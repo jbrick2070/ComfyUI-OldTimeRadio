@@ -13,7 +13,7 @@ On the shipped workflows these are the widgets a person changes; the ones on the
 
 **`fresh_cap`** -- a whole number from 1 to 512; starts as `15`.
 
-Recorded on the image policy and used by the cloud cost estimate before a paid run: the estimate assumes this many stills per image role, never fewer than the default. It does NOT limit how many stills render -- the still count follows the episode's beats (docs review, 2026-10-14).
+Recorded on the image policy and used by the cloud cost estimate before a paid run: the estimate assumes this many stills per image role, never fewer than the default. It does NOT limit how many stills render -- the still count follows the episode's beats.
 
 **`seed_mode`** -- a choice from the dropdown.
 

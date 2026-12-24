@@ -12,6 +12,7 @@ CPU only, no network. UTF-8 no BOM.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import os
@@ -1495,3 +1496,24 @@ def test_no_vendored_translation_carries_a_broken_character():
                for f in files
                for m in wedge.finditer(f.read_text(encoding="utf-8"))]
     assert damaged == []
+
+
+def test_a_row_can_only_name_a_file_inside_the_corpus(tmp_path):
+    """The hash is right and the file is readable; only its place is wrong."""
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    text = "ROMEO. But soft.\n"
+    (tmp_path / "outside.txt").write_text(text, encoding="utf-8", newline="")
+    (corpus / "inside.txt").write_text(text, encoding="utf-8", newline="")
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    ref = "folger-romeo-juliet:act2-scene2-balcony"
+    play, scene = C._scene_key_from_ref(ref)
+
+    def read(name):
+        _write(corpus, [_manifest_row(play=play, scene=scene, iso="ja",
+                                      file=name, raw_sha256=digest)])
+        return C.vendored_text(str(corpus), "ja", ref)[0]
+
+    assert read("inside.txt") == text
+    assert read("../outside.txt") == ""
+    assert read(str(tmp_path / "outside.txt")) == ""

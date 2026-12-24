@@ -284,3 +284,61 @@ def test_canvas_text_is_redacted_whatever_container_holds_it(shown, expected):
     assert out["result"] == ("/home/someone/out/ep.mp4",)
     if isinstance(shown, list):
         assert out["ui"]["text"] is shown          # redacted in place
+
+
+@pytest.mark.parametrize("text, expected", [
+    # Folder names the operating system fixes, with a space in them.
+    ("open /Users/someone/Library/Application Support/ComfyUI/private/a.json now", "open a.json now"),
+    ("open C:/Program Files (x86)/ComfyUI/private/a.json now", "open a.json now"),
+    # A closed bracket pair inside a folder name.
+    ("open " + _win("D:", "ComfyUI(1)", "private", "a.json") + " now", "open a.json now"),
+    ("open " + _win("D:", "Comfy [old]", "private", "a.json") + " now", "open a.json now"),
+    ("open /home/someone/ComfyUI(1)/private/a.json now", "open a.json now"),
+    # An unclosed one is the sentence's, not the path's.
+    ("open(" + _win("D:", "a", "b.wav") + ") (see " + _win("D:", "c", "d.wav") + ")",
+     "open(b.wav) (see d.wav)"),
+])
+def test_a_folder_with_a_space_or_brackets_does_not_end_the_path(monkeypatch, text, expected):
+    monkeypatch.setattr(mod, "_HOME_PREFIXES", ("/Users/someone",))
+    monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
+    assert redact_paths(text) == expected
+
+
+@pytest.mark.parametrize("path", [
+    "/Volumes/My Drive/ComfyUI/private/a.json",
+    "D:/My Secret/ComfyUI/a.json",
+    _win("D:", "My Secret", "v1.0 beta", "a.json"),
+    "/Users/someone/My Secret/ComfyUI/a.json",
+])
+def test_the_path_in_a_python_file_error_is_cut_whole(monkeypatch, path):
+    monkeypatch.setattr(mod, "_HOME_PREFIXES", ("/Users/someone",))
+    monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
+    assert redact_paths(str(FileNotFoundError(2, "No such file", path))) == (
+        "[Errno 2] No such file: 'a.json'")
+    assert json.loads(redact_paths(json.dumps({"error": path}))) == {"error": "a.json"}
+
+
+@pytest.mark.parametrize("text, expected", [
+    # A quoted sentence is not one long path.
+    ("'/home/someone/x.wav and/or y'", "'x.wav and/or y'"),
+    ("'/home/someone/x to /home/other/y'", "'x to y'"),
+    ("'" + _win("D:", "a", "b.wav") + " to " + _win("E:", "c", "d.wav") + "'", "'b.wav to d.wav'"),
+    # The home folder itself still shows as a tilde, never the account name.
+    ("'/Users/someone'", "'~'"),
+])
+def test_quotes_do_not_turn_a_sentence_into_a_path(monkeypatch, text, expected):
+    monkeypatch.setattr(mod, "_HOME_PREFIXES", ("/Users/someone",))
+    monkeypatch.setattr(mod, "_INSTALL_PREFIXES", ())
+    assert redact_paths(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "C:" + SEP + "(" * 20000, "C:" + SEP + "(a)" * 20000, "C:" + SEP + "a b " * 20000,
+    "/home/" + "(a)" * 20000 + " x", "'/home/" + "a " * 20000, "'/home/" + "a.b" * 20000,
+    "'/home/" + "a b/" * 20000,
+], ids=["open", "pairs", "spaces", "posix-pairs", "quoted-spaces", "quoted-dots", "quoted-folders"])
+def test_a_hostile_string_is_still_cut_quickly(text):
+    import time
+    started = time.monotonic()
+    redact_paths(text)
+    assert time.monotonic() - started < 30.0  # a runaway pattern takes minutes

@@ -13,7 +13,7 @@ The shipped workflows set these; most people never change them.
 
 **`script_json`** -- text, as many lines as you like; starts as `[]`.
 
-The script, as JSON, from the Story Writer.
+The script, as JSON, from the Script Writer.
 
 ### Optional
 

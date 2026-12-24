@@ -164,7 +164,7 @@ _PINNED_SOURCES = (
     # SHA-256s were also recomputed from the downloaded bytes on the 5080.
     # LICENCE: Qwen RESEARCH LICENSE AGREEMENT, non-commercial only --
     # apple/QWEN_IMAGE_21_LICENSE_ATTESTATION.md. The longest HF cache tail is 141
-    # characters, inside the 162 that prestartup_script.py budgets for MAX_PATH.
+    # characters, inside the 162 that _otr_hf_env.py budgets for MAX_PATH.
     ("diffusion_models", "Comfy-Org/Qwen-Image-2.1",
      "diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
      "aacf31a6d48e707f352ecba714cee0680da3479b", 7_256_783_064,
@@ -202,7 +202,7 @@ _PINNED_SOURCES = (
     # repo root, for the reason the LTX 2.5 rows use one: Comfy-Org's
     # `Wan_2.1_ComfyUI_repackaged/split_files/text_encoders/` copy (same
     # SHA-256) puts the HF cache tail at 165 characters, past the 162 that
-    # prestartup_script.py budgets for Windows MAX_PATH. Here it is 134.
+    # _otr_hf_env.py budgets for Windows MAX_PATH. Here it is 134.
     ("text_encoders", "theunlikely/wan2.1-i2v-720p-fp8",
      "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
      "b62c979714abecaa67814d8b9d081804ec508f0f", 6_735_906_897,
@@ -351,7 +351,7 @@ _SOURCES = (
     # ungated mirror (same SHA-256 as Lightricks' copies) that stores them at
     # the REPO ROOT -- chosen for that: the HF cache path of the upscaler under
     # a `latent_upscale_models/` subfolder is 169 characters, past the 162 that
-    # prestartup_script.py budgets for Windows MAX_PATH, and would fail to
+    # _otr_hf_env.py budgets for Windows MAX_PATH, and would fail to
     # materialise on a stock ComfyUI Desktop root. At the root it is 138.
     # One DiT per card class; each lane names its own through `_dit_name()`, so a 16 GB lane
     # never pulls the 24 GB weight.
@@ -379,7 +379,7 @@ _SOURCES = (
 ) + tuple(row[:3] for row in _PINNED_SOURCES)
 #: Windows MAX_PATH is 260 including the terminating NUL, so 259 is what a
 #: path may actually occupy. Named here because _scrub_transfer_error reports
-#: against it and prestartup_script.py decides the HF_HOME pin by it.
+#: against it and _otr_hf_env.py decides the HF_HOME pin by it.
 _WINDOWS_PATH_BUDGET = 259
 
 #: ``(repo, filename) -> {"revision", "size", "sha256"}`` for the pinned rows.
@@ -1140,13 +1140,9 @@ def _pin_metadata(spec, *, hf_hub_url, get_hf_file_metadata):
 def _hf_fetch(spec, metadata, progress=None):
     """Fetch one allowlisted file through huggingface_hub; return its local path.
 
-    NO HAND-ROLLED DOWNLOADER (2026-09-07), and the reason is not tidiness: the
-    Comfy Registry scanner Flags the versions that ship a bespoke fetcher, and a
-    Flagged version never resolves as `latest_version`, so Manager's default
-    install button does not offer it -- which is the single largest piece of
-    friction in the whole zero-friction campaign. The LLM lane moves just as
-    many bytes and has never been a differing file, because it goes through this
-    same library.
+    NO HAND-ROLLED DOWNLOADER. The library brings resume, retry, the shared
+    cache and the user's own token handling, and the registry asks packs not to
+    ship their own.
 
     WHAT THE LIBRARY ADDS over a bespoke loop:
       * RESUME and RETRY. A drop 11 GB into a 12 GB file does not restart that

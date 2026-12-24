@@ -47,9 +47,6 @@ _CLIENT_MODULES = frozenset({"requests", "httpx"})
 
 #: The files that talk to the network, each with the reason it does.
 NETWORK_CALLERS = {
-    "nodes/_otr_comfy_backend.py": (
-        "posts a prompt to a local or remote ComfyUI over `requests`; the pack "
-        "cannot drive a server it may not call"),
     "nodes/_otr_feed_fetch.py": (
         "the news feed reader, and the one site doing its own connection "
         "control -- a raw socket plus http.client, so it can bound a hostile "
@@ -59,8 +56,10 @@ NETWORK_CALLERS = {
         "redirect handler keeps the key on the origin, each with its own "
         "error mapping, which a shared helper would flatten"),
     "nodes/_otr_openrouter_backend.py": (
-        "the OpenRouter transport -- a catalog GET and a completion POST, the "
-        "second of which STREAMS; wrapping it is risk taken for a report line"),
+        "the OpenRouter model catalog, read only when the user refreshes it"),
+    "nodes/_otr_shared/chat_post.py": (
+        "the one POST both cloud chat writers use: no redirect is followed and "
+        "the reply is capped"),
     "nodes/_otr_shared/cloud_balance_preflight.py": (
         "reads the wallet before a cloud run -- the Comfy customer balance "
         "and the two OpenRouter key/credits endpoints -- so a run that "

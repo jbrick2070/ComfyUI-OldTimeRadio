@@ -15,15 +15,15 @@ The shipped workflows set these; most people never change them.
 
 **`patched_ledger_json`** -- a connection from another node (`STRING`).
 
-The OTR_ShotLock-planned (and image-genned) ledger JSON. run_real_episode renders one REAL per-beat clip per shot; the emitted clip manifest feeds OTR_SilentComposite.
+The episode's ledger, with its shots planned by Shot Lock and its stills made. One clip is rendered for each shot, and the list of clips goes to Video Composite.
 
 **`master_audio_path`** -- a connection from another node (`STRING`).
 
-Path to the FROZEN master mix (MP4 or WAV). Beats whose ledger line has no per-line *_wav_path get audio_ref filled by slicing [start_s, start_s+dur_s] from this file (read-only ffmpeg; master is NEVER mutated). Wire from OTR_EpisodeAssembler.output_path (the frozen master WAV). Leave unset to degrade LOUD on missing per-line wavs.
+The finished soundtrack, from Episode Assembler. A shot whose line has no audio file of its own uses its part of this one; the file is only read, never changed. Left empty, a video engine that draws from the sound stops the run at such a shot.
 
 **`image_done`** -- a connection from another node (`STRING`).
 
-Image-done gate (mirrors audio_done; ST-0.2 still-spine). Wire from OTR_ImageGenDispatcher.image_done so the video render cannot start before every episode still exists on disk (W4). Opaque STRING; the token is never parsed.
+The done signal from Image Generator. Wire it so video rendering waits until every still is on disk.
 
 ## Outputs
 

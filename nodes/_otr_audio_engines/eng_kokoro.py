@@ -28,7 +28,7 @@ C-7: the voice .pt is NEVER fetched inside the per-line loop, and neither is
 the ONNX model. begin_episode runs once, before the first line: it asks
 ``_otr_kokoro_voice_prefetch`` for anything still missing (the first Kokoro
 episode on a fresh install; pinned, SHA-256 checked, no token, a no-op once
-settled -- registry review 2026-11-29 moved it here from prestartup), then picks
+settled), then picks
 the voice and verifies its file on local disk, raising a NAMED EngineUnusable
 with an out-of-band fetch command if it is still missing. generate_voice
 never downloads.

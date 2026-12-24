@@ -32,14 +32,12 @@ from . import (  # noqa: E402,F401
     eng_stable_audio_3,
 )
 
-# eng_indextts2 is EXCLUDED FROM THE COMFY REGISTRY BUNDLE (.comfyignore). Its
-# adapter carries the one subprocess spawn plus the env reads the registry YARA
-# scan flags; it is also a voice-CLONING engine that needs a sidecar venv and
-# reference WAVs a registry install does not have. It ships in the GITHUB tree
-# with full capability, and on a registry install the file is simply absent, so
-# the engine does not register -- exactly the partial-install resilience the
-# pack already relies on. kokoro (the shipped default on both voice slots),
-# bark, chatterbox and the cloud engines are unaffected.
+# eng_indextts2 IS NOT IN THE REGISTRY PACKAGE (.comfyignore; SECURITY.md says
+# so too). It starts its own worker process, outside the shared process module,
+# and the registry's scan does not accept that; it also needs a separate Python
+# environment and reference recordings a registry install does not have. There
+# the file is absent, the engine does not register, and Cast Lock does not
+# offer it.
 try:
     from . import eng_indextts2  # noqa: E402,F401
 except ImportError:

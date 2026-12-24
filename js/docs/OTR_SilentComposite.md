@@ -5,7 +5,7 @@ Cuts the rendered clips and the procedural base into one silent video at a fixed
 
 ## What it does
 
-Assembles rendered video clips and the procedural CRT base into one standardized, silent, CFR video stream tagged for BT.709 color. Strips existing audio to preserve the audio-is-king pipeline contract and performs optional per-clip AI upscaling. Adjust canvas dimensions, fallback frame rate, or the upscale model engine and device.
+Assembles rendered video clips and the procedural CRT base into one standardized, silent video at a steady frame rate, tagged for BT.709 color. Drops the clips' own audio (the finished soundtrack is added later) and can upscale each clip with AI. Adjust canvas dimensions, fallback frame rate, or the upscale model engine and device.
 
 ## Inputs
 
@@ -13,7 +13,7 @@ On the shipped workflows these are the widgets a person changes; the ones on the
 
 **`base_video_path`** -- a connection from another node (`STRING`).
 
-Base video to normalize (M1: the OTR_SignalLostVideo radio-floor mp4). Any audio is STRIPPED here (V-1).
+The background video from Signal Lost Video. Its audio is dropped here.
 
 ### Optional
 
@@ -43,11 +43,11 @@ OTR_VideoRenderBatch clip manifest. When it carries per-beat clips the composite
 
 **Upscaler** (`upscale_engine`) -- a choice from the dropdown.
 
-Post-render upscale/enhance stage. Runs INSIDE the composite per-clip (sharpen=True branch only); floor / directory / black paths are unchanged. off = today's lanczos+unsharp, byte-identical. spandrel_esrgan = Real-ESRGAN x2 (any device, slow). rtx_vsr = NVIDIA RTX Video Super Resolution (RTX card; NVIDIA's ~540 MB nvidia-vfx package comes with the pack's requirements on Windows and Linux x86-64; ~100x faster than ESRGAN; falls back to off with a warning where it cannot run).
+AI upscaling for each rendered clip. off = a plain resize with light sharpening. spandrel_esrgan = Real-ESRGAN x2 (any device, slow). rtx_vsr = NVIDIA RTX Video Super Resolution (RTX card; NVIDIA's ~540 MB nvidia-vfx package comes with the pack's requirements on Windows and Linux x86-64; ~100x faster than ESRGAN; falls back to off with a warning where it cannot run).
 
 **`upscale_device`** -- text; starts as `cpu`.
 
-cpu | cuda | cuda:N. Composite itself runs on CPU (ffmpeg); this widget selects the device the model loads on. Rejected invalid tokens fail loud. rtx_vsr runs on the NVIDIA GPU whatever this says (cpu means cuda:0 for it).
+cpu | cuda | cuda:N. Composite itself runs on CPU (ffmpeg); this widget selects the device the model loads on; anything else stops the run. rtx_vsr runs on the NVIDIA GPU whatever this says (cpu means cuda:0 for it).
 
 ## Outputs
 

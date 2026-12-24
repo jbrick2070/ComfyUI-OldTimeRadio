@@ -31,7 +31,7 @@ Optional ordering signal (e.g. audio_done); opaque STRING.
 
 **`episode_id`** -- a connection from another node (`STRING`).
 
-Episode id (still-spine ST-3/DS-3; wired in the saved json). Every still materializes into episodes/<episode_id>/stills/ + stills_manifest.json. Falls back to the ledger's episode_id; an unkeyed dispatch is LOUD.
+Episode id, wired in the saved workflow. Every still is saved into episodes/<episode_id>/stills/ + stills_manifest.json. Falls back to the ledger's episode_id; an unkeyed dispatch is LOUD.
 
 ## Outputs
 

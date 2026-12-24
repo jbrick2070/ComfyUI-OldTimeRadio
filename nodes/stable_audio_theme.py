@@ -132,9 +132,8 @@ class StableAudioTheme:
                     "default": "{}",
                     "forceInput": True,
                     "tooltip": (
-                        "Frozen v2 ledger JSON from OTR_LedgerFreezeCascade. "
-                        "Passed VERBATIM to the legacy engine on the batch "
-                        "path; read for cue mood on the clip path."
+                        "The approved script, from Script Review and Freeze. The "
+                        "mood of each music cue is read from it."
                     ),
                 }),
                 "engine": (engines, {

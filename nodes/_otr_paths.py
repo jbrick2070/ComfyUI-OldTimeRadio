@@ -746,6 +746,59 @@ def resolve_output_relative(value, *, output_root=None, obs_root=None) -> str:
     return str(base) if norm == "." else str(base / norm)
 
 
+def _map_strings(value, convert):
+    """A copy of a JSON value with ``convert`` applied to every string value."""
+    if isinstance(value, str):
+        return convert(value)
+    if isinstance(value, dict):
+        return {key: _map_strings(item, convert) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_map_strings(item, convert) for item in value]
+    return value
+
+
+def relative_output_paths(value, output_root):
+    """A copy of a finished ledger whose paths under ``output_root`` are
+    output-relative, wherever they sit.
+
+    A field list would be wrong here: picture rows, music rows and each
+    renderer's receipts all carry paths, and a new receipt would be missed.
+    Decided from the text alone, so no value in the ledger is opened or even
+    looked up. Paths outside the output folder are left as they are.
+
+    FOR A RUN'S LAST SAVE ONLY. While an episode renders, its folder is renamed
+    and the nodes open these paths as they stand.
+    """
+    roots = {os.path.normpath(str(output_root)), os.path.realpath(str(output_root))}
+
+    def convert(text):
+        if not os.path.isabs(text):
+            return text
+        path = os.path.normpath(text)
+        for root in roots:
+            if path != root and _inside(path, root):
+                return os.path.relpath(path, root).replace("\\", "/")
+        return text
+    return _map_strings(value, convert)
+
+
+def episode_paths_under(value, episode_id, episode_root):
+    """The inverse for an episode copied to a new folder: a relative path into
+    ``episode_id``'s folder becomes a real path under ``episode_root``. Any
+    other relative path under ``otr/`` (the shared picture pool) resolves
+    against this machine's output folder.
+    """
+    own = f"otr/episodes/{episode_id}/"
+
+    def convert(text):
+        if text.startswith(own):
+            return os.path.join(str(episode_root), *text[len(own):].split("/"))
+        if text.startswith("otr/episodes/"):
+            return resolve_output_relative(text)
+        return text
+    return _map_strings(value, convert)
+
+
 def _validate_episode_id(episode_id: str) -> str:
     """A production write helper's ``episode_id`` must be a non-empty
     single path component and not the reserved system tier. RAISES

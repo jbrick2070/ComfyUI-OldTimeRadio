@@ -101,7 +101,7 @@ def _resolve_ref_to_disk(ref_path):
     # opens the file and this check can never disagree.
     return resolve_voice_ref_path(ref_path) or None
 
-def sha256_of_file(path: str) -> "Optional[str]":
+def sha256_of_file(path: str) -> "str | None":
     """Hash a file, or None if it cannot be read. Never raises.
 
     An unreadable reference is a validation failure, not a crash in the caller;
@@ -444,9 +444,7 @@ def voice_input_types(role, fallback) -> dict:
                 "default": "[]",
                 "forceInput": True,
                 "tooltip": (
-                    "Frozen v2 ledger JSON from OTR_LedgerFreezeCascade "
-                    "(its script_json output). Passed VERBATIM to the legacy engine on "
-                    "the byte-identical batch path."
+                    "The approved script, from Script Review and Freeze."
                 ),
             }),
         },
@@ -456,10 +454,9 @@ def voice_input_types(role, fallback) -> dict:
                 "default": "",
                 "forceInput": True,
                 "tooltip": (
-                    "Cast-locked ledger from OTR_CastLock (carries "
-                    "voice_ref_id / episode_seed). Read on the per-line path; "
-                    "the batch path ignores it and delegates the raw "
-                    "script_json. No episode_seed widget (I-4)."
+                    "The script with its voices assigned, from Cast Lock. "
+                    "Engines that speak one line at a time read the voices and "
+                    "the seed from here."
                 ),
             }),
             "gate_in": ("STRING", {

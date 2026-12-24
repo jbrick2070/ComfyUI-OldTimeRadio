@@ -17958,3 +17958,10 @@ not promote it to the Bug Bible on this evidence alone.
 - cause: the integrity check never compared a new line with the lines already spoken.
 - fix: a repeat sends the exchange back once, then each beat is written singly.
 - status: FIXED in code with unit proof; later legs showed no repeat.
+
+## PBUG-20261223-01 -- A finished episode's record still held full paths after 2.3.74 said it held none
+- evidence: 5080, 2026-12-23, otr_canonical one act on the 2.3.74 tree, published as sealant_marks_20261223_205348: the saved ledger held `music[].wav_path` (2) and `meta.procgen_path` (1) as full paths, account name included. ComfyUI serves the output folder, so anyone who can reach the server can read them until cleanup deletes the file.
+- cause: 9dcaf806d made three named fields relative at the last save. Every other writer (music, the background video, picture rows, renderer receipts) was missed, and SECURITY.md already said all of them were relative.
+- fix: the last save converts every path under the output folder, wherever it sits; importing a replay turns them back into real paths in the new episode's folder. SECURITY.md now says when a full path can still be there.
+- measured: on copies of two real 2.3.74 records the fix takes the full paths from 3 to 0 (otr_canonical) and from 30 to 0 (otr_16gb_still), and all 33 files still resolve after a replay import.
+- status: FIXED in code with unit proof (`tests/test_finished_record_holds_no_machine_paths.py`); a live episode on the fixed code is still to run.

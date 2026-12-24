@@ -167,8 +167,7 @@ class OTRImageDirector:
                         "cost estimate before a paid run: the estimate assumes "
                         "this many stills per image role, never fewer than the "
                         "default. It does NOT limit how many stills render -- "
-                        "the still count follows the episode's beats "
-                        "(docs review, 2026-10-14)."
+                        "the still count follows the episode's beats."
                     ),
                 }),
                 "seed_mode": (list(SEED_MODES), {

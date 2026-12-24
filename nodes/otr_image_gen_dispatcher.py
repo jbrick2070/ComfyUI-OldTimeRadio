@@ -3027,8 +3027,8 @@ class OTRImageGenDispatcher:
                 "episode_id": ("STRING", {
                     "default": "", "forceInput": True,
                     "tooltip": (
-                        "Episode id (still-spine ST-3/DS-3; wired in the saved "
-                        "json). Every still materializes into "
+                        "Episode id, wired in the saved workflow. Every still "
+                        "is saved into "
                         "episodes/<episode_id>/stills/ + stills_manifest.json. "
                         "Falls back to the ledger's episode_id; an unkeyed "
                         "dispatch is LOUD."

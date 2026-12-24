@@ -13,13 +13,9 @@ That left Bark as the only zero-setup option, and Bark is 4.2 GB on disk
 against Kokoro's 327 MB -- a 13x tax on exactly the 8 GB tier that can least
 afford it. The whole gap was a handful of 523 KB files.
 
-WHEN IT RUNS (registry review, 2026-11-29). It used to run from
-`prestartup_script.py` on every boot that lacked the files -- up to ~354 MB
-downloaded before the user had placed a node, on machines that might never
-use Kokoro. It now runs from `KokoroEngine.begin_episode`, once per episode
-until a pass finds nothing missing (`prefetch_before_first_use`), so only a
-machine that actually renders with Kokoro downloads anything, and nothing
-runs at startup.
+WHEN IT RUNS. From `KokoroEngine.begin_episode`, once per episode until a pass
+finds nothing missing (`prefetch_before_first_use`), so only a machine that
+actually renders with Kokoro downloads anything, and nothing runs at startup.
 
 WHAT IT DOES NOT DO, and this is the load-bearing part: it does NOT put a
 fetch inside the per-line loop. `begin_episode` runs once, BEFORE the first
@@ -129,14 +125,12 @@ def _models_dir() -> "str | None":
     """ComfyUI's models/ directory, the way the ENGINE will resolve it.
 
     ComfyUI imports `folder_paths` at the top of main.py and applies
-    `--base-directory` / custom paths BEFORE it runs prestartup scripts
-    (main.py: apply_custom_paths() then execute_prestartup_script()), so
+    `--base-directory` / custom paths before it loads any pack, so
     `folder_paths.models_dir` is importable and already final here -- and it is
     exactly what `eng_kokoro._kokoro_model_dir()` reads. That keeps a Desktop
     install with a relocated models tree coherent: the file lands where the
     engine looks. Fallback: three levels up from this file (this file sits at
-    <comfy>/custom_nodes/<pack>/nodes/), the same derivation
-    `prestartup_script.py` uses for HF_HOME.
+    <comfy>/custom_nodes/<pack>/nodes/).
     """
     try:
         import folder_paths  # type: ignore
@@ -158,7 +152,7 @@ def _models_dir() -> "str | None":
 def _spec_exists(name: str) -> bool:
     """`importlib.util.find_spec` that never raises and never imports: a
     `sys.modules` fake without `__spec__` (the adapter tests do that) makes
-    find_spec raise ValueError, and prestartup must not die for a test fixture."""
+    find_spec raise ValueError."""
     try:
         import importlib.util
 

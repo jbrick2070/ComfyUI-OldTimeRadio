@@ -45,8 +45,10 @@ from ._otr_generation_budget import (
 )
 
 try:
+    from ._otr_shared import chat_post
     from ._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat test imports
+    from _otr_shared import chat_post  # type: ignore
     from _otr_shared import env as otr_env  # type: ignore
 
 log = logging.getLogger(__name__)
@@ -1177,36 +1179,16 @@ def _post_chat_completion(
 ) -> dict:
     """POST one chat-completion request and return the parsed JSON.
 
-    Isolated so the tests can patch it with a fake (no network in CI).
-    `requests` is imported lazily so this module stays import-safe in
-    environments without it."""
-    import requests  # lazy: keep module import-safe + network-free
-
-    url = f"{base_url.rstrip('/')}/chat/completions"
-    resp = requests.request("POST", 
-        url,
+    Isolated so the tests can patch it with a fake (no network in CI)."""
+    return chat_post.post_json(
+        f"{base_url.rstrip('/')}/chat/completions", payload=payload,
+        timeout_s=timeout_s,
         headers={
             "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
             # OpenRouter recommends these attribution headers; harmless.
             "HTTP-Referer": "https://github.com/jbrick2070/ComfyUI-OldTimeRadio",
             "X-Title": "OldTimeRadio",
-        },
-        data=json.dumps(payload).encode("utf-8"),
-        timeout=timeout_s,
-    )
-    return {
-        "status_code": resp.status_code,
-        "json": _safe_json(resp),
-        "text": resp.text,
-    }
-
-
-def _safe_json(resp: Any) -> dict | None:
-    try:
-        return resp.json()
-    except Exception:  # noqa: BLE001 -- non-JSON error body is tolerated
-        return None
+        })
 
 
 _RETRYABLE_STATUS = frozenset({408, 409, 429, 500, 502, 503, 504})

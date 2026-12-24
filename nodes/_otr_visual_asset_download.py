@@ -12,10 +12,8 @@ SHA-256 are checked HERE, against the returned bytes, so a stale or poisoned
 library cache is still refused. It gains resume, retry, and the operator's token
 from whatever library the caller injected.
 
-THERE IS NO SOCKET LOOP HERE, and none may be added back: shipping a bespoke
-downloader inside the package correlates with the Comfy Registry marking the
-version Flagged, and a Flagged version never resolves as ``latest_version``, so
-ComfyUI Manager's default install button does not offer it.
+THERE IS NO SOCKET LOOP HERE, and none may be added back: the library does the
+transfer, and the registry asks packs not to ship their own downloader.
 """
 from __future__ import annotations
 
@@ -203,11 +201,9 @@ def fetch_verified(
     publish is an atomic no-clobber hard link (an ``O_EXCL`` copy where the
     filesystem cannot link), never an overwriting rename.
 
-    WHY THE TRANSPORT IS INJECTED (2026-09-07). A bespoke downloader living in
-    the shipped package is what the Comfy Registry security scanner Flags, and a
-    Flagged version does not resolve as `latest_version`, so Manager's default
-    button never offers it. The LLM lane downloads just as much and has never
-    been a differing file, because it goes through `huggingface_hub`. So `fetch`
+    WHY THE TRANSPORT IS INJECTED. The transfer belongs to `huggingface_hub`,
+    as it does for the writer models: the registry asks packs not to ship their
+    own downloader. So `fetch`
     is handed the same (spec, metadata) and returns a LOCAL PATH that some
     library already produced; this function never owns the socket, and keeps
     every guarantee:

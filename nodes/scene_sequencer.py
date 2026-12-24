@@ -903,7 +903,7 @@ class SceneSequencer:
                 "script_json": ("STRING", {
                     "multiline": True,
                     "default": "[]",
-                    "tooltip": "The script, as JSON, from the Story Writer."
+                    "tooltip": "The script, as JSON, from the Script Writer."
                 }),
             },
             "optional": {
@@ -1374,7 +1374,7 @@ class EpisodeAssembler:
     DESCRIPTION = (
         "Assembles sequenced scene dialogue with opening and closing theme music into "
         "the final episode audio track. Normalizes broadcast delivery loudness, writes "
-        "the master WAV file, and emits the topological audio-done signal that unblocks "
+        "the master WAV file, and signals that the audio is done, which starts "
         "video generation. Adjust opening and closing theme durations, crossfade timing, "
         "or connect custom music cue audio and manifest inputs."
     )
@@ -1665,10 +1665,10 @@ class EpisodeAssembler:
                     "tooltip": "Video policy JSON from OTR_VideoDirector. Read "
                                "for ONE question: is any role on the LTX 2.5 "
                                "foley lane? If so this node writes an "
-                               "UN-LEVELLED provisional master WAV and "
+                               "unleveled provisional master WAV and "
                                "OTR_MasterAudioMux does the single delivery "
                                "loudness pass after mixing the bed in. Empty "
-                               "-> today's behaviour, unchanged."
+                               "means no foley: the master is leveled here."
                 }),
                 # CANONICAL REPLAY (campaign item 0, 2026-09-02): the freeze
                 # cascade's v2_ledger_json, wired on link 289. Read for ONE

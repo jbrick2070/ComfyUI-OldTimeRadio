@@ -11,11 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from nodes._otr_pack_singleton import (
-    PACK_GUARD,
-    PRESTARTUP_GUARD,
-    claim,
-)
+from nodes._otr_pack_singleton import PACK_GUARD, claim
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -30,12 +26,6 @@ def test_second_folder_is_duplicate_same_folder_is_not():
         assert claim(key, "C:/packs/two") == "C:/packs/one"
     finally:
         sys.modules.pop(key, None)
-
-
-def test_pack_and_prestartup_guards_are_distinct():
-    assert PACK_GUARD != PRESTARTUP_GUARD
-    assert PACK_GUARD.startswith("_comfyui_old_time_radio_")
-    assert PRESTARTUP_GUARD.startswith("_comfyui_old_time_radio_")
 
 
 def test_init_single_pack_fails_open():

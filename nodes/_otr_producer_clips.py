@@ -151,8 +151,9 @@ def causal_env() -> Dict[str, str]:
     of them enter the key, and a setting added tomorrow is in it the day it
     lands. Left out: the names in :data:`_ENV_NOT_CAUSAL` and those of a shape
     :data:`_ENV_NOT_CAUSAL_RE` matches, none of which changes what a clip
-    shows."""
-    return {name: value for name, value in sorted(otr_env.snapshot().items())
+    shows. A value is kept as its hash: a changed setting still changes the
+    key, and the saved record shows no folder or word the user put in one."""
+    return {name: hashlib.sha256(value.encode("utf-8")).hexdigest()[:16] for name, value in sorted(otr_env.snapshot().items())
             if name.startswith("OTR_") and name not in _ENV_NOT_CAUSAL
             and not _ENV_NOT_CAUSAL_RE.search(name)}
 

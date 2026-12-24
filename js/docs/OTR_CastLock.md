@@ -13,7 +13,7 @@ On the shipped workflows these are the widgets a person changes; the ones on the
 
 **`script_json`** -- a connection from another node (`STRING`).
 
-Frozen v2 ledger JSON from OTR_LedgerFreezeCascade (its v2_ledger_json output). CastLock rewrites it into the canonical ledger_json; the legacy raw path keeps reading this untouched string.
+The approved script, from Script Review and Freeze. Cast Lock adds the voices and passes it on as ledger_json.
 
 ### Optional
 

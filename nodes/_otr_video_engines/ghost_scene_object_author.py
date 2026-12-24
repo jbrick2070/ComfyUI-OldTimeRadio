@@ -91,7 +91,7 @@ _DENY_HEADS = frozenset({
     # abstractions a line names about a person
     "complexion", "behavior", "manner", "temper", "pride", "folly", "honor", "virtue", "riddle", "puzzle", "clue",
     # people (the picture already has its cast)
-    "man", "men", "woman", "women", "people", "person", "folk", "folks", "friend", "child", "children",
+    "man", "men", "woman", "women", "people", "person", "folk", "folks", "friend", "child",
     "kid", "baby", "girl", "boy", "mother", "father", "mom", "dad", "brother", "sister", "son", "daughter",
     "wife", "husband", "doctor", "officer", "captain", "sir", "madam", "lady", "gentleman", "stranger",
     "soldier", "announcer", "narrator", "host", "everyone", "everybody", "someone", "somebody", "anyone",

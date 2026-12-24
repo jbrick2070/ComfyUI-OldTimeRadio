@@ -64,6 +64,10 @@ def _rng(key, fi, salt):
 # --------------------------------------------------------------------------- #
 def analyze_audio_np(audio_np, sample_rate, total_frames, fps):
     spf = sample_rate // fps
+    # One NaN sample would spread through the whole normalized curve and stop
+    # the picture; a broken sample is drawn as silence.
+    if not np.isfinite(audio_np).all():
+        audio_np = np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0)
     volume, freqs, waves = [], [], []
     for i in range(total_frames):
         s = i * spf
