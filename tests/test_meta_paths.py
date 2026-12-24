@@ -14,11 +14,13 @@ Acceptance gates from QA pass Phase E:
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from nodes import _otr_ledger as OTRL
+from nodes import _otr_paths as OTRP
 from nodes.production_ledger import Ledger
 
 
@@ -147,6 +149,25 @@ class TestBuildMetaPathsLegacyFlat:
         assert paths["ledger_path"]
         assert paths["audio_dir"]
         assert paths["episode_root"]
+
+
+@pytest.mark.parametrize("inside_output", [True, False])
+def test_flat_layout_paths_resolve_back_to_the_real_files(
+    tmp_path, monkeypatch, inside_output,
+):
+    """What the ledger records must be what a reader's resolver finds."""
+    output = tmp_path / "output"
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(output))
+    audio_dir = (output if inside_output else tmp_path / "elsewhere") / "audio"
+    audio_dir.mkdir(parents=True)
+    ledger_path = audio_dir / "ep_ledger.json"
+    ledger_path.write_text("{}", encoding="utf-8")
+
+    paths = OTRL._build_meta_paths(ledger_path, "ep")
+
+    for key, real in (("ledger_path", ledger_path), ("audio_dir", audio_dir)):
+        assert Path(OTRP.resolve_output_relative(paths[key])).samefile(real)
+        assert os.path.isabs(paths[key]) is not inside_output
 
 
 # ---------------------------------------------------------------------------

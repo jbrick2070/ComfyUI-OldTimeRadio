@@ -320,21 +320,19 @@ def _build_meta_paths(
     ep_dir = audio_dir.parent
 
     try:
-        from ._otr_paths import to_output_relative as _to_rel
+        from ._otr_paths import output_root_for_ledger, to_output_relative as _to_rel
     except ImportError:  # pragma: no cover -- flat import harnesses
-        from _otr_paths import to_output_relative as _to_rel  # type: ignore
+        from _otr_paths import output_root_for_ledger, to_output_relative as _to_rel  # type: ignore
 
     parent_of_ep = ep_dir.parent
     is_per_episode = parent_of_ep.name.lower() == "episodes"
     otr_root = parent_of_ep.parent
     is_otr_tree = is_per_episode and otr_root.name.lower() == "otr"
 
-    if is_otr_tree:
-        anchor = otr_root.parent
-    elif is_per_episode:
-        anchor = parent_of_ep.parent
-    else:
-        anchor = ep_dir
+    # The same root the readers infer. For a flat ledger it is None: the path is
+    # then written relative to comfy_output_dir(), or kept whole when it lies
+    # outside it. Relative to the episode folder, no reader could find the file.
+    anchor = output_root_for_ledger(ledger_path)
 
     explicit_obs = otr_env.get("OTR_OBS_DIR", "").strip()
     obs_anchor = Path(explicit_obs).expanduser() if explicit_obs else None
