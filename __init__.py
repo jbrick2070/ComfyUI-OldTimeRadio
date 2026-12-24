@@ -21,6 +21,7 @@ v1.4  2026-04-10  Jeffrey Brick — VRAM Hardening (v1.4 Flagship, 2GB Sovereign
 """
 
 import logging
+import sys
 import os
 import warnings
 
@@ -66,11 +67,10 @@ except ImportError:  # pragma: no cover -- flat load
 # pytest). A pytest/agent parent shell can leak OTR_TEST_MODE=1 into a live
 # server process, disabling durable ledger stamps and pending_ wav re-resolve.
 # Gated on folder_paths so standalone offline scripts outside ComfyUI keep
-# their explicit test mode.
-if (
-    otr_env.get("OTR_TEST_MODE") == "1"
-    and not otr_env.get("PYTEST_CURRENT_TEST")
-):
+# their explicit test mode. pytest is recognized by its module, not by
+# PYTEST_CURRENT_TEST: that variable is unset while tests are collected, and a
+# server started from a test inherits it.
+if otr_env.get("OTR_TEST_MODE") == "1" and "pytest" not in sys.modules:
     try:
         import folder_paths as _otr_boot_fp  # noqa: F401 -- live ComfyUI check
     except ImportError:

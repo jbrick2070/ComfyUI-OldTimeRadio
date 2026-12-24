@@ -173,6 +173,13 @@ class TestTheRealSitesUseIt:
 
 
 class TestTheHfCacheDefault:
+    @pytest.fixture(autouse=True)
+    def _fresh_install(self, monkeypatch):
+        """No cache from an earlier version: this machine's own must not answer."""
+        from nodes import _otr_hf_env as hf
+
+        monkeypatch.setattr(hf, "_earlier_hf_home", lambda: None)
+
     def test_on_windows_a_user_models_root_is_the_default(
             self, monkeypatch, tmp_path):
         """The huggingface folder itself need not exist yet. The configured
@@ -192,6 +199,7 @@ class TestTheHfCacheDefault:
         monkeypatch.setattr(hf._MC, "_default_comfy_base",
                             lambda: str(tmp_path / "comfy-base"))
         monkeypatch.setattr(sys, "platform", "win32")
+        monkeypatch.setattr(hf, "_HF_ROOM", 1000)  # pytest's tmp_path is long
         assert not (root / "huggingface").exists()
         assert hf._default_hf_home() == str(root / "huggingface")
 
@@ -201,6 +209,7 @@ class TestTheHfCacheDefault:
 
         monkeypatch.setenv("OTR_COMFYUI_MODELS_ROOT", str(tmp_path))
         monkeypatch.setattr(sys, "platform", "win32")
+        monkeypatch.setattr(hf, "_HF_ROOM", 1000)  # pytest's tmp_path is long
         assert hf._default_hf_home() == str(tmp_path / "huggingface")
 
     def test_on_windows_without_that_root_it_is_the_user_cache(

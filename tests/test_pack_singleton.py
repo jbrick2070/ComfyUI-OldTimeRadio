@@ -6,7 +6,10 @@ and must keep loading every node.
 from __future__ import annotations
 
 import sys
+import types
 from pathlib import Path
+
+import pytest
 
 from nodes._otr_pack_singleton import (
     PACK_GUARD,
@@ -55,14 +58,28 @@ def test_prestartup_is_retired():
     assert not (REPO / "otr_hf_home_pin.py").exists()
 
 
-def test_init_clears_leaked_otr_test_mode_on_live_boot():
-    """Wiring: a live Comfy boot must unpin pytest's leaked OTR_TEST_MODE
-    through the single env owner, gated on folder_paths and absence of
-    PYTEST_CURRENT_TEST."""
-    src = (REPO / "__init__.py").read_text(encoding="utf-8")
-    assert "OTR_TEST_MODE" in src
-    assert "cleared leaked OTR_TEST_MODE=1" in src
-    assert 'otr_env.unpin("OTR_TEST_MODE")' in src
+@pytest.mark.parametrize("under_pytest", [True, False])
+def test_init_clears_leaked_otr_test_mode_only_on_a_live_boot(monkeypatch, under_pytest):
+    """The real block from __init__.py, run with ComfyUI present: a live boot
+    drops a leaked OTR_TEST_MODE, and collecting tests must not."""
+    import ast
+
+    tree = ast.parse((REPO / "__init__.py").read_text(encoding="utf-8"))
+    names = {alias.name for node in tree.body if isinstance(node, ast.Import)
+             for alias in node.names}
+    assert "sys" in names
+    blocks = [node for node in tree.body
+              if isinstance(node, ast.If) and "OTR_TEST_MODE" in ast.unparse(node.test)]
+    assert len(blocks) == 1
+
+    cleared = []
+    env = types.SimpleNamespace(get={"OTR_TEST_MODE": "1"}.get, unpin=cleared.append)
+    monkeypatch.setitem(sys.modules, "folder_paths", types.ModuleType("folder_paths"))
+    fake_sys = types.SimpleNamespace(modules={"pytest": object()} if under_pytest else {})
+    exec(compile(ast.Module(body=blocks, type_ignores=[]), "__init__.py", "exec"),
+         {"otr_env": env, "sys": fake_sys})
+
+    assert cleared == ([] if under_pytest else ["OTR_TEST_MODE"])
 
 
 def test_init_uses_static_imports_for_all_registered_nodes():

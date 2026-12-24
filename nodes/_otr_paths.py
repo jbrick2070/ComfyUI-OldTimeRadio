@@ -697,14 +697,9 @@ def to_output_relative(value, *, output_root=None, obs_root=None) -> str:
     except Exception:  # noqa: BLE001
         pass
 
-    # Structural match for `<any_output>/otr/(episodes|obs)/...` so isolated
-    # test workspaces outside OTR_OUTPUT_DIR emit identical relative spellings.
-    parts = Path(os.path.normpath(text)).parts
-    for idx in range(len(parts) - 2, -1, -1):
-        if parts[idx].lower() == "otr" and parts[idx + 1].lower() in ("episodes", "obs"):
-            return "/".join(parts[idx:])
-
     # External OTR_OBS_DIR outside the output root: anchor under `obs/`.
+    # Before the structural match, or a folder that itself ends in `otr/obs` would
+    # be recorded as if it sat in the output tree.
     obs_candidates = []
     if obs_root is not None:
         obs_candidates.append(obs_root)
@@ -716,6 +711,13 @@ def to_output_relative(value, *, output_root=None, obs_root=None) -> str:
         rel = _rel_under_root(text, obs_cand)
         if rel is not None:
             return "obs" if rel == "." else f"obs/{rel}"
+
+    # Structural match for `<any_output>/otr/(episodes|obs)/...` so isolated
+    # test workspaces outside OTR_OUTPUT_DIR emit identical relative spellings.
+    parts = Path(os.path.normpath(text)).parts
+    for idx in range(len(parts) - 2, -1, -1):
+        if parts[idx].lower() == "otr" and parts[idx + 1].lower() in ("episodes", "obs"):
+            return "/".join(parts[idx:])
 
     return text
 

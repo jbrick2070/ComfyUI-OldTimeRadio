@@ -5,7 +5,8 @@ _otr_hf_env.py  --  HF_HOME + canonical snapshot resolver
 Provides:
 
     ensure_hf_home() -> str
-        Resolve HF_HOME (os.environ > configured models root > user cache),
+        Resolve HF_HOME (os.environ > a cache an earlier version filled >
+        configured models root > user cache),
         export it back into the process environment so transformers /
         huggingface_hub pick it up without explicit ``cache_dir=`` arguments.
         Returns the resolved path. Idempotent.
@@ -81,8 +82,33 @@ def _user_hf_cache() -> str:
     return str(Path(base) / "huggingface")
 
 
+def _earlier_hf_home() -> str | None:
+    """A cache root an earlier version filled, or None.
+
+    Until 2.3.74 a prestartup script chose HF_HOME: the value of HF_HUB_CACHE or
+    HUGGINGFACE_HUB_CACHE, else ``<comfy>/models/huggingface``. Weights already
+    in one of those stay in use, so an update neither downloads them again nor
+    fails offline. A root that holds no model is never chosen or created here.
+    """
+    adjacent = Path(_MC._default_comfy_base()) / "models" / "huggingface"
+    for root in (otr_env.get("HF_HUB_CACHE"),
+                 otr_env.get("HUGGINGFACE_HUB_CACHE"), str(adjacent)):
+        root = (root or "").strip()
+        if not root or not _within_hf_room(root):
+            continue
+        try:
+            if any((Path(root) / "hub").glob("models--*")):
+                return root
+        except OSError:
+            continue
+    return None
+
+
 def _default_hf_home() -> str:
     r"""The HF cache root to fall back to when nothing else names one.
+
+    A root an earlier version already filled comes first
+    (:func:`_earlier_hf_home`); the rest is the choice for a fresh install.
 
     WHY THIS IS A FUNCTION AND NOT A CONSTANT. A constant Windows drive path
     is an absolute path on Windows, but on macOS and Linux it is a perfectly
@@ -109,6 +135,9 @@ def _default_hf_home() -> str:
     the same user cache. Creating a folder for a stranger is not this
     function's job.
     """
+    earlier = _earlier_hf_home()
+    if earlier:
+        return earlier
     if sys.platform == "win32":
         root = _MC.user_models_root(otr_env.get, platform="win32")
         if root and Path(root).is_dir():

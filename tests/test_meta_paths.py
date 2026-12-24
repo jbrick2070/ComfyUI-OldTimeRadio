@@ -170,6 +170,22 @@ def test_flat_layout_paths_resolve_back_to_the_real_files(
         assert os.path.isabs(paths[key]) is not inside_output
 
 
+@pytest.mark.parametrize("obs_folder", ["watched", "watched/otr/obs"])
+def test_a_separate_obs_folder_resolves_back_to_the_published_file(
+    tmp_path, monkeypatch, obs_folder,
+):
+    """OBS may watch a folder outside the output tree, whatever it is called."""
+    output, obs = tmp_path / "output", tmp_path / obs_folder
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(output))
+    monkeypatch.setenv("OTR_OBS_DIR", str(obs))
+    published = obs / "episode_final.mp4"
+
+    stamped = OTRP.to_output_relative(published, output_root=output)
+
+    assert not os.path.isabs(stamped)
+    assert Path(OTRP.resolve_output_relative(stamped, output_root=output)) == published
+
+
 # ---------------------------------------------------------------------------
 # save_ledger_safe stamps meta.paths and bumps schema_version
 # ---------------------------------------------------------------------------

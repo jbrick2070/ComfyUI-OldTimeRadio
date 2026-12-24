@@ -279,6 +279,27 @@ def test_missing_configured_root_uses_user_cache(monkeypatch, isolated_hf_env):
     assert hf_env.ensure_hf_home() == user
 
 
+@pytest.mark.parametrize("platform", ["win32", "darwin", "linux"])
+@pytest.mark.parametrize("named_by", ["HF_HUB_CACHE", "HUGGINGFACE_HUB_CACHE", None])
+def test_a_cache_an_earlier_version_filled_stays_in_use(
+    monkeypatch, isolated_hf_env, short_dir, platform, named_by,
+):
+    """Before 2.3.74 weights went under HF_HUB_CACHE's value or
+    <comfy>/models/huggingface. An update must find them, not fetch them again."""
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(hf_env, "_user_hf_cache", lambda: "/user/cache")
+    monkeypatch.setattr(hf_env._MC, "_default_comfy_base", lambda: str(short_dir))
+    home = short_dir / ("c" if named_by else "models/huggingface")
+    if named_by:
+        monkeypatch.setenv(named_by, str(home))
+
+    (home / "hub").mkdir(parents=True)
+    assert hf_env._default_hf_home() == "/user/cache", "an empty cache is not a reason"
+
+    (home / "hub" / "models--org--name").mkdir()
+    assert hf_env.ensure_hf_home() == str(home)
+
+
 def test_off_windows_long_user_cache_is_allowed(monkeypatch, isolated_hf_env):
     monkeypatch.setattr(sys, "platform", "linux")
     long_cache = "/home/" + ("u" * 90) + "/.cache/huggingface"
