@@ -137,14 +137,29 @@ def test_a_failed_speech_detector_saves_no_full_path(tmp_path, monkeypatch):
     assert tmp_path.name not in outer["b1"]["reason"]
 
 
-def test_an_output_folder_that_is_a_link_is_recognized_by_either_name(tmp_path, monkeypatch):
-    real, link = tmp_path / "disk", tmp_path / "output"
-    (real / "otr" / "episodes" / "ep").mkdir(parents=True)
+def _link(link, real):
     if os.name == "nt":
         import _winapi
         _winapi.CreateJunction(str(real), str(link))
     else:
         link.symlink_to(real, target_is_directory=True)
+
+
+def test_a_link_at_the_otr_folder_does_not_shorten_what_lies_beside_it(tmp_path, monkeypatch):
+    real, output = tmp_path / "disk", tmp_path / "output"
+    (real / "otr" / "episodes" / "ep").mkdir(parents=True)
+    output.mkdir()
+    _link(output / "otr", real / "otr")
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(output))
+    beside = str(output / "loose.png")
+    rows = [str(output / "otr" / "episodes" / "ep" / "a.png"), beside]
+    assert relative_output_paths(rows, real) == ["otr/episodes/ep/a.png", beside]
+
+
+def test_an_output_folder_that_is_a_link_is_recognized_by_either_name(tmp_path, monkeypatch):
+    real, link = tmp_path / "disk", tmp_path / "output"
+    (real / "otr" / "episodes" / "ep").mkdir(parents=True)
+    _link(link, real)
     monkeypatch.setenv("OTR_OUTPUT_DIR", str(link))
     rows = [str(root / "otr" / "episodes" / "ep" / "a.png") for root in (real, link)]
     assert relative_output_paths(rows, real) == ["otr/episodes/ep/a.png"] * 2

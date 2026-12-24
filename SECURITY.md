@@ -104,12 +104,12 @@ module above, and only if you select that engine.
   supply your own key or sign-in. A key is sent only to its provider's own
   host, over https, unless you name another https address yourself in the
   environment (`OPENROUTER_BASE_URL`, `OTR_GOOGLE_API_BASE`); for Comfy
-  only a `comfy.org` host is accepted. The OpenRouter and Comfy credits
-  writers go through the `requests` library and follow no redirect. On the
-  Google lane and in the balance check, a redirect to another host drops the
-  key, and one to plain http or to an address that is not publicly routable is
-  refused. The check that a model still exists sends OpenRouter no key. Every
-  reply is read up to a size cap. The OpenRouter and
+  only a `comfy.org` host is accepted. All OpenRouter requests and the Comfy
+  credits writer go through the `requests` library and follow no redirect. On
+  the Google lane and in the balance check, a redirect to another host drops
+  the key, and one to plain http or to an address that is not publicly routable
+  is refused. The check that a model still exists sends OpenRouter no key.
+  Every reply is read up to a size cap. The OpenRouter and
   Comfy credits requests carry a title header naming this project, and the
   OpenRouter ones a referrer header pointing at this repository; neither
   says anything about you. A provider's result is downloaded over https, and

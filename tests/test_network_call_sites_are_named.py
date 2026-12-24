@@ -62,10 +62,6 @@ NETWORK_CALLERS = {
         "reads the wallet before a cloud run -- the Comfy customer balance "
         "and the two OpenRouter key/credits endpoints -- so a run that "
         "cannot be paid for is refused before it spends rather than after"),
-    "nodes/_otr_shared/cloud_slug_preflight.py": (
-        "reads a provider's live model catalog, so a slug renamed or "
-        "retired upstream is caught before a render starts instead of "
-        "failing mid-episode"),
     "nodes/_otr_shared/cloud_media_invoke.py": (
         "invokes a cloud media provider and reads the result back through an "
         "opener that refuses any redirect off https"),

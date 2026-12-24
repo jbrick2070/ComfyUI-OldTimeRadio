@@ -12,7 +12,7 @@ import pytest
 
 from nodes import _otr_comfy_backend as COMFY
 from nodes import _otr_openrouter_backend as OPENROUTER
-from nodes._otr_shared import credential_origin, provider_http
+from nodes._otr_shared import cloud_slug_preflight, provider_http
 
 
 @pytest.fixture
@@ -112,11 +112,13 @@ def test_the_model_list_is_read_the_same_way(server):
     assert len(seen) == 2
 
 
-def test_the_preflights_model_list_is_capped(monkeypatch):
-    import io
-    from nodes._otr_shared import cloud_slug_preflight
-    monkeypatch.setattr(cloud_slug_preflight, "CATALOG_BODY_MAX_BYTES", 1000)
-    monkeypatch.setattr(cloud_slug_preflight, "urlopen",
-                        lambda _req, timeout=None: io.BytesIO(b"x" * 5000))
-    with pytest.raises(credential_origin.ResponseTooLargeError):
-        cloud_slug_preflight._live_openrouter_get_json("https://example.com/models")
+def test_the_check_that_a_model_exists_is_bounded_too(server, monkeypatch):
+    base, seen, answer = server
+    answer.update(status=302, headers={"Location": base + "/elsewhere"}, body=b"{}")
+    with pytest.raises(OSError, match="HTTP 302"):
+        cloud_slug_preflight._live_openrouter_get_json(base + "/models")
+    assert len(seen) == 1 and "Authorization" not in seen[0][1]
+    monkeypatch.setattr(provider_http, "REPLY_MAX_BYTES", 1000)
+    answer.update(status=200, headers={}, body=b"x" * 5000)
+    with pytest.raises(ValueError, match="larger than"):
+        cloud_slug_preflight._live_openrouter_get_json(base + "/models")

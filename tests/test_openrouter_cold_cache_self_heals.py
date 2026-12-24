@@ -89,3 +89,17 @@ def test_a_warm_cache_never_refreshes(monkeypatch, tmp_path):
     monkeypatch.setattr(orb, "_fetch_models_json", _boom)
     assert orb.resolve_context_window(SLUG, row_default=8192) == 131072
     assert orb._COLD_CACHE_REFRESH_TRIED is False
+
+
+def test_a_failed_refresh_says_it_kept_the_old_list(monkeypatch, tmp_path):
+    """The refresh script warns and exits 1 on anything that is not "live"."""
+    monkeypatch.setenv("OTR_OPENROUTER_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(orb, "_fetch_models_json", lambda **kw: list(RAW))
+    assert orb.refresh_catalog_cache()["source"] == "live"
+
+    def _fail(**kw):
+        raise OSError("offline")
+
+    monkeypatch.setattr(orb, "_fetch_models_json", _fail)
+    kept = orb.refresh_catalog_cache()
+    assert kept["source"] == "cache" and kept["count"] == len(RAW)

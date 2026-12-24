@@ -37,3 +37,11 @@ def request_json(method: str, url: str, *, headers: dict, timeout_s: int,
     except ValueError:
         parsed = None
     return {"status_code": status, "json": parsed, "text": text}
+
+
+def get_json(url: str, *, headers: dict, timeout_s: int):
+    """The parsed answer of a plain read; anything but a 200 with JSON raises."""
+    reply = request_json("GET", url, headers=headers, timeout_s=timeout_s)
+    if reply["status_code"] != 200 or reply["json"] is None:
+        raise OSError("the provider answered HTTP %s" % reply["status_code"])
+    return reply["json"]

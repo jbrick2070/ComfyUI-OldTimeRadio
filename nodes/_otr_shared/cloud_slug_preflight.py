@@ -10,22 +10,15 @@ Comfy tree and no socket.
 """
 from __future__ import annotations
 
-import json
 import logging
-import urllib.error
-import urllib.request
 from enum import Enum
-from typing import Callable, NamedTuple, Optional
+from typing import NamedTuple, Optional
 from urllib.parse import urlparse
-from urllib.request import urlopen  # the pack's stdlib transport; every caller is listed in the network-sites guard
 
 try:
-    from . import credential_origin
+    from . import provider_http
 except ImportError:  # pragma: no cover -- flat (sys.path) load
-    import credential_origin  # type: ignore
-
-#: Far above any provider's model list.
-CATALOG_BODY_MAX_BYTES = 64 * 1024 ** 2
+    import provider_http  # type: ignore
 
 log = logging.getLogger("OTR.cloud.slug")
 
@@ -280,11 +273,9 @@ def catalog_ids(authority, *, get_json=None) -> CatalogResult:
 
 
 def _live_openrouter_get_json(url: str) -> dict:
-    req = urllib.request.Request(
-        url, headers={"User-Agent": "OTR-cloud-slug-preflight"})
-    with urlopen(req, timeout=CATALOG_TIMEOUT_S) as resp:
-        return json.loads(credential_origin.read_at_most(
-            resp, CATALOG_BODY_MAX_BYTES).decode("utf-8"))
+    return provider_http.get_json(
+        url, headers={"User-Agent": "OTR-cloud-slug-preflight"},
+        timeout_s=CATALOG_TIMEOUT_S)
 
 
 def _live_google_get_json(path: str) -> dict:

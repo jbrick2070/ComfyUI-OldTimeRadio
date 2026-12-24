@@ -1115,12 +1115,9 @@ def _fetch_models_json(*, base_url: str, api_key: str | None, timeout_s: int) ->
     """Mockable network seam (tests patch this): GET ``/models`` and return the
     raw ``data`` list. ONLY ``refresh_catalog_cache`` calls this -- never
     INPUT_TYPES, never at import."""
-    reply = provider_http.request_json(
-        "GET", f"{base_url.rstrip('/')}/models", timeout_s=timeout_s,
+    body = provider_http.get_json(
+        f"{base_url.rstrip('/')}/models", timeout_s=timeout_s,
         headers={"Authorization": f"Bearer {api_key}"} if api_key else {})
-    if reply["status_code"] != 200 or reply["json"] is None:
-        raise OSError("the OpenRouter model list answered HTTP %s" % reply["status_code"])
-    body = reply["json"]
     data = body.get("data") if isinstance(body, dict) else body
     return data if isinstance(data, list) else []
 
@@ -1152,7 +1149,9 @@ def refresh_catalog_cache(*, force: bool = False) -> dict:  # noqa: ARG001 -- fo
         raw_models = _fetch_models_json(base_url=base_url, api_key=api_key, timeout_s=timeout_s)
     except Exception as exc:  # noqa: BLE001 -- a failed refresh keeps the old cache
         log.warning("[OpenRouter] catalog refresh failed (%s); keeping existing cache.", exc)
-        return load_catalog_cache()
+        kept = load_catalog_cache()
+        # The file says "live" from the day it was fetched; this call was not.
+        return {**kept, "source": "cache"} if kept.get("source") == "live" else kept
     models = [m for m in (_slim_model(r) for r in raw_models) if m is not None]
     catalog = {
         "schema_version": CATALOG_SCHEMA_VERSION,

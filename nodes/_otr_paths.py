@@ -771,11 +771,11 @@ def relative_output_paths(value, output_root):
     """
     roots = {os.path.normpath(str(output_root)), os.path.realpath(str(output_root))}
     # A ledger's root arrives with links followed; the rows were written with
-    # the output folder as ComfyUI spells it, which can be a link to it.
-    spelled = os.path.abspath(str(comfy_output_dir()))
-    if (os.path.realpath(os.path.join(spelled, "otr"))
-            == os.path.realpath(os.path.join(str(output_root), "otr"))):
-        roots.add(spelled)
+    # the output folder as ComfyUI spells it. The link can be that folder or
+    # only its otr folder, so nothing but otr is known to be shared.
+    spelled = os.path.join(os.path.abspath(str(comfy_output_dir())), "otr")
+    shared = (os.path.realpath(spelled)
+              == os.path.realpath(os.path.join(str(output_root), "otr")))
 
     def convert(text):
         if not os.path.isabs(text):
@@ -784,6 +784,8 @@ def relative_output_paths(value, output_root):
         for root in roots:
             if path != root and _inside(path, root):
                 return os.path.relpath(path, root).replace("\\", "/")
+        if shared and path != spelled and _inside(path, spelled):
+            return "otr/" + os.path.relpath(path, spelled).replace("\\", "/")
         return text
     return _map_strings(value, convert)
 
