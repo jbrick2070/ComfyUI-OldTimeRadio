@@ -300,17 +300,58 @@ def test_a_cache_an_earlier_version_filled_stays_in_use(
     assert hf_env.ensure_hf_home() == str(home)
 
 
-def test_another_packs_model_does_not_outrank_the_cache_this_pack_filled(
-    monkeypatch, isolated_hf_env, short_dir,
+def _cache_model(root, repo, weights="model.safetensors"):
+    snapshot = root / "hub" / ("models--" + repo.replace("/", "--")) / "snapshots" / "abc"
+    snapshot.mkdir(parents=True)
+    (snapshot / "config.json").write_text("{}")
+    if weights:
+        (snapshot / weights).write_bytes(b"w")
+
+
+@pytest.mark.parametrize("earlier, fresh, kept", [
+    # 2.3.74 filled the user cache; an unrelated model sits in ComfyUI's folder
+    (["org/other"], ["Qwen/Qwen3.5-4B"], "fresh"),
+    (["suno/bark", "facebook/musicgen-small", "hexgrad/Kokoro-82M"],
+     ["hexgrad/Kokoro-82M", "Qwen/Qwen3.5-4B"], "earlier"),
+    (["suno/bark"], ["suno/bark"], "earlier"),
+    (["org/other"], [], "earlier"),
+])
+def test_the_cache_holding_more_of_this_packs_models_is_kept(
+    monkeypatch, isolated_hf_env, short_dir, earlier, fresh, kept,
 ):
-    """2.3.74 filled the user cache; an unrelated model sits in ComfyUI's folder."""
     monkeypatch.setattr(sys, "platform", "linux")
     user = short_dir / "user"
     monkeypatch.setattr(hf_env, "_user_hf_cache", lambda: str(user))
     monkeypatch.setattr(hf_env._MC, "_default_comfy_base", lambda: str(short_dir))
-    (short_dir / "models/huggingface/hub/models--org--other").mkdir(parents=True)
-    (user / "hub" / "models--Qwen--Qwen3.5-4B").mkdir(parents=True)
-    assert hf_env.ensure_hf_home() == str(user)
+    adjacent = short_dir / "models" / "huggingface"
+    for repo in earlier:
+        _cache_model(adjacent, repo)
+    for repo in fresh:
+        _cache_model(user, repo)
+    assert hf_env.ensure_hf_home() == str({"earlier": adjacent, "fresh": user}[kept])
+
+
+def test_a_model_without_its_weights_does_not_count(short_dir):
+    _cache_model(short_dir, "suno/bark", weights=None)
+    assert hf_env._pack_models_in(str(short_dir)) == 0
+
+
+def test_a_folder_that_cannot_be_read_counts_nothing(monkeypatch, short_dir):
+    def denied(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(pathlib.Path, "glob", denied)
+    assert hf_env._pack_models_in(str(short_dir)) == 0
+
+
+def test_the_counted_audio_models_are_the_ones_the_engines_load():
+    import inspect
+
+    from nodes import _otr_bark_lib
+    from nodes._otr_audio_engines import eng_musicgen
+
+    bark = inspect.signature(_otr_bark_lib._load_bark).parameters["model_id"].default
+    assert hf_env._HUB_ONLY_REPOS == (bark, eng_musicgen._MUSICGEN_MODEL_ID)
 
 
 def test_off_windows_long_user_cache_is_allowed(monkeypatch, isolated_hf_env):

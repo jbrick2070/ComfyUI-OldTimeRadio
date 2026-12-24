@@ -113,8 +113,22 @@ def known_hub_caches() -> list[str]:
     return [str(Path(root) / "hub") for root in dict.fromkeys(roots) if root]
 
 
+#: Models the pack loads straight from the hub cache and lists nowhere else.
+_HUB_ONLY_REPOS = ("suno/bark", "facebook/musicgen-small")
+
+
+def _has_weights(repo_dir: Path) -> bool:
+    """True when a cached repo holds a downloaded weight file."""
+    try:
+        return any(
+            path.suffix in (".safetensors", ".bin", ".pth", ".pt", ".onnx")
+            and path.is_file() for path in repo_dir.glob("snapshots/*/**/*"))
+    except OSError:  # an unreadable folder is one this process cannot use
+        return False
+
+
 def _pack_models_in(root: str) -> int:
-    """How many of the models this pack names have a folder in ``root``'s cache."""
+    """How many of the models this pack names are downloaded in ``root``'s cache."""
     try:
         from . import _otr_model_catalog as catalog, _otr_model_pins as pins
     except ImportError:  # pragma: no cover -- flat test imports
@@ -122,8 +136,9 @@ def _pack_models_in(root: str) -> int:
         import _otr_model_pins as pins  # type: ignore
     repos = {row.hf_repo_id or row.repo_id for row in catalog.CURATED_LLM_MODELS}
     repos.update(source[0] for source in pins.SOURCES.values())
+    repos.update(_HUB_ONLY_REPOS)
     hub = Path(root) / "hub"
-    return sum((hub / _model_id_to_cache_dirname(repo)).is_dir() for repo in repos)
+    return sum(_has_weights(hub / _model_id_to_cache_dirname(repo)) for repo in repos)
 
 
 def _default_hf_home() -> str:
