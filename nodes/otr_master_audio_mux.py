@@ -2593,8 +2593,7 @@ class OTRMasterAudioMux:
                 _stamped_resolved = resolve_output_relative(
                     _stamped, output_root=_deliv_out, obs_root=_obs_dir()
                 ) if _stamped else ""
-                if os.path.normcase(os.path.abspath(_stamped_resolved or "")) != \
-                        os.path.normcase(os.path.abspath(obs_copy)):
+                if not _same_file_path(_stamped_resolved, obs_copy):
                     raise DeliveryContractError(
                         "OTR_MasterAudioMux: the published file is at %s but "
                         "the episode records %r, so the delivery is not "

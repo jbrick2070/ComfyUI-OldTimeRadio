@@ -1,5 +1,6 @@
 """Required delivery follows this run through rename, publication and cache reuse."""
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -93,6 +94,23 @@ def test_renamed_episode_publishes_and_stamps_the_real_file(episode):
     assert calls == ["mux", "publish"]
     assert json.loads(path.read_text())["meta"]["obs_final_path"] == f"otr/obs/{obs.name}"
     assert "delivery OK" in report
+
+
+def test_a_linked_otr_folder_still_counts_as_delivered(episode, tmp_path, monkeypatch):
+    """The record names the published file through ComfyUI's output folder; the
+    publisher may name it by the folder the link opens. It is one file."""
+    args, _, path, obs, _, calls = episode
+    output = tmp_path / "comfy_output"
+    output.mkdir()
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(obs.parents[1]), str(output / "otr"))
+    else:
+        (output / "otr").symlink_to(obs.parents[1], target_is_directory=True)
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(output))
+    _result, report = MUX.OTRMasterAudioMux().mux(**args)["result"]
+    assert calls == ["mux", "publish"] and "delivery OK" in report
+    assert json.loads(path.read_text())["meta"]["obs_final_path"] == f"otr/obs/{obs.name}"
 
 
 @pytest.mark.parametrize("mismatch", ["token", "stem"])

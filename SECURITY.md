@@ -126,7 +126,7 @@ reads, the program starts in `nodes/_otr_shared/proc.py`, the web requests and
 the news reader's connection. They do the same thing either way. A clean scan
 is therefore not proof that the pack makes no such calls; this file lists what
 they are for, and `tests/test_network_call_sites_are_named.py` in the GitHub
-tree names every file whose own code opens a connection.
+tree names every file under `nodes/` whose own code opens a connection.
 
 With the models on disk, no cloud slot enabled and a source bank that does not
 read feeds, an episode can render with the network unplugged (set
