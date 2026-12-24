@@ -214,3 +214,8 @@
 2026-12-22 | Upscale | BobMcoy Minimax-H3-Temporal-Latent-Upscaler (H3 latent, card not read) | SKIP | https://huggingface.co/BobMcoy/Minimax-H3-Temporal-Latent-Upscaler
 2026-12-23 | Video | ForecastCache (core node dd235f0d0, step-skip forecast for MiniMax H3, 1.92x claim from news only; in v0.50.0 version commit, tag unconfirmed) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/dd235f0d0
 2026-12-23 | Voice | ZONOS3-Small (Zyphra, 61B MoE 3.9B active, Apache-2.0, smallest file 33 GB nvfp4, no int8) | WATCH | https://huggingface.co/Zyphra/ZONOS3-Small
+2026-12-24 | Video | MiniMax-H3 CrispVAE (indhic-ai, H3 decoder, int8_convrot 2.23 GiB ungated, node ComfyUI-H3-CrispVAE, author-measured 2.5x decode on 5090) | TEST | https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE
+2026-12-24 | Video | ForecastCache (update: dd235f0d0 confirmed in tag v0.50.0) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/dd235f0d0
+2026-12-24 | Video | H3 Causal Upsampler (yunfengWu, streaming 2x H3 latent upsampler, Apache-2.0, no sizes on card) | WATCH | https://huggingface.co/yunfengWu/H3_Causal_Upsampler
+2026-12-24 | Image | SnapRef Moss v4 (MOSS-Image reference adapter, fp8 740 MB, Apache-2.0, own node) | WATCH | https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4
+2026-12-24 | Upscale | Steppe 2.0 (AyVAE-2D, one-step 2x image upscalers 41 MB-1.01 GB, FLUX.2/H3-Image translators; update of 12-09 row) | WATCH | https://github.com/TensorForger/ComfyUI-Steppe
