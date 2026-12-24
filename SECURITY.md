@@ -153,8 +153,8 @@ files against the Hub.
   picks `<configured models root>/huggingface` on Windows (when configured in
   ComfyUI's model-paths YAML or environment and within Windows `MAX_PATH`
   room) or the standard user cache (`~/.cache/huggingface`). A cache folder an
-  earlier version already filled stays in use, within the same path room. It
-  does not read
+  earlier version already filled stays in use, within the same path room,
+  unless that choice already holds more of this pack's models. It does not read
   the Windows registry (`winreg`) and does not pin `HF_HOME` at ComfyUI boot.
 
 ## What it shows and records

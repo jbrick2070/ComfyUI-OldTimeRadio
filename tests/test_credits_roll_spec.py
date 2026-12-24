@@ -1254,13 +1254,14 @@ def test_a_presentation_failure_returns_the_EPISODE_with_a_zero_tail(
     _silent_video(body, 1.0, size="1280x720")
 
     def _explode(*_a, **_k):
-        raise RuntimeError("libx264 fell over")
+        raise RuntimeError(f"libx264 fell over on {body}")
 
     monkeypatch.setattr(cr, "render_credits_clip", _explode)
     out, tail, report = cr.OTRCreditsRoll().roll(
         str(body), json.dumps({"clips": []}))
 
     assert out == str(body), "the finished episode must be handed back as-is"
+    assert tmp_path.name not in report, "the report shows file names, not folders"
     assert tail == 0.0, (
         "the mux's credits-aware guard must be told there is NO tail; a "
         "non-zero declaration here would make it reserve time for a console "

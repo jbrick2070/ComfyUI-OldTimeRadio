@@ -222,10 +222,8 @@ def _default_cache_dirs() -> list:
         from . import _otr_hf_env
     except ImportError:  # pragma: no cover -- flat test imports
         import _otr_hf_env  # type: ignore
-    earlier = _otr_hf_env.earlier_hub_cache()
-    if earlier and earlier not in folders:
-        folders.append(earlier)
-    return folders
+    folders.extend(_otr_hf_env.known_hub_caches())
+    return list(dict.fromkeys(folders))
 
 
 def fetch(source: str, filename: str, **hub_kwargs) -> str:

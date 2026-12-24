@@ -300,6 +300,19 @@ def test_a_cache_an_earlier_version_filled_stays_in_use(
     assert hf_env.ensure_hf_home() == str(home)
 
 
+def test_another_packs_model_does_not_outrank_the_cache_this_pack_filled(
+    monkeypatch, isolated_hf_env, short_dir,
+):
+    """2.3.74 filled the user cache; an unrelated model sits in ComfyUI's folder."""
+    monkeypatch.setattr(sys, "platform", "linux")
+    user = short_dir / "user"
+    monkeypatch.setattr(hf_env, "_user_hf_cache", lambda: str(user))
+    monkeypatch.setattr(hf_env._MC, "_default_comfy_base", lambda: str(short_dir))
+    (short_dir / "models/huggingface/hub/models--org--other").mkdir(parents=True)
+    (user / "hub" / "models--Qwen--Qwen3.5-4B").mkdir(parents=True)
+    assert hf_env.ensure_hf_home() == str(user)
+
+
 def test_off_windows_long_user_cache_is_allowed(monkeypatch, isolated_hf_env):
     monkeypatch.setattr(sys, "platform", "linux")
     long_cache = "/home/" + ("u" * 90) + "/.cache/huggingface"

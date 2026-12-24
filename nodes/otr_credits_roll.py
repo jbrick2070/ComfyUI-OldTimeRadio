@@ -66,6 +66,11 @@ except ImportError:  # pragma: no cover -- flat (sys.path) test import
     import _otr_captions as _CAP  # type: ignore
     import _otr_shaped_text as _SHAPE  # type: ignore
 
+try:
+    from ._otr_error_text import redact_paths as _redact_paths
+except ImportError:  # pragma: no cover -- flat (sys.path) load
+    from _otr_error_text import redact_paths as _redact_paths  # type: ignore
+
 log = logging.getLogger("OldTimeRadio")
 
 # --------------------------------------------------------------------------- #
@@ -2210,8 +2215,8 @@ class OTRCreditsRoll:
                 "ok": False, "declared_credits_tail_s": 0.0,
                 "credits_rendered": False,
                 "reason": "presentation_failure",
-                "error": str(exc)[:500],
-                "hero": layout["hero"], "output": video_path},
+                "error": _redact_paths(str(exc))[:500],
+                "hero": layout["hero"], "output": os.path.basename(video_path)},
                 ensure_ascii=True))
         finally:
             try:
@@ -2224,7 +2229,7 @@ class OTRCreditsRoll:
             "credits_rendered": True,
             "hero": layout["hero"], "cols": [len(layout["col1"]),
                                              len(layout["col3_flow"])],
-            "backdrop_source": "body_final_frame", "output": out},
+            "backdrop_source": "body_final_frame", "output": os.path.basename(out)},
             ensure_ascii=True)
         log.info("[OTR_CreditsRoll] appended %.1fs console (hero=%r backdrop="
                  "body final frame) -> %s", tail_s, layout["hero"], out)

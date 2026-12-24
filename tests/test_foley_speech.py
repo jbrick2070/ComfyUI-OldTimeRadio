@@ -101,6 +101,17 @@ def test_whisper_proves_cuda_with_a_real_encode_else_uses_the_cpu(monkeypatch, c
         assert speech._load_whisper().device == "cpu" and built == [("cpu", "int8")]
 
 
+def test_a_failure_inside_the_detector_keeps_no_full_path(monkeypatch, tmp_path):
+    _stub_models(monkeypatch)
+
+    def fail(*_a, **_k):
+        raise FileNotFoundError(2, "No such file or directory", str(tmp_path / "model.bin"))
+
+    monkeypatch.setattr(speech, "_load_whisper", fail)
+    reason = speech.detect_foley_speech([_row()], {})["b1"]["reason"]
+    assert "model.bin" in reason and tmp_path.name not in reason
+
+
 def test_vad_negative_never_loads_whisper_or_llm(monkeypatch):
     events = _stub_models(monkeypatch, positive=set())
     monkeypatch.setattr(speech, "_judge_transcripts", lambda *_: pytest.fail("LLM called"))

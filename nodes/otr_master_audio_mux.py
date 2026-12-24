@@ -1029,7 +1029,7 @@ def _analyse_foley_speech(rows):
         flags = [receipt.get(str(row.get("beat_id") or ""), {}).get("ducked") is True
                  for row in rows]
     except Exception as exc:  # noqa: BLE001 -- never blocks a finished episode
-        reason = f"detector unavailable: {type(exc).__name__}: {exc}"
+        reason = _redact_paths(f"detector unavailable: {type(exc).__name__}: {exc}")
         log.warning("[OTR foley speech] %s; no stems ducked", reason)
         receipt = {str(row.get("beat_id") or ""): {
             "vad": None, "transcript": "", "verdict": None,

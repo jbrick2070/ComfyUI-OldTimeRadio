@@ -13,8 +13,10 @@ import logging
 from pathlib import Path
 
 try:
+    from .._otr_error_text import redact_paths
     from .._otr_shared import env as otr_env
 except ImportError:  # pragma: no cover -- flat ComfyUI import
+    from _otr_error_text import redact_paths
     from _otr_shared import env as otr_env
 
 log = logging.getLogger("OTR")
@@ -317,7 +319,8 @@ def detect_foley_speech(rows, meta):
         for item in receipt.values():
             item["ducked"] = item["verdict"] is True
     except Exception as exc:  # optional enrichment must never kill a render
-        reason = f"{stage} failed: {type(exc).__name__}: {exc}"
+        # Kept in the episode's record, which ComfyUI serves: no full paths.
+        reason = redact_paths(f"{stage} failed: {type(exc).__name__}: {exc}")
         log.warning("[OTR foley speech] %s; no stems ducked", reason)
         for item in receipt.values():
             item.update(verdict=None, reason=reason, ducked=False)

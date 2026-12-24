@@ -792,11 +792,14 @@ def episode_paths_under(value, episode_id, episode_root):
     """The inverse for an episode copied to a new folder: a relative path into
     ``episode_id``'s folder becomes a real path under ``episode_root``. Any
     other relative path under ``otr/`` (the shared picture pool) resolves
-    against this machine's output folder.
+    against this machine's output folder. A path that climbs with ``..`` is
+    left as it is: this pack never writes one.
     """
     own = f"otr/episodes/{episode_id}/"
 
     def convert(text):
+        if ".." in text.replace("\\", "/").split("/"):
+            return text
         if text.startswith(own):
             return os.path.join(str(episode_root), *text[len(own):].split("/"))
         if text.startswith("otr/episodes/"):

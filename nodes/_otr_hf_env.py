@@ -105,19 +105,34 @@ def _earlier_hf_home() -> str | None:
     return None
 
 
-def earlier_hub_cache() -> str | None:
-    """The hub folder of the root in use, else of one an earlier version filled.
+def known_hub_caches() -> list[str]:
+    """The hub folder of the root in use, then of one an earlier version filled.
 
     Reads only: it neither resolves nor exports HF_HOME."""
-    root = _CACHE["hf_home"] or _earlier_hf_home()
-    return str(Path(root) / "hub") if root else None
+    roots = [_CACHE["hf_home"], _earlier_hf_home()]
+    return [str(Path(root) / "hub") for root in dict.fromkeys(roots) if root]
+
+
+def _pack_models_in(root: str) -> int:
+    """How many of the models this pack names have a folder in ``root``'s cache."""
+    try:
+        from . import _otr_model_catalog as catalog, _otr_model_pins as pins
+    except ImportError:  # pragma: no cover -- flat test imports
+        import _otr_model_catalog as catalog  # type: ignore
+        import _otr_model_pins as pins  # type: ignore
+    repos = {row.hf_repo_id or row.repo_id for row in catalog.CURATED_LLM_MODELS}
+    repos.update(source[0] for source in pins.SOURCES.values())
+    hub = Path(root) / "hub"
+    return sum((hub / _model_id_to_cache_dirname(repo)).is_dir() for repo in repos)
 
 
 def _default_hf_home() -> str:
     r"""The HF cache root to fall back to when nothing else names one.
 
     A root an earlier version already filled comes first
-    (:func:`_earlier_hf_home`); the rest is the choice for a fresh install.
+    (:func:`_earlier_hf_home`), unless the choice for a fresh install holds more
+    of this pack's models: another pack's model in ComfyUI's folder is no reason
+    to leave a cache that is already filled.
 
     WHY THIS IS A FUNCTION AND NOT A CONSTANT. A constant Windows drive path
     is an absolute path on Windows, but on macOS and Linux it is a perfectly
@@ -144,9 +159,15 @@ def _default_hf_home() -> str:
     the same user cache. Creating a folder for a stranger is not this
     function's job.
     """
+    fresh = _fresh_hf_home()
     earlier = _earlier_hf_home()
-    if earlier:
+    if earlier and _pack_models_in(earlier) >= _pack_models_in(fresh):
         return earlier
+    return fresh
+
+
+def _fresh_hf_home() -> str:
+    """The root for a machine with no earlier cache: see :func:`_default_hf_home`."""
     if sys.platform == "win32":
         root = _MC.user_models_root(otr_env.get, platform="win32")
         if root and Path(root).is_dir():

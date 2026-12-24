@@ -21,7 +21,7 @@ sys.path.insert(0, str(_REPO / "scripts"))
 from nodes import _otr_ledger as OTRL  # noqa: E402
 from nodes import otr_master_audio_mux as MUX  # noqa: E402
 from nodes import production_ledger as PL  # noqa: E402
-from nodes._otr_paths import relative_output_paths  # noqa: E402
+from nodes._otr_paths import episode_paths_under, relative_output_paths  # noqa: E402
 from tests.test_canonical_replay import _freeze, _make_episode  # noqa: E402
 
 EP = "signal_lost_frozen_20260902_000000"
@@ -111,6 +111,30 @@ def test_a_replay_opens_the_pictures_in_its_own_folder(output, relative):
         assert Path(value) == root / name
         assert Path(value).is_file()
     assert Path(portrait["pool_path"]) == shared
+
+
+@pytest.mark.parametrize("episode_id, path", [
+    (EP, f"otr/episodes/{EP}/../../../../evil.wav"),
+    (EP, f"otr/episodes/{EP}/a\\..\\..\\evil.wav"),
+    (EP, "otr/../../evil.wav"),
+    ("..", "otr/episodes/../evil.wav"),
+])
+def test_a_replay_never_builds_a_path_that_climbs_out(output, episode_id, path):
+    assert episode_paths_under({"p": path}, episode_id, output / "new") == {"p": path}
+
+
+def test_a_failed_speech_detector_saves_no_full_path(tmp_path, monkeypatch):
+    from nodes._otr_video_engines import foley_speech
+
+    def fail(*_a, **_k):
+        raise FileNotFoundError(2, "No such file or directory", str(tmp_path / "vad.onnx"))
+
+    monkeypatch.setattr(OTRL, "in_flight_ledger_path", lambda: None)
+    row = {"beat_id": "b1", "engine_id": "x", "foley_path": str(tmp_path / "b1.wav")}
+    monkeypatch.setattr(foley_speech, "detect_foley_speech", fail)
+    outer, _ = MUX._analyse_foley_speech([dict(row)])
+    assert "vad.onnx" in outer["b1"]["reason"]
+    assert tmp_path.name not in outer["b1"]["reason"]
 
 
 def test_an_output_folder_that_is_a_link_is_recognized_by_either_name(tmp_path, monkeypatch):

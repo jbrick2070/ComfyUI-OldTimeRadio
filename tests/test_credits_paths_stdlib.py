@@ -304,7 +304,7 @@ class CreditsPathTests(unittest.TestCase):
         self.assertGreater(tail, 0)
         self.assertTrue(report["ok"])
         self.assertTrue(report["credits_rendered"])
-        self.assertEqual(report["output"], out)
+        self.assertEqual(report["output"], ntpath.basename(out))
         self.assertEqual(self.fs.files[BODY], self.body_bytes)
         self.assertNotIn(BODY, self.fs.removed)
         self.assertTrue(self.fs.exists(out))
