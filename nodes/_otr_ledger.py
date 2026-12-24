@@ -329,7 +329,7 @@ def _build_meta_paths(
     otr_root = parent_of_ep.parent
     is_otr_tree = is_per_episode and otr_root.name.lower() == "otr"
 
-    # The same root the readers infer. For a flat ledger it is None: the path is
+    # The same root the readers infer. It can be None for a flat ledger: the path is
     # then written relative to comfy_output_dir(), or kept whole when it lies
     # outside it. Relative to the episode folder, no reader could find the file.
     anchor = output_root_for_ledger(ledger_path)

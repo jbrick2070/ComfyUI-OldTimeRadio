@@ -654,9 +654,15 @@ def _rel_under_root(path_text: str, root) -> Optional[str]:
 
 
 def output_root_for_ledger(ledger_path) -> Optional[Path]:
-    """Infer the output root holding a per-episode ledger, or None."""
+    """The output root holding a per-episode ledger, or None.
+
+    ComfyUI's output folder when the ledger is in its ``otr`` folder, also when
+    that is a link to a folder elsewhere; else read from the folder names."""
     try:
         p = Path(ledger_path).resolve()
+        output = Path(os.path.abspath(str(comfy_output_dir())))
+        if _rel_under_root(p, output / "otr") is not None:
+            return output
         # <output>/otr/episodes/<ep>/audio/<ep>_ledger.json
         if (
             len(p.parents) >= 5
@@ -694,6 +700,9 @@ def to_output_relative(value, *, output_root=None, obs_root=None) -> str:
         rel = _rel_under_root(text, comfy_output_dir())
         if rel is not None:
             return rel
+        rel = _rel_under_root(text, comfy_output_dir() / "otr")  # a linked otr
+        if rel is not None:
+            return "otr" if rel == "." else f"otr/{rel}"
     except Exception:  # noqa: BLE001
         pass
 
@@ -769,23 +778,19 @@ def relative_output_paths(value, output_root):
     FOR A RUN'S LAST SAVE ONLY. While an episode renders, its folder is renamed
     and the nodes open these paths as they stand.
     """
-    roots = {os.path.normpath(str(output_root)), os.path.realpath(str(output_root))}
-    # A ledger's root arrives with links followed; the rows were written with
-    # the output folder as ComfyUI spells it. The link can be that folder or
-    # only its otr folder, so nothing but otr is known to be shared.
-    spelled = os.path.join(os.path.abspath(str(comfy_output_dir())), "otr")
-    shared = (os.path.realpath(spelled)
-              == os.path.realpath(os.path.join(str(output_root), "otr")))
+    root = os.path.normpath(str(output_root))
+    # The output folder, or only its otr folder, can be a link, and a node may
+    # have recorded either spelling.
+    folders = {root: "", os.path.realpath(root): "",
+               os.path.realpath(os.path.join(root, "otr")): "otr/"}
 
     def convert(text):
         if not os.path.isabs(text):
             return text
         path = os.path.normpath(text)
-        for root in roots:
-            if path != root and _inside(path, root):
-                return os.path.relpath(path, root).replace("\\", "/")
-        if shared and path != spelled and _inside(path, spelled):
-            return "otr/" + os.path.relpath(path, spelled).replace("\\", "/")
+        for folder, prefix in folders.items():
+            if path != folder and _inside(path, folder):
+                return prefix + os.path.relpath(path, folder).replace("\\", "/")
         return text
     return _map_strings(value, convert)
 

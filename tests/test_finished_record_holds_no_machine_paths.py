@@ -21,7 +21,9 @@ sys.path.insert(0, str(_REPO / "scripts"))
 from nodes import _otr_ledger as OTRL  # noqa: E402
 from nodes import otr_master_audio_mux as MUX  # noqa: E402
 from nodes import production_ledger as PL  # noqa: E402
-from nodes._otr_paths import episode_paths_under, relative_output_paths  # noqa: E402
+from nodes._otr_paths import (  # noqa: E402
+    episode_paths_under, output_root_for_ledger, relative_output_paths,
+    resolve_output_relative, to_output_relative)
 from tests.test_canonical_replay import _freeze, _make_episode  # noqa: E402
 
 EP = "signal_lost_frozen_20260902_000000"
@@ -145,21 +147,32 @@ def _link(link, real):
         link.symlink_to(real, target_is_directory=True)
 
 
-def test_a_link_at_the_otr_folder_does_not_shorten_what_lies_beside_it(tmp_path, monkeypatch):
-    real, output = tmp_path / "disk", tmp_path / "output"
-    (real / "otr" / "episodes" / "ep").mkdir(parents=True)
-    output.mkdir()
-    _link(output / "otr", real / "otr")
-    monkeypatch.setenv("OTR_OUTPUT_DIR", str(output))
-    beside = str(output / "loose.png")
-    rows = [str(output / "otr" / "episodes" / "ep" / "a.png"), beside]
-    assert relative_output_paths(rows, real) == ["otr/episodes/ep/a.png", beside]
-
-
-def test_an_output_folder_that_is_a_link_is_recognized_by_either_name(tmp_path, monkeypatch):
-    real, link = tmp_path / "disk", tmp_path / "output"
-    (real / "otr" / "episodes" / "ep").mkdir(parents=True)
+@pytest.mark.parametrize("linked, target", [
+    ("output", "disk"), ("output/otr", "disk/otr"), ("output/otr", "disk/radio")])
+def test_a_linked_folder_is_recognized_by_either_name(tmp_path, monkeypatch, linked, target):
+    """Only what the output folder really holds is shortened, and every
+    shortened path opens the file it named."""
+    output, disk = tmp_path / "output", tmp_path / "disk"
+    link, real = tmp_path / linked, tmp_path / target
+    real.mkdir(parents=True)
+    link.parent.mkdir(exist_ok=True)
     _link(link, real)
-    monkeypatch.setenv("OTR_OUTPUT_DIR", str(link))
-    rows = [str(root / "otr" / "episodes" / "ep" / "a.png") for root in (real, link)]
-    assert relative_output_paths(rows, real) == ["otr/episodes/ep/a.png"] * 2
+    monkeypatch.setenv("OTR_OUTPUT_DIR", str(output))
+    picture = output / "otr" / "episodes" / "ep" / "a.png"
+    ledger = picture.parent / "audio" / "ep_ledger.json"
+    ledger.parent.mkdir(parents=True)
+    for made in (picture, ledger, output / "loose.png", disk / "stream" / "b.png"):
+        made.parent.mkdir(exist_ok=True)
+        made.write_bytes(b"x")
+
+    root = output_root_for_ledger(ledger)
+    real_picture = os.path.realpath(picture)
+    assert relative_output_paths([str(picture), real_picture], root) == [
+        "otr/episodes/ep/a.png"] * 2
+    assert to_output_relative(real_picture, output_root=root) == "otr/episodes/ep/a.png"
+    assert os.path.samefile(resolve_output_relative("otr/episodes/ep/a.png"), picture)
+    assert relative_output_paths(str(output / "loose.png"), root) == "loose.png"
+
+    beside = str(disk / "stream" / "b.png")
+    held = linked == "output"  # then the target folder is the output folder
+    assert relative_output_paths(beside, root) == ("stream/b.png" if held else beside)

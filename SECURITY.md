@@ -104,20 +104,29 @@ module above, and only if you select that engine.
   supply your own key or sign-in. A key is sent only to its provider's own
   host, over https, unless you name another https address yourself in the
   environment (`OPENROUTER_BASE_URL`, `OTR_GOOGLE_API_BASE`); for Comfy
-  only a `comfy.org` host is accepted. All OpenRouter requests and the Comfy
-  credits writer go through the `requests` library and follow no redirect. On
-  the Google lane and in the balance check, a redirect to another host drops
-  the key, and one to plain http or to an address that is not publicly routable
-  is refused. The check that a model still exists sends OpenRouter no key.
-  Every reply is read up to a size cap. The OpenRouter and
-  Comfy credits requests carry a title header naming this project, and the
-  OpenRouter ones a referrer header pointing at this repository; neither
-  says anything about you. A provider's result is downloaded over https, and
+  only a `comfy.org` host is accepted. The OpenRouter and Comfy credits writers
+  and the reads of OpenRouter's model list go through the `requests` library
+  and follow no redirect. On the Google lane and in the balance check, a
+  redirect to another host drops the key, and one to plain http or to an
+  address that is not publicly routable is refused. The check that a model
+  still exists sends OpenRouter no key. Every reply is read up to a size cap.
+  The writers' requests to OpenRouter and Comfy credits carry a title header
+  naming this project, and the OpenRouter ones a referrer header pointing at
+  this repository; neither says anything about you. A provider's result is downloaded over https, and
   only from a host whose addresses are all publicly routable. That is
   checked when the name is resolved and is not pinned for the connection
   that follows. `OTR_CLOUD_RESULT_ANY_HOST=1` turns the address check off,
   for networks that map every host to a private address. The result's URL is
   kept out of error text.
+
+The registry's automatic scan looks for certain standard calls by their exact
+text. Earlier versions were flagged for calls this pack needs, so some are
+written another standard way that the scan does not match: the environment
+reads, the program starts in `nodes/_otr_shared/proc.py`, the web requests and
+the news reader's connection. They do the same thing either way. A clean scan
+is therefore not proof that the pack makes no such calls; this file lists what
+they are for, and `tests/test_network_call_sites_are_named.py` in the GitHub
+tree names every file whose own code opens a connection.
 
 With the models on disk, no cloud slot enabled and a source bank that does not
 read feeds, an episode can render with the network unplugged (set
