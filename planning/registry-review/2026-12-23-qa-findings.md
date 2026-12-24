@@ -1,19 +1,16 @@
 # What the 2.3.74 QA left open (2026-12-23)
 
 Everything here was measured or read on the 2.3.74 code. Fixed items are in the
-commit messages of eaecb1433, 96f1a26c1 and the two commits after 2.3.75. Nothing below is started.
+commit messages of eaecb1433, 96f1a26c1 and the two commits after 2.3.75. Items 1 and 2 are done.
 
 ## For the registry
 
-1. **Pin the publish action.** `.github/workflows/publish_action.yml` runs
-   `Comfy-Org/publish-node-action@main` with the publishing token. Whoever can
-   push to that branch can use the token. Pin it to a commit.
-2. **Say how some calls are spelled.** Since b431b128f a few standard calls are
-   written in a form the registry's scan does not match, for example
-   `requests.request("GET", ...)` instead of `requests.get(...)`. They do the
-   same thing and SECURITY.md lists the network access, but it does not mention
-   the spelling. A human reviewer who notices may read it as hiding. One plain
-   sentence in SECURITY.md would settle it.
+1. **Done: pin the publish action.** The workflow uses one commit of
+   `Comfy-Org/publish-node-action` and the exact comfy-cli set that published
+   2.3.75 (`.github/publish-constraints.txt`). Still by tag, and GitHub's own:
+   `actions/checkout@v4` and `actions/setup-python@v5`. The next publish is
+   the first live run of the pins.
+2. **Done: say how some calls are spelled.** SECURITY.md, Network access.
 3. **`apple/source_chunks_claude_constitution.md`** is untracked and `apple/`
    ships. If it is ever committed it goes into the package unless
    `.comfyignore` names it.
