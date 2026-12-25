@@ -1,6 +1,6 @@
 # Five-call story loop on the iPhone 16 Pro, 2026-12-25
 
-Apple's built-in model (AFM 3 Core, iOS 27.3), three runs of each idea in `ideas.json`. Unedited output of the loop. Runs A and B came just before two small fixes (a misspelled PERL, and the words "six words" leaking from the plan rules); run C has them.
+Apple's built-in model (AFM 3 Core, iOS 27.3), four runs of each idea in `ideas.json`. Unedited output of the loop. Runs A and B came just before two small fixes (a misspelled PERL, and the words "six words" leaking from the plan rules); run C has them. Run D is the version after the last review fixes; the ending count in `STORY_LOOP.md` covers A to C only.
 
 ## A: Whispers of the Beacon (1_lighthouse): 24 s, 5 calls
 
@@ -971,3 +971,317 @@ ENGINEER SOTO: The numbers don’t match, this ship isn’t built for this many.
 YOUNG PILOT WREN: Are you sure? We’re risking everything for a lie.
 
 CAPTAIN IVES: Safety first, the truth or the void, we choose the void.
+
+## D: Whispers of the Beacon (1_lighthouse): 20 s, 5 calls
+
+Planned ending: Mara decides to confront Finn, revealing the photograph and exposing the voice's true identity
+
+Clue: A torn photograph
+
+MARA: The old radio crackles, always the same unsettling static.
+
+FINN: I found something strange in the archives today, Mara.
+
+THE VOICE: You must listen closely, Finn. The truth is near.
+
+MARA: A torn photograph? Finn, we can’t risk opening that door.
+
+FINN: It’s real, a face in the edges, like the voice wants us to see.
+
+THE VOICE: The legacy depends on what you choose to reveal.
+
+MARA: The lighthouse is more than secrets, it’s a promise.
+
+FINN: The face matches the voice, it’s not just noise.
+
+THE VOICE: Courage is needed to face what is hidden.
+
+MARA: I’ve seen enough danger, this is not a game.
+
+FINN: But Mara, this could change everything we thought we knew.
+
+THE VOICE: The choice is yours, Finn, protect or expose.
+
+FINN: The voice is louder now, like it knows I’m listening.
+
+THE VOICE: You’ve nearly found the truth, Finn, but the cost is steep.
+
+MARA: Finn, you’re putting the lighthouse at risk with this obsession.
+
+FINN: Mara, the voice says the past is tied to something buried here.
+
+THE VOICE: Ignoring the warning means the legacy will crumble.
+
+MARA: No, the secret isn’t worth endangering the walls we trusted.
+
+FINN: The photograph isn’t just evidence, it’s a key to something bigger.
+
+THE VOICE: The clock is ticking, Finn, and silence is betrayal.
+
+MARA: You’re risking everything, but the lighthouse can’t survive chaos.
+
+FINN: Maybe the past is safer hidden, not revealed to protect us. I’ll hide the photograph behind the old oak shelf.
+
+[creaking floorboards]
+
+FINN: The voice wants the photograph, but I can’t give it to you.
+
+THE VOICE: The picture alone holds the power to destroy the lighthouse.
+
+MARA: Finn, you can’t hide facts from the past forever.
+
+FINN: I’ve already hidden it, it’s behind the old oak shelf. I didn’t want to hurt you, but silence is the only choice now.
+
+THE VOICE: The photograph is mine, and the truth must be surrendered.
+
+FINN: I’ll not betray the legacy you fought to protect.
+
+THE VOICE: The clock is louder now, Finn, the choice is clear.
+
+MARA: Finn, the photograph proves the voice is tied to the past.
+
+FINN: Mara, I can’t let the legacy crumble under this pressure.
+
+THE VOICE: The storm amplifies the danger, Finn, listen to me.
+
+FINN: I’ll not destroy the evidence you swore to safeguard.
+
+THE VOICE: The truth will surface, and the lighthouse will fail.
+
+MARA: The voice is a ghost of the keeper’s old mistakes. The legacy survives when you face the truth.
+
+## D: Poisoned Verdict (2_murder): 19 s, 5 calls
+
+Planned ending: Detective Rose arrests Mr. Holt for the murder and the concealment of the poison’s origin
+
+Clue: a tarnished key found near the study door
+
+Notes from the code: act 3 dropped lines by JUDGE’S ASSISTANT
+
+DETECTIVE ROSE: The drink was laced with cyanide, wasn’t it, Mr. Holt?
+
+MR. HOLT: I swear, I never touched anything near the table.
+
+DETECTIVE ROSE: Then why did you hide the empty glass behind the curtain?
+
+MR. HOLT: I thought it was safer out of sight, not evidence.
+
+DETECTIVE ROSE: A cyanide bottle was found in the pantry, right?
+
+MR. HOLT: That’s just a coincidence, the judge liked his remedies.
+
+DETECTIVE ROSE: You said the judge trusted you with all the secrets.
+
+MR. HOLT: Trust? I served him loyally, until now.
+
+DETECTIVE ROSE: A tarnished key was found near the study door.
+
+MR. HOLT: I, I don’t know what you’re talking about.
+
+DETECTIVE ROSE: It’s not a coincidence, Mr. Holt, it’s proof.
+
+DETECTIVE ROSE: The key belongs to the study, Mr. Holt, you’re not telling the whole truth.
+
+MR. HOLT: I’ve never touched that key, Detective Rose, never.
+
+DETECTIVE ROSE: A tarnished key near the door means someone hid something inside.
+
+MR. HOLT: I’m not hiding anything, just doing my job.
+
+DETECTIVE ROSE: The cabinet behind you, did you open it?
+
+MR. HOLT: I didn’t mean to, it slipped...
+
+DETECTIVE ROSE: It slipped, but the key stayed in your pocket.
+
+MR. HOLT: This is ridiculous, I’m innocent.
+
+DETECTIVE ROSE: The compartment, did you lock it from the inside?
+
+MR. HOLT: No, I locked it from the outside.
+
+DETECTIVE ROSE: A tremor in your voice, you’re not telling me everything.
+
+MR. HOLT: I’m trying to help, please, don’t make this harder.
+
+DETECTIVE ROSE: The key matches the drawer in the judge’s study.
+
+MR. HOLT: That drawer? It’s never been opened. Someone planted the key to make me look guilty.
+
+DETECTIVE ROSE: You’re hiding something, Mr. Holt.
+
+MR. HOLT: I’m not involved in the murder. The compartment was never meant for anything harmful. I knew the key belonged here all along.
+
+DETECTIVE ROSE: We’re arresting Mr. Holt for the murder and the lies.
+
+MR. HOLT: This isn’t fair, I’m not the one who killed the judge.
+
+DETECTIVE ROSE: The evidence is clear, the key was used to lock something.
+
+MR. HOLT: I swear, the compartment was for safe storage, not poison.
+
+DETECTIVE ROSE: The assistant confirmed it was locked, and the stain confirms it.
+
+MR. HOLT: Someone else planted the key, it’s a trap.
+
+DETECTIVE ROSE: The truth is revealed, Mr. Holt, you’re done.
+
+## D: A Burned Reputation (3_comedy): 23 s, 5 calls
+
+Planned ending: Gus makes the final choice to embrace the diner’s quirky reputation, rebranding it as “The Peculiar Plate,” and Dot cheers as the critic laughs and leaves.
+
+Clue: A single egg, cracked on the floor near the stove.
+
+Notes from the code: act 2 dropped lines by DUANE
+
+GUS: The portable unit is the only thing that can save us now.
+
+DOT: Gus, the old stove is built to last, it’s safer than gadgets.
+
+GUS: I need that unit tonight; the critic won’t forgive delays.
+
+DOT: We’ve already run out of cash for repairs, what’s the plan?
+
+GUS: I borrowed it from the mechanic, he said it’s barely functional.
+
+DOT: We can’t rely on someone else’s backup equipment.
+
+GUS: I’ll install it myself, trust me, this will impress the reviewer.
+
+DOT: Gus, the wiring might short out, we don’t have time for risks.
+
+GUS: I’ve tested it, it’ll hold steady until after dinner.
+
+DOT: A short circuit could set the whole place on fire, we can’t afford that.
+
+GUS: The critic’s review could mean closure, I’ll do it, no questions.
+
+[A loud splat]
+
+DOT: A single egg, cracked on the floor near the stove.
+
+PEARL: I’ve tasted too many dishes, and this one… not right.
+
+GUS: I’ll fix it, Pearl, stay away, this is my restaurant.
+
+DOT: Gus, you’re playing with fire, and the critic knows.
+
+PEARL: The smell’s odd, could be anything, really.
+
+GUS: I’ve got a backup plan, nothing to worry about.
+
+DOT: Gus, that egg wasn’t just a mistake, it’s tied to something.
+
+PEARL: I’ll keep tasting, this isn’t over yet.
+
+GUS: The secret ingredient… it’s safer than admitting it.
+
+DOT: You’re hiding the truth, Gus, it’s not just the stove.
+
+PEARL: I’m not leaving, this diner deserves honesty.
+
+GUS: Maybe I should stop pretending everything’s fine.
+
+GUS: Gus, you can’t keep playing dumb.
+
+PEARL: Well, maybe the charm’s in the quirks, not the truth.
+
+GUS: A single egg, cracked on the floor, it’s the clue. I’m not hiding anything, I swear. Okay, I admit it, I’ve been using the banned stuff. But I didn’t think anyone would notice the crack. I thought the flavor would mask the secret. Now I’ll fix the dish, trust me, this time.
+
+GUS: Enough with the chaos, we’re rebranding.
+
+DOT: Gus, are you serious? We’ve got a critic here.
+
+GUS: Yes, “The Peculiar Plate”, quirks attract customers.
+
+PEARL: A laugh, a quirk, it’s not the same as quality.
+
+GUS: Trust me, Dot, this isn’t about hiding anything.
+
+DOT: You think laughter replaces safety?
+
+GUS: The quirks are what keep people coming back.
+
+## D: Airshare (4_continue): 20 s, 5 calls
+
+Planned ending: Young pilot WREN makes the final choice—she overrides IVES’s commands and directs the ship toward a safer location, risking her own survival.
+
+Clue: A frayed oxygen mask
+
+CAPTAIN IVES: The air levels are dropping faster than we anticipated.
+
+ENGINEER SOTO: I found something in the air ducts, a frayed oxygen mask.
+
+YOUNG PILOT WREN: Why didn’t anyone tell me about the oxygen supply?
+
+CAPTAIN IVES: Trust me, Wren, this is for the ship’s stability.
+
+ENGINEER SOTO: We need to warn the crew; the air could fail at any moment.
+
+YOUNG PILOT WREN: But the captain won’t listen to warnings from the engineer.
+
+CAPTAIN IVES: Speak now, or I’ll shut down your controls.
+
+ENGINEER SOTO: The mask is a sign, we can’t ignore it.
+
+YOUNG PILOT WREN: I can’t decide, should I trust him or the engineer?
+
+CAPTAIN IVES: Silence. Your decisions are not your responsibility.
+
+ENGINEER SOTO: The crew deserves to know, not just the captain.
+
+YOUNG PILOT WREN: I’ll stay with the captain, I can’t risk losing control.
+
+CAPTAIN IVES: The air supply is fine, trust the systems.
+
+YOUNG PILOT WREN: You’re ignoring the engineer’s warning, Captain.
+
+ENGINEER SOTO: The ship is running low, and time is slipping.
+
+CAPTAIN IVES: Shut up, Wren, your voice could send us crashing.
+
+YOUNG PILOT WREN: I heard you, SOTO, you’re scared, not safe.
+
+ENGINEER SOTO: I’m trying to save everyone, not hide the truth.
+
+CAPTAIN IVES: Pretend nothing happened, your loyalty is all that matters.
+
+YOUNG PILOT WREN: I can’t live without knowing what’s real.
+
+CAPTAIN IVES: The air is enough for two, that’s all you’ll ever need.
+
+YOUNG PILOT WREN: Two people? That can’t be right, Captain.
+
+ENGINEER SOTO: The ship is failing, we must act now.
+
+CAPTAIN IVES: The truth won’t change the controls, follow the plan.
+
+CAPTAIN IVES: The frayed mask? That’s not what you think.
+
+YOUNG PILOT WREN: You’re lying, Captain, there’s something wrong with the air.
+
+ENGINEER SOTO: I found it, and I’m telling you the ship is running low.
+
+CAPTAIN IVES: Silence, Wren, I’ve already ordered the controls adjusted.
+
+YOUNG PILOT WREN: The controls can’t hide the truth, Captain.
+
+ENGINEER SOTO: We can’t wait, the air is slipping away fast.
+
+CAPTAIN IVES: Survival isn’t a choice, Wren, trust the system.
+
+YOUNG PILOT WREN: The system is broken, and you know it, Captain.
+
+YOUNG PILOT WREN: I’m not waiting for your lies, Captain.
+
+CAPTAIN IVES: You’re endangering everyone, Wren, this is madness.
+
+YOUNG PILOT WREN: The controls are mine now, and I’ll not stop.
+
+ENGINEER SOTO: Stop her! The ship won’t hold much longer.
+
+YOUNG PILOT WREN: I’ve seen the frayed mask, and I’m doing what’s needed.
+
+CAPTAIN IVES: You’re betraying the crew, there’s no safe path.
+
+YOUNG PILOT WREN: The safest path is away, we’ll survive, not linger.
