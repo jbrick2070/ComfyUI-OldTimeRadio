@@ -21,3 +21,6 @@ two sets of voices. No download. Listening decides; nothing here is a quality ve
 - Names in capitals are put in normal case before reading, by the script maker for now. The app
   still has to do that itself.
 - The recordings are not in this public repo: Apple's terms for sharing them are not checked.
+- Word check with a small speech recognizer (whisper-tiny.en): iPhone 365 of 379 words heard as
+  written, Kokoro 370. The differences are nearly all sound-alikes ("Wren" as "ren", "frayed" as
+  "freight"), and no line is missing. It checks words, not acting.
