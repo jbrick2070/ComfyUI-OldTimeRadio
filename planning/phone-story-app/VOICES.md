@@ -68,3 +68,29 @@ phone read it, with no download:
   but no German.
 - No fluent speaker has checked the writing. The German has an odd line ("room for two seats"), and
   the full story loop's checks have only been used in English.
+
+## Kokoro on the iPhone 16 Pro (2026-12-25)
+
+Jeffrey listened and chose Kokoro ("superior"). It now reads the same 41-line story on the phone, offline.
+
+| | Result |
+|---|---|
+| Show made | 160 s of audio in 91 s, about 1.8 times real time |
+| Slowest line | 0.72 of its own length |
+| Loading | 2.2 s |
+| Memory | up to 617 MB |
+| Two threads or four | the same speed, so the app uses two |
+| Lines silent | none; 366 of 379 words heard as written (PC version 370) |
+| Heat reading at the end | normal |
+
+- Files, checked against the official checksums: `kokoro-int8-multi-lang-v1_0.tar.bz2` (132 MB) and
+  `sherpa-onnx-v2.0.4-ios-shared-onnxruntime-static.xcframework.zip` (34 MB), both from sherpa-onnx.
+  They stay on the Mac, not in this repo. The app needs about 155 MB of the voice files.
+- The voice archive still carries espeak data (GPL). We leave it out, and engine 2.x ignores it.
+- Without espeak the word list misses everyday words ("that's", "asked", "decisions"). `ios/Pronounce.swift`
+  gives Kokoro the sounds itself: word list, then endings, then joined words ("Airshare"), then a guess from
+  spelling for names. Over all saved scripts it found sounds for every word; about ten names were guesses.
+- It also reads names in capitals as names, so the app no longer has to change their case.
+- Apple's AI chip setting ("coreml") crashes with this compressed model. Not pursued.
+- Still open: words spelled alike but said differently ("read", "lead"), languages other than English, and
+  joining the writer and the voices into one run.

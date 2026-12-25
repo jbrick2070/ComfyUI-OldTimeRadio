@@ -11,7 +11,16 @@ rm -rf build
 mkdir -p "$APP"
 found=0
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift StoryLoop.swift Voices.swift -o "$APP/WriterTest"
+# Kokoro is added when $KOKORO names a folder holding engine/ (sherpa-onnx) and files/ (the voices).
+EXTRA=()
+if [ -n "${KOKORO:-}" ]; then
+  F="$KOKORO/engine/SherpaOnnxC.xcframework/ios-arm64"
+  mkdir -p "$APP/Frameworks" "$APP/kokoro"
+  cp -R "$F/SherpaOnnxC.framework" "$APP/Frameworks/"
+  cp "$KOKORO"/files/{model.int8.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
+  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift)
+fi
+xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift StoryLoop.swift Voices.swift Pronounce.swift ${EXTRA[@]+"${EXTRA[@]}"} -o "$APP/WriterTest"
 cp ../prompts.json ../ideas.json ../voice_script.json "$APP/"
 cat > "$APP/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -42,6 +51,7 @@ done
 /usr/libexec/PlistBuddy -c "Set :application-identifier $TEAM.$ID" build/ent.plist
 HASH=$(/usr/libexec/PlistBuddy -x -c 'Print :DeveloperCertificates:0' build/p.plist | sed -n '/<data>/,/<\/data>/p' | grep -v data | base64 -D | shasum -a 1 | cut -d' ' -f1 | tr a-f A-F)
 echo "signing with $HASH"
+for f in "$APP"/Frameworks/*.framework; do [ -e "$f" ] && codesign -f -s "$HASH" "$f"; done
 codesign -f -s "$HASH" --entitlements build/ent.plist "$APP"
 codesign --verify --strict "$APP"
 xcrun devicectl device install app --device "$IPHONE" "$APP"

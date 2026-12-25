@@ -1,0 +1,161 @@
+// Turns English text into Kokoro's sound symbols: a word list first, then word endings,
+// then joined words, then a guess from the spelling. No download beyond Kokoro's own list.
+import Foundation
+
+struct Pronounce {
+    enum Source: String { case list, ending, joined, letters, guess }
+    let british: Bool
+    private let list: [String: String]
+
+    /// `lexicon` holds one word per line, followed by its sounds with spaces between them.
+    init(lexicon: String, british: Bool) {
+        self.british = british
+        var list: [String: String] = [:]
+        list.reserveCapacity(180_000)
+        lexicon.enumerateLines { line, _ in
+            guard let gap = line.firstIndex(of: " ") else { return }
+            let word = String(line[..<gap])
+            if list[word] == nil { list[word] = line[gap...].filter { $0 != " " } }
+        }
+        self.list = list
+    }
+
+    private static let letterNames: [Character: String] = [
+        "a": "ˈA", "b": "bˈi", "c": "sˈi", "d": "dˈi", "e": "ˈi", "f": "ˈɛf", "g": "ʤˈi", "h": "ˈAʧ", "i": "ˈI", "j": "ʤˈA",
+        "k": "kˈA", "l": "ˈɛl", "m": "ˈɛm", "n": "ˈɛn", "o": "ˈO", "p": "pˈi", "q": "kjˈu", "r": "ˈɑɹ", "s": "ˈɛs", "t": "tˈi",
+        "u": "jˈu", "v": "vˈi", "w": "dˈʌbᵊlju", "x": "ˈɛks", "y": "wˈI", "z": "zˈi"]
+
+    /// The sounds for one word, and where they came from.
+    func word(_ original: String) -> (sounds: String, source: Source) {
+        let w = original.lowercased().replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: ["'"])
+        if let s = list[w] { return (s, .list) }
+        if let s = ending(w) { return (s, .ending) }
+        if w.hasSuffix("'s") { let stem = word(String(original.dropLast(2))); return (plusS(stem.sounds), stem.source) }
+        if original.count <= 3, original.count > 1, original == original.uppercased(), original.allSatisfy(\.isLetter) {
+            return (w.compactMap { Self.letterNames[$0] }.joined(), .letters)
+        }
+        if let s = joined(w) { return (s, .joined) }
+        if w.count > 3, w.hasSuffix("es") { return (plusS(guess(String(w.dropLast()))), .guess) }   // Ives
+        return (guess(w), .guess)
+    }
+
+    private func plusS(_ s: String) -> String {
+        guard let last = s.last else { return s }
+        return s + ("ptkfθ".contains(last) ? "s" : "szʃʒʧʤ".contains(last) ? (british ? "ɪz" : "ᵻz") : "z")
+    }
+
+    /// Builds plurals, possessives, -ed and -ing from a word that is in the list.
+    private func ending(_ w: String) -> String? {
+        func known(_ stems: [String]) -> String? { stems.lazy.filter { $0.count > 1 }.compactMap { list[$0] }.first }
+        let n = w.count
+        func cut(_ k: Int, _ add: String = "") -> String { String(w.dropLast(k)) + add }
+        if w.hasSuffix("s'"), let s = list[cut(1)] ?? ending(cut(1)) { return s }
+        if w.hasSuffix("'s"), let s = list[cut(2)] ?? ending(cut(2)) { return plusS(s) }
+        if n > 3, w.hasSuffix("s"), !w.hasSuffix("ss") {
+            var stems = [cut(1)]
+            if w.hasSuffix("ies") { stems.append(cut(3, "y")) } else if w.hasSuffix("es") { stems.append(cut(2)) }
+            if let s = known(stems) { return plusS(s) }
+        }
+        let doubled = { (k: Int) -> [String] in
+            let stem = Array(cut(k)); return stem.count > 2 && stem[stem.count - 1] == stem[stem.count - 2] ? [String(stem.dropLast())] : []
+        }
+        if n > 4, w.hasSuffix("ed") {
+            let stems = [cut(1), cut(2)] + doubled(2) + (w.hasSuffix("ied") ? [cut(3, "y")] : [])
+            if let s = known(stems), let last = s.last {
+                if "td".contains(last) { return s + (british ? "ɪd" : "ᵻd") }
+                return s + ("pkfθʃsʧ".contains(last) ? "t" : "d")
+            }
+        }
+        if n > 5, w.hasSuffix("ing"), let s = known([cut(3), cut(3, "e")] + doubled(3)) { return s + "ɪŋ" }
+        if n > 5, w.hasSuffix("ly"), let s = known([cut(2)]) { return s + "li" }
+        return nil
+    }
+
+    /// "Airshare" becomes "air" and "share".
+    private func joined(_ w: String) -> String? {
+        guard w.count >= 6 else { return nil }
+        for k in 3...(w.count - 3) {
+            let first = String(w.prefix(k)), second = String(w.dropFirst(k))
+            if let a = list[first], let b = list[second] ?? ending(second) { return a + b.replacingOccurrences(of: "ˈ", with: "ˌ") }
+        }
+        return nil
+    }
+
+    private static let spelled: [(String, String)] = [
+        ("tion", "ʃən"), ("sion", "ʒən"), ("igh", "I"), ("air", "ɛɹ"), ("tch", "ʧ"), ("sch", "sk"), ("dge", "ʤ"), ("eau", "O"),
+        ("ch", "ʧ"), ("sh", "ʃ"), ("th", "θ"), ("ph", "f"), ("gh", "ɡ"), ("wh", "w"), ("wr", "ɹ"), ("kn", "n"), ("ck", "k"), ("ng", "ŋ"), ("qu", "kw"),
+        ("ee", "i"), ("ea", "i"), ("oo", "u"), ("ou", "W"), ("ow", "O"), ("ai", "A"), ("ay", "A"), ("ei", "A"), ("ey", "i"), ("ie", "i"),
+        ("oa", "O"), ("oi", "Y"), ("oy", "Y"), ("au", "ɔ"), ("aw", "ɔ"), ("ew", "u"), ("ue", "u"),
+        ("ar", "ɑɹ"), ("er", "əɹ"), ("ir", "əɹ"), ("or", "ɔɹ"), ("ur", "əɹ"),
+        ("bb", "b"), ("dd", "d"), ("ff", "f"), ("gg", "ɡ"), ("ll", "l"), ("mm", "m"), ("nn", "n"), ("pp", "p"), ("rr", "ɹ"), ("ss", "s"), ("tt", "t"), ("zz", "z"), ("cc", "k"),
+        ("ce", "s"), ("ci", "sɪ"), ("cy", "si"), ("ge", "ʤ"),
+        ("b", "b"), ("c", "k"), ("d", "d"), ("f", "f"), ("g", "ɡ"), ("h", "h"), ("j", "ʤ"), ("k", "k"), ("l", "l"), ("m", "m"), ("n", "n"),
+        ("p", "p"), ("q", "k"), ("r", "ɹ"), ("s", "s"), ("t", "t"), ("v", "v"), ("w", "w"), ("x", "ks"), ("z", "z")]
+    private static let short: [Character: String] = ["a": "æ", "e": "ɛ", "i": "ɪ", "o": "ɑ", "u": "ʌ", "y": "ɪ"]
+    private static let long: [Character: String] = ["a": "A", "e": "i", "i": "I", "o": "O", "u": "u", "y": "I"]
+    private static let last: [Character: String] = ["a": "ə", "i": "i", "o": "O", "u": "u", "y": "i"]
+    private static let vowelSounds = Set("AIOQWYæɑɒɔəɛɜɪiuʊʌɐᵻ")
+
+    /// A reading from spelling alone, for names nobody has listed.
+    private func guess(_ w: String) -> String {
+        let c = Array(w.filter { $0.isLetter }.folding(options: .diacriticInsensitive, locale: nil))
+        var parts: [String] = [], i = 0
+        func isVowel(_ k: Int) -> Bool { k < c.count && "aeiouy".contains(c[k]) }
+        while i < c.count {
+            let ch = c[i], rest = String(c[i...])
+            if ch == "e", i == c.count - 1, parts.contains(where: { Self.vowelSounds.contains($0.first!) }) { break }   // silent final e
+            if ch == "y", i == 0 { parts.append("j"); i += 1; continue }
+            // A vowel, one consonant, then another vowel usually makes the first one long.
+            if let (spelling, sound) = Self.spelled.first(where: { rest.hasPrefix($0.0) && !($0.0.count == 2 && $0.0.hasSuffix("r") && isVowel(i + 2)) }) {
+                parts.append(sound); i += spelling.count
+            } else if let s = Self.short[ch] {
+                if i == c.count - 1 { parts.append(Self.last[ch] ?? s) }
+                else if ch == "a", i + 3 == c.count, !isVowel(i + 1), "aio".contains(c[i + 2]) { parts.append("ɑ") }   // Mara
+                else if !isVowel(i + 1), isVowel(i + 2) { parts.append(Self.long[ch] ?? s) }
+                else { parts.append(s) }
+                i += 1
+            } else { i += 1 }
+        }
+        // Stress the first vowel, or the one before a final open vowel in longer names.
+        let vowels = parts.indices.filter { Self.vowelSounds.contains(parts[$0].first!) }
+        guard !vowels.isEmpty else { return w.compactMap { Self.letterNames[$0] }.joined() }
+        let stressed = vowels.count > 2 && vowels.last == parts.count - 1 ? vowels[vowels.count - 2] : vowels[0]
+        parts[stressed] = "ˈ" + parts[stressed]
+        return parts.joined()
+    }
+
+    /// A whole line as sound symbols, keeping its punctuation. `report` hears about each word not in the list.
+    func line(_ text: String, report: (String, String, Source) -> Void = { _, _, _ in }) -> String {
+        let numbers = NumberFormatter()
+        numbers.numberStyle = .spellOut
+        numbers.locale = Locale(identifier: "en_US")
+        var clean = text.replacingOccurrences(of: "’", with: "'")
+        clean = clean.replacing(#/\d[\d,]*/#) { m in
+            Int(m.output.filter(\.isNumber)).flatMap { numbers.string(from: NSNumber(value: $0)) } ?? ""
+        }
+        clean = clean.replacing(#/(\w)-(\w)/#) { "\($0.output.1) \($0.output.2)" }
+        for (from, to) in [("...", "…"), ("--", "—"), (" - ", "—"), ("–", "—"), ("&", " and "), ("%", " percent")] {
+            clean = clean.replacingOccurrences(of: from, with: to)
+        }
+        for (short, full) in ["Mr.": "mister", "Mrs.": "missus", "Ms.": "miz", "Dr.": "doctor", "St.": "saint"] {
+            clean = clean.replacingOccurrences(of: short, with: full)
+        }
+        let pieces = clean.matches(of: #/[\p{L}']+|[;:,.!?—…"“”() ]/#).map { String($0.output) }
+        var out = ""
+        for (i, piece) in pieces.enumerated() {
+            guard piece.contains(where: \.isLetter) else { if piece != "'" { out += piece }; continue }
+            var (sounds, source) = word(piece)
+            let next = pieces[(i + 1)...].first { $0 != " " }.flatMap { $0.contains(where: \.isLetter) ? word($0).sounds : nil }
+            let beforeVowel = next?.first { $0 != "ˈ" && $0 != "ˌ" }.map(Self.vowelSounds.contains) ?? false
+            switch piece.lowercased() {
+            case "a": sounds = "ɐ"
+            case "the": sounds = beforeVowel ? "ði" : "ðə"
+            case "to" where next != nil: sounds = beforeVowel ? "tʊ" : "tə"
+            default: break
+            }
+            if source != .list { report(piece, sounds, source) }
+            out += sounds
+        }
+        return out.trimmingCharacters(in: .whitespaces)
+    }
+}

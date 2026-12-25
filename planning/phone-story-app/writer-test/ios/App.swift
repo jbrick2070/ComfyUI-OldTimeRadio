@@ -27,6 +27,9 @@ struct ContentView: View {
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
         if CommandLine.arguments.contains("foreign") { log = await runForeign(); return }
+        #if canImport(SherpaOnnxC)
+        if CommandLine.arguments.contains("kokoro") { log = await runKokoro(); return }
+        #endif
         if CommandLine.arguments.contains("voices") { log = await runVoices(); return }
         let output = URL.documentsDirectory.appending(path: "results.json")
         try? FileManager.default.removeItem(at: output)

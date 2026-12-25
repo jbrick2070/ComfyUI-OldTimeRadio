@@ -94,3 +94,14 @@ Next: the same loop with Gemma for comparison, or voices.
 Reviewed before building by agy (Gemini). Taken: full memory for act 3 (removed after
 the first phone run), hide the secret from act 1, fewer redos. Not taken: dropping sound cues, and
 a separate payoff rewrite, which is still open.
+
+## Pictures: experiments to try
+
+Real AI video on the phone is unproven for us. Ideas asked for on 2026-12-25, none built yet:
+
+- **Wobbly sketch:** two to four rough drawings of each picture, flipped so the lines wobble.
+- **Paper cutout:** flat characters slide around and their mouths flap in time with the voices.
+- **Pixel art:** small code-drawn scenes with weather, flicker and captions.
+- **Dreamy AI clips:** an AnimateDiff-type model, if one can really run on the phone.
+
+The wide search is in `VISUALS_RESEARCH_PROMPT.md`.
