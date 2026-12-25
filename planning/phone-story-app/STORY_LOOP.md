@@ -95,6 +95,26 @@ Reviewed before building by agy (Gemini). Taken: full memory for act 3 (removed 
 the first phone run), hide the secret from act 1, fewer redos. Not taken: dropping sound cues, and
 a separate payoff rewrite, which is still open.
 
+## Porting the rest of OTR's story logic
+
+Jeffrey asked on 2026-12-25 whether we bring it all over at some point. Plan: yes, the logic, one
+story type at a time, as new Swift code. OTR stays the reference; the ComfyUI, VRAM, cloud and
+video plumbing stays behind. OTR has six built-in story types plus user-made ones.
+
+| Order | Story type | What the phone needs | Status |
+|---|---|---|---|
+| 1 | My Story | short loop above | working on the iPhone |
+| 2 | Shakespeare | pick a passage by code and perform the author's words exactly. No AI writer needed | next pick |
+| 3 | Public domain stories | bundled texts; the writer adapts one scene without inventing | after 2 |
+| 4 | Original | the app makes up the idea, then the My Story loop writes it | small step |
+| 5 | Sci-fi news, media archive | need the internet for fresh items, or saved ones offline | later |
+| 6 | User-made banks | an import screen | later |
+
+- Shakespeare text: the Folger editions carry noncommercial terms, so an app that may be sold needs a
+  public-domain text instead.
+- Bring over early: gender and voice matching the source, and the author's text kept as written.
+- Prove each one on the phone before starting the next. The Mac did not predict the phone.
+
 ## Pictures: experiments to try
 
 Real AI video on the phone is unproven for us. Ideas asked for on 2026-12-25, none built yet:
