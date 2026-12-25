@@ -78,7 +78,7 @@ enum Score {
             gain += (target - gain) * (ahead ? 0.18 : 0.025)
             for i in block..<min(out.count, block + step) {
                 let g = from + (gain - from) * Float(i - block) / Float(step)
-                out[i] += music[i] * musicScale * g + noises[i] * (0.35 + 0.65 * g)
+                out[i] += music[i] * musicScale * g + noises[i] * g
             }
         }
         let peak = out.reduce(0) { max($0, abs($1)) }
@@ -197,7 +197,7 @@ enum Effects {
     private static let table: [(name: String, words: [String])] = [
         ("knock", ["knock"]), ("thunder", ["thunder", "thunderclap", "lightning"]), ("rain", ["rain", "downpour", "storm"]), ("waves", ["wave", "sea", "surf", "ocean", "tide"]),
         ("wind", ["wind", "gust", "breeze", "howl"]), ("bell", ["bell", "doorbell", "chime", "gong", "ding"]), ("phone", ["phone", "telephone", "ring"]), ("glass", ["glass", "shatter", "clink", "coin"]),
-        ("shot", ["gun", "gunshot", "gunfire", "shot", "bang", "blast", "explosion"]), ("crash", ["crash", "thud", "slam", "bump", "smash", "fall", "falls", "drop"]), ("creak", ["creak", "groan", "hinge", "screech"]),
+        ("shot", ["gun", "gunshot", "gunfire", "shot", "bang", "blast", "explosion"]), ("crash", ["crash", "thud", "slam", "bump", "smash", "fall", "falls", "drop"]), ("creak", ["creak", "groan", "hinge", "screech", "scrape", "squeak"]),
         ("steps", ["footstep", "steps", "walk", "stairs"]), ("clock", ["clock", "tick"]),
         ("foghorn", ["foghorn", "horn", "ship"]), ("siren", ["siren", "alarm"]), ("engine", ["engine", "car", "truck", "motor", "train", "boat"]),
         ("heart", ["heart", "heartbeat", "pulse"]), ("static", ["static", "radio", "crackle", "buzz", "hum"]), ("sizzle", ["sizzle", "sizzling", "fry", "steam", "hiss", "leak"]),

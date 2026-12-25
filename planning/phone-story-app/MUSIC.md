@@ -10,17 +10,19 @@ Made entirely in code by `writer-test/ios/Score.swift`. No model, no recordings,
   a sigh) keeps its caption and a short pause.
 - **Voices win:** music drops for the whole of every line.
 
-## Measured on "Whispers on the Waves" (iPhone 16 Pro voices, 41 takes)
+## Measured on "Whispers on the Coast" (iPhone 16 Pro voices, 36 takes, 177 s)
 
 | | Organ | Piano |
 |---|---|---|
-| Mixing time on the iPhone | 0.7 s | 0.3 s (other show) |
-| Voice above music, typical line | 25 dB | 25 dB |
+| Mixing time on the iPhone | 0.7 s | 0.4 s |
+| Voice above music and effects, typical line | 22 dB | 22 dB |
 | Clipped samples | 0 | 0 |
-| Longest silence | 2.5 s | 3.2 s |
+| Longest silence | 3.2 s | 3.2 s |
+| Words heard by speech recognition (voices only: 332 of 350) | 338 | 340 |
 
-Speech recognition heard 368 (Organ) and 377 (Piano) of 395 words, against 380 with voices only. It skipped one
-11-word sentence in both music versions; played alone, all 11 words were heard in both.
+The writer called for six sounds and all six were made: a creak, waves twice, wind three times. It skipped sounds
+until each act's request asked for one. After several shows in a row the phone reached "hot" and still finished in
+82 to 106 seconds.
 
 **Not judged yet:** whether it sounds good. That needs Jeffrey's ear. The music research is for finding out if a small
 music model beats this.

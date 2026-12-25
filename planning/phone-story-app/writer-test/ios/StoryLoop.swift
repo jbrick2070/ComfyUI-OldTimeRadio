@@ -375,6 +375,7 @@ enum StoryText {
         }
         if (part == 1 || part == 2) && !unheard.isEmpty { out += "NOT HEARD YET, MUST SPEAK HERE: \(unheard.joined(separator: ", "))\n" }
         out += "Write \(parts[part].lines) lines.\n"
+        out += "Between two of them, put one sound from this place on its own line as [SOUND: what it is].\n"
         if calm { out += "Everyone is calm and speaks in complete sentences.\n" }
         return out
     }
