@@ -61,9 +61,9 @@ phone read it, with no download:
 | Brazilian Portuguese | 1.7 s | Luciana |
 | Japanese | 0.8 s | Kyoko, O-ren |
 
-- Apple's writer lists 16 languages, counting regional forms once. The phone has voices for more
+- Apple's writer lists 15 languages, counting regional forms once. The phone has voices for more
   than 35, but most have a single voice. Of the ones that can also be written, only English, French,
-  German and Mandarin have both a male and a female voice here.
+  German and Mandarin have both a male and a female voice here (Dutch does too, across two accents).
 - Kokoro would help: it has male and female voices for Spanish, Italian, Portuguese and Japanese,
   but no German.
 - No fluent speaker has checked the writing. The German has an odd line ("room for two seats"), and
