@@ -26,6 +26,7 @@ struct ContentView: View {
     @MainActor private func runAll() async {
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
+        if CommandLine.arguments.contains("foreign") { log = await runForeign(); return }
         if CommandLine.arguments.contains("voices") { log = await runVoices(); return }
         let output = URL.documentsDirectory.appending(path: "results.json")
         try? FileManager.default.removeItem(at: output)

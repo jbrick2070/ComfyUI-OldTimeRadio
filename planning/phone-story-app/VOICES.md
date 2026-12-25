@@ -40,3 +40,31 @@ them. Treat them as fine for listening in the app, and get a clear answer before
 
 First to try: sherpa-onnx, for its size. FluidAudio is the researcher's pick and the next one if
 names come out wrong. Still to check: licences of the word lists and of single voices.
+
+## Line endings (review fix)
+
+Every one of 53 lines ended by Apple's "finished" message, never by the closing empty buffer. The
+code now waits a moment after "finished" so late sound is not cut. A reread with a 0.3 s wait gave
+the same 139.73 s of audio as the first run, so nothing had been cut before; the wait is now 0.1 s.
+
+## Other languages (iPhone 16 Pro, 2026-12-25)
+
+Run the test app with `foreign`. Apple's writer wrote a four-line scene in each language and the
+phone read it, with no download:
+
+| Language | Time to write | Voices on this phone |
+|---|---|---|
+| Spanish (Spain) | 2.4 s | Mónica |
+| French | 1.3 s | Daniel, Thomas, Marie |
+| German | 1.1 s | Martin, Anna, Helena |
+| Italian | 1.9 s | Alice |
+| Brazilian Portuguese | 1.7 s | Luciana |
+| Japanese | 0.8 s | Kyoko, O-ren |
+
+- Apple's writer lists 16 languages, counting regional forms once. The phone has voices for more
+  than 35, but most have a single voice. Of the ones that can also be written, only English, French,
+  German and Mandarin have both a male and a female voice here.
+- Kokoro would help: it has male and female voices for Spanish, Italian, Portuguese and Japanese,
+  but no German.
+- No fluent speaker has checked the writing. The German has an odd line ("room for two seats"), and
+  the full story loop's checks have only been used in English.
