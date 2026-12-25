@@ -45,7 +45,8 @@ struct Band: Sendable {
             let made = try engine.play(seconds: seconds, seed: seed &+ UInt64(go) &* 7919, heat: 1.1, refresh: 0, progress: progress) { sound(part, at: $0, of: seconds, score) }
             let whole = made.left.allSatisfy(\.isFinite) && made.right.allSatisfy(\.isFinite)
             let loudest = zip(made.left, made.right).reduce(Float(0)) { max($0, abs($1.0), abs($1.1)) }
-            if whole, (0.05...4).contains(loudest) { return Clip(left: made.left, right: made.right) }
+            // The mix sets the level, so on the last try a loud take is still better than losing the band.
+            if whole, loudest >= 0.05, loudest <= 4 || go == 2 { return Clip(left: made.left, right: made.right) }
             print("BAND_AGAIN \(part) whole \(whole) loudest \(loudest)")
         }
         throw Magenta.Trouble.badRequest("the band made no usable sound")
