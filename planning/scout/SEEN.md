@@ -219,3 +219,7 @@
 2026-12-24 | Video | H3 Causal Upsampler (yunfengWu, streaming 2x H3 latent upsampler, Apache-2.0, no sizes on card) | WATCH | https://huggingface.co/yunfengWu/H3_Causal_Upsampler
 2026-12-24 | Image | SnapRef Moss v4 (MOSS-Image reference adapter, fp8 740 MB, Apache-2.0, own node) | WATCH | https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4
 2026-12-24 | Upscale | Steppe 2.0 (AyVAE-2D, one-step 2x image upscalers 41 MB-1.01 GB, FLUX.2/H3-Image translators; update of 12-09 row) | WATCH | https://github.com/TensorForger/ComfyUI-Steppe
+2026-12-25 | Upscale | Ideogram 4.6 Restore LoRA v1 (Mayradai, 99 MB LoRA, 16 GB author-measured 80.8 s per 2048 px, base int8_convrot exists) | TEST | https://huggingface.co/Mayradai/ID4.6_Upscale_lora
+2026-12-25 | Writer | Violet 1B4 Chat (zakarth, GPT-NeoX 1.41B, 1800-1899 corpus, safetensors 2.8 GB, CC0) | WATCH | https://huggingface.co/zakarth/violet-1b4-chat
+2026-12-25 | Image | SDForcer (Comfy-Org, Trellis2 3D texturing, core 25c0ed284 in v0.50.0, not relevant) | SKIP | https://huggingface.co/Comfy-Org/SDForcer
+2026-12-25 | Voice | LongTail-TTS (SakanaAI, Japanese only, non-commercial, no cloning) | SKIP | https://huggingface.co/SakanaAI/longtail-tts
