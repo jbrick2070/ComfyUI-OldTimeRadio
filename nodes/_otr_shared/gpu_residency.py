@@ -55,6 +55,13 @@ _WARNED_NO_PSUTIL = False
 _LOCKDIR_NAME = "otr_gpu_residency.lockdir"
 _OWNER_FILE = "owner"
 
+#: How long ``release()`` goes on trying to delete the lock. On Windows the
+#: owner file cannot be deleted at the moment a waiting program reads it.
+_RELEASE_TRIES_S = 5.0
+#: Tokens this process has released although their lock could not be deleted in
+#: that time. Its next ``acquire()`` takes such a lock over.
+_LEFT_BEHIND: set = set()
+
 #: bytes -> MB divisor (NVML reports bytes).
 _MB = 1024 * 1024
 
@@ -134,6 +141,28 @@ def _read_owner(lockdir: Path):
         return None
 
 
+def _remove(lockdir: Path, wait_s: float = 0.0) -> bool:
+    """Free the lock, trying again for up to ``wait_s``; True when it is free.
+
+    It is renamed in one step and then deleted: until the rename it is still
+    ours, and after it a lock of that name belongs to somebody else and is
+    never touched."""
+    deadline = time.monotonic() + wait_s
+    aside = lockdir.with_name(f"{lockdir.name}.{uuid.uuid4().hex}")
+    while True:
+        try:
+            os.rename(lockdir, aside)
+        except FileNotFoundError:
+            return True
+        except OSError:  # somebody is reading the owner file
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.02)
+        else:
+            shutil.rmtree(aside, ignore_errors=True)
+            return True
+
+
 def read_owner(lockdir: Optional[Path] = None):
     """Public: current ``(pid, token)`` holder of the lease, or ``None``."""
     return _read_owner(Path(lockdir) if lockdir else _default_lockdir())
@@ -180,7 +209,11 @@ class LeaseContext:
                 owner[0],
             )
             return
-        shutil.rmtree(self.lockdir, ignore_errors=True)
+        if not _remove(self.lockdir, _RELEASE_TRIES_S):
+            _LEFT_BEHIND.add(self.token)
+            log.warning(
+                "[gpu_residency] the released lease could not be deleted; "
+                "the next acquire of this process takes it over")
 
 
 def acquire(timeout_s: float = 120.0, poll_s: float = 0.25,
@@ -203,13 +236,21 @@ def acquire(timeout_s: float = 120.0, poll_s: float = 0.25,
             os.mkdir(d)
         except FileExistsError:
             owner = _read_owner(d)
-            if owner is not None and not _pid_alive(owner[0]):
-                log.warning(
-                    "[gpu_residency] reclaiming stale lease from dead pid=%s",
-                    owner[0],
-                )
-                shutil.rmtree(d, ignore_errors=True)
-                continue
+            let_go = (owner is not None and owner[0] == pid
+                      and owner[1] in _LEFT_BEHIND)
+            if let_go or (owner is not None and not _pid_alive(owner[0])):
+                # Asking about the pid takes time. If another waiter has
+                # reclaimed the lock since, it is theirs now: look again.
+                if _read_owner(d) != owner:
+                    continue
+                if _remove(d):
+                    _LEFT_BEHIND.discard(owner[1])
+                    if not let_go:
+                        log.warning(
+                            "[gpu_residency] reclaimed stale lease from dead "
+                            "pid=%s", owner[0],
+                        )
+                    continue
             if time.monotonic() >= deadline:
                 held_pid = owner[0] if owner else "?"
                 raise LeaseTimeout(
