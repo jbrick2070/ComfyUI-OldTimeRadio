@@ -95,9 +95,11 @@ enum StoryText {
     /// People the listener typed in capitals. Each of them has to be in the cast.
     static func namesIn(_ idea: String) -> [String] {
         guard idea.contains(where: \.isLowercase) else { return [] }   // typed all in capitals: they mark nobody
+        // Capitals can also be stress, or the show's own announcer.
+        let notPeople: Set<String> = ["THE", "NOT", "NEVER", "MUST", "AND", "BUT", "ONLY", "VERY", "ALL", "BOTH", "WHO", "WHY", "SHE", "HER", "HIS", "HIM", "YOU", "THEY", "DOES", "WILL", "REALLY", "NOBODY", "NARRATOR", "ANNOUNCER"]
         var found: [String] = []
         for word in idea.split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
-        where word.count > 2 && word == word.uppercased() && word != "THE" && !found.contains(word) { found.append(word) }
+        where word.count > 2 && word == word.uppercased() && !notPeople.contains(word) && !found.contains(word) { found.append(word) }
         return found
     }
 
@@ -180,7 +182,7 @@ enum StoryText {
             if words.isEmpty || !line.contains(":") || line.trimmingCharacters(in: .whitespaces).hasPrefix("[") { continue }
             spoken += 1
             scraps = words.count <= 3 ? scraps + [i] : []
-            if scraps.count == 3 { return lines[..<scraps[0]].joined(separator: "\n") }
+            if scraps.count == 3 && spoken > 6 { return lines[..<scraps[0]].joined(separator: "\n") }
             if spoken == limit { return lines[...i].joined(separator: "\n") }
         }
         return nil
@@ -197,7 +199,8 @@ enum StoryText {
             if !row.speaker.isEmpty {
                 if let mark = text.firstIndex(of: "?") {
                     let asked = plain(String(text[..<mark]))
-                    if !asked.isEmpty, asked.count <= 3, !text[..<mark].contains("."), asked.isSubset(of: plain(before)) {
+                    let real: Set<String> = ["i", "you", "he", "she", "it", "we", "they", "who", "what", "why", "where", "when", "how"]   // "Were you?" is a question
+                    if !asked.isEmpty, asked.isDisjoint(with: real), asked.count <= 3, !text[..<mark].contains("."), asked.isSubset(of: plain(before)) {
                         text = text[text.index(after: mark)...].trimmingCharacters(in: .whitespaces)
                     }
                 }
@@ -252,6 +255,8 @@ enum StoryText {
             return !words.isDisjoint(with: own.isEmpty ? all : own)
         }
         if hits.count == 1 { return hits[0] }
+        let titled = names.filter { !words.isEmpty && words.isSubset(of: Set($0.split(separator: " "))) }   // "CAPTAIN" for "CAPTAIN IVES"
+        if titled.count == 1 { return titled[0] }
         let near = names.filter { distance($0, key) == 1 && $0.count > 2 && $0.first == key.first }
         return near.count == 1 ? near[0] : nil
     }
@@ -283,6 +288,12 @@ enum StoryText {
         var rows: [ScriptRow] = [], strangers: [String] = []
         for line in raw.split(whereSeparator: \.isNewline) {
             var text = line.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: .whitespaces)
+            if text.uppercased().hasPrefix("[SOUND"), let close = text.firstIndex(of: "]"),
+               let colon = text[close...].firstIndex(of: ":"), castName(String(text[text.index(after: close)..<colon]), names) != nil {
+                let cue = text[..<close].dropFirst().drop { $0 != ":" }.dropFirst().trimmingCharacters(in: .whitespaces)
+                if !cue.isEmpty { rows.append(ScriptRow(speaker: "", text: cue)) }
+                text = text[text.index(after: close)...].trimmingCharacters(in: .whitespaces)
+            }
             if text.hasPrefix("["), !text.uppercased().hasPrefix("[SOUND"), let close = text.firstIndex(of: "]") {
                 let rest = text[text.index(after: close)...].trimmingCharacters(in: .whitespaces)
                 if let colon = rest.firstIndex(of: ":"), castName(String(rest[..<colon]), names) != nil {
@@ -325,7 +336,8 @@ enum StoryText {
 
     static func actFault(_ rows: [ScriptRow], _ strangers: [String], names: [String], unheard: [String], least: Int = 5) -> String? {
         let spoken = rows.filter { !$0.speaker.isEmpty }
-        if spoken.count < least {
+        let said = spoken.reduce(0) { $0 + wordsSaid("x:" + $1.text).count }   // joined lines are long, not few
+        if spoken.count < 3 || (spoken.count < least && said < least * 10) {
             if let name = strangers.first { return "\(name) is not in the cast. Use only: \(names.joined(separator: ", "))." }
             return "That was too short. Write new spoken lines as NAME: words."
         }
@@ -373,8 +385,10 @@ enum StoryText {
     var calls = 0, notes: [String] = [], rows: [ScriptRow] = [], raw: [String] = []
     var faults: [String] = []   // still wrong after the redo, so the story is not finished work
     var plan: StoryPlan?
-    func done(_ error: String? = nil) -> LoopResult {
-        LoopResult(id: id, run: run, seconds: Date().timeIntervalSince(start), calls: calls,
+    func done(_ last: String? = nil) -> LoopResult {
+        let all = faults + [last].compactMap { $0 }
+        let error = all.isEmpty ? nil : all.joined(separator: " ")
+        return         LoopResult(id: id, run: run, seconds: Date().timeIntervalSince(start), calls: calls,
                    plan: plan, rows: rows, notes: notes, error: error, raw: raw)
     }
     func reply(_ rules: String, _ request: String, lines: Int? = nil) async throws -> String {
@@ -418,21 +432,25 @@ enum StoryText {
             let title = StoryText.parts[part].name
             let unheard = names.filter { name in !rows.contains { $0.speaker == name } }
             let partRequest = StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard)
-            let mustSpeak = part == 2 ? unheard : []
+            let mustSpeak = part == 2 ? unheard : part == 3 ? [StoryText.chooser(draft)] : []
             var best = try await tryPart(part, partRequest, names, mustSpeak)
             if let fault = best.fault {
                 notes.append("\(title) redo: \(fault)")
                 let again = fault == StoryText.stutterFault
                     ? StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard, calm: true)   // same words in, same stutter out
                     : partRequest + "\nYour last try had a fault: \(fault)"
-                let second = try await tryPart(part, again, names, mustSpeak)
-                if second.fault == nil || best.rows.isEmpty || second.score > best.score { best = second }
+                do {
+                    let second = try await tryPart(part, again, names, mustSpeak)
+                    if !second.rows.isEmpty && (second.fault == nil || best.rows.isEmpty || second.score > best.score) { best = second }
+                } catch {
+                    notes.append("\(title) redo failed: \(error)")   // the first try still stands
+                }
                 if let left = best.fault { faults.append("\(title): \(left)") }
             }
             if !best.strangers.isEmpty { notes.append("\(title) dropped lines by \(Set(best.strangers).sorted().joined(separator: ", "))") }
             if best.rows.isEmpty { return done("\(title) came back empty") }
             rows += best.rows
         }
-        return done(faults.isEmpty ? nil : faults.joined(separator: " "))
+        return done()
     } catch { return done(String(describing: error)) }
 }

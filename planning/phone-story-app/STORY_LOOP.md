@@ -66,7 +66,9 @@ the model with iOS, so log the name and iOS version, and rerun these ideas after
 
 ## The five-call version (same day)
 
-Twelve stories, three runs of each idea, 19 to 29 s, 5 or 6 calls, no stutters, none marked failed:
+Twelve stories, three runs of each idea, 19 to 29 s, 5 or 6 calls, none stuck, none marked failed. A strict outside count: 7 fully reach their
+planned ending, 4 partly, 1 not (murder 3 of 3, comedy 3 of 3, ship 1, lighthouse 0). Runs A and B
+came before two small fixes. Scripts:
 `writer-test/results_loop3_iphone16pro.md`.
 
 What was really wrong, found by outside review (agy, then Fable) and checked in the raw replies:
@@ -84,6 +86,8 @@ What was really wrong, found by outside review (agy, then Fable) and checked in 
 
 Still weak: the talk is plain and repeats its key words, clues are named more than used, the
 secret sometimes slips out before act 3, and the ship story is the shakiest.
+
+Known gap: code takes the first person named in the ending as the one who chooses.
 
 Next: the same loop with Gemma for comparison, or voices.
 

@@ -42,9 +42,14 @@ import Foundation
   ok(StoryText.beforeStutter("A: Yes.\nB: So he knew?\nA: Yes.\nB: And you?\nA: Yes.\nB: No, no.\nB: No, no.\nB: No, no.") == nil, "short answers are allowed")
   let talk = (1...20).map { "ROSE: This is a whole spoken line number \($0)" }.joined(separator: "\n")
   ok(StoryText.enough(talk, limit: 7)?.split(separator: "\n").count == 7 && StoryText.enough("ROSE: One line\nHOLT: Half a", limit: 2) == nil, "stops on whole lines")
-  ok(StoryText.enough("A: I am opening the door right now.\nB: Run!\nA: Where to?\nB: Go!\n", limit: 9) == "A: I am opening the door right now.", "stops at scraps")
+  ok(StoryText.enough(talk.split(separator: "\n").prefix(4).joined(separator: "\n") + "\nB: Run!\nA: Where to?\nB: Go!\n", limit: 12)?.split(separator: "\n").count == 4 && StoryText.enough("A: Yes.\nB: So he knew?\nA: Yes.\n", limit: 12) == nil, "stops at scraps")
   let parrot = StoryText.withoutParroting([ScriptRow(speaker:"HOLT",text:"She left a letter."), ScriptRow(speaker:"ROSE",text:"A letter?"), ScriptRow(speaker:"HOLT",text:"It is torn."), ScriptRow(speaker:"ROSE",text:"Torn? Who tore it?"), ScriptRow(speaker:"HOLT",text:"What?")], after: nil)
   ok(parrot.map(\.text) == ["She left a letter. It is torn.", "Who tore it?", "What?"], "parrot questions go")
+  ok(StoryText.withoutParroting([ScriptRow(speaker:"A",text:"You were there."), ScriptRow(speaker:"B",text:"Were you?")], after: nil).count == 2, "a real question stays")
+  ok(StoryText.namesIn("NARRATOR opens. MARA must NOT tell FINN.") == ["MARA", "FINN"], "stress is not a name")
+  ok(StoryText.castName("CAPTAIN", ["CAPTAIN IVES", "ENGINEER SOTO"]) == "CAPTAIN IVES", "title alone")
+  let door = StoryText.cleanAct("[SOUND: door] MARA: Who is there?", ["MARA"]).rows
+  ok(door == [ScriptRow(speaker:"",text:"door"), ScriptRow(speaker:"MARA",text:"Who is there?")], "speech after a sound")
   var e = q; e.ending = "In the end Holt walks into the sea while Rose watches"
   ok(StoryText.chooser(e) == "HOLT", "the chooser is found")
   // The whole loop with a pretend writer that always runs far too long
