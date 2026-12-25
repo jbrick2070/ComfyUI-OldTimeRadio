@@ -75,8 +75,8 @@ Jeffrey listened and chose Kokoro ("superior"). It now reads the same 41-line st
 
 | | Result |
 |---|---|
-| Show made | 160 s of audio in 91 s, about 1.8 times real time |
-| Slowest line | 0.72 of its own length |
+| Show made | 160 s of audio in 91 to 99 s over three runs, about 1.6 to 1.8 times real time |
+| Slowest line | 0.77 of its own length, so a show could start playing while the rest is made |
 | Loading | 2.2 s |
 | Memory | up to 617 MB |
 | Two threads or four | the same speed, so the app uses two |

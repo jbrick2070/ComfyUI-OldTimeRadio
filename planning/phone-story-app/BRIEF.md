@@ -111,6 +111,17 @@ One short model call per scene. Save after each scene.
 - The same character's face across pictures is not proven on a phone.
 - iPhone and Android are two separate apps.
 
+## The wait is part of the show
+
+Jeffrey's direction (2026-12-25): the progress screen should wow people, LogBlaster style. While
+the AI works, its work log becomes the show.
+
+- Big, loud, live log lines and bars: "Writing act 2", "Captain Ives is recording line 12 of 41".
+- Script lines pop up as they are written.
+- Every bar and line comes from what the phone is really doing. No fake timers.
+- Measured on the iPhone 16 Pro: about 20 to 29 s of writing, then about 95 s of Kokoro voices.
+- Keep it light, so the picture show does not slow the AI down. Measure that when it is built.
+
 ## Order of work
 
 1. Writing test on the iPhone with our scene prompts, using a tiny test app around
