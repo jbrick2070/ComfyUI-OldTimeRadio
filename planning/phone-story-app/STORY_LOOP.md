@@ -44,7 +44,9 @@ The plan step carries that load by naming the clue and the lie up front.
 
 Four stories, 23 to 39 s, 4 or 5 calls: `writer-test/results_loop2_iphone16pro.md`.
 
-- **Three of four now reach their planned ending** (murder, comedy, ship). Before: one.
+- **Only the comedy fully reaches its planned ending.** In the murder Holt breaks down but is
+  never arrested; in the ship story Wren never takes the controls. (Corrected after review:
+  this first said three of four.)
 - Everyone named in the idea is in all four casts. THE VOICE still never speaks.
 - **The lighthouse is broken.** In act 3 the writer got stuck on "I... I... I..." until it
   hit the length limit, on both tries. The code saw a fault and still returned the story

@@ -74,9 +74,18 @@ struct ContentView: View {
             print("NO_IDEAS"); print("TEST_DONE"); return
         }
         let options = GenerationOptions(maximumResponseTokens: 600)
-        for idea in ideas {
-            let result = await writeStory(id: idea.id, idea: idea.idea, run: 1) { rules, request in
-                try await LanguageModelSession(model: model, instructions: rules).respond(to: request, options: options).content
+        // "loop" runs every idea once; "loop 1_lighthouse 4" runs that one four times.
+        let extra = Array(CommandLine.arguments.drop { $0 != "loop" }.dropFirst())
+        let chosen = extra.isEmpty ? ideas : ideas.filter { $0.id == extra[0] }
+        let runs = extra.count > 1 ? Int(extra[1]) ?? 1 : 1
+        for (idea, run) in chosen.flatMap({ idea in (1...max(runs, 1)).map { (idea, $0) } }) {
+            let result = await writeStory(id: idea.id, idea: idea.idea, run: run) { rules, request in
+                var text = ""
+                for try await part in LanguageModelSession(model: model, instructions: rules).streamResponse(to: request, options: options) {
+                    text = part.content
+                    if StoryText.beforeStutter(text) != nil { break }   // stuck: do not wait for the length limit
+                }
+                return text
             }
             log += "\n\n\(result.plan?.title ?? idea.id), \(Int(result.seconds)) s \(result.error ?? "")\n"
                 + result.rows.map { $0.speaker.isEmpty ? "[\($0.text)]" : "\($0.speaker): \($0.text)" }.joined(separator: "\n")

@@ -1,3 +1,4 @@
+import Foundation
 @main struct Checks { static func main() {
   func ok(_ b: Bool, _ n: String) { print(b ? "ok  " : "FAIL", n) }
   let idea = "Captain IVES hides it. The engineer SOTO finds out. The young pilot WREN does not know."
@@ -25,4 +26,28 @@
   let cut = StoryText.capped(long, isLast: true)
   ok(cut.count == 15 && cut[3].text == "line 4" && cut[4].text == "line 19" && cut[13].text == "line 28" && cut[14].text == "door", "last act keeps its ending")
   ok(StoryText.capped(Array(repeating: ScriptRow(speaker:"A",text:"x"), count: 40)).count == 14, "cap")
+  ok(StoryText.beforeStutter("FINN: I, I found it!\nMARA: No, no. Where?\nFINN: I... I... I...\nMARA: Slow down, Finn.") == nil, "hesitation is allowed")
+  ok(StoryText.beforeStutter("MARA: Why?\nFINN: I'm... I'm...\nMARA: Tell me.\nFINN: I... I...\nMARA: Now.\nFINN: I\u{2019}m... I\u{2019}m...") == "MARA: Why?", "stutter cut at its start")
+  ok(StoryText.beforeStutter("MARA: Why?\nFINN: I... I... I... I... I... I...") == "MARA: Why?", "one endless line")
+  let same = "FINN: Help me.\nMARA: You are lying!\nFINN: Yes.\nMARA: You are lying!\nFINN: So?\nMARA: You are lying!"
+  ok(StoryText.beforeStutter(same) == "FINN: Help me.\nMARA: You are lying!\nFINN: Yes.", "same line three times")
+  ok(StoryText.gender("male") == "male" && StoryText.parsePlan("PERSON 1: HOLT | male | butler to a female judge").cast[0].gender == "male", "gender field wins")
+  ok(StoryText.castName("CAPTAIN", ["THE CAPTAIN","ROSE"]) == "THE CAPTAIN", "a title can be the name")
+  var m = StoryPlan(); m.cast = [CastMember(name:"MARA",gender:"",card:"")]
+  ok(StoryText.addMissing(&m, from: "MARK and MARA argue.") == ["MARK"], "MARK is not MARA")
+  var g = StoryPlan(); g.cast = [CastMember(name:"GUY",gender:"",card:"")]
+  ok(StoryText.addMissing(&g, from: "GUS cooks.").isEmpty, "a slip is not a new person")
+  var five = StoryPlan()
+  ok(StoryText.addMissing(&five, from: "ANN BOB CAL DEE and NASA").count == 4, "four voices at most")
+  let b = StoryText.cleanAct("ROSE: Stop.\n[SOUND: thunder] in the distance\n[softly] HOLT: I\u{2014}I (shivers) know.", ["ROSE","HOLT"]).rows
+  ok(b.count == 3 && b[0].text == "Stop." && b[1].text == "thunder" && b[2].text == "I, I know.", "sounds and tags stay out of speech")
+  var once = long; once[5] = ScriptRow(speaker: "WREN", text: "Wait.")
+  let heard = StoryText.capped(once, isLast: true, keep: ["WREN"])
+  ok(heard.count == 16 && heard[4].speaker == "WREN", "the only line of a needed voice is kept")
+  // Replays saved phone replies: checks <file with a JSON list of {"name", "text"}>
+  if CommandLine.arguments.count > 1, let data = FileManager.default.contents(atPath: CommandLine.arguments[1]),
+     let saved = try? JSONDecoder().decode([[String: String]].self, from: data) {
+    let stuck = saved.filter { StoryText.beforeStutter($0["text"]!) != nil }.map { $0["name"]! }
+    print("replayed \(saved.count), stuck: \(stuck)")
+  }
 } }
