@@ -32,6 +32,8 @@ struct ContentView: View {
         log = "Availability: \(model.availability)"
         guard case .available = model.availability else { print("TEST_DONE"); return }
         print("CONTEXT \(model.contextSize)")
+        if #available(iOS 27.0, *) { print("MODEL \(model.variant.displayName)") }
+        print("SYSTEM \(UIDevice.current.systemVersion)")
         if CommandLine.arguments.contains("loop") { await runLoop(model); return }
         guard let url = Bundle.main.url(forResource: "prompts", withExtension: "json"),
               let data = try? Data(contentsOf: url),
@@ -71,7 +73,7 @@ struct ContentView: View {
               let ideas = try? JSONDecoder().decode([StoryIdea].self, from: data) else {
             print("NO_IDEAS"); print("TEST_DONE"); return
         }
-        let options = GenerationOptions(maximumResponseTokens: 900)
+        let options = GenerationOptions(maximumResponseTokens: 600)
         for idea in ideas {
             let result = await writeStory(id: idea.id, idea: idea.idea, run: 1) { rules, request in
                 try await LanguageModelSession(model: model, instructions: rules).respond(to: request, options: options).content

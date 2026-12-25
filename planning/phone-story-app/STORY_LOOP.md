@@ -15,8 +15,8 @@ fewest model calls. Target: 4 calls, at most 8, for a three-act show.
 | 5. Redo | model, once per act, only if it is too short or someone never speaks | same prompt plus the named fault | retry ladder, cut to one |
 | 6. Frame | code | announcer open from title and logline, fixed close | frame pass, no call |
 
-Each act call sends the logline, the cast cards, this act's plan and the whole play
-so far. Act 1 is not told the secret; act 2 is told to leave the final choice alone.
+Each act call sends the logline, the cast cards, this act's plan, a short list of what
+has happened and the last three lines. Act 1 is not told the secret; act 2 is told to leave the final choice alone.
 A fresh session per call, so the window never fills.
 
 Dropped: the second rewrite after every pass, the per-line judge, gender call,
@@ -40,10 +40,32 @@ The plan step carries that load by naming the clue and the lie up front.
 - Gemma has not been run through this loop. In single calls on the Pixel 8a it wrote
   the most natural dialogue of the phone runs, at 21 to 40 s a scene.
 
-Fixes to try next, in order: refuse a plan that is missing a person the idea names; stop
-an act at 14 lines; send act 3 a short list of facts in place of every earlier line, to
-stop the echo; then the same loop with Gemma.
+## After the fixes (same day, iPhone only)
 
-Reviewed before building by agy (Gemini). Taken: full memory for act 3 (now suspect on
-the phone), hide the secret from act 1, fewer redos. Not taken: dropping sound cues, and
+Four stories, 23 to 39 s, 4 or 5 calls: `writer-test/results_loop2_iphone16pro.md`.
+
+- **Three of four now reach their planned ending** (murder, comedy, ship). Before: one.
+- Everyone named in the idea is in all four casts. THE VOICE still never speaks.
+- **The lighthouse is broken.** In act 3 the writer got stuck on "I... I... I..." until it
+  hit the length limit, on both tries. The code saw a fault and still returned the story
+  with no error.
+- The talk is still stiff: people echo each other's last word, and clues are named more
+  than used.
+- One run per idea, and the writing changes from run to run. Not a success rate.
+
+What changed: the plan gives each act its own PLACE, EVENT and LAST MOMENT lines; code
+puts back a forgotten character; acts stop at 14 spoken lines, and the last act loses its
+middle, never its ending; circling acts get one redo; act 3 no longer sees the whole play.
+Checks for the code: `writer-test/ios/checks.swift`.
+
+The phone and the Mac run different models. Apps can read the name: the iPhone says
+"AFM 3 Core", the Mac "AFM 3 Core Advanced". That fits the Mac writing better. Apple updates
+the model with iOS, so log the name and iOS version, and rerun these ideas after updates.
+
+Next: catch the stutter and stop that reply early, and mark a story as failed when its
+redo is still faulty. Two rounds of fixes are used, so get an outside review before a third.
+Then the same loop with Gemma.
+
+Reviewed before building by agy (Gemini). Taken: full memory for act 3 (removed after
+the first phone run), hide the secret from act 1, fewer redos. Not taken: dropping sound cues, and
 a separate payoff rewrite, which is still open.
