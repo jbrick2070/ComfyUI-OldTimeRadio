@@ -1,6 +1,7 @@
 // Runs the shared story prompts on Apple's on-device model, twice each, and
 // saves the replies to Documents/results.json. Launched with "loop", it writes each
-// idea in ideas.json through StoryLoop.swift instead. A test tool, not the product.
+// idea in ideas.json through StoryLoop.swift instead. Launched with "voices", it reads
+// voice_script.json aloud into Documents/voices.wav. A test tool, not the product.
 import SwiftUI
 import FoundationModels
 
@@ -25,6 +26,7 @@ struct ContentView: View {
     @MainActor private func runAll() async {
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
+        if CommandLine.arguments.contains("voices") { log = await runVoices(); return }
         let output = URL.documentsDirectory.appending(path: "results.json")
         try? FileManager.default.removeItem(at: output)
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)

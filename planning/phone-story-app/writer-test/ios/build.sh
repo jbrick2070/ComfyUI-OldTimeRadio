@@ -11,8 +11,8 @@ rm -rf build
 mkdir -p "$APP"
 found=0
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift StoryLoop.swift -o "$APP/WriterTest"
-cp ../prompts.json ../ideas.json "$APP/"
+xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift StoryLoop.swift Voices.swift -o "$APP/WriterTest"
+cp ../prompts.json ../ideas.json ../voice_script.json "$APP/"
 cat > "$APP/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

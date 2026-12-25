@@ -1,0 +1,207 @@
+[
+ {
+  "speaker": "ANNOUNCER",
+  "gender": "male",
+  "text": "Tonight's story: Airshare. Captain Ives confronts the engineer Soto about the dwindling air supply, but the young pilot Wren must decide whether to trust the captain or the engineer."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "The air levels are dropping faster than we anticipated."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "I found something in the air ducts, a frayed oxygen mask."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "Why didn’t anyone tell me about the oxygen supply?"
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "Trust me, Wren, this is for the ship’s stability."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "We need to warn the crew; the air could fail at any moment."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "But the captain won’t listen to warnings from the engineer."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "Speak now, or I’ll shut down your controls."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "The mask is a sign, we can’t ignore it."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "I can’t decide, should I trust him or the engineer?"
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "Silence. Your decisions are not your responsibility."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "The crew deserves to know, not just the captain."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "I’ll stay with the captain, I can’t risk losing control."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "The air supply is fine, trust the systems."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "You’re ignoring the engineer’s warning, Captain."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "The ship is running low, and time is slipping."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "Shut up, Wren, your voice could send us crashing."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "I heard you, Soto, you’re scared, not safe."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "I’m trying to save everyone, not hide the truth."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "Pretend nothing happened, your loyalty is all that matters."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "I can’t live without knowing what’s real."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "The air is enough for two, that’s all you’ll ever need."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "Two people? That can’t be right, Captain."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "The ship is failing, we must act now."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "The truth won’t change the controls, follow the plan."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "The frayed mask? That’s not what you think."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "You’re lying, Captain, there’s something wrong with the air."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "I found it, and I’m telling you the ship is running low."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "Silence, Wren, I’ve already ordered the controls adjusted."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "The controls can’t hide the truth, Captain."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "We can’t wait, the air is slipping away fast."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "Survival isn’t a choice, Wren, trust the system."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "The system is broken, and you know it, Captain."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "I’m not waiting for your lies, Captain."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "You’re endangering everyone, Wren, this is madness."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "The controls are mine now, and I’ll not stop."
+ },
+ {
+  "speaker": "ENGINEER SOTO",
+  "gender": "male",
+  "text": "Stop her! The ship won’t hold much longer."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "I’ve seen the frayed mask, and I’m doing what’s needed."
+ },
+ {
+  "speaker": "CAPTAIN IVES",
+  "gender": "male",
+  "text": "You’re betraying the crew, there’s no safe path."
+ },
+ {
+  "speaker": "YOUNG PILOT WREN",
+  "gender": "female",
+  "text": "The safest path is away, we’ll survive, not linger."
+ },
+ {
+  "speaker": "ANNOUNCER",
+  "gender": "male",
+  "text": "You have been listening to Airshare. Good night."
+ }
+]
