@@ -94,13 +94,32 @@ speech-to-text check, out of 354.
 | Magenta, a second take made on the Mac | 525 MB | 42 s | 344 | 18 dB |
 
 - It is real music: a steady beat, a key and chord changes. We judged that by measurement, not by ear.
-- **Only one style could be tested:** "smooth electronic", the one that ships with the phone copy. It suits a modern show more than a
+- **In this first test, only one style:** "smooth electronic", the one that ships with the phone copy. It suits a modern show more than a
   1940s one. Other styles are made ahead of time on a Mac, and need about 1.7 GB of Google's files there. Each finished style is 1 KB in the app.
 - It does not know the story. It has no returning tune and no scare chord at a turn, and it does not end; we fade it out.
 - Making the music would about double the wait for a show (now 86 to 91 s) unless it plays as it is made. Running it next to the
   writer and voices has not been tried.
-- The very first starting value is not in the phone copy, so we start from zeros. We have not tested whether that changes the sound.
+- The very first starting value is not in the phone copy, so this test started from zeros. Fixed below.
 - Its raw sound can go past full volume (peaks up to 1.7), so it has to be turned down before saving. The show mix does this.
 - License: weights CC-BY 4.0, so the app must credit them.
 
-**For now:** keep the code music. The AI is worth another step only if its sound wins by ear, and that step is an old-time-radio style.
+## Old-radio styles (2026-12-25)
+
+Jeffrey listened and said the AI is far above the code organ, but the samples sounded low-res. Part of that was our mix: it squeezed the
+AI's 48 kHz stereo down to 24 kHz and one channel. A full-quality trial mix keeps it whole. The voices are still 24 kHz, which is what Kokoro makes.
+
+**His rule:** nothing a user would have to set up. Styles pass: each is made once on a Mac and is a 1 KB file inside the app.
+
+- Seven are made: theater organ, mystery strings, noir jazz, swing, adventure brass, theremin and piano. Files and words are in
+  `writer-test/music_styles/`. Remaking the developer's own style gave the same numbers to within 0.000002, so the maker works.
+- Same show, full quality, words heard out of 354: mystery strings 349, noir 346, organ 345 (made on the iPhone).
+- The organ run on the iPhone: 176 s of music in 96 s, 615 MB, heat 2 right after a build and a fresh load. Watch heat.
+- Fixed: a loud click in the first 0.04 s of some takes. The player now makes a fifth of a second extra and never plays it.
+- `start.bin` is the model's true starting value, taken from Google's file.
+
+**Still to solve before it goes in the app**
+1. The 525 MB model has to come inside the app or fetch itself on first open, with no steps for the user.
+2. Play the show while music is still being made, or make it alongside the voices; neither has been tried.
+3. The app's own mixer is still 24 kHz and one channel.
+4. No proven way to run it on the Pixel 8a. The code music stays as the fallback there.
+5. Steering it by story: a tune that returns, a scare at a turn. The model accepts notes as well as words, so this looks possible; untested.

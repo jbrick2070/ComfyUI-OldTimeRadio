@@ -15,10 +15,14 @@ final class Magenta {
     private static let window = 41, heads = 8, width = 128, model = 1024, code = 256, levels = 12, book = 1024
     private static let decoderFrames = 25, history = 12
     private static let frame = heads * width
+    /// The first moment can hold a huge click, as the decoder starts from nothing. It is made but never played.
+    private static let warmUp = 9600, fadeIn = 480
 
     private(set) var timing = Timing()
     private let temporal: MLModel, depth: MLModel, decoder: MLModel
     private let books: [Float]
+    /// What the model expects to have just heard when nothing has played yet. Zeros if the file is absent.
+    private let opening: [Float]
     private let names: [String]
     private let caches: [MLMultiArray]
     private let input, style, bias, depthIn, noise, coolness, codes: MLMultiArray
@@ -38,6 +42,9 @@ final class Magenta {
         let data = try Data(contentsOf: folder.appendingPathComponent("SpectroStreamRVQCodebooks.f32.bin"))
         guard data.count == Self.levels * Self.book * Self.code * 4 else { throw Trouble.missing("codebooks") }
         books = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        let first = (try? Data(contentsOf: folder.appendingPathComponent("start.bin"))) ?? Data()
+        opening = first.count == Self.model * 4 ? first.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            : [Float](repeating: 0, count: Self.model)
         names = (0..<12).flatMap { layer in
             ["self", "cross"].flatMap { kind in
                 ["key", "value"].map { String(format: "temporal_layer_%02d_%@_%@_cache", layer, kind, $0) }
@@ -71,9 +78,10 @@ final class Magenta {
         var random = Random(state: seed)
         var pending: [Float] = [], past = 0, decoded = false
         var sound = Rebuild()
-        let wanted = Int(seconds * Self.rate)
+        let wanted = Int(seconds * Self.rate) + Self.warmUp
         for cache in caches { memset(cache.dataPointer, 0, cache.count * 2) }
-        memset(input.dataPointer, 0, input.count * 4)
+        let inputAt = input.dataPointer.bindMemory(to: Float.self, capacity: Self.model)
+        for i in 0..<Self.model { inputAt[i] = opening[i] }
         let styleAt = style.dataPointer.bindMemory(to: Float.self, capacity: Self.code)
         for i in 0..<Self.code { styleAt[i] = vector[i] }
         coolness.dataPointer.bindMemory(to: Float.self, capacity: 1)[0] = 1 / max(0.05, heat)
@@ -145,7 +153,12 @@ final class Magenta {
             step += 1
         }
         timing.total = Date().timeIntervalSince(start)
-        return (Array(sound.left.prefix(wanted)), Array(sound.right.prefix(wanted)))
+        func trim(_ side: [Float]) -> [Float] {
+            var kept = Array(side[Self.warmUp..<wanted])
+            for i in 0..<min(Self.fadeIn, kept.count) { kept[i] *= Float(i) / Float(Self.fadeIn) }
+            return kept
+        }
+        return (trim(sound.left), trim(sound.right))
     }
 
     /// Marks which remembered frames are real, so the empty ones are ignored.
@@ -245,14 +258,15 @@ final class Magenta {
 #if canImport(SherpaOnnxC)
 import AVFoundation
 
-/// Phone test: "magenta <seconds>" makes music from the files in Documents/magenta and reports speed, memory and heat.
+/// Phone test: "magenta <style> <seconds>" makes music from the files in Documents/magenta and reports speed, memory and heat.
 @MainActor func runMagenta() async -> String {
     defer { print("TEST_DONE") }
     let folder = URL.documentsDirectory.appending(path: "magenta")
-    let seconds = CommandLine.arguments.last.flatMap(Double.init) ?? 60
+    let words = Array(CommandLine.arguments.drop { $0 != "magenta" }.dropFirst())
+    let name = words.first ?? "style", seconds = words.dropFirst().first.flatMap(Double.init) ?? 60
     return await Task.detached(priority: .userInitiated) { () -> String in
         do {
-            let style = try Data(contentsOf: folder.appending(path: "style.bin")).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+            let style = try Data(contentsOf: folder.appending(path: name + ".bin")).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
             print("MAGENTA_START memory \(memoryMB()) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue)")
             let engine = try Magenta(folder: folder)
             print("MAGENTA_LOADED \(engine.timing.load) s, memory \(memoryMB()) MB")
