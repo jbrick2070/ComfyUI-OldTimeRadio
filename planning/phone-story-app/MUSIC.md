@@ -67,3 +67,39 @@ Not checked: the report's paper results, the sound libraries' terms (Sonniss, Ke
 
 Magenta RealTime 2 on the iPhone, against the improved code music. It needs a download of about 520 MB, so ask first,
 and a few styles prepared on the Mac. The Pixel 8a has no known way to run it at speed.
+
+## The AI music test (2026-12-25)
+
+[Magenta RealTime 2 small](https://huggingface.co/mattmireles/magenta-realtime-2-iphone) ran on our iPhone 16 Pro, fully on the
+phone. Code: `writer-test/ios/Magenta.swift`, started with `magenta <seconds>`. It is a test, not part of the app's shows yet.
+
+| Measured on the iPhone 16 Pro | Result |
+|---|---|
+| Download used | about 525 MB (four parts and one style) |
+| First load / later load | 10.5 s / 0.1 s |
+| 60 s of music | 29 s |
+| 176 s of music, enough for a whole show | 85 s; first sound after 0.5 s |
+| Memory, music alone | 613 MB at most |
+| Heat | 0, then 1 near the end of the long run |
+| Bad samples | none |
+
+**In the same show** ("Whispers from the Beacon", same voices, places, effects and dips, one take each). Words heard come from a
+speech-to-text check, out of 354.
+
+| Music | Extra download | Time to make it | Words heard | Voice above background, typical |
+|---|---|---|---|---|
+| Organ (code) | none | 0.8 s with the mix | 349 | 20 dB |
+| Piano (code) | none | 0.5 s with the mix | 344 | 20 dB |
+| Magenta, made on the iPhone | 525 MB | 85 s | 340 | 18 dB |
+| Magenta, a second take made on the Mac | 525 MB | 42 s | 344 | 18 dB |
+
+- It is real music: a steady beat, a key and chord changes. We judged that by measurement, not by ear.
+- **Only one style could be tested:** "smooth electronic", the one that ships with the phone copy. It suits a modern show more than a
+  1940s one. Other styles are made ahead of time on a Mac, and need about 1.7 GB of Google's files there. Each finished style is 1 KB in the app.
+- It does not know the story. It has no returning tune and no scare chord at a turn, and it does not end; we fade it out.
+- Making the music would about double the wait for a show (now 86 to 91 s) unless it plays as it is made. Running it next to the
+  writer and voices has not been tried.
+- The very first starting value is not in the phone copy, so we start from zeros. No effect on later sound was measured.
+- License: weights CC-BY 4.0, so the app must credit them.
+
+**For now:** keep the code music. The AI is worth another step only if its sound wins by ear, and that step is an old-time-radio style.

@@ -16,7 +16,7 @@ struct StoryResult: Codable {
     var body: some Scene {
         WindowGroup {
             #if canImport(SherpaOnnxC)
-            let tests: Set = ["prompts", "loop", "voices", "foreign", "kokoro"]
+            let tests: Set = ["prompts", "loop", "voices", "foreign", "kokoro", "magenta"]
             if tests.isDisjoint(with: CommandLine.arguments) { StudioView() } else { ContentView() }
             #else
             ContentView()
@@ -38,6 +38,7 @@ struct ContentView: View {
         if CommandLine.arguments.contains("foreign") { log = await runForeign(); return }
         #if canImport(SherpaOnnxC)
         if CommandLine.arguments.contains("kokoro") { log = await runKokoro(); return }
+        if CommandLine.arguments.contains("magenta") { log = await runMagenta(); return }
         #endif
         if CommandLine.arguments.contains("voices") { log = await runVoices(); return }
         let output = URL.documentsDirectory.appending(path: "results.json")
