@@ -263,7 +263,8 @@ import AVFoundation
     defer { print("TEST_DONE") }
     let folder = URL.documentsDirectory.appending(path: "magenta")
     let words = Array(CommandLine.arguments.drop { $0 != "magenta" }.dropFirst())
-    let name = words.first ?? "style", seconds = words.dropFirst().first.flatMap(Double.init) ?? 60
+    let name = words.first ?? "style", length = words.dropFirst().first ?? "60"
+    guard let seconds = Double(length) else { print("MAGENTA_FAILED \(length) is not a number of seconds"); return "Give a number of seconds" }
     return await Task.detached(priority: .userInitiated) { () -> String in
         do {
             let style = try Data(contentsOf: folder.appending(path: name + ".bin")).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }

@@ -71,7 +71,7 @@ and a few styles prepared on the Mac. The Pixel 8a has no known way to run it at
 ## The AI music test (2026-12-25)
 
 [Magenta RealTime 2 small](https://huggingface.co/mattmireles/magenta-realtime-2-iphone) ran on our iPhone 16 Pro, fully on the
-phone. Code: `writer-test/ios/Magenta.swift`, started with `magenta <seconds>`. It is a test, not part of the app's shows yet.
+phone. Code: `writer-test/ios/Magenta.swift`, started with `magenta <style> <seconds>`. It is a test, not part of the app's shows yet.
 
 | Measured on the iPhone 16 Pro | Result |
 |---|---|
