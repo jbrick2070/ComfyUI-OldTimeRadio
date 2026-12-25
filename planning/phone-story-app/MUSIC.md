@@ -99,7 +99,8 @@ speech-to-text check, out of 354.
 - It does not know the story. It has no returning tune and no scare chord at a turn, and it does not end; we fade it out.
 - Making the music would about double the wait for a show (now 86 to 91 s) unless it plays as it is made. Running it next to the
   writer and voices has not been tried.
-- The very first starting value is not in the phone copy, so we start from zeros. No effect on later sound was measured.
+- The very first starting value is not in the phone copy, so we start from zeros. We have not tested whether that changes the sound.
+- Its raw sound can go past full volume (peaks up to 1.7), so it has to be turned down before saving. The show mix does this.
 - License: weights CC-BY 4.0, so the app must credit them.
 
 **For now:** keep the code music. The AI is worth another step only if its sound wins by ear, and that step is an old-time-radio style.
