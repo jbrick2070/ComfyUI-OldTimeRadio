@@ -70,7 +70,7 @@ struct Pronounce {
             // "hoping" is hope, but "singing" is sing: one vowel then one consonant means a dropped e.
             let stem = Array(cut(3)), v = Set("aeiou")
             let dropped = stem.count > 2 && !v.contains(stem[stem.count - 1]) && v.contains(stem[stem.count - 2]) && !v.contains(stem[stem.count - 3])
-            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3), cut(3, "e")] + doubled(3)) { return s + "ɪŋ" }
+            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3)] + doubled(3) + [cut(3, "e")]) { return s + "ɪŋ" }
         }
         if n > 5, w.hasSuffix("ly"), let s = known([cut(2)]) { return s + "li" }
         return nil
@@ -162,7 +162,21 @@ struct Pronounce {
             let odd = ["one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth", "twelve": "twelfth"]
             return String(words[..<cut]) + (odd[last] ?? (last.hasSuffix("y") ? String(last.dropLast()) + "ieth" : last + "th"))
         }
-        var t = text.replacing(#/\$(\d[\d,]*\d|\d)(?!\.?\d)/#) { "\($0.output.1) dollar\($0.output.1 == "1" ? "" : "s")" }
+        // "$5 million" is five million dollars, "$1.50" is one dollar and fifty cents.
+        var t = text.replacing(#/\$(\d[\d,]*(?:\.\d+)?) (hundred|thousand|million|billion|trillion)\b/#) { "\($0.output.1) \($0.output.2) dollars" }
+        t = t.replacing(#/\$(\d[\d,]*(?:\.\d+)?)([kKmM])\b/#) { "\($0.output.1) \($0.output.2.lowercased() == "k" ? "thousand" : "million") dollars" }
+        t = t.replacing(#/\$(\d[\d,]*\.(?:\d|\d{3,}))(?!\d)/#) { "\($0.output.1) dollars" }
+        t = t.replacing(#/\$(\d[\d,]*)\.(\d\d)(?!\d)/#) { m in
+            let (_, whole, part) = m.output
+            let dollars = "\(whole) dollar\(whole == "1" ? "" : "s")", cents = "\(say(part)) cent\(part == "01" ? "" : "s")"
+            return part == "00" ? dollars : whole == "0" ? cents : dollars + " and " + cents
+        }
+        t = t.replacing(#/\b(\d\d)?(\d)0s\b/#) { m in   // the 1980s, the 80s
+            let century = m.output.1.map { say($0) + " " } ?? "", tens = say("\(m.output.2)0")
+            if m.output.2 == "0" { return m.output.1 == "20" ? "two thousands" : century + "hundreds" }
+            return century + (tens.hasSuffix("y") ? tens.dropLast() + "ies" : tens + "s")
+        }
+        t = t.replacing(#/\$(\d[\d,]*\d|\d)(?!\.?\d)/#) { "\($0.output.1) dollar\($0.output.1 == "1" ? "" : "s")" }
         t = t.replacing(#/\b(\d{1,2}):(\d)(\d)\b/#) { m in
             let (_, hour, tens, ones) = m.output
             let minutes = tens == "0" ? (ones == "0" ? "o'clock" : "oh " + say(ones)) : say("\(tens)\(ones)")
@@ -175,6 +189,7 @@ struct Pronounce {
             let first = say(m.output.prefix(2)), rest = m.output.suffix(2)
             return first + " " + (rest == "00" ? "hundred" : rest.hasPrefix("0") ? "oh " + say(rest.suffix(1)) : say(rest))
         }
+        t = t.replacing(#/\b0\d+\b/#) { $0.output.map { $0 == "0" ? "oh" : say(String($0)) }.joined(separator: " ") }   // 007
         return t.replacing(#/\d+/#) { say($0.output) }
     }
 

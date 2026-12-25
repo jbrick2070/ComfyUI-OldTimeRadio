@@ -1,0 +1,266 @@
+// Music and sound effects made entirely in code: a theme, a sting between acts, a quiet bed,
+// and an effect for each sound the script calls for. Nothing here is a recording or a download.
+import Foundation
+
+/// One line of the finished show and where it sits in the audio. Acts: 0 opening, 1 to 3, 4 ending, 5 sign-off.
+struct Cue: Codable, Sendable { let who: String, text: String, sounds: String; var start: Double, end: Double; let act: Int }
+
+enum Score {
+    enum Style: String, CaseIterable, Sendable { case organ = "Organ", piano = "Piano", none = "Voices only" }
+    static let rate = 24000.0
+
+    /// Small repeatable random numbers, so the same show always gets the same music.
+    struct Dice {
+        var state: UInt64
+        init(_ text: String) { state = text.unicodeScalars.reduce(14_695_981_039_346_656_037) { ($0 ^ UInt64($1.value)) &* 1_099_511_628_211 } | 1 }
+        mutating func next() -> UInt64 { state ^= state << 13; state ^= state >> 7; state ^= state << 17; return state }
+        mutating func pick(_ n: Int) -> Int { Int((next() >> 20) % UInt64(n)) }
+        mutating func noise() -> Float { Float(next() >> 40) / Float(1 << 23) - 1 }
+    }
+
+    // MARK: Putting the show together
+
+    static func produce(voices: [Float], cues: [Cue], style: Style, title: String) -> (samples: [Float], cues: [Cue], effects: [String], unknown: [String]) {
+        guard style != .none, !cues.isEmpty else { return (voices, cues, [], []) }
+        var dice = Dice(title), player = Player(style: style, dice: &dice)
+        func at(_ seconds: Double) -> Int { Int(seconds * rate) }
+        // Lay the voices out again, with room for music between acts and for each effect.
+        var speech = [Float](repeating: 0, count: at(4.6)), placed: [Cue] = [], acts: [Int: (Double, Double)] = [:]
+        var effects: [(String, Double)] = [], unknown: [String] = [], stings: [(Int, Double)] = []
+        for (i, cue) in cues.enumerated() {
+            if i > 0, cue.act != cues[i - 1].act {
+                stings.append((cue.act, Double(speech.count) / rate))
+                speech += [Float](repeating: 0, count: at(cue.act == 5 ? 2.2 : 3.0))
+            }
+            var moved = cue
+            moved.start = Double(speech.count) / rate
+            if cue.who.isEmpty {
+                let name = Effects.name(for: cue.text)
+                if let name { effects.append((name, moved.start)) } else { unknown.append(cue.text) }
+                speech += [Float](repeating: 0, count: at(name.map(Effects.hold) ?? 0.9))
+                moved.end = Double(speech.count) / rate
+            } else {
+                let next = i + 1 < cues.count ? cues[i + 1].start : Double(voices.count) / rate
+                speech += voices[min(at(cue.start), voices.count)..<min(max(at(next), at(cue.start)), voices.count)]
+                moved.end = moved.start + cue.end - cue.start
+            }
+            acts[cue.act] = (acts[cue.act]?.0 ?? moved.start, moved.end)
+            placed.append(moved)
+        }
+        let last = Double(speech.count) / rate
+        speech += [Float](repeating: 0, count: at(7.5))
+
+        var music = [Float](repeating: 0, count: speech.count)
+        player.theme(&music, from: 0, ending: false)
+        for (act, start) in stings where act != 5 { player.sting(&music, from: start, act: act) }
+        for act in 1...4 {
+            guard let (from, to) = acts[act] else { continue }
+            if act == 4 || to - from < 22 { player.bed(&music, from: from, to: to, tense: act > 2) }
+            else { player.bed(&music, from: from, to: from + 10, tense: false); player.bed(&music, from: to - 9, to: to, tense: true) }
+        }
+        player.theme(&music, from: last - 1.2, ending: true)
+        music = room(music)
+
+        var noises = [Float](repeating: 0, count: speech.count)
+        for (name, start) in effects { Effects.add(name, to: &noises, from: at(start), dice: &dice) }
+
+        // Music and long effects dip while anyone speaks, so the words always win.
+        let loud = level(speech), musicScale = loud * 0.65 / max(level(music), 1e-5), step = Int(rate / 100)
+        // From a quarter second before each line to its end, pauses included.
+        var talking = [Bool](repeating: false, count: speech.count / step + 1)
+        for cue in placed where !cue.who.isEmpty {
+            for block in max(0, at(cue.start - 0.25) / step)...max(0, at(cue.end) / step) where block < talking.count { talking[block] = true }
+        }
+        var gain: Float = 1, out = speech
+        for block in stride(from: 0, to: out.count, by: step) {
+            let ahead = talking[block / step]
+            let target: Float = ahead ? 0.16 : 1, from = gain
+            gain += (target - gain) * (ahead ? 0.18 : 0.025)
+            for i in block..<min(out.count, block + step) {
+                let g = from + (gain - from) * Float(i - block) / Float(step)
+                out[i] += music[i] * musicScale * g + noises[i] * (0.35 + 0.65 * g)
+            }
+        }
+        let peak = out.reduce(0) { max($0, abs($1)) }
+        if peak > 0.95 { out = out.map { $0 * 0.95 / peak } }
+        return (out, placed, effects.map(\.0), unknown)
+    }
+
+    /// How loud something is while it is sounding, leaving out the silences.
+    static func level(_ x: [Float]) -> Float {
+        var sum: Float = 0, count: Float = 0
+        for v in x where abs(v) > 0.003 { sum += v * v; count += 1 }
+        return count > 0 ? (sum / count).squareRoot() : 0
+    }
+
+    /// A small wooden room around the music.
+    static func room(_ dry: [Float]) -> [Float] {
+        var wet = [Float](repeating: 0, count: dry.count)
+        for (delay, back) in [(797, 0.80), (887, 0.78), (1013, 0.76), (1117, 0.74)] as [(Int, Float)] {
+            var line = [Float](repeating: 0, count: delay), k = 0, soft: Float = 0
+            for i in dry.indices {
+                let y = line[k]
+                soft += (y - soft) * 0.55
+                line[k] = dry[i] + soft * back
+                wet[i] += y * 0.25
+                k = k + 1 == delay ? 0 : k + 1
+            }
+        }
+        for delay in [241, 83] {
+            var line = [Float](repeating: 0, count: delay), k = 0
+            for i in wet.indices {
+                let y = line[k], x = wet[i] + y * 0.6
+                line[k] = x
+                wet[i] = y - x * 0.6
+                k = k + 1 == delay ? 0 : k + 1
+            }
+        }
+        return zip(dry, wet).map { $0 * 0.8 + $1 * 0.35 }
+    }
+
+    // MARK: The musician
+
+    struct Player {
+        let style: Style, root: Double, chords: [[Double]], tune: [Double]
+        private static let home = [0.0, 3, 7], sixth = [-4.0, 0, 3], fourth = [-7.0, -4, 0], fifth = [-5.0, -1, 2], seventh = [-2.0, 2, 5]
+
+        init(style: Style, dice: inout Dice) {
+            self.style = style
+            root = 57 + Double(dice.pick(6)) - 2   // a minor key somewhere from G to C
+            let ways = [[Self.home, Self.sixth, Self.fourth, Self.fifth], [Self.home, Self.fourth, Self.seventh, Self.fifth], [Self.home, Self.seventh, Self.sixth, Self.fifth]]
+            chords = ways[dice.pick(ways.count)]
+            // Two tune notes for each chord, both taken from it, so the tune always fits.
+            tune = chords.flatMap { chord in let a = dice.pick(3); return [chord[a] + 12, chord[(a + 1 + dice.pick(2)) % 3] + 12] }
+        }
+
+        private func note(_ out: inout [Float], _ pitch: Double, _ start: Double, _ length: Double, _ volume: Float, swell: Double = 0.03) {
+            let hz = 440 * pow(2, (pitch - 69) / 12), first = max(0, Int(start * rate))
+            let tail = style == .organ ? 0.3 : 0.5, n = Int((length + tail) * rate)
+            // Each partial: how many times the pitch, how loud, how fast it dies away.
+            let partials: [(Double, Float, Double)] = style == .organ
+                ? [(0.5, 0.45, 0), (1, 1, 0), (1.5, 0.22, 0), (2, 0.55, 0), (3, 0.22, 0), (4, 0.16, 0)]
+                : (1...8).map { k in let k = Double(k); return (k * (1 + 0.0004 * k * k).squareRoot(), Float(pow(k, -1.35)), 0.7 + 0.55 * k) }
+            for (times, loud, fade) in partials where hz * times < rate * 0.45 {
+                let turn = Float(2 * Double.pi * hz * times / rate), drop = Float(exp(-fade / rate))
+                var angle: Float = 0, amp = loud * volume
+                for i in 0..<n where first + i < out.count {
+                    let t = Float(i) / Float(rate)
+                    let edge = min(1, t / Float(style == .organ ? max(0.03, swell) : 0.004)) * min(1, Float(n - i) / Float(tail * rate))
+                    // The organ's slowly turning speaker.
+                    let shake: Float = style == .organ ? 1 + 0.13 * sinf(t * 38) : 1
+                    out[first + i] += sinf(angle) * amp * edge * shake
+                    angle += style == .organ ? turn * (1 + 0.0025 * sinf(t * 38 + 1)) : turn
+                    if angle > 2 * .pi { angle -= 2 * .pi }
+                    amp *= drop
+                }
+            }
+        }
+
+        func theme(_ out: inout [Float], from start: Double, ending: Bool) {
+            let beat = ending ? 0.92 : 0.72
+            for (i, chord) in chords.enumerated() {
+                let at = start + Double(i) * beat * 2
+                note(&out, root - 24 + chord[0], at, beat * 2, 0.34)
+                for (k, step) in chord.enumerated() { note(&out, root - 12 + step + (style == .piano ? 0 : 12), at + (style == .piano ? Double(k) * beat / 3 : 0), beat * 1.9, 0.15) }
+                for half in 0...1 { note(&out, root + tune[i * 2 + half], at + Double(half) * beat, beat * 0.95, 0.30) }
+            }
+            let close = start + beat * 8   // lands home; the last time it turns major, for a goodnight
+            for step in [-24.0, -12, 0, ending ? 4 : 3, 7, 12] { note(&out, root + step, close, ending ? 1.6 : 1.2, 0.20) }
+        }
+
+        func sting(_ out: inout [Float], from start: Double, act: Int) {
+            let up = Double(act - 1)   // each act's sting sits a little higher
+            if act == 1 { for (i, step) in [7.0, 3, 0].enumerated() { note(&out, root + step, start + 0.15 + Double(i) * 0.4, 0.6, 0.26) }; return }
+            for (i, (at, volume)) in [(0.10, 0.20), (0.62, 0.32)].enumerated() as EnumeratedSequence<[(Double, Float)]> {
+                for step in [-24.0, -12, 0, 3, 6, 9] { note(&out, root + step + up + Double(i), start + at, i == 0 ? 0.28 : 1.6, volume) }
+            }
+        }
+
+        func bed(_ out: inout [Float], from start: Double, to end: Double, tense: Bool) {
+            var at = start, i = 0
+            while at < end - 1 {
+                let long = min(4.0, end - at), chord = chords[i % chords.count]
+                if style == .organ {
+                    for step in tense ? [chord[0] - 12, chord[0] - 5, chord[0]] : [chord[0] - 12, chord[1], chord[2]] { note(&out, root + step, at, long, 0.12, swell: 0.9) }
+                } else {
+                    note(&out, root - 24 + chord[0], at, long, 0.22)
+                    for (k, when) in [0.5, 1.5, 2.5, 3.5].enumerated() where when < long { note(&out, root + chord[(k + i) % 3] + (tense ? 0 : 12), at + when, 0.8, 0.11) }
+                }
+                at += 4; i += 1
+            }
+        }
+    }
+}
+
+/// The sound-effects table: noise, thumps and tones shaped to suggest the real thing.
+enum Effects {
+    private static let table: [(name: String, words: [String])] = [
+        ("knock", ["knock"]), ("thunder", ["thunder", "thunderclap", "lightning"]), ("rain", ["rain", "downpour", "storm"]), ("waves", ["wave", "sea", "surf", "ocean", "tide"]),
+        ("wind", ["wind", "gust", "breeze", "howl"]), ("bell", ["bell", "doorbell", "chime", "gong", "ding"]), ("phone", ["phone", "telephone", "ring"]), ("glass", ["glass", "shatter", "clink", "coin"]),
+        ("shot", ["gun", "gunshot", "gunfire", "shot", "bang", "blast", "explosion"]), ("crash", ["crash", "thud", "slam", "bump", "smash", "fall", "falls", "drop"]), ("creak", ["creak", "groan", "hinge", "screech"]),
+        ("steps", ["footstep", "steps", "walk", "stairs"]), ("clock", ["clock", "tick"]),
+        ("foghorn", ["foghorn", "horn", "ship"]), ("siren", ["siren", "alarm"]), ("engine", ["engine", "car", "truck", "motor", "train", "boat"]),
+        ("heart", ["heart", "heartbeat", "pulse"]), ("static", ["static", "radio", "crackle", "buzz", "hum"]), ("sizzle", ["sizzle", "sizzling", "fry", "steam", "hiss", "leak"]),
+        ("rustle", ["rustle", "paper", "page", "fabric", "leaves", "shuffle"]), ("water", ["splash", "drip", "water", "pour", "bubble", "gurgle"]), ("metal", ["metal", "metallic", "clank", "clang", "clatter", "rattle", "dishes", "chain"]), ("click", ["click", "switch", "lock", "key", "snap", "latch"]), ("door", ["door"])]
+
+    static func name(for text: String) -> String? {
+        let said = text.lowercased().split { !$0.isLetter }.map(String.init)
+        // "Rings" and "knocking" count, but "card" is not a car.
+        func same(_ word: String, _ key: String) -> Bool {
+            word == key || (word.hasPrefix(key) && (key.count < 4 ? ["s"] : ["s", "es", "ed", "ing", "y"]).contains(String(word.dropFirst(key.count))))
+                || (key.hasSuffix("e") && [key.dropLast() + "ing", key.dropLast() + "y"].contains(word[...]))   // crackling, creaky
+        }
+        return table.first { row in row.words.contains { key in said.contains { same($0, key) } } }?.name
+    }
+
+    static func hold(_ name: String) -> Double {
+        ["rain", "waves", "wind", "engine", "static", "sizzle"].contains(name) ? 1.9 : ["thunder", "siren", "foghorn", "steps", "phone", "clock"].contains(name) ? 2.0 : 1.3
+    }
+
+    static func add(_ name: String, to out: inout [Float], from first: Int, dice: inout Score.Dice) {
+        let rate = Float(Score.rate)
+        func put(_ start: Float, _ length: Float, _ sound: (Float) -> Float) {
+            let n = Int(length * rate), at = first + Int(start * rate)
+            for i in 0..<n where at + i < out.count { out[at + i] += sound(Float(i) / rate) * min(1, Float(n - i) / (0.02 * rate)) }
+        }
+        var low: Float = 0, lower: Float = 0
+        /// Noise with the top taken off; `keep` near 0 is a rumble, near 1 a hiss.
+        func dull(_ keep: Float) -> Float { low += (dice.noise() - low) * keep; lower += (low - lower) * keep; return lower }
+        func bright(_ keep: Float) -> Float { let n = dice.noise(); low += (n - low) * keep; return n - low }
+        func tone(_ hz: Float, _ t: Float) -> Float { sinf(2 * .pi * hz * t) }
+        func thump(_ at: Float, _ hz: Float, _ size: Float, _ die: Float) { put(at, 0.35) { t in (tone(hz * (1 + 0.6 * expf(-t * 40)), t) + dull(0.25) * 1.5) * expf(-t * die) * size } }
+        func swell(_ t: Float, _ whole: Float) -> Float { min(1, t / 0.5) * min(1, (whole - t) / 2) }
+
+        switch name {
+        case "knock": for i in 0..<3 { thump(0.05 + Float(i) * 0.24, 175, 0.5, 26) }
+        case "door": put(0.05, 0.05) { t in bright(0.4) * 0.3 * expf(-t * 90) }; thump(0.35, 85, 0.6, 16)
+        case "crash": thump(0.05, 62, 0.75, 11); put(0.05, 0.5) { t in dull(0.6) * 0.8 * expf(-t * 10) }
+        case "shot": put(0.05, 0.9) { t in dull(0.75) * (1.4 * expf(-t * 22) + 0.25 * expf(-t * 4)) }
+        case "steps": for i in 0..<4 { thump(0.05 + Float(i) * 0.46, i % 2 == 0 ? 105 : 92, 0.32, 30) }
+        case "thunder": put(0, 4) { t in dull(0.035) * 5 * (expf(-t * 1.3) + 0.5 * expf(-powf((t - 0.9) * 3, 2))) }
+        case "rain": put(0, 8) { t in (bright(0.35) * 0.10 + dull(0.5) * 0.06) * swell(t, 8) }
+        case "wind": put(0, 7) { t in dull(0.05 + 0.03 * sinf(t * 1.7)) * 1.5 * (0.7 + 0.3 * sinf(t * 2.3)) * swell(t, 7) }
+        case "waves": put(0, 8) { t in dull(0.22) * 0.8 * powf(0.5 + 0.5 * sinf(t * 1.75 - 1), 2) * swell(t, 8) }
+        case "phone": for i in 0..<2 { put(Float(i) * 1.0, 0.62) { t in (tone(1330, t) + tone(1720, t) * 0.8) * 0.14 * abs(tone(11, t)) } }
+        case "bell": put(0, 3) { t in (tone(660, t) * expf(-t * 1.6) + tone(1782, t) * 0.5 * expf(-t * 3) + tone(2740, t) * 0.3 * expf(-t * 5)) * 0.25 }
+        case "glass": for i in 0..<14 { let hz = 2300 + Float(dice.pick(6200)), at = Float(dice.pick(100)) / 100; put(at * at * 0.6, 0.35) { t in tone(hz, t) * expf(-t * 20) * 0.11 }; _ = i }
+        case "clock": for i in 0..<4 { put(0.05 + Float(i) * 0.5, 0.05) { t in (tone(i % 2 == 0 ? 2100 : 1650, t) + bright(0.4)) * expf(-t * 130) * 0.3 } }
+        case "click": for at in [0.05, 0.17] as [Float] { put(at, 0.05) { t in (tone(1500, t) + bright(0.4)) * expf(-t * 120) * 0.3 } }
+        case "creak":
+            var phase: Float = 0
+            put(0.05, 1.1) { t in phase += (55 + 70 * sinf(t * 2.6)) / rate; let p = phase - floorf(phase); return expf(-p * 14) * tone(620 + 240 * t, t) * 0.32 * min(1, t * 6) }
+        case "foghorn": put(0, 2.4) { t in (tone(98, t) + tone(196, t) * 0.6 + tone(294, t) * 0.35) * 0.22 * min(1, t * 5) * min(1, (2.4 - t) * 2) }
+        case "siren":
+            var phase: Float = 0
+            put(0, 2.6) { t in phase += (720 + 240 * sinf(t * 3.4)) / rate; return (sinf(2 * .pi * phase) + 0.3 * sinf(6 * .pi * phase)) * 0.14 * min(1, t * 3) * min(1, (2.6 - t) * 2) }
+        case "engine": put(0, 5) { t in (tone(46, t) + tone(92, t) * 0.7 + tone(138, t) * 0.5) * 0.13 * (1 + 0.4 * tone(11.5, t)) * swell(t, 5) + dull(0.12) * 0.3 * swell(t, 5) }
+        case "heart": for i in 0..<2 { thump(0.05 + Float(i) * 0.75, 56, 0.6, 15); thump(0.29 + Float(i) * 0.75, 48, 0.42, 15) }
+        case "static": put(0, 2.2) { t in bright(0.3) * (0.09 + (dice.pick(900) == 0 ? 0.6 : 0)) * swell(t, 2.6) }
+        case "sizzle": put(0, 5) { t in bright(0.6) * (0.14 + 0.06 * sinf(t * 31)) * swell(t, 5) }
+        case "rustle": for i in 0..<3 { put(0.05 + Float(i) * 0.27, 0.25) { t in bright(0.5) * 0.22 * sinf(t / 0.25 * .pi) } }
+        case "metal": for i in 0..<3 { let up = 1 + Float(dice.pick(30)) / 100; put(0.05 + Float(i) * 0.23, 0.6) { t in (tone(870 * up, t) + tone(2210 * up, t) * 0.7 + tone(3940 * up, t) * 0.5) * expf(-t * 11) * 0.17 } }
+        case "water": for i in 0..<5 { let hz = 500 + Float(dice.pick(700)); put(0.05 + Float(i) * 0.21, 0.15) { t in tone(hz * (1 + t * 5), t) * expf(-t * 28) * 0.28 } }
+        default: break
+        }
+    }
+}

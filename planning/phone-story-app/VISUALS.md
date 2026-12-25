@@ -12,7 +12,32 @@ Web research only. Nothing here has been downloaded or run on our phones. Speeds
 
 - **Not usable now:** SnapGen-V makes 5 s clips in 4.1 s on an iPhone 16 Pro Max, but no files were found.
   Draw Things' engine is GPL-3.0. Apple's ImageCreator is deprecated in iOS 27.
-- **First AI test, if wanted:** SDXS redraws, for the wobbly-cartoon look. Measure memory, heat and speed.
-- **No-download path:** code-drawn art with wobble; one bundled picture with depth moves is next cheapest.
-- **Not searched yet:** small GANs, neural cellular automata, pixel-art and sprite models. The wide search
-  is in `VISUALS_RESEARCH_PROMPT.md`.
+
+## The deep dive changed the plan (2026-12-25)
+
+Source: [Offline Mobile Radio-Drama Visuals](https://docs.google.com/document/d/184hRdUCsb0BYiI7DYNPiVeeAP3QJjgsPnSjwfogcNzk/edit),
+Jeffrey's research report. "Checked" below means we opened the model's own page. Nothing has run on our phones.
+
+**Main idea:** do not make video. Make a few pictures or puppets, then move them live in code, in time with
+the voices. It starts at once, stays cooler, and characters keep their looks. The report found AI video far too
+slow for the Pixel 8a: about 20 minutes for a one-second clip on a Pixel 8 Pro, which has the same chip.
+
+| Try | What it is | Download | Checked? |
+|---|---|---|---|
+| 1. Puppet and comic-panel theater | paper-cutout or shadow figures, mouths flap with the voice, camera cuts and shakes, all code | none, or 30 to 60 MB of old public-domain art | not needed for the code-only version |
+| 2. [Solstice 62M](https://huggingface.co/ThalisAI/solstice-62m-pixel-art) pixel art | draws 32x32 characters and props with clear backgrounds from words | report: about 144 MB with its text reader | yes: real, 0.48 s a sprite on a computer GPU. No phone timing |
+| 3. Dream morphs: [RIFE 4.25 Lite](https://huggingface.co/litert-community/RIFE-4.25-Lite) melts one still into the next | closest to sloppy AnimateDiff | 24 MB, plus a way to make stills | yes: real, MIT |
+| 4. Painted stills: [DreamShaper 8 LCM](https://huggingface.co/darkmaniac7/TokForge-DreamShaper-8-LCM-CoreML-6bit) with depth moves | storybook pictures in 4 steps | about 0.95 GB plus 50 MB for depth | yes: files exist; speed on our iPhone unknown |
+| 5. [Three-Live](https://github.com/google/three-live) toy sets | the writer AI describes a tiny 3D room and the phone builds it | tiny code library | yes: real, Apache 2.0, very new |
+
+**Corrections to the report**
+- Solstice's drawing model is Apache 2.0, but its small text reader is under Google's
+  [Gemma terms](https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b-fp8), not Apache. The "100% clear" label is wrong.
+- Its picture-making times for our two phones are marked as guesses in the report itself.
+
+**Good free ideas to borrow:** hold strong poses instead of moving all the time; wobble the ink lines at 8 frames a
+second; light the speaker and dim the others; shake the screen on a shout; frame the show inside an old radio or TV;
+render live and only save a video when someone shares.
+
+**A/B order:** (A) code-only shadow puppets against (B) Solstice pixel actors on the same stage and the same show.
+B needs a download, so ask first. Then dream morphs, if the sloppy look is still wanted.

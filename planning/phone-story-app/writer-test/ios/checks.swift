@@ -60,7 +60,7 @@ import Foundation
   }
   ok(us.line("the apple, the plan A.") == "ði ˈæpᵊl, ðə plˈæn A.", "the and A")
   ok(us.line("🎉 …") == "…" && us.line("").isEmpty, "nothing to say")
-  for (digits, words) in [("In 1984, we", "In nineteen eighty-four, we"), ("9:05", "nine oh five"), ("9:30.", "nine thirty."), ("3.5", "three point five"), ("the 21st", "the twenty-first"), ("$5", "five dollars"), ("1,250", "one thousand two hundred fifty"), ("1905", "nineteen oh five"), ("12", "twelve")] {
+  for (digits, words) in [("In 1984, we", "In nineteen eighty-four, we"), ("9:05", "nine oh five"), ("9:30.", "nine thirty."), ("3.5", "three point five"), ("the 21st", "the twenty-first"), ("$5", "five dollars"), ("1,250", "one thousand two hundred fifty"), ("1905", "nineteen oh five"), ("12", "twelve"), ("$1.50", "one dollar and fifty cents"), ("$5 million", "five million dollars"), ("$2.5 million", "two point five million dollars"), ("the 1980s", "the nineteen eighties"), ("the 2000s", "the two thousands"), ("1900s", "nineteen hundreds"), ("agent 007", "agent oh oh seven"), ("$1", "one dollar"), ("$1.5", "one point five dollars"), ("$5k", "five thousand dollars"), ("$0.25", "twenty-five cents"), ("$1,250", "one thousand two hundred fifty dollars")] {
     ok(Pronounce.sayNumbers(digits) == words, "number \(digits) gave \(Pronounce.sayNumbers(digits))")
   }
   var e = q; e.ending = "In the end Holt walks into the sea while Rose watches"

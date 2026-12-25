@@ -14,9 +14,6 @@ struct LogLine: Identifiable {
 
 struct Take: Sendable { let samples: [Float]; let sounds: String; let seconds: Double }
 
-/// One line of the finished show and where it sits in the audio.
-struct Cue { let who: String, text: String, sounds: String; let start: Double; var end: Double }
-
 /// Kokoro, off the main thread, one line at a time.
 actor Booth {
     private var kokoro: Kokoro?
@@ -64,6 +61,10 @@ actor Booth {
     private(set) var heat = 0
     private(set) var cues: [Cue] = []
     private(set) var show: [Float] = []
+    private var voiceCues: [Cue] = []      // the show before music: every mix starts again from these
+    private var voices: [Float] = []
+    private(set) var music = Score.Style.organ
+    private(set) var mixing = false
     private(set) var strip: [Float] = []   // the loudest point in every 1/20 s of the show so far
     private(set) var playing = false
     private var player: AVAudioPlayer?
@@ -94,7 +95,7 @@ actor Booth {
     /// Hides words that would give the ending away while people watch.
     static func sealed(_ text: String) -> String { String(text.map { $0.isLetter || $0.isNumber ? "█" : $0 }) }
 
-    func home() { stop(); stage = .home; log = [] }
+    func home() { guard !mixing else { return }; stop(); stage = .home; log = [] }
 
     func start(_ idea: String) { if stage != .making { work = Task { await make(idea) } } }
     func cancel() { stopping = true; work?.cancel() }
@@ -104,7 +105,7 @@ actor Booth {
         stopping = false
         stop()
         log = []; title = ""; failure = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
-        onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
+        onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
         began = Date(); stage = .making; writing = true
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
@@ -115,31 +116,34 @@ actor Booth {
         let pulse = Task { while !Task.isCancelled { memory = memoryMB(); heat = ProcessInfo.processInfo.thermalState.rawValue; try? await Task.sleep(for: .seconds(1)) } }
         defer { pulse.cancel() }
 
-        let (jobs, line) = AsyncStream.makeStream(of: (row: ScriptRow, voice: KokoroVoice, hidden: Bool).self)
+        let (jobs, line) = AsyncStream.makeStream(of: (row: ScriptRow, voice: KokoroVoice, act: Int).self)
         let recording = Task { await record(jobs) }
         var cast: [String: KokoroVoice] = [:]
-        func send(_ row: ScriptRow, hidden: Bool = false) {
+        func send(_ row: ScriptRow, act: Int) {
             linesKnown += row.speaker.isEmpty ? 0 : 1
-            line.yield((row, cast[row.speaker] ?? .george, hidden))
+            line.yield((row, cast[row.speaker] ?? .george, act))
         }
         let options = GenerationOptions(maximumResponseTokens: 600)
         let result = await writeStory(id: "show", idea: idea, run: 1, tell: { event in
             switch event {
             case .step(let n, let name):
-                step = n; stepPart = 0
+                step = n; stepPart = 0; liveID = -1
                 add(.step, n == 0 ? "PLANNING THE STORY" : n == 4 ? "WRITING THE ENDING. SEALED." : "WRITING \(name.uppercased())")
                 hit()
             case .planned(let plan):
                 title = plan.title
+                people = plan.cast.map { $0.name.uppercased() }
                 cast = KokoroVoice.cast(plan.cast)
                 add(.step, plan.title.uppercased())
                 for member in plan.cast { add(.person, "VOICED BY \(cast[member.name]?.name.uppercased() ?? "")", who: member.name) }
-                send(ScriptRow(speaker: "ANNOUNCER", text: "Tonight's story: \(plan.title). \(plan.logline)"))
+                send(ScriptRow(speaker: "ANNOUNCER", text: "Tonight's story: \(plan.title). \(plan.logline)"), act: 0)
             case .redo(let name, let fault):
-                add(.fault, "\(name.uppercased()) REJECTED. \(fault.split(separator: ".").first.map(String.init) ?? fault). REWRITING.")
+                let why = step == 4 ? "" : " \(fault.split(separator: ".").first.map(String.init) ?? fault)."   // the ending's fault would give it away
+                add(.fault, "\(name.uppercased()) REJECTED.\(why) REWRITING.")
+                liveID = -1
                 stepPart = 0; hit()
             case .kept(let part, let rows):
-                rows.forEach { send($0, hidden: part == 3) }
+                rows.forEach { send($0, act: part + 1) }
                 if part == 3 { add(.step, "SCRIPT DONE") ; hit() }
             }
         }) { rules, request, lines in
@@ -164,22 +168,29 @@ actor Booth {
             recording.cancel(); line.finish(); await recording.value
             return fail("The writer got stuck. \(result.error ?? "")")
         }
-        if !flagged.isEmpty { add(.fault, "FLAGGED: \(flagged)") }
-        send(ScriptRow(speaker: "ANNOUNCER", text: "You have been listening to \(result.plan?.title ?? "our story"). Good night."))
+        if !flagged.isEmpty { add(.fault, "NOT PERFECT. KEEPING THE BEST TRY.") }
+        send(ScriptRow(speaker: "ANNOUNCER", text: "You have been listening to \(result.plan?.title ?? "our story"). Good night."), act: 5)
         line.finish()
         await withTaskCancellationHandler { await recording.value } onCancel: { recording.cancel() }
         if Task.isCancelled { return home() }
         ended = Date()
-        guard !cues.isEmpty else { return fail("Kokoro could not read the script.") }
-        do { try saveShow(show, as: "show.wav") } catch { return fail("Could not save the show. \(error.localizedDescription)") }
+        guard takes > silent else { return fail("Kokoro could not read the script.") }
         onMic = ""; micText = ""
+        add(.step, "SCORING THE SHOW")
+        hit()
+        voices = show; voiceCues = cues
+        try? JSONEncoder().encode(cues).write(to: .documentsDirectory.appending(path: "show.json"))
+        try? saveShow(show, as: "voices.wav")
+        if let why = await mix() { return fail(why) }
+        if Task.isCancelled { return home() }
+        ended = Date()
         add(.step, "SHOW READY")
         hit()
         stage = .ready
         print("SHOW_READY \(title): \(takes) takes, \(silent) silent, \(audioSeconds) s of voices, show \(Double(show.count) / PhoneVoices.rate) s, made in \(ended.timeIntervalSince(began)) s, voice work \(workSeconds) s, memory \(memory) MB, heat \(heat), flagged '\(flagged)'")
     }
 
-    private func fail(_ why: String) { failure = why; writing = false; stage = .failed; add(.fault, why); hit(); print("SHOW_FAILED \(why)") }
+    private func fail(_ why: String) { failure = why; writing = false; ended = Date(); stage = .failed; add(.fault, why); hit(); print("SHOW_FAILED \(why)") }
 
     /// Shows the writer's words as they arrive: whole lines land in the log, the last one types itself out.
     private func typed(_ text: String, after seen: Int, limit: Int?) -> Int {
@@ -188,22 +199,23 @@ actor Booth {
         let whole = parts.dropLast().filter { !$0.isEmpty }
         for (i, raw) in whole.enumerated() where i >= seen {
             let line = described(raw, planning: limit == nil)
-            if i == seen, let last = log.last, last.id == liveID { log[log.count - 1].text = line.text; log[log.count - 1].who = line.who; log[log.count - 1].kind = line.kind }
+            if i == seen, let at = log.lastIndex(where: { $0.id == liveID }) { log[at].text = line.text; log[at].who = line.who; log[at].kind = line.kind }
             else { add(line.kind, line.text, who: line.who) }
             liveID = -1
         }
         if !live.isEmpty, limit != nil || live.contains(":") {   // a plan line means nothing until its label is whole
             let line = described(live, planning: limit == nil)
-            if let last = log.last, last.id == liveID { log[log.count - 1].text = line.text; log[log.count - 1].who = line.who; log[log.count - 1].kind = line.kind }
+            if let at = log.lastIndex(where: { $0.id == liveID }) { log[at].text = line.text; log[at].who = line.who; log[at].kind = line.kind }
             else { nextID += 1; liveID = nextID; log.append(LogLine(id: nextID, kind: line.kind, who: line.who, text: line.text, born: Date())) }
         }
         stepPart = min(0.98, Double(whole.count) / Double(limit ?? 18))
         return max(seen, whole.count)
     }
     private var liveID = -1
+    private var people: [String] = []
 
     private func described(_ raw: String, planning: Bool) -> (kind: LogLine.Kind, who: String, text: String) {
-        let clean = raw.replacingOccurrences(of: "*", with: "")
+        let clean = raw.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -#\t"))
         let colon = clean.firstIndex(of: ":")
         let who = colon.map { clean[..<$0].trimmingCharacters(in: .whitespaces).uppercased() } ?? ""
         let words = colon.map { clean[clean.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? clean
@@ -212,33 +224,35 @@ actor Booth {
                 let parts = words.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
                 return (.person, parts.first?.uppercased() ?? "", parts.count > 2 ? parts[2] : "")
             }
-            let secret = ["SECRET", "PROOF", "ENDING", "ACT 3"].contains { who.hasPrefix($0) }
-            return (.plan, secret ? who + ", SEALED" : who, secret ? Self.sealed(words) : words)
+            let secret = ["", "SECRET", "PROOF", "ENDING", "ACT 3"].contains { $0.isEmpty ? who.isEmpty : who.hasPrefix($0) }   // no label may be the secret running on
+            return (.plan, who.isEmpty ? "SEALED" : secret ? who + ", SEALED" : who, secret ? Self.sealed(words) : words)
         }
-        if clean.hasPrefix("[") || who.hasPrefix("SOUND") { return (.sound, "", clean) }
+        if clean.hasPrefix("[") || who.hasPrefix("SOUND") { return (.sound, "", step == 4 ? Self.sealed(clean) : clean) }
+        if step == 4, !people.contains(who) { return (.script, "", Self.sealed(clean)) }
         return (.script, who, step == 4 ? Self.sealed(words) : words)
     }
 
-    private func record(_ jobs: AsyncStream<(row: ScriptRow, voice: KokoroVoice, hidden: Bool)>) async {
+    private func record(_ jobs: AsyncStream<(row: ScriptRow, voice: KokoroVoice, act: Int)>) async {
         let start = Date()
         guard await booth.open() else { add(.fault, "KOKORO DID NOT LOAD"); return }
         add(.booth, String(format: "WARMED UP IN %.1f SECONDS", Date().timeIntervalSince(start)), who: "VOICE BOOTH")
         for await job in jobs where !Task.isCancelled {
+            let hidden = job.act == 4
             let at = Double(show.count) / PhoneVoices.rate
             guard !job.row.speaker.isEmpty else {
                 extend([Float](repeating: 0, count: Int(PhoneVoices.rate * 0.9)))
-                cues.append(Cue(who: "", text: job.row.text, sounds: "", start: at, end: at + 0.9))
+                cues.append(Cue(who: "", text: job.row.text, sounds: "", start: at, end: at + 0.9, act: job.act))
                 continue
             }
-            onMic = job.row.speaker; micVoice = job.voice.name; micText = job.hidden ? Self.sealed(job.row.text) : job.row.text
+            onMic = job.row.speaker; micVoice = job.voice.name; micText = hidden ? Self.sealed(job.row.text) : job.row.text
             let take = await booth.record(job.row.text, job.voice)
             takes += 1
             if take.samples.isEmpty { silent += 1; add(.fault, "NO SOUND ON TAKE \(takes)"); continue }
             let length = Double(take.samples.count) / PhoneVoices.rate
             audioSeconds += length; workSeconds += take.seconds
             extend(take.samples + [Float](repeating: 0, count: Int(PhoneVoices.rate * 0.35)))
-            cues.append(Cue(who: job.row.speaker, text: job.row.text, sounds: take.sounds, start: at, end: at + length))
-            wave = Self.outline(take.samples); waveAt = Date(); sounds = job.hidden ? "" : take.sounds
+            cues.append(Cue(who: job.row.speaker, text: job.row.text, sounds: take.sounds, start: at, end: at + length, act: job.act))
+            wave = Self.outline(take.samples); waveAt = Date(); sounds = hidden ? "" : take.sounds
             if !writing {   // the script was already shown while it was written, so log the take, not the words
                 add(.booth, String(format: "TAKE %d ✓ %.1f SECONDS", takes, length), who: job.row.speaker)
                 hit(0.35)
@@ -258,13 +272,48 @@ actor Booth {
         return stride(from: 0, to: samples.count - size + 1, by: size).map { i in samples[i..<(i + size)].reduce(0) { max($0, abs($1)) } }
     }
 
+    /// Lays music and sound effects around the voices and saves the result. Returns what went wrong, if anything.
+    private func mix() async -> String? {
+        let (from, places, style, name) = (voices, voiceCues, music, title), clock = Date()
+        let made = await Task.detached { Score.produce(voices: from, cues: places, style: style, title: name) }.value
+        do {   // the old mix stays whole until the new one is safely saved
+            let next = URL.documentsDirectory.appending(path: "next.wav"), file = URL.documentsDirectory.appending(path: "show.wav")
+            try saveShow(made.samples, as: "next.wav")
+            let ready = try AVAudioPlayer(contentsOf: next)
+            ready.prepareToPlay()
+            _ = try FileManager.default.replaceItemAt(file, withItemAt: next)
+            player = ready
+        } catch { return "Could not save the show. \(error.localizedDescription)" }
+        show = []; strip = []
+        extend(made.samples)
+        cues = made.cues
+        print("MIXED \(style.rawValue) in \(Date().timeIntervalSince(clock)) s, effects \(made.effects), no effect for \(made.unknown)")
+        return nil
+    }
+
+    /// Swaps the music on a finished show, staying at the same line.
+    func change(to style: Score.Style) {
+        guard stage == .ready, !mixing, style != music else { return }
+        mixing = true; failure = ""
+        let was = playing, before = music, at = playTime, spot = cues.lastIndex { $0.start <= at }, into = spot.map { at - cues[$0].start } ?? 0
+        stop()
+        music = style
+        Task {
+            let why = await mix()
+            if let why { failure = why; music = before; player = try? AVAudioPlayer(contentsOf: URL.documentsDirectory.appending(path: "show.wav")) }
+            if at > 0, let spot, cues.indices.contains(spot) { seek(cues[spot].start + min(into, cues[spot].end - cues[spot].start)) }
+            mixing = false
+            if was, why == nil { play() }
+        }
+    }
+
     func play() {
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback)
             try AVAudioSession.sharedInstance().setActive(true)
             if player == nil { player = try AVAudioPlayer(contentsOf: URL.documentsDirectory.appending(path: "show.wav")) }
             playing = player?.play() ?? false
-            if !playing { failure = "The show would not play." }
+            failure = playing ? "" : "The show would not play."
         } catch { failure = "The show would not play. \(error.localizedDescription)" }
     }
     func seek(_ time: Double) { player?.currentTime = time }
@@ -273,7 +322,7 @@ actor Booth {
     var level: Double { let i = Int(playTime * 20); return playing && strip.indices.contains(i) ? Double(strip[i]) : 0 }
     func pause() { player?.pause(); playing = false }
     private func stop() { player?.stop(); player = nil; playing = false; failure = "" }
-    func noticeEnd() { if playing, let player, !player.isPlaying { playing = false; player.currentTime = 0 } }
+    func noticeEnd() { if playing, let player, !player.isPlaying { playing = false } }   // keeps its place when a call interrupts
     func cue(at time: Double) -> Cue? { cues.last { $0.start <= time } }
     func soundNow(at time: Double, count: Int) -> [Float] {
         let first = Int(time * PhoneVoices.rate)

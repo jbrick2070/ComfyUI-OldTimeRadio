@@ -43,6 +43,7 @@ struct StudioView: View {
                 return
             }
             await studio.make(chosen.idea)
+            if let style = Score.Style.allCases.first(where: { extra.contains($0.rawValue) }) { studio.change(to: style); while studio.mixing { try? await Task.sleep(for: .milliseconds(50)) } }
             if extra.contains("play"), studio.stage == .ready { studio.play() }
             print("TEST_DONE")
         }
@@ -92,9 +93,10 @@ struct StudioView: View {
 
     private var spoken: String {
         switch studio.stage {
-        case .making: "Making the show. Writing \(Int(studio.writeShare * 100)) percent. \(studio.takes) lines voiced."
+        case .making: "Making the show. Writing \(Int(studio.writeShare * 100)) percent. \(studio.takes) lines voiced. \(studio.log.last.map { $0.text.contains("█") ? "Writing the sealed ending." : $0.text } ?? "")"
         case .failed: studio.failure
         case _ where studio.playing: "Playing \(studio.title). \(studio.cue(at: studio.playTime).map { $0.who.isEmpty ? $0.text : "\($0.who) speaking." } ?? "")"
+        case _ where studio.playTime > 0: "\(studio.title), paused."
         default: "\(studio.title) is ready to play."
         }
     }
@@ -115,15 +117,19 @@ struct StudioView: View {
                     Text(clock(studio.length))
                 }.font(mono(14, .bold)).padding(.horizontal, 20).frame(minHeight: 44)
             }
+            Picker("Music", selection: Binding(get: { studio.music }, set: { studio.change(to: $0) })) {
+                ForEach(Score.Style.allCases, id: \.self) { Text($0.rawValue) }
+            }.pickerStyle(.segmented).padding(.horizontal, 16).disabled(studio.mixing)
+            if !studio.failure.isEmpty { Text(studio.failure).font(.callout).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
         if studio.stage == .ready || studio.stage == .failed {
             HStack(spacing: 12) {
                 if studio.stage == .ready {
                     Button { studio.playing ? studio.pause() : studio.play() } label: {
                         Label(studio.playing ? "Pause" : "Play the show", systemImage: studio.playing ? "pause.fill" : "play.fill").frame(maxWidth: .infinity)
-                    }.buttonStyle(Big())
+                    }.buttonStyle(Big()).disabled(studio.mixing)
                 }
-                Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true))
+                Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true)).disabled(studio.mixing)
             }.padding(.horizontal, 16).padding(.vertical, 10)
         }
     }

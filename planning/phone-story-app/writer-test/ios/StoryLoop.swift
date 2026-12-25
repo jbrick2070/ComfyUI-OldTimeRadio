@@ -44,7 +44,7 @@ enum StoryText {
     You write one act of a radio drama as spoken dialogue.
     Write every line as NAME: words. Use only the cast names you are given.
     Only what is spoken out loud. No narration, no stage directions, nothing in parentheses.
-    A sound the listener must hear goes on its own line as [SOUND: what it is]. Use at most three.
+    A sound the listener must hear goes on its own line as [SOUND: what it is]. Use one or two.
     Everything the audience needs must be carried in what people say.
     Every line tells the listener something new: a fact, a decision, a refusal or a question.
     Each line is one or two whole sentences, 8 to 20 words, the way people really talk.
