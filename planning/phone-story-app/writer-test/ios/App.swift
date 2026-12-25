@@ -1,9 +1,11 @@
 // Runs the shared story prompts on Apple's on-device model, twice each, and
-// saves the replies to Documents/results.json. A test tool, not the product.
+// saves the replies to Documents/results.json. Launched with "loop", it writes each
+// idea in ideas.json through StoryLoop.swift instead. A test tool, not the product.
 import SwiftUI
 import FoundationModels
 
 struct StoryPrompt: Codable { let id: String; let text: String }
+struct StoryIdea: Codable { let id: String; let idea: String }
 struct StoryResult: Codable {
     let id: String; let run: Int; let seconds: Double
     let firstTextSeconds: Double?; let text: String; let error: String?
@@ -30,6 +32,7 @@ struct ContentView: View {
         log = "Availability: \(model.availability)"
         guard case .available = model.availability else { print("TEST_DONE"); return }
         print("CONTEXT \(model.contextSize)")
+        if CommandLine.arguments.contains("loop") { await runLoop(model); return }
         guard let url = Bundle.main.url(forResource: "prompts", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let prompts = try? JSONDecoder().decode([StoryPrompt].self, from: data) else {
@@ -59,6 +62,24 @@ struct ContentView: View {
             try JSONEncoder().encode(results).write(to: output, options: .atomic)
             print("SAVED \(results.count)")
         } catch { print("SAVE_FAILED \(error)") }
+        print("TEST_DONE")
+    }
+
+    @MainActor private func runLoop(_ model: SystemLanguageModel) async {
+        guard let url = Bundle.main.url(forResource: "ideas", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let ideas = try? JSONDecoder().decode([StoryIdea].self, from: data) else {
+            print("NO_IDEAS"); print("TEST_DONE"); return
+        }
+        let options = GenerationOptions(maximumResponseTokens: 900)
+        for idea in ideas {
+            let result = await writeStory(id: idea.id, idea: idea.idea, run: 1) { rules, request in
+                try await LanguageModelSession(model: model, instructions: rules).respond(to: request, options: options).content
+            }
+            log += "\n\n\(result.plan?.title ?? idea.id), \(Int(result.seconds)) s \(result.error ?? "")\n"
+                + result.rows.map { $0.speaker.isEmpty ? "[\($0.text)]" : "\($0.speaker): \($0.text)" }.joined(separator: "\n")
+            if let line = try? JSONEncoder().encode(result) { print("RESULT " + String(decoding: line, as: UTF8.self)) }
+        }
         print("TEST_DONE")
     }
 }
