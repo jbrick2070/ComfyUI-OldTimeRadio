@@ -1,15 +1,47 @@
 # Phone story app: research brief (2026-12-25)
 
 A new product, not a port of OTR. No ComfyUI, no server, no cloud, no API keys.
-Idea in, finished radio play out, all on the phone. Nothing is built and nothing
-has been measured on a phone of ours.
+Idea in, finished radio play out, all on the phone. No app is built and no model
+has been run on our phones yet.
 
 Operator direction, same day: break free of Comfy; make it like the small local
 AI apps but with a story workflow; borrow from open source apps that already
 download models; if Google's model is already on the phone, do not download
 another one.
 
-## The design
+## Our test phones, and what they change
+
+Read over USB through the Mac on 2026-12-25. Nothing was installed on either phone.
+
+| | iPhone 16 Pro | Pixel 8a |
+|---|---|---|
+| System | iOS 27.3, Developer Mode on | Android 17 (API 37), 7.75 GB memory visible |
+| Writer already on the phone | Apple's model, open to apps since iOS 26 | Google's AICore service is installed, but the Pixel 8 family is not on Google's supported list |
+| Writer download | none expected | 2.59 GB (Gemma 4 E2B), and memory is tight |
+
+**Recommendation: build for the iPhone first.** It is the phone here where the
+"do not download it twice" idea works. The design below stays as the Android plan.
+
+Apple's model, tried on the Mac (macOS 27, M6), not on the phone:
+
+- Two radio scenes, complete with an ending: 161 words in 6.1 s, 180 words in 3.7 s.
+  About 250 words were asked for, so it runs short.
+- The poisoned-judge murder scene was not refused, using the
+  `permissiveContentTransformations` guardrail setting, which works for plain text only.
+- Defects to clean up in code: character names changed form, markdown stars, stage
+  directions mixed into speech. The mystery told the clues more than it played them.
+- Two prompts, one run each. Not a quality verdict, and the phone may use a different
+  model version or run slower.
+
+Limits: 4,096 tokens per session, input plus output, so one short call per scene.
+https://developer.apple.com/documentation/foundationmodels
+Apple's use rules bar content that promotes violence and state no fiction exemption
+or age limit: https://developer.apple.com/apple-intelligence/acceptable-use-requirements-for-the-foundation-models-framework/
+
+Not checked yet: whether Apple Intelligence is switched on on the iPhone, and which
+Kokoro build to use on iOS.
+
+## The design (Android)
 
 | Step | First choice | Backup | Download |
 |---|---|---|---|
@@ -67,14 +99,14 @@ One short model call per scene. Save after each scene.
   https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md
 - No published export time was found for the movie step.
 - The same character's face across pictures is not proven on a phone.
-- iPhone would be a second app. Apple's built-in model is the no-download route there.
+- iPhone and Android are two separate apps.
 
 ## Order of work
 
-1. Writing test on the real phone in the stock Gallery app, with our scene prompts.
-   No code. If most scripts are poor, change the writer before building.
+1. Writing test on the iPhone with our scene prompts, using a tiny test app around
+   Apple's model. If most scripts are poor, change the writer before building.
 2. Voice test: 30 short lines across 3 or 4 Kokoro voices.
-3. Fork, one new screen: idea to playable two-minute show, three characters,
+3. One screen (new iPhone app; a Gallery fork on Android later): idea to playable two-minute show, three characters,
    coded music, one animated picture, captions.
 4. Movie export.
 5. AI pictures and AI music as optional downloads.
