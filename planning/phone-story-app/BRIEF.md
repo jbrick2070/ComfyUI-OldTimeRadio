@@ -120,7 +120,21 @@ the AI works, its work log becomes the show.
 - Script lines pop up as they are written.
 - Every bar and line comes from what the phone is really doing. No fake timers.
 - Measured on the iPhone 16 Pro: about 20 to 29 s of writing, then about 95 s of Kokoro voices.
-- Keep it light, so the picture show does not slow the AI down. Measure that when it is built.
+- Built 2026-12-25 in the test app: `Studio.swift` (the work), `StudioView.swift` (the screen),
+  `Glass.metal` (the curved glass). Two whole shows on the iPhone 16 Pro took 92 and 94 s to make
+  and run about 2 min 33 s. Kokoro stayed at about 1.6 times real time with the screen running,
+  the low end of what it did alone. The phone's heat state stayed normal.
+- Act one is the writing: the newest line is giant and types itself in. When the script is done,
+  the voice booth takes over the screen, and each finished take adds to one waveform of the show.
+- The ending stays hidden behind blocks until it is performed.
+- Screens reviewed by Gemini Neon and Codex Astra 6.3. Not done from their lists: larger text
+  settings inside the drawn screen, and a check on a smaller iPhone.
+
+## Choosing by comparison
+
+Jeffrey's direction (2026-12-25): when there is a choice (voices, art styles, screen looks), make
+the same scene both ways and compare. Claude judges quality first and says which is better and
+why; Jeffrey has the final say.
 
 ## Order of work
 

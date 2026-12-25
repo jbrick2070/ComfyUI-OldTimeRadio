@@ -3,10 +3,28 @@
 import AVFoundation
 import SherpaOnnxC
 
-/// Kokoro's English voices, by their number in voices.bin.
-enum KokoroVoice: Int32 {
-    case heart = 3, fenrir = 14, michael = 16, george = 26
-    var british: Bool { (20...27).contains(rawValue) }
+/// One of Kokoro's 28 English voices, by its number in voices.bin.
+struct KokoroVoice: Hashable, Sendable {
+    let id: Int32
+    var british: Bool { id >= 20 }
+    var name: String { Self.names[Int(id)] }
+    private static let names = ["Alloy", "Aoede", "Bella", "Heart", "Jessica", "Kore", "Nicole", "Nova", "River", "Sarah", "Sky",
+                                "Adam", "Echo", "Eric", "Fenrir", "Liam", "Michael", "Onyx", "Puck", "Santa",
+                                "Alice", "Emma", "Isabella", "Lily", "Daniel", "Fable", "George", "Lewis"]
+    static let heart = Self(id: 3), fenrir = Self(id: 14), michael = Self(id: 16), george = Self(id: 26)
+
+    /// A different voice for each character, by gender. George is kept for the announcer.
+    static func cast(_ members: [CastMember]) -> [String: KokoroVoice] {
+        var pools: [String: [Int32]] = ["female": [3, 21, 2, 9, 22, 5], "male": [14, 16, 24, 18, 27, 11], "": [17, 8, 25, 0]]
+        var out: [String: KokoroVoice] = [:]
+        for member in members {
+            let key = pools[member.gender] == nil ? "" : member.gender
+            let id = pools[key]!.removeFirst()
+            pools[key]!.append(id)   // a very big cast starts sharing
+            out[member.name] = Self(id: id)
+        }
+        return out
+    }
 }
 
 final class Kokoro: @unchecked Sendable {
@@ -42,23 +60,24 @@ final class Kokoro: @unchecked Sendable {
     deinit { SherpaOnnxDestroyOfflineTts(engine) }
 
     /// One line as mono samples; empty if Kokoro could not speak it.
-    func speak(_ text: String, _ voice: KokoroVoice, report: (String, String, Pronounce.Source) -> Void = { _, _, _ in }) -> (samples: [Float], rate: Double) {
-        let sounds = (voice.british ? gb : us).line(text, report: report).unicodeScalars.map { Int32($0.value) }
-        guard !sounds.isEmpty else { return ([], 0) }
+    func speak(_ text: String, _ voice: KokoroVoice, report: (String, String, Pronounce.Source) -> Void = { _, _, _ in }) -> (samples: [Float], rate: Double, sounds: String) {
+        let symbols = (voice.british ? gb : us).line(text, report: report)
+        let sounds = symbols.unicodeScalars.map { Int32($0.value) }
+        guard !sounds.isEmpty else { return ([], 0, "") }
         var length = Int32(sounds.count)
         return sounds.withUnsafeBufferPointer { codes in
             withUnsafePointer(to: &length) { lengths in
                 var config = SherpaOnnxGenerationConfig()
                 config.silence_scale = 1
                 config.speed = 1
-                config.sid = voice.rawValue
+                config.sid = voice.id
                 config.phoneme_codepoints = codes.baseAddress
                 config.phoneme_codepoints_lens = lengths
                 config.phoneme_codepoints_num_sentences = 1
-                guard let audio = SherpaOnnxOfflineTtsGenerateWithConfig(engine, "", &config, nil, nil) else { return ([], 0) }
+                guard let audio = SherpaOnnxOfflineTtsGenerateWithConfig(engine, "", &config, nil, nil) else { return ([], 0, symbols) }
                 defer { SherpaOnnxDestroyOfflineTtsGeneratedAudio(audio) }
-                guard audio.pointee.n > 0, let samples = audio.pointee.samples else { return ([], 0) }
-                return (Array(UnsafeBufferPointer(start: samples, count: Int(audio.pointee.n))), Double(audio.pointee.sample_rate))
+                guard audio.pointee.n > 0, let samples = audio.pointee.samples else { return ([], 0, symbols) }
+                return (Array(UnsafeBufferPointer(start: samples, count: Int(audio.pointee.n))), Double(audio.pointee.sample_rate), symbols)
             }
         }
     }
@@ -87,7 +106,7 @@ func memoryMB() -> Int {
         var show: [Float] = [], silent = 0, peak = 0, slowest = 0.0, first = 0.0
         for line in lines {
             let lineStart = Date()
-            let (samples, rate) = kokoro.speak(line.text, cast[line.speaker] ?? .heart) { word, sounds, source in print("SAID \(word) \(sounds) \(source.rawValue)") }
+            let (samples, rate, _) = kokoro.speak(line.text, cast[line.speaker] ?? .heart) { word, sounds, source in print("SAID \(word) \(sounds) \(source.rawValue)") }
             let took = Date().timeIntervalSince(lineStart)
             if first == 0 { first = took }
             if samples.isEmpty || rate != PhoneVoices.rate { silent += 1; print("SILENT \(line.speaker) rate \(rate): \(line.text)") } else { slowest = max(slowest, took / (Double(samples.count) / rate)) }

@@ -381,7 +381,10 @@ enum StoryText {
 }
 
 /// Runs one story. `ask` sends rules and a request to whatever model the phone has.
-@MainActor func writeStory(id: String, idea: String, run: Int,
+/// What the loop is doing, for a screen to show. `kept` rows are final.
+enum StoryEvent { case step(Int, String), planned(StoryPlan), redo(String, String), kept(Int, [ScriptRow]) }
+
+@MainActor func writeStory(id: String, idea: String, run: Int, tell: (StoryEvent) -> Void = { _ in },
                            ask: (_ rules: String, _ request: String, _ lines: Int?) async throws -> String) async -> LoopResult {
     let start = Date()
     var calls = 0, notes: [String] = [], rows: [ScriptRow] = [], raw: [String] = []
@@ -416,6 +419,7 @@ enum StoryText {
     }
     do {
         let request = "THE LISTENER'S IDEA: \(idea)\nPlan it now."
+        tell(.step(0, "plan"))
         var draft = StoryText.parsePlan(try await reply(StoryText.planRules, request))
         func repair() {
             let added = StoryText.addMissing(&draft, from: idea)
@@ -424,20 +428,24 @@ enum StoryText {
         repair()
         if let fault = StoryText.planFault(draft) {
             notes.append("plan redo: \(fault)")
+            tell(.redo("plan", fault))
             draft = StoryText.parsePlan(try await reply(StoryText.planRules, request + "\nYour last plan had a fault: \(fault)"))
             repair()
             if let still = StoryText.planFault(draft) { plan = draft; return done("plan: \(still)") }
         }
         plan = draft
+        tell(.planned(draft))
         let names = draft.cast.map(\.name)
         for part in StoryText.parts.indices {
             let title = StoryText.parts[part].name
+            tell(.step(part + 1, title))
             let unheard = names.filter { name in !rows.contains { $0.speaker == name } }
             let partRequest = StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard)
             let mustSpeak = part == 2 ? unheard : part == 3 ? [StoryText.chooser(draft)] : []
             var best = try await tryPart(part, partRequest, names, mustSpeak)
             if let fault = best.fault {
                 notes.append("\(title) redo: \(fault)")
+                tell(.redo(title, fault))
                 let again = fault == StoryText.stutterFault
                     ? StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard, calm: true)   // same words in, same stutter out
                     : partRequest + "\nYour last try had a fault: \(fault)"
@@ -452,6 +460,7 @@ enum StoryText {
             if !best.strangers.isEmpty { notes.append("\(title) dropped lines by \(Set(best.strangers).sorted().joined(separator: ", "))") }
             if best.rows.isEmpty { return done("\(title) came back empty") }
             rows += best.rows
+            tell(.kept(part, best.rows))
         }
         return done()
     } catch { return done(String(describing: error)) }

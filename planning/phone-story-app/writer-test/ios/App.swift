@@ -1,4 +1,4 @@
-// Runs the shared story prompts on Apple's on-device model, twice each, and
+// Opens the studio screen. Launched with "prompts", it runs the shared story prompts on Apple's on-device model, twice each, and
 // saves the replies to Documents/results.json. Launched with "loop", it writes each
 // idea in ideas.json through StoryLoop.swift instead. Launched with "voices", it reads
 // voice_script.json aloud into Documents/voices.wav. A test tool, not the product.
@@ -13,7 +13,16 @@ struct StoryResult: Codable {
 }
 
 @main struct WriterTestApp: App {
-    var body: some Scene { WindowGroup { ContentView() } }
+    var body: some Scene {
+        WindowGroup {
+            #if canImport(SherpaOnnxC)
+            let tests: Set = ["prompts", "loop", "voices", "foreign", "kokoro"]
+            if tests.isDisjoint(with: CommandLine.arguments) { StudioView() } else { ContentView() }
+            #else
+            ContentView()
+            #endif
+        }
+    }
 }
 
 struct ContentView: View {

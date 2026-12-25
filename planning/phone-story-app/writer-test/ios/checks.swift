@@ -53,6 +53,16 @@ import Foundation
   ok(StoryText.cleanAct("[SOUND OF DOOR] MARA: Who is there?", ["MARA"]).rows.map(\.text) == ["DOOR", "Who is there?"], "sound without a colon")
   let junk = "A: This is one whole spoken line.\nB: This is another whole spoken line.\n" + ["Run!", "Go!", "Why?", "Now!", "Here!", "There!"].map { "A: " + $0 }.joined(separator: "\n") + "\n"
   ok(StoryText.enough(junk, limit: 12)?.split(separator: "\n").count == 2, "early scraps still stop it")
+  let small = "a A\nhope h ˈ O p\nhop h ˈ ɑ p\nsing s ˈ ɪ ŋ\nsinge s ˈ ɪ n ʤ\nask ˈ æ s k\nthe ð i\napple ˈ æ p ᵊ l\nair ˈ ɛ ɹ\nairs ˈ ɛ ɹ z\nhare h ˈ ɛ ɹ\nshare ʃ ˈ ɛ ɹ\nplan p l ˈ æ n\nthat ð ˈ æ t"
+  let us = Pronounce(lexicon: small, british: false)
+  for (word, sounds) in [("hoping", "hˈOpɪŋ"), ("singing", "sˈɪŋɪŋ"), ("asked", "ˈæskt"), ("that's", "ðˈæts"), ("Airshare", "ˈɛɹʃˌɛɹ"), ("IVES", "ˈIvz"), ("SOTO", "sˈOtO"), ("Mara's", "mˈɑɹəz")] {
+    ok(us.word(word).sounds == sounds, "say \(word)")
+  }
+  ok(us.line("the apple, the plan A.") == "ði ˈæpᵊl, ðə plˈæn A.", "the and A")
+  ok(us.line("🎉 …") == "…" && us.line("").isEmpty, "nothing to say")
+  for (digits, words) in [("In 1984, we", "In nineteen eighty-four, we"), ("9:05", "nine oh five"), ("9:30.", "nine thirty."), ("3.5", "three point five"), ("the 21st", "the twenty-first"), ("$5", "five dollars"), ("1,250", "one thousand two hundred fifty"), ("1905", "nineteen oh five"), ("12", "twelve")] {
+    ok(Pronounce.sayNumbers(digits) == words, "number \(digits) gave \(Pronounce.sayNumbers(digits))")
+  }
   var e = q; e.ending = "In the end Holt walks into the sea while Rose watches"
   ok(StoryText.chooser(e) == "HOLT", "the chooser is found")
   // The whole loop with a pretend writer that always runs far too long

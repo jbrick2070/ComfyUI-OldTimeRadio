@@ -66,7 +66,12 @@ struct Pronounce {
                 return s + ("pkfθʃsʧ".contains(last) ? "t" : "d")
             }
         }
-        if n > 5, w.hasSuffix("ing"), let s = known([cut(3), cut(3, "e")] + doubled(3)) { return s + "ɪŋ" }
+        if n > 5, w.hasSuffix("ing") {
+            // "hoping" is hope, but "singing" is sing: one vowel then one consonant means a dropped e.
+            let stem = Array(cut(3)), v = Set("aeiou")
+            let dropped = stem.count > 2 && !v.contains(stem[stem.count - 1]) && v.contains(stem[stem.count - 2]) && !v.contains(stem[stem.count - 3])
+            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3), cut(3, "e")] + doubled(3)) { return s + "ɪŋ" }
+        }
         if n > 5, w.hasSuffix("ly"), let s = known([cut(2)]) { return s + "li" }
         return nil
     }
@@ -94,7 +99,26 @@ struct Pronounce {
     private static let short: [Character: String] = ["a": "æ", "e": "ɛ", "i": "ɪ", "o": "ɑ", "u": "ʌ", "y": "ɪ"]
     private static let long: [Character: String] = ["a": "A", "e": "i", "i": "I", "o": "O", "u": "u", "y": "I"]
     private static let last: [Character: String] = ["a": "ə", "i": "i", "o": "O", "u": "u", "y": "i"]
-    private static let vowelSounds = Set("AIOQWYæɑɒɔəɛɜɪiuʊʌɐᵻ")
+    private static let vowelSounds = Set("AIOQWYaæɑɒɔəɛɜɪiuʊʌɐᵻ")
+
+    /// Turns the American symbols used by `guess` into the British ones.
+    private static func inBritish(_ s: String) -> String {
+        let c = Array(s)
+        var out = ""
+        for (i, ch) in c.enumerated() {
+            let next = c[(i + 1)...].first { $0 != "ˈ" && $0 != "ˌ" }
+            switch ch {
+            case "O": out += "Q"
+            case "æ": out += "a"
+            case "ɑ" where next != "ɹ": out += "ɒ"
+            case "ɑ", "ɔ", "i", "u": out += "\(ch)ː"
+            case "ɛ" where next == "ɹ": out += "ɛː"
+            case "ɹ" where i > 0 && !(next.map(vowelSounds.contains) ?? false): break   // "Clare" has no r at the end
+            default: out.append(ch)
+            }
+        }
+        return out
+    }
 
     /// A reading from spelling alone, for names nobody has listed.
     private func guess(_ w: String) -> String {
@@ -121,22 +145,47 @@ struct Pronounce {
         guard !vowels.isEmpty else { return w.compactMap { Self.letterNames[$0] }.joined() }
         let stressed = vowels.count > 2 && vowels.last == parts.count - 1 ? vowels[vowels.count - 2] : vowels[0]
         parts[stressed] = "ˈ" + parts[stressed]
-        return parts.joined()
+        return british ? Self.inBritish(parts.joined()) : parts.joined()
+    }
+
+    /// Writes out numbers the way people say them: years, times, money, decimals, "1st".
+    static func sayNumbers(_ text: String) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .spellOut
+        formatter.locale = Locale(identifier: "en_US")
+        func say(_ digits: some StringProtocol) -> String {
+            Int(String(digits).filter(\.isNumber)).flatMap { formatter.string(from: NSNumber(value: $0)) } ?? String(digits)
+        }
+        func ordinal(_ digits: some StringProtocol) -> String {
+            let words = say(digits), cut = words.lastIndex { $0 == " " || $0 == "-" }.map(words.index(after:)) ?? words.startIndex
+            let last = String(words[cut...])
+            let odd = ["one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth", "twelve": "twelfth"]
+            return String(words[..<cut]) + (odd[last] ?? (last.hasSuffix("y") ? String(last.dropLast()) + "ieth" : last + "th"))
+        }
+        var t = text.replacing(#/\$(\d[\d,]*\d|\d)(?!\.?\d)/#) { "\($0.output.1) dollar\($0.output.1 == "1" ? "" : "s")" }
+        t = t.replacing(#/\b(\d{1,2}):(\d)(\d)\b/#) { m in
+            let (_, hour, tens, ones) = m.output
+            let minutes = tens == "0" ? (ones == "0" ? "o'clock" : "oh " + say(ones)) : say("\(tens)\(ones)")
+            return say(hour) + " " + minutes
+        }
+        t = t.replacing(#/\b(\d+)(?:st|nd|rd|th)\b/#) { ordinal($0.output.1) }
+        t = t.replacing(#/(\d+)\.(\d+)/#) { m in say(m.output.1) + " point " + m.output.2.map { say(String($0)) }.joined(separator: " ") }
+        t = t.replacing(#/\d{1,3}(?:,\d{3})+/#) { say($0.output) }
+        t = t.replacing(#/\b1[1-9]\d\d\b/#) { m in   // a year, or said like one
+            let first = say(m.output.prefix(2)), rest = m.output.suffix(2)
+            return first + " " + (rest == "00" ? "hundred" : rest.hasPrefix("0") ? "oh " + say(rest.suffix(1)) : say(rest))
+        }
+        return t.replacing(#/\d+/#) { say($0.output) }
     }
 
     /// A whole line as sound symbols, keeping its punctuation. `report` hears about each word not in the list.
     func line(_ text: String, report: (String, String, Source) -> Void = { _, _, _ in }) -> String {
-        let numbers = NumberFormatter()
-        numbers.numberStyle = .spellOut
-        numbers.locale = Locale(identifier: "en_US")
-        var clean = text.replacingOccurrences(of: "’", with: "'")
-        clean = clean.replacing(#/\d[\d,]*/#) { m in
-            Int(m.output.filter(\.isNumber)).flatMap { numbers.string(from: NSNumber(value: $0)) } ?? ""
-        }
+        var clean = Self.sayNumbers(text.replacingOccurrences(of: "’", with: "'"))
         clean = clean.replacing(#/(\w)-(\w)/#) { "\($0.output.1) \($0.output.2)" }
-        for (from, to) in [("...", "…"), ("--", "—"), (" - ", "—"), ("–", "—"), ("&", " and "), ("%", " percent")] {
+        for (from, to) in [("...", "…"), ("--", "—"), (" - ", "—"), ("–", "—"), ("&", " and "), ("%", " percent"), ("/", " ")] {
             clean = clean.replacingOccurrences(of: from, with: to)
         }
+        clean = clean.replacing(#/(\p{Lu}\p{L}+ )St\./#) { "\($0.output.1)street" }   // Baker St., but St. Mary
         for (short, full) in ["Mr.": "mister", "Mrs.": "missus", "Ms.": "miz", "Dr.": "doctor", "St.": "saint"] {
             clean = clean.replacingOccurrences(of: short, with: full)
         }
@@ -148,7 +197,7 @@ struct Pronounce {
             let next = pieces[(i + 1)...].first { $0 != " " }.flatMap { $0.contains(where: \.isLetter) ? word($0).sounds : nil }
             let beforeVowel = next?.first { $0 != "ˈ" && $0 != "ˌ" }.map(Self.vowelSounds.contains) ?? false
             switch piece.lowercased() {
-            case "a": sounds = "ɐ"
+            case "a" where piece == "a" || next != nil: sounds = "ɐ"   // but "Plan A."
             case "the": sounds = beforeVowel ? "ði" : "ðə"
             case "to" where next != nil: sounds = beforeVowel ? "tʊ" : "tə"
             default: break
