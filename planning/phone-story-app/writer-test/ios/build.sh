@@ -1,0 +1,40 @@
+#!/bin/bash
+# Builds, signs and installs the test app on the iPhone named in $IPHONE.
+# Uses the existing wildcard development profile, so no new app ID is made.
+set -euo pipefail
+cd "$(dirname "$0")"
+: "${IPHONE:?set IPHONE to the device identifier}"
+: "${TEAM:?set TEAM to the Apple team id}"
+ID=com.jbrick2070.storywritertest
+APP=build/WriterTest.app
+mkdir -p "$APP"
+SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift -o "$APP/WriterTest"
+cp ../prompts.json "$APP/"
+cat > "$APP/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>$ID</string>
+<key>CFBundleExecutable</key><string>WriterTest</string>
+<key>CFBundleName</key><string>Writer Test</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>MinimumOSVersion</key><string>26.0</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>UIDeviceFamily</key><array><integer>1</integer></array>
+<key>UILaunchScreen</key><dict/>
+</dict></plist>
+P
+for f in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision; do
+  security cms -D -i "$f" 2>/dev/null > build/p.plist
+  [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' build/p.plist)" = "$TEAM.*" ] && cp "$f" "$APP/embedded.mobileprovision" && break
+done
+/usr/libexec/PlistBuddy -x -c 'Print :Entitlements' build/p.plist > build/ent.plist
+/usr/libexec/PlistBuddy -c "Set :application-identifier $TEAM.$ID" build/ent.plist
+HASH=$(/usr/libexec/PlistBuddy -x -c 'Print :DeveloperCertificates:0' build/p.plist | sed -n '/<data>/,/<\/data>/p' | grep -v data | base64 -D | shasum -a 1 | cut -d' ' -f1 | tr a-f A-F)
+echo "signing with $HASH"
+codesign -f -s "$HASH" --entitlements build/ent.plist "$APP"
+codesign --verify --strict "$APP"
+xcrun devicectl device install app --device "$IPHONE" "$APP"
+echo BUILD_DONE

@@ -1,8 +1,8 @@
 # Phone story app: research brief (2026-12-25)
 
 A new product, not a port of OTR. No ComfyUI, no server, no cloud, no API keys.
-Idea in, finished radio play out, all on the phone. No app is built and no model
-has been run on our phones yet.
+Idea in, finished radio play out, all on the phone. Only a small writing test app
+exists (`writer-test/`). The product is not built.
 
 Operator direction, same day: break free of Comfy; make it like the small local
 AI apps but with a story workflow; borrow from open source apps that already
@@ -11,7 +11,7 @@ another one.
 
 ## Our test phones, and what they change
 
-Read over USB through the Mac on 2026-12-25. Nothing was installed on either phone.
+Read over USB through the Mac on 2026-12-25. Test apps went on both later that day.
 
 | | iPhone 16 Pro | Pixel 8a |
 |---|---|---|
@@ -33,13 +33,18 @@ Apple's model, tried on the Mac (macOS 27, M6), not on the phone:
 - Two prompts, one run each. Not a quality verdict, and the phone may use a different
   model version or run slower.
 
-Limits: 4,096 tokens per session, input plus output, so one short call per scene.
+On the iPhone itself (`writer-test/results_iphone16pro.md`): 10 of 10 replies, no
+errors, no refusals. Scenes took 5.2 to 9.3 s and ran 143 to 227 words against the 250
+asked for. It kept adding stage directions after being told not to, and in both runs of
+the "ship has air for two" scene the characters never made the choice.
+
+Limits: Apple's guide says 4,096 tokens per session, input plus output; the iPhone
+reported 8,192. One short call per scene either way.
 https://developer.apple.com/documentation/foundationmodels
 Apple's use rules bar content that promotes violence and state no fiction exemption
 or age limit: https://developer.apple.com/apple-intelligence/acceptable-use-requirements-for-the-foundation-models-framework/
 
-Not checked yet: whether Apple Intelligence is switched on on the iPhone, and which
-Kokoro build to use on iOS.
+Not checked yet: which Kokoro build to use on iOS.
 
 ## The design (Android)
 
