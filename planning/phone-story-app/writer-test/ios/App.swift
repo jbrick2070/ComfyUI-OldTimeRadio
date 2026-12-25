@@ -23,6 +23,8 @@ struct ContentView: View {
     @MainActor private func runAll() async {
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
+        let output = URL.documentsDirectory.appending(path: "results.json")
+        try? FileManager.default.removeItem(at: output)
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
         print("AVAILABILITY \(model.availability)")
         log = "Availability: \(model.availability)"
@@ -53,9 +55,10 @@ struct ContentView: View {
                 if let line = try? JSONEncoder().encode(result) { print("RESULT " + String(decoding: line, as: UTF8.self)) }
             }
         }
-        if let out = try? JSONEncoder().encode(results) {
-            try? out.write(to: URL.documentsDirectory.appending(path: "results.json"))
-        }
+        do {
+            try JSONEncoder().encode(results).write(to: output, options: .atomic)
+            print("SAVED \(results.count)")
+        } catch { print("SAVE_FAILED \(error)") }
         print("TEST_DONE")
     }
 }

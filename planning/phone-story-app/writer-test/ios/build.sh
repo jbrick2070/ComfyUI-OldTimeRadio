@@ -7,7 +7,9 @@ cd "$(dirname "$0")"
 : "${TEAM:?set TEAM to the Apple team id}"
 ID=com.jbrick2070.storywritertest
 APP=build/WriterTest.app
+rm -rf build
 mkdir -p "$APP"
+found=0
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
 xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift -o "$APP/WriterTest"
 cp ../prompts.json "$APP/"
@@ -28,8 +30,14 @@ cat > "$APP/Info.plist" <<P
 P
 for f in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision; do
   security cms -D -i "$f" 2>/dev/null > build/p.plist
-  [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' build/p.plist)" = "$TEAM.*" ] && cp "$f" "$APP/embedded.mobileprovision" && break
+  if [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' build/p.plist)" = "$TEAM.*" ] \
+     && grep -q "$IPHONE" build/p.plist; then
+    cp "$f" "$APP/embedded.mobileprovision"
+    found=1
+    break
+  fi
 done
+[ "$found" = 1 ] || { echo "No wildcard development profile covers this iPhone."; exit 1; }
 /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' build/p.plist > build/ent.plist
 /usr/libexec/PlistBuddy -c "Set :application-identifier $TEAM.$ID" build/ent.plist
 HASH=$(/usr/libexec/PlistBuddy -x -c 'Print :DeveloperCertificates:0' build/p.plist | sed -n '/<data>/,/<\/data>/p' | grep -v data | base64 -D | shasum -a 1 | cut -d' ' -f1 | tr a-f A-F)
