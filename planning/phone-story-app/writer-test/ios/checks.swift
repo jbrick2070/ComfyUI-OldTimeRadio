@@ -50,6 +50,9 @@ import Foundation
   ok(StoryText.castName("CAPTAIN", ["CAPTAIN IVES", "ENGINEER SOTO"]) == "CAPTAIN IVES", "title alone")
   let door = StoryText.cleanAct("[SOUND: door] MARA: Who is there?", ["MARA"]).rows
   ok(door == [ScriptRow(speaker:"",text:"door"), ScriptRow(speaker:"MARA",text:"Who is there?")], "speech after a sound")
+  ok(StoryText.cleanAct("[SOUND OF DOOR] MARA: Who is there?", ["MARA"]).rows.map(\.text) == ["DOOR", "Who is there?"], "sound without a colon")
+  let junk = "A: This is one whole spoken line.\nB: This is another whole spoken line.\n" + ["Run!", "Go!", "Why?", "Now!", "Here!", "There!"].map { "A: " + $0 }.joined(separator: "\n") + "\n"
+  ok(StoryText.enough(junk, limit: 12)?.split(separator: "\n").count == 2, "early scraps still stop it")
   var e = q; e.ending = "In the end Holt walks into the sea while Rose watches"
   ok(StoryText.chooser(e) == "HOLT", "the chooser is found")
   // The whole loop with a pretend writer that always runs far too long

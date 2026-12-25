@@ -182,7 +182,7 @@ enum StoryText {
             if words.isEmpty || !line.contains(":") || line.trimmingCharacters(in: .whitespaces).hasPrefix("[") { continue }
             spoken += 1
             scraps = words.count <= 3 ? scraps + [i] : []
-            if scraps.count == 3 && spoken > 6 { return lines[..<scraps[0]].joined(separator: "\n") }
+            if scraps.count >= 3 && spoken > 6 { return lines[..<scraps[0]].joined(separator: "\n") }
             if spoken == limit { return lines[...i].joined(separator: "\n") }
         }
         return nil
@@ -290,7 +290,9 @@ enum StoryText {
             var text = line.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: .whitespaces)
             if text.uppercased().hasPrefix("[SOUND"), let close = text.firstIndex(of: "]"),
                let colon = text[close...].firstIndex(of: ":"), castName(String(text[text.index(after: close)..<colon]), names) != nil {
-                let cue = text[..<close].dropFirst().drop { $0 != ":" }.dropFirst().trimmingCharacters(in: .whitespaces)
+                let cue = String(text[..<close].dropFirst())
+                    .replacingOccurrences(of: #"^SOUND\s*:?\s*(OF\s+)?"#, with: "", options: [.regularExpression, .caseInsensitive])
+                    .trimmingCharacters(in: .whitespaces)
                 if !cue.isEmpty { rows.append(ScriptRow(speaker: "", text: cue)) }
                 text = text[text.index(after: close)...].trimmingCharacters(in: .whitespaces)
             }
