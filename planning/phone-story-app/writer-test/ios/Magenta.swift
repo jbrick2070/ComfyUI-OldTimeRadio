@@ -9,7 +9,7 @@ import Foundation
 
 final class Magenta {
     struct Timing { var load = 0.0, first = 0.0, temporal = 0.0, depth = 0.0, decoder = 0.0, total = 0.0 }
-    enum Trouble: Error { case missing(String) }
+    enum Trouble: Error { case missing(String), badRequest(String) }
 
     static let rate = 48_000.0
     private static let window = 41, heads = 8, width = 128, model = 1024, code = 256, levels = 12, book = 1024
@@ -62,6 +62,9 @@ final class Magenta {
     /// Makes `seconds` of stereo music. `refresh` clears the model's memory every so many seconds; 0 never does.
     func play(seconds: Double, style vector: [Float], seed: UInt64, heat: Float = 1.3, refresh: Double = 10,
               progress: ((Double) -> Void)? = nil) throws -> (left: [Float], right: [Float]) {
+        guard (0.1...3600).contains(seconds) else { throw Trouble.badRequest("seconds must be 0.1 to 3600") }
+        guard refresh == 0 || (1...3600).contains(refresh) else { throw Trouble.badRequest("refresh must be 0, or 1 to 3600") }
+        guard vector.count == Self.code else { throw Trouble.badRequest("a style is \(Self.code) numbers") }
         let start = Date()
         let load = timing.load
         timing = Timing(load: load)
@@ -99,6 +102,7 @@ final class Magenta {
                     guard let update = next.featureValue(for: name + "_updates")?.multiArrayValue else {
                         throw Trouble.missing(name)
                     }
+                    guard update.dataType == .float16 else { throw Trouble.badRequest("unexpected number type in \(name)") }
                     remember(update, in: caches[index], past: past)
                 }
                 past = min(past + 1, Self.window)
