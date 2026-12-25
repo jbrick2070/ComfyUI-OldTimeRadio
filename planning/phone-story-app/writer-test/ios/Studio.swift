@@ -63,6 +63,7 @@ actor Booth {
     private(set) var show: [Float] = []
     private var voiceCues: [Cue] = []      // the show before music: every mix starts again from these
     private var voices: [Float] = []
+    private var places: [String] = []      // where each act happens, for the sound of the room
     private(set) var music = Score.Style.organ
     private(set) var mixing = false
     private(set) var strip: [Float] = []   // the loudest point in every 1/20 s of the show so far
@@ -105,7 +106,7 @@ actor Booth {
         stopping = false
         stop()
         log = []; title = ""; failure = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
-        onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
+        onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; places = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
         began = Date(); stage = .making; writing = true
         UIApplication.shared.isIdleTimerDisabled = true
         defer { UIApplication.shared.isIdleTimerDisabled = false }
@@ -132,6 +133,7 @@ actor Booth {
                 hit()
             case .planned(let plan):
                 title = plan.title
+                places = plan.acts.map(\.place)
                 people = plan.cast.map { $0.name.uppercased() }
                 cast = KokoroVoice.cast(plan.cast)
                 add(.step, plan.title.uppercased())
@@ -274,8 +276,11 @@ actor Booth {
 
     /// Lays music and sound effects around the voices and saves the result. Returns what went wrong, if anything.
     private func mix() async -> String? {
-        let (from, places, style, name) = (voices, voiceCues, music, title), clock = Date()
-        let made = await Task.detached { Score.produce(voices: from, cues: places, style: style, title: name) }.value
+        let (from, lines, scenes, style, name) = (voices, voiceCues, places, music, title), clock = Date()
+        let (made, loudness) = await Task.detached {
+            let made = Score.produce(voices: from, cues: lines, style: style, title: name, places: scenes)
+            return (made, Loudness.measure(made.samples))
+        }.value
         do {   // the old mix stays whole until the new one is safely saved
             let next = URL.documentsDirectory.appending(path: "next.wav"), file = URL.documentsDirectory.appending(path: "show.wav")
             try saveShow(made.samples, as: "next.wav")
@@ -287,7 +292,7 @@ actor Booth {
         show = []; strip = []
         extend(made.samples)
         cues = made.cues
-        print("MIXED \(style.rawValue) in \(Date().timeIntervalSince(clock)) s, effects \(made.effects), no effect for \(made.unknown)")
+        print("MIXED \(style.rawValue) in \(Date().timeIntervalSince(clock)) s, effects \(made.effects), no effect for \(made.unknown), rooms \(made.rooms) for \(scenes), loudness \(loudness)")
         return nil
     }
 

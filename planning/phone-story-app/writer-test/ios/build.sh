@@ -18,7 +18,7 @@ if [ -n "${KOKORO:-}" ]; then
   mkdir -p "$APP/Frameworks" "$APP/kokoro"
   cp -R "$F/SherpaOnnxC.framework" "$APP/Frameworks/"
   cp "$KOKORO"/files/{model.int8.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
-  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Score.swift Studio.swift StudioView.swift)
+  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift)
   xcrun --sdk iphoneos metal -std=metal3.1 -mios-version-min=26.0 Glass.metal -o "$APP/default.metallib"
 fi
 xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift StoryLoop.swift Voices.swift Pronounce.swift ${EXTRA[@]+"${EXTRA[@]}"} -o "$APP/WriterTest"

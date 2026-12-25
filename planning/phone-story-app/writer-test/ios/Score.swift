@@ -1,5 +1,5 @@
-// Music and sound effects made entirely in code: a theme, a sting between acts, a quiet bed,
-// and an effect for each sound the script calls for. Nothing here is a recording or a download.
+// Music and sound effects made entirely in code: one four-note tune that returns all show, a sting between
+// acts, a quiet bed, the sound of each place, and an effect for each sound the script calls for. Nothing here is a recording or a download.
 import Foundation
 
 /// One line of the finished show and where it sits in the audio. Acts: 0 opening, 1 to 3, 4 ending, 5 sign-off.
@@ -20,8 +20,8 @@ enum Score {
 
     // MARK: Putting the show together
 
-    static func produce(voices: [Float], cues: [Cue], style: Style, title: String) -> (samples: [Float], cues: [Cue], effects: [String], unknown: [String]) {
-        guard style != .none, !cues.isEmpty else { return (voices, cues, [], []) }
+    static func produce(voices: [Float], cues: [Cue], style: Style, title: String, places: [String]) -> (samples: [Float], cues: [Cue], effects: [String], unknown: [String], rooms: [String]) {
+        guard style != .none, !cues.isEmpty else { return (Loudness.set(voices), cues, [], [], []) }
         var dice = Dice(title), player = Player(style: style, dice: &dice)
         func at(_ seconds: Double) -> Int { Int(seconds * rate) }
         // Lay the voices out again, with room for music between acts and for each effect.
@@ -48,15 +48,15 @@ enum Score {
             placed.append(moved)
         }
         let last = Double(speech.count) / rate
-        speech += [Float](repeating: 0, count: at(7.5))
+        speech += [Float](repeating: 0, count: at(8.5))   // the last chord needs all of it
 
         var music = [Float](repeating: 0, count: speech.count)
         player.theme(&music, from: 0, ending: false)
         for (act, start) in stings where act != 5 { player.sting(&music, from: start, act: act) }
         for act in 1...4 {
             guard let (from, to) = acts[act] else { continue }
-            if act == 4 || to - from < 22 { player.bed(&music, from: from, to: to, tense: act > 2) }
-            else { player.bed(&music, from: from, to: from + 10, tense: false); player.bed(&music, from: to - 9, to: to, tense: true) }
+            if act == 4 || to - from < 22 { player.bed(&music, from: from, to: to, act: act, tense: act > 2) }
+            else { player.bed(&music, from: from, to: from + 10, act: act, tense: false); player.bed(&music, from: to - 9, to: to, act: act, tense: true) }
         }
         player.theme(&music, from: last - 1.2, ending: true)
         music = room(music)
@@ -81,9 +81,18 @@ enum Score {
                 out[i] += music[i] * musicScale * g + noises[i] * g
             }
         }
-        let peak = out.reduce(0) { max($0, abs($1)) }
-        if peak > 0.95 { out = out.map { $0 * 0.95 / peak } }
-        return (out, placed, effects.map(\.0), unknown)
+        // Each act's place, from its sting to just past the next one. The ending stays where act 3 was.
+        var rooms: [String] = [], air = Dice(title + " rooms"), scenes: [(name: String, from: Double, to: Double)] = []
+        for act in 1...4 {
+            guard let (first, end) = acts[act], places.indices.contains(min(act, 3) - 1) else { continue }
+            let name = Rooms.name(for: places[min(act, 3) - 1]), from = (stings.first { $0.0 == act }?.1 ?? first) + 0.8
+            if let before = scenes.last, before.name == name, act == 4 { scenes[scenes.count - 1].to = end + 1.4 } else { scenes.append((name, from, end + 1.4)) }
+        }
+        for scene in scenes {
+            Rooms.add(scene.name, to: &out, from: at(scene.from), to: at(scene.to), level: loud * 0.045, dice: &air)
+            rooms.append(scene.name)
+        }
+        return (Loudness.set(out), placed, effects.map(\.0), unknown, rooms)
     }
 
     /// How loud something is while it is sounding, leaving out the silences.
@@ -121,7 +130,9 @@ enum Score {
     // MARK: The musician
 
     struct Player {
-        let style: Style, root: Double, chords: [[Double]], tune: [Double]
+        let style: Style, root: Double, chords: [[Double]]
+        /// The show's own four notes, in steps above the home note, and how many beats each lasts (four in all).
+        let tune: [Double], beats: [Double]
         private static let home = [0.0, 3, 7], sixth = [-4.0, 0, 3], fourth = [-7.0, -4, 0], fifth = [-5.0, -1, 2], seventh = [-2.0, 2, 5]
 
         init(style: Style, dice: inout Dice) {
@@ -129,8 +140,9 @@ enum Score {
             root = 57 + Double(dice.pick(6)) - 2   // a minor key somewhere from G to C
             let ways = [[Self.home, Self.sixth, Self.fourth, Self.fifth], [Self.home, Self.fourth, Self.seventh, Self.fifth], [Self.home, Self.seventh, Self.sixth, Self.fifth]]
             chords = ways[dice.pick(ways.count)]
-            // Two tune notes for each chord, both taken from it, so the tune always fits.
-            tune = chords.flatMap { chord in let a = dice.pick(3); return [chord[a] + 12, chord[(a + 1 + dice.pick(2)) % 3] + 12] }
+            let tunes: [[Double]] = [[7, 8, 7, 3], [0, 3, 7, 12], [12, 7, 8, 7], [0, 7, 5, 3], [3, 2, 0, 7], [7, 3, 5, 0], [0, 2, 3, 7], [12, 8, 7, 3]]
+            tune = tunes[dice.pick(tunes.count)]
+            beats = [[1.5, 0.5, 1, 1], [1, 0.5, 0.5, 2], [0.5, 0.5, 1, 2]][dice.pick(3)]
         }
 
         private func note(_ out: inout [Float], _ pitch: Double, _ start: Double, _ length: Double, _ volume: Float, swell: Double = 0.03) {
@@ -156,35 +168,57 @@ enum Score {
             }
         }
 
+        /// Plays the tune once. `last` replaces its final note; `major` turns it from a minor key to a happy one.
+        private func sing(_ out: inout [Float], from start: Double, beat: Double, lift: Double, volume: Float, last: Double? = nil, major: Bool = false) {
+            var at = start
+            for i in 0..<4 {
+                let step = i == 3 ? last ?? tune[i] : tune[i]
+                note(&out, root + lift + (major ? [3: 4, 8: 9][step] ?? step : step), at, beats[i] * beat * 0.95, volume)
+                at += beats[i] * beat
+            }
+        }
+
         func theme(_ out: inout [Float], from start: Double, ending: Bool) {
             let beat = ending ? 0.92 : 0.72
-            for (i, chord) in chords.enumerated() {
+            // The tune over the home chord, then again, leaning on the last chord. At the end of the show it comes back happy.
+            let happy = [[0.0, 4, 7], [-5.0, -1, 2]], line = [chords[0], chords[0], ending ? happy[0] : chords[1], ending ? happy[1] : chords[3]]
+            sing(&out, from: start, beat: beat, lift: 12, volume: 0.30)
+            sing(&out, from: start + beat * 4, beat: beat, lift: 12, volume: 0.30, last: 2, major: ending)
+            for (i, chord) in line.enumerated() {
                 let at = start + Double(i) * beat * 2
                 note(&out, root - 24 + chord[0], at, beat * 2, 0.34)
                 for (k, step) in chord.enumerated() { note(&out, root - 12 + step + (style == .piano ? 0 : 12), at + (style == .piano ? Double(k) * beat / 3 : 0), beat * 1.9, 0.15) }
-                for half in 0...1 { note(&out, root + tune[i * 2 + half], at + Double(half) * beat, beat * 0.95, 0.30) }
             }
             let close = start + beat * 8   // lands home; the last time it turns major, for a goodnight
             for step in [-24.0, -12, 0, ending ? 4 : 3, 7, 12] { note(&out, root + step, close, ending ? 1.6 : 1.2, 0.20) }
         }
 
         func sting(_ out: inout [Float], from start: Double, act: Int) {
-            let up = Double(act - 1)   // each act's sting sits a little higher
-            if act == 1 { for (i, step) in [7.0, 3, 0].enumerated() { note(&out, root + step, start + 0.15 + Double(i) * 0.4, 0.6, 0.26) }; return }
-            for (i, (at, volume)) in [(0.10, 0.20), (0.62, 0.32)].enumerated() as EnumeratedSequence<[(Double, Float)]> {
-                for step in [-24.0, -12, 0, 3, 6, 9] { note(&out, root + step + up + Double(i), start + at, i == 0 ? 0.28 : 1.6, volume) }
+            // The same tune each time: bright, then low and slow, then with a wrong last note that lands on a scare chord.
+            switch act {
+            case 1:
+                sing(&out, from: start + 0.15, beat: 0.42, lift: 12, volume: 0.28)
+                for step in [-24.0, -12, 0, 3] { note(&out, root + step, start + 0.15, 1.8, 0.14) }
+            case 2:
+                sing(&out, from: start + 0.10, beat: 0.52, lift: -12, volume: 0.36)
+                for step in [-24.0, -17, -12] { note(&out, root + step, start + 0.10, 2.2, 0.16) }
+            default:
+                sing(&out, from: start + 0.05, beat: 0.30, lift: act == 3 ? 0 : -12, volume: 0.32, last: 6)
+                for step in [-24.0, -12, 0, 3, 6, 9] { note(&out, root + step + Double(act - 3), start + 1.35, 1.2, 0.27) }
             }
         }
 
-        func bed(_ out: inout [Float], from start: Double, to end: Double, tense: Bool) {
+        func bed(_ out: inout [Float], from start: Double, to end: Double, act: Int, tense: Bool) {
             var at = start, i = 0
             while at < end - 1 {
-                let long = min(4.0, end - at), chord = chords[i % chords.count]
+                let long = min(4.0, end - at), chord = chords[i % chords.count], singing = i % chords.count == 0 && long == 4
+                // Under the talk the tune only shows up over its own chord: high in act 1, lower after that, wrong at the end.
+                if singing { sing(&out, from: at + 0.4, beat: 0.85, lift: act == 1 ? 12 : act == 2 ? 0 : -12, volume: act > 2 ? 0.17 : 0.13, last: act > 2 ? 6 : nil) }
                 if style == .organ {
                     for step in tense ? [chord[0] - 12, chord[0] - 5, chord[0]] : [chord[0] - 12, chord[1], chord[2]] { note(&out, root + step, at, long, 0.12, swell: 0.9) }
                 } else {
                     note(&out, root - 24 + chord[0], at, long, 0.22)
-                    for (k, when) in [0.5, 1.5, 2.5, 3.5].enumerated() where when < long { note(&out, root + chord[(k + i) % 3] + (tense ? 0 : 12), at + when, 0.8, 0.11) }
+                    for (k, when) in [0.5, 1.5, 2.5, 3.5].enumerated() where when < long && !singing { note(&out, root + chord[(k + i) % 3] + (tense ? 0 : 12), at + when, 0.8, 0.11) }
                 }
                 at += 4; i += 1
             }
@@ -203,13 +237,14 @@ enum Effects {
         ("heart", ["heart", "heartbeat", "pulse"]), ("static", ["static", "radio", "crackle", "buzz", "hum"]), ("sizzle", ["sizzle", "sizzling", "fry", "steam", "hiss", "leak"]),
         ("rustle", ["rustle", "paper", "page", "fabric", "leaves", "shuffle"]), ("water", ["splash", "drip", "water", "pour", "bubble", "gurgle"]), ("metal", ["metal", "metallic", "clank", "clang", "clatter", "rattle", "dishes", "chain"]), ("click", ["click", "switch", "lock", "key", "snap", "latch"]), ("door", ["door"])]
 
+    /// "Rings" and "knocking" count, but "card" is not a car.
+    static func same(_ word: String, _ key: String) -> Bool {
+        word == key || (word.hasPrefix(key) && (key.count < 4 ? ["s"] : ["s", "es", "ed", "ing", "y"]).contains(String(word.dropFirst(key.count))))
+            || (key.hasSuffix("e") && [key.dropLast() + "ing", key.dropLast() + "y"].contains(word[...]))   // crackling, creaky
+    }
+
     static func name(for text: String) -> String? {
         let said = text.lowercased().split { !$0.isLetter }.map(String.init)
-        // "Rings" and "knocking" count, but "card" is not a car.
-        func same(_ word: String, _ key: String) -> Bool {
-            word == key || (word.hasPrefix(key) && (key.count < 4 ? ["s"] : ["s", "es", "ed", "ing", "y"]).contains(String(word.dropFirst(key.count))))
-                || (key.hasSuffix("e") && [key.dropLast() + "ing", key.dropLast() + "y"].contains(word[...]))   // crackling, creaky
-        }
         return table.first { row in row.words.contains { key in said.contains { same($0, key) } } }?.name
     }
 

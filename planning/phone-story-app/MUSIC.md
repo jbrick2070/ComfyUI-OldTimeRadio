@@ -4,28 +4,30 @@ Made entirely in code by `writer-test/ios/Score.swift`. No model, no recordings,
 
 - **Two styles to compare:** Organ (1940s radio organ) and Piano (sparse and noir). "Voices only" is the control.
   The finished show has a switch, so the same performance can be heard all three ways.
-- **What it plays:** an opening theme, a sting before each act, a quiet bed at the start and end of an act and under
-  the whole ending, and a closing theme. The title picks the key, chords and tune, so a show always gets the same music.
+- **One tune:** every show has its own four notes, picked by the title. They open the show, start each act (bright, then
+  low and slow, then with a wrong last note), show up quietly under the talk, and come back happy at the end.
+- **Room sound:** each act gets the quiet sound of its place from the plan: sea, rain, wind, night, city, a machine hum
+  or a plain room (`Rooms.swift`).
+- **Loudness:** every show, "Voices only" too, is set to -19 LUFS with the peaks held under -1.5 dB (`Loudness.swift`).
 - **Sound effects:** 24 kinds, matched to the script's own `[SOUND: ...]` lines. A sound it cannot make (a scream,
   a sigh) keeps its caption and a short pause.
 - **Voices win:** music drops for the whole of every line.
 
-## Measured on "Whispers on the Coast" (iPhone 16 Pro voices, 36 takes, 177 s)
+## Measured on "Whispers from the Beacon" (iPhone 16 Pro voices, 36 takes, 174 s)
 
 | | Organ | Piano |
 |---|---|---|
-| Mixing time on the iPhone | 0.7 s | 0.4 s |
-| Voice above music and effects, typical line | 22 dB | 22 dB |
+| Mixing time on the iPhone | 0.8 s | 0.5 s |
+| Loudness (it was about -24) | -19.1 LUFS | -19.1 LUFS |
+| Voice above everything else, typical line (it was 22) | 20 dB | 20 dB |
 | Clipped samples | 0 | 0 |
-| Longest silence | 3.2 s | 3.2 s |
-| Words heard by speech recognition (voices only: 332 of 350) | 338 | 340 |
+| Longest silence (it was 3.2 s) | 1.7 s | 1.7 s |
+| Words heard by speech recognition (voices only: 327 of 354) | 349 | 344 |
 
-The writer called for six sounds and all six were made: a creak, waves twice, wind three times. It skipped sounds
-until each act's request asked for one. After several shows in a row the phone reached "hot" and still finished in
-82 to 106 seconds.
+Three shows made on the iPhone with this music: no silent lines, every sound effect made, each ready in 86 to 91 s.
+The lowest line is 8 dB above the background, where a long effect such as waves is still fading under it.
 
-**Not judged yet:** whether it sounds good. That needs Jeffrey's ear. The music research is for finding out if a small
-music model beats this.
+**Not judged yet:** whether it sounds good. That needs Jeffrey's ear.
 
 ## What the music deep dive changed (2026-12-25)
 
@@ -36,17 +38,15 @@ show, no download. AI music is an optional extra on the iPhone. Nothing in the r
 
 ### Free improvements to try, in this order
 
-1. **One four-note tune for the whole show**, recast by act: bright at the start, slow and low in the middle, changed
-   at the end. The title picks it today; the writer could pick mood, speed and tension.
-2. **Room sound under every scene** (night, rain, a hum), and a little shared echo on voices and effects, so the
-   voices stop sounding pasted in.
+1. **Done: one four-note tune for the whole show.** Still to try: the writer picking mood, speed and tension.
+2. **Done: room sound under every scene.** Still to try: a little shared echo on voices and effects.
 3. **More silence.** Keep most lines bare, and go fully quiet just before a confession.
 4. **A character's own voice as the eerie background:** stretch one spoken vowel about 12 times.
    Signalsmith Stretch, MIT.
 5. **Theremin and tape loops** as a third style.
-6. **Phone speakers:** add overtones to the low organ notes, because a phone cannot play deep bass, and set every
-   show to one loudness (the report says -16 LUFS). **Measured: our shows are at -23.9, about 8 dB too quiet**, with
-   peaks at -2.4, so this needs a limiter and not only more volume. Do this one first.
+6. **Done: one loudness.** The goal of -16 LUFS is for stereo; one channel, like ours, reads 3 lower, so the target is
+   -19 and shows had been about 5 dB too quiet. Still to try: overtones on low notes, because a phone cannot play
+   deep bass.
 
 ### Checked at the source
 
