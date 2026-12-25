@@ -53,7 +53,7 @@ struct StudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("MAKE\nA SHOW").font(mono(58, .black)).lineSpacing(-8).foregroundStyle(Ink.yellow).padding(.top, 28)
-                Text("Your iPhone writes it and performs it in about two minutes. Nothing leaves the phone.").font(.body)
+                Text("Your iPhone writes it and performs it in two to three minutes. Nothing leaves the phone.").font(.body)
                 TextField("Story idea", text: $idea, prompt: Text("Who is in it, and what goes wrong?").foregroundStyle(Color(white: 0.67)), axis: .vertical)
                     .lineLimit(3...6).font(.body).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.08)))
@@ -121,10 +121,10 @@ struct StudioView: View {
                 Text("Music").font(.headline)
                 Picker("Music", selection: Binding(get: { studio.learning ?? studio.music }, set: { studio.change(to: $0) })) {
                     ForEach(studio.styles, id: \.self) { Text($0.rawValue) }
-                }.pickerStyle(.menu).tint(Ink.yellow).disabled(studio.mixing)
+                }.pickerStyle(.menu).tint(Ink.yellow).fixedSize().disabled(studio.mixing)
                 Spacer()
                 if studio.learning != nil {
-                    Text("Playing it now, \(Int(studio.bandShare * 100))%").font(.callout).monospacedDigit()
+                    Text("\(Int(studio.bandShare * 100))%").font(.callout).monospacedDigit().accessibilityLabel("Making the new music, \(Int(studio.bandShare * 100)) percent")
                     ProgressView(value: studio.bandShare).tint(Ink.yellow).frame(width: 60).accessibilityHidden(true)
                 }
             }.padding(.horizontal, 20).frame(minHeight: 44)

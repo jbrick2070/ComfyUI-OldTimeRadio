@@ -86,11 +86,14 @@ actor Bandstand {
     private var voices: [Float] = []
     private var places: [String] = []      // where each act happens, for the sound of the room
     private(set) var music = Score.Style.none
-    let styles: [Score.Style] = Bandstand.ready ? Score.Style.band + [.none] : [.organ, .piano, .none]
+    /// What the music menu offers. The code organ joins in only when it had to stand in for the band.
+    var styles: [Score.Style] { Bandstand.ready ? Score.Style.band + (music == .organ || stoodIn ? [.organ] : []) + [.none] : [.organ, .piano, .none] }
+    private var stoodIn = false
     private(set) var bandShare = 0.0                        // how much of the music is made
     private(set) var learning: Score.Style?                 // the music being made for a finished show
     private var played: [Score.Style: [Part: Clip]] = [:]   // music already made for this show
     private var bandWork: Task<Void, Never>?
+    private var rehearsal = 0
     private let band = Bandstand()
     private(set) var mixing = false
     private(set) var strip: [Float] = []   // the loudest point in every 1/20 s of the show so far
@@ -131,7 +134,7 @@ actor Bandstand {
     func make(_ idea: String) async {
         guard stage != .making else { return }
         stopping = false
-        stop(); stopBand(); played = [:]; bandShare = 0
+        stop(); stopBand(); played = [:]; bandShare = 0; stoodIn = false
         log = []; title = ""; failure = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
         onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; places = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
         began = Date(); stage = .making; writing = true
@@ -213,7 +216,7 @@ actor Bandstand {
             good = await withTaskCancellationHandler { await playing.value } onCancel: { playing.cancel() }
         }
         if Task.isCancelled { return home() }
-        if !good { add(.fault, "THE BAND DID NOT SHOW. USING THE ORGAN."); music = .organ }
+        if !good { add(.fault, "THE BAND DID NOT SHOW. USING THE ORGAN."); music = .organ; stoodIn = true }
         ended = Date()
         guard takes > silent else { return fail("Kokoro could not read the script.") }
         onMic = ""; micText = ""
@@ -340,9 +343,11 @@ actor Bandstand {
     /// Has the band play every piece in one style. False when it could not.
     private func rehearse(_ style: Score.Style) async -> Bool {
         let start = Date()
+        rehearsal += 1
+        let mine = rehearsal   // late news from a cancelled run is not this one's progress
         bandShare = 0
         do {
-            let clips = try await band.play(style, title: title) { done in Task { @MainActor in self.bandShare = max(self.bandShare, done) } }
+            let clips = try await band.play(style, title: title) { done in Task { @MainActor in if self.rehearsal == mine { self.bandShare = max(self.bandShare, done) } } }
             try Task.checkCancellation()
             played[style] = clips; bandShare = 1
             print("BAND \(style.rawValue) played \(clips.values.reduce(0.0) { $0 + Double($1.left.count) / Magenta.rate }) s in \(Date().timeIntervalSince(start)) s, memory \(memoryMB()) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue)")

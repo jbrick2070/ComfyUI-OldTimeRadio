@@ -41,16 +41,14 @@ struct Band: Sendable {
     /// Plays one part. A take that came out silent or broken is played again with other luck.
     func play(_ part: Part, seconds: Double, seed: UInt64, on engine: Magenta, progress: @escaping (Double) -> Void) throws -> Clip {
         let score = notes(for: part, seconds: seconds)
-        var best = Clip(left: [], right: [])
         for go in 0..<3 {
             let made = try engine.play(seconds: seconds, seed: seed &+ UInt64(go) &* 7919, heat: 1.1, refresh: 0, progress: progress) { sound(part, at: $0, of: seconds, score) }
+            let whole = made.left.allSatisfy(\.isFinite) && made.right.allSatisfy(\.isFinite)
             let loudest = zip(made.left, made.right).reduce(Float(0)) { max($0, abs($1.0), abs($1.1)) }
-            best = Clip(left: made.left, right: made.right)
-            if loudest.isFinite, (0.05...4).contains(loudest) { return best }
-            print("BAND_AGAIN \(part) loudest \(loudest)")
+            if whole, (0.05...4).contains(loudest) { return Clip(left: made.left, right: made.right) }
+            print("BAND_AGAIN \(part) whole \(whole) loudest \(loudest)")
         }
-        guard best.left.allSatisfy(\.isFinite), best.right.allSatisfy(\.isFinite) else { throw Magenta.Trouble.badRequest("the band made no usable sound") }
-        return best
+        throw Magenta.Trouble.badRequest("the band made no usable sound")
     }
 
     private func notes(for part: Part, seconds: Double) -> [Note] {

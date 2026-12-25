@@ -55,7 +55,7 @@ enum Score {
         for (i, cue) in cues.enumerated() {
             if i > 0, cue.act != cues[i - 1].act {
                 stings.append((cue.act, Double(speech.count) / rate))
-                if !band.isEmpty, (2...4).contains(cue.act) { speech += [Float](repeating: 0, count: at(1.9)) }   // for the scare chord
+                if !band.isEmpty, (2...4).contains(cue.act), let (from, to) = acts[cue.act - 1], to - from > Part.run { speech += [Float](repeating: 0, count: at(1.9)) }   // for the scare chord
                 stings[stings.count - 1].1 = Double(speech.count) / rate
                 speech += [Float](repeating: 0, count: at(cue.act == 5 ? 2.2 : 3.0))
             }
@@ -143,7 +143,7 @@ enum Score {
             lay(.start(act), from: begin, until: max(from + 2, min(begin + 11.6, turn + 3)), rise: 0.02, fall: 3)
             if turn > from { lay(.turn(act), from: turn, until: to + 2.4, rise: 3, fall: 0.5) }
         }
-        if let (from, to) = acts[4] { lay(.ending, from: from - Part.lead, until: to + 1.5, rise: 0.02, fall: 1.8) }
+        if let (from, to) = acts[4] { lay(.ending, from: from - Part.lead, until: to + 1.5, rise: 0.02, fall: 1.8) }   // a very long ending finishes without music, before the sign-off
         lay(.close, from: last - 1.2, until: last + 8.4, rise: 0.02, fall: 2.5)
         return Mix(sound: Loudness.set(show), cues: placed, effects: effects.map(\.0), unknown: unknown, rooms: rooms)
     }

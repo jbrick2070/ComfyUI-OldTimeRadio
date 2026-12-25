@@ -1,4 +1,37 @@
-# Music and sound effects on the phone (first version, 2026-12-25)
+# Music and sound effects on the phone
+
+## Where it stands now (2026-12-25)
+
+**The AI band is in the app and follows the story.** Everything it needs is inside the app, so a user sets up nothing. The app is about 720 MB.
+
+- **Seven old-radio styles**, picked from the story idea by its words (a murder gets noir jazz, a diner comedy gets big band). The finished
+  show has a menu to change the music; the new music takes about 80 s to make.
+- **One tune per show.** It opens the show, starts each act and returns at the end. The model is given the actual notes.
+- **Moods:** each style has a main, calm, tense and closing version. Each act builds up and ends on a scare chord right after its last word.
+- **Mix:** 48 kHz stereo at -16 LUFS. If the band cannot play, the code organ steps in.
+- **Voices:** the small Kokoro file (int8) made voices duller between 1,200 and 4,000 Hz and added a whine at 4,800 and 9,600 Hz. The app now
+  uses the full model stored in half the space (163 MB, was 114), made by `writer-test/voice_model/make_half.py`. The whine is filtered out.
+- **Code:** `Band.swift` (what the band plays), `Magenta.swift` (the player), `Score.swift` (the mix), `Sound.swift` (voice cleanup).
+  `music_styles/bake_moods.py` makes `band.bin`, the 227 KB file with the styles, moods and notes.
+
+| Four different shows made on the iPhone 16 Pro | Time to make | Show length | Words heard |
+|---|---|---|---|
+| Whispers on the Coast, mystery strings (longer music) | 158 s | 194 s | 326 of 363, checked in long pieces |
+| The Last Sip, noir jazz | 132 s | 169 s | 334 of 342 |
+| Airbound, changed to quiet piano | 157 s | 169 s | 270 of 287 |
+| The Last Steak, big band | 143 s | 170 s | 296 of 313 |
+
+Before the band a show took 86 to 91 s. The voices and the band slow each other down, and the phone reports serious heat (2 on a scale of 0 to 3)
+in every run. The runs were close together and other test apps were in use on the same phone, so a cool phone may do better.
+
+**Known weak spots:** the noir scare chord is sometimes no louder than the music before it, and the theater organ drifts off key more than the
+others (measured on Mac-made shows). An ending longer than about 23 s plays its last part without music. The Pixel 8a still has only the code music.
+
+**Next idea:** start playing the show while the later music is still being made.
+
+Everything below is the history of how it got here.
+
+## The first version: music made in code
 
 Made entirely in code by `writer-test/ios/Score.swift`. No model, no recordings, no download.
 
@@ -117,7 +150,7 @@ AI's 48 kHz stereo down to 24 kHz and one channel. A full-quality trial mix keep
 - Fixed: a loud click in the first 0.04 s of some takes. The player now makes a fifth of a second extra and never plays it.
 - `start.bin` is the model's true starting value, taken from Google's file.
 
-**Still to solve before it goes in the app**
+**What was still to solve then** (1, 2, 3 and 5 are done, see the top)
 1. The 525 MB model has to come inside the app or fetch itself on first open, with no steps for the user.
 2. Play the show while music is still being made, or make it alongside the voices; neither has been tried.
 3. The app's own mixer is still 24 kHz and one channel.
