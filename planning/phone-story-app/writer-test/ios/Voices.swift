@@ -17,13 +17,17 @@ enum PhoneVoices {
             .sorted { ($0.quality.rawValue, $0.language == "en-US" ? 1 : 0, $1.name) > ($1.quality.rawValue, $1.language == "en-US" ? 1 : 0, $0.name) }
     }
 
-    /// One voice per speaker, matching gender. When voices run out they are shared, same gender first.
+    /// One voice per speaker, matching gender. Each new speaker gets the least used voice, same gender first.
     static func cast(_ lines: [VoiceLine], from voices: [AVSpeechSynthesisVoice]) -> [String: AVSpeechSynthesisVoice] {
-        var free = voices, out: [String: AVSpeechSynthesisVoice] = [:]
+        var used: [String: Int] = [:], out: [String: AVSpeechSynthesisVoice] = [:]
         for line in lines where out[line.speaker] == nil {
             let wanted: AVSpeechSynthesisVoiceGender = line.gender == "female" ? .female : line.gender == "male" ? .male : .unspecified
-            if let i = free.firstIndex(where: { $0.gender == wanted }) { out[line.speaker] = free.remove(at: i) }
-            else { out[line.speaker] = voices.first { $0.gender == wanted } ?? free.first ?? voices.first }
+            let same = voices.filter { $0.gender == wanted }
+            guard let pick = (same.isEmpty ? voices : same).enumerated().min(by: {
+                (used[$0.element.identifier, default: 0], $0.offset) < (used[$1.element.identifier, default: 0], $1.offset)
+            })?.element else { continue }
+            used[pick.identifier, default: 0] += 1
+            out[line.speaker] = pick
         }
         return out
     }
@@ -106,14 +110,17 @@ func saveShow(_ show: [Float], as name: String) throws {
             let session = LanguageModelSession(model: model, instructions: "You write radio drama in \(language). Every spoken word is in natural \(language).")
             let reply = try await session.respond(to: "Two people are on a ship that is running out of air: CAPTAIN, a man, and PILOT, a woman. The captain is hiding that there is only enough air for two. The pilot finds out and takes the controls. Write exactly 4 lines, taking turns, starting with CAPTAIN. Write each line as CAPTAIN: words or PILOT: words. Keep those two labels in English. Write nothing else.", options: GenerationOptions(maximumResponseTokens: 400)).content
             let wrote = Date().timeIntervalSince(start), voices = PhoneVoices.usable(code)
-            let man = voices.first { $0.gender == .male } ?? voices.first, woman = voices.first { $0.gender == .female } ?? voices.last
-            var show: [Float] = []
+            let woman = voices.first { $0.gender == .female } ?? voices.last
+            let man = voices.first { $0.gender == .male } ?? voices.first { $0.identifier != woman?.identifier } ?? woman
+            var show: [Float] = [], turn = 0
             for line in reply.split(separator: "\n") {
                 guard let colon = line.firstIndex(where: { $0 == ":" || $0 == "\u{FF1A}" }) else { continue }
-                let voice = line[..<colon].uppercased().contains("PILOT") ? woman : man
+                let voice = turn % 2 == 1 ? woman : man   // they take turns, and a label may come back translated
+                turn += 1
                 show += await PhoneVoices.speak(line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces), voice) + [Float](repeating: 0, count: 8400)
             }
-            if !show.isEmpty { try saveShow(show, as: "foreign_\(code).wav") }
+            guard !show.isEmpty else { print("FOREIGN_FAILED \(language) no lines"); log += "\(language): failed\n"; continue }
+            try saveShow(show, as: "foreign_\(code).wav")
             let result: [String: String] = ["code": code, "language": language, "text": reply, "man": man?.name ?? "none", "woman": woman?.name ?? "none", "wrote": String(format: "%.1f", wrote), "audio": String(format: "%.1f", Double(show.count) / PhoneVoices.rate)]
             print("FOREIGN " + String(decoding: try JSONEncoder().encode(result), as: UTF8.self))
             log += "\(language): done\n"
