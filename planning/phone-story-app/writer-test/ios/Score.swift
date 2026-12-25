@@ -6,7 +6,31 @@ import Foundation
 struct Cue: Codable, Sendable { let who: String, text: String, sounds: String; var start: Double, end: Double; let act: Int }
 
 enum Score {
-    enum Style: String, CaseIterable, Sendable { case organ = "Organ", piano = "Piano", none = "Voices only" }
+    /// The first seven are played by the AI band, in the order bake_moods.py wrote them. The next two are made in code, for phones without it.
+    enum Style: String, CaseIterable, Sendable {
+        case mystery = "Mystery strings", theater = "Theater organ", noir = "Noir jazz", swing = "Big band", adventure = "Adventure brass", space = "Space theremin", ballad = "Quiet piano"
+        case organ = "Organ", piano = "Piano", none = "Voices only"
+        static let band: [Style] = [.mystery, .theater, .noir, .swing, .adventure, .space, .ballad]
+        var seat: Int? { Self.band.firstIndex(of: self) }
+
+        /// The music that suits a story, from the words in it. The most hits win; mystery strings when nothing does.
+        static func suits(_ story: String) -> Style {
+            let said = story.lowercased().split { !$0.isLetter }.map(String.init)
+            let table: [(Style, [String])] = [
+                (.swing, ["diner", "chef", "cook", "bakery", "cake", "pie", "wedding", "comedy", "funny", "silly", "prank", "parrot", "cat", "dog", "sandwich", "neighbor", "contest"]),
+                (.noir, ["murder", "detective", "judge", "police", "killer", "butler", "poison", "poisoned", "gun", "alley", "bar", "club", "blackmail", "stolen", "thief", "inspector", "lawyer"]),
+                (.space, ["space", "spaceship", "ship", "planet", "alien", "robot", "rocket", "moon", "mars", "airlock", "orbit", "scientist", "laboratory", "machine", "oxygen", "pilot", "captain", "engineer"]),
+                (.adventure, ["jungle", "treasure", "pirate", "pirates", "desert", "expedition", "mountain", "map", "island", "train", "race", "king", "sword", "dragon"]),
+                (.ballad, ["love", "letter", "letters", "mother", "father", "grandmother", "daughter", "son", "memory", "goodbye", "marry", "widow", "farewell"]),
+                (.theater, ["organ", "church", "castle", "vampire", "crypt", "haunted", "curse", "cursed", "monster", "coffin", "graveyard"]),
+                (.mystery, ["lighthouse", "fog", "ghost", "secret", "missing", "vanished", "voice", "signal", "storm", "cabin", "whisper", "whispers", "radio"])]
+            func hits(_ words: [String]) -> Int { said.filter { words.contains($0) || ($0.hasSuffix("s") && words.contains(String($0.dropLast()))) }.count }
+            return table.map { ($0.0, hits($0.1)) }.reduce((.mystery, 0)) { $1.1 > $0.1 ? $1 : $0 }.0
+        }
+    }
+
+    /// A finished show in stereo at 48 kHz.
+    struct Mix: Sendable { var sound: Clip, cues: [Cue], effects: [String], unknown: [String], rooms: [String] }
     static let rate = 24000.0
 
     /// Small repeatable random numbers, so the same show always gets the same music.
@@ -20,9 +44,10 @@ enum Score {
 
     // MARK: Putting the show together
 
-    static func produce(voices: [Float], cues: [Cue], style: Style, title: String, places: [String]) -> (samples: [Float], cues: [Cue], effects: [String], unknown: [String], rooms: [String]) {
-        guard style != .none, !cues.isEmpty else { return (Loudness.set(voices), cues, [], [], []) }
-        var dice = Dice(title), player = Player(style: style, dice: &dice)
+    static func produce(voices: [Float], cues: [Cue], style: Style, title: String, places: [String], band: [Part: Clip] = [:]) -> Mix {
+        guard style != .none, !cues.isEmpty else { let v = Sound.voice(voices); return Mix(sound: Loudness.set(Clip(left: v, right: v)), cues: cues, effects: [], unknown: [], rooms: []) }
+        var dice = Dice(title)
+        let player = Player(style: style, dice: &dice)
         func at(_ seconds: Double) -> Int { Int(seconds * rate) }
         // Lay the voices out again, with room for music between acts and for each effect.
         var speech = [Float](repeating: 0, count: at(4.6)), placed: [Cue] = [], acts: [Int: (Double, Double)] = [:]
@@ -30,6 +55,8 @@ enum Score {
         for (i, cue) in cues.enumerated() {
             if i > 0, cue.act != cues[i - 1].act {
                 stings.append((cue.act, Double(speech.count) / rate))
+                if !band.isEmpty, (2...4).contains(cue.act) { speech += [Float](repeating: 0, count: at(1.9)) }   // for the scare chord
+                stings[stings.count - 1].1 = Double(speech.count) / rate
                 speech += [Float](repeating: 0, count: at(cue.act == 5 ? 2.2 : 3.0))
             }
             var moved = cue
@@ -51,6 +78,7 @@ enum Score {
         speech += [Float](repeating: 0, count: at(8.5))   // the last chord needs all of it
 
         var music = [Float](repeating: 0, count: speech.count)
+        if band.isEmpty {
         player.theme(&music, from: 0, ending: false)
         for (act, start) in stings where act != 5 { player.sting(&music, from: start, act: act) }
         for act in 1...4 {
@@ -60,18 +88,19 @@ enum Score {
         }
         player.theme(&music, from: last - 1.2, ending: true)
         music = room(music)
+        }
 
         var noises = [Float](repeating: 0, count: speech.count)
         for (name, start) in effects { Effects.add(name, to: &noises, from: at(start), dice: &dice) }
 
         // Music and long effects dip while anyone speaks, so the words always win.
-        let loud = level(speech), musicScale = loud * 0.65 / max(level(music), 1e-5), step = Int(rate / 100)
+        let loud = level(speech), musicScale = band.isEmpty ? loud * 0.65 / max(level(music), 1e-5) : 0, step = Int(rate / 100)
         // From a quarter second before each line to its end, pauses included.
         var talking = [Bool](repeating: false, count: speech.count / step + 1)
         for cue in placed where !cue.who.isEmpty {
             for block in max(0, at(cue.start - 0.25) / step)...max(0, at(cue.end) / step) where block < talking.count { talking[block] = true }
         }
-        var gain: Float = 1, out = speech
+        var gain: Float = 1, out = [Float](repeating: 0, count: speech.count), dip = out
         for block in stride(from: 0, to: out.count, by: step) {
             let ahead = talking[block / step]
             let target: Float = ahead ? 0.16 : 1, from = gain
@@ -79,6 +108,7 @@ enum Score {
             for i in block..<min(out.count, block + step) {
                 let g = from + (gain - from) * Float(i - block) / Float(step)
                 out[i] += music[i] * musicScale * g + noises[i] * g
+                dip[i] = g
             }
         }
         // Each act's place, from its sting to just past the next one. The ending stays where act 3 was.
@@ -88,11 +118,34 @@ enum Score {
             let name = Rooms.name(for: places[min(act, 3) - 1]), from = (stings.first { $0.0 == act }?.1 ?? first) + 0.8
             if let before = scenes.last, before.name == name, act == 4 { scenes[scenes.count - 1].to = end + 1.4 } else { scenes.append((name, from, end + 1.4)) }
         }
+        var sides = [out, out]   // a place sounds a little different to each ear, which is what makes it feel wide
         for scene in scenes {
-            Rooms.add(scene.name, to: &out, from: at(scene.from), to: at(scene.to), level: loud * 0.045, dice: &air)
+            for side in 0...1 { Rooms.add(scene.name, to: &sides[side], from: at(scene.from), to: at(scene.to), level: loud * 0.045, dice: &air) }
             rooms.append(scene.name)
         }
-        return (Loudness.set(out), placed, effects.map(\.0), unknown, rooms)
+        let voice = Sound.voice(speech)
+        var show = Clip(left: Sound.double(sides[0]), right: Sound.double(sides[1]))
+        for i in voice.indices { show.left[i] += voice[i]; show.right[i] += voice[i] }
+        // Where each piece of the band's music goes, and when it has to be out of the way.
+        func lay(_ part: Part, from start: Double, until end: Double, rise: Double, fall: Double) {
+            guard let clip = band[part], end > start else { return }
+            let first = Int(start * 48000), n = min(clip.left.count, Int((end - start) * 48000)), lift = loud * 0.65 / max(level(clip.left), 1e-4)
+            for i in max(0, -first)..<max(0, -first, min(n, show.left.count - first)) {
+                let edge = min(1, Float(Double(i) / 48000 / rise), Float(Double(n - i) / 48000 / fall)), g = lift * edge * dip[min((first + i) / 2, dip.count - 1)]
+                show.left[first + i] += clip.left[i] * g
+                show.right[first + i] += clip.right[i] * g
+            }
+        }
+        lay(.open, from: 0, until: 8.6, rise: 0.02, fall: 2)
+        for act in 1...3 {
+            guard let (from, to) = acts[act] else { continue }
+            let turn = to - Part.run, begin = from - Part.lead
+            lay(.start(act), from: begin, until: max(from + 2, min(begin + 11.6, turn + 3)), rise: 0.02, fall: 3)
+            if turn > from { lay(.turn(act), from: turn, until: to + 2.4, rise: 3, fall: 0.5) }
+        }
+        if let (from, to) = acts[4] { lay(.ending, from: from - Part.lead, until: to + 1.5, rise: 0.02, fall: 1.8) }
+        lay(.close, from: last - 1.2, until: last + 8.4, rise: 0.02, fall: 2.5)
+        return Mix(sound: Loudness.set(show), cues: placed, effects: effects.map(\.0), unknown: unknown, rooms: rooms)
     }
 
     /// How loud something is while it is sounding, leaving out the silences.

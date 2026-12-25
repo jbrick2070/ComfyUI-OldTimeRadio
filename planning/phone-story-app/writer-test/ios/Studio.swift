@@ -28,6 +28,27 @@ actor Booth {
     }
 }
 
+/// The AI band, off the main thread, one show at a time. It leaves memory again when it has finished playing.
+actor Bandstand {
+    static let folder = Bundle.main.bundleURL.appending(path: "music")
+    static let ready = FileManager.default.fileExists(atPath: folder.appending(path: "band.bin").path)
+
+    func play(_ style: Score.Style, title: String, share: @escaping @Sendable (Double) -> Void) throws -> [Part: Clip] {
+        guard let seat = style.seat, let book = Band.Book(Self.folder.appending(path: "band.bin")) else { throw Magenta.Trouble.missing("band.bin") }
+        var dice = Score.Dice(title)
+        let band = Band(book: book, style: seat, tune: Score.Player(style: style, dice: &dice))
+        let engine = try Magenta(folder: Self.folder), parts = Band.parts, all = parts.reduce(0) { $0 + $1.seconds }
+        var clips: [Part: Clip] = [:], done = 0.0
+        for (i, part) in parts.enumerated() {
+            try Task.checkCancellation()
+            let before = done
+            clips[part.part] = try autoreleasepool { try band.play(part.part, seconds: part.seconds, seed: dice.next() &+ UInt64(i), on: engine) { share((before + $0 * part.seconds) / all) } }
+            done += part.seconds
+        }
+        return clips
+    }
+}
+
 @MainActor @Observable final class Studio {
     enum Stage { case home, making, ready, failed }
     static let stepNames = ["PLAN", "ACT 1", "ACT 2", "ACT 3", "ENDING"]
@@ -64,7 +85,13 @@ actor Booth {
     private var voiceCues: [Cue] = []      // the show before music: every mix starts again from these
     private var voices: [Float] = []
     private var places: [String] = []      // where each act happens, for the sound of the room
-    private(set) var music = Score.Style.organ
+    private(set) var music = Score.Style.none
+    let styles: [Score.Style] = Bandstand.ready ? Score.Style.band + [.none] : [.organ, .piano, .none]
+    private(set) var bandShare = 0.0                        // how much of the music is made
+    private(set) var learning: Score.Style?                 // the music being made for a finished show
+    private var played: [Score.Style: [Part: Clip]] = [:]   // music already made for this show
+    private var bandWork: Task<Void, Never>?
+    private let band = Bandstand()
     private(set) var mixing = false
     private(set) var strip: [Float] = []   // the loudest point in every 1/20 s of the show so far
     private(set) var playing = false
@@ -96,7 +123,7 @@ actor Booth {
     /// Hides words that would give the ending away while people watch.
     static func sealed(_ text: String) -> String { String(text.map { $0.isLetter || $0.isNumber ? "█" : $0 }) }
 
-    func home() { guard !mixing else { return }; stop(); stage = .home; log = [] }
+    func home() { guard !mixing else { return }; stopBand(); stop(); stage = .home; log = []; played = [:]; show = []; voices = [] }
 
     func start(_ idea: String) { if stage != .making { work = Task { await make(idea) } } }
     func cancel() { stopping = true; work?.cancel() }
@@ -104,7 +131,7 @@ actor Booth {
     func make(_ idea: String) async {
         guard stage != .making else { return }
         stopping = false
-        stop()
+        stop(); stopBand(); played = [:]; bandShare = 0
         log = []; title = ""; failure = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
         onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; places = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
         began = Date(); stage = .making; writing = true
@@ -119,7 +146,8 @@ actor Booth {
 
         let (jobs, line) = AsyncStream.makeStream(of: (row: ScriptRow, voice: KokoroVoice, act: Int).self)
         let recording = Task { await record(jobs) }
-        var cast: [String: KokoroVoice] = [:]
+        var cast: [String: KokoroVoice] = [:], playing: Task<Bool, Never>?
+        defer { playing?.cancel() }
         func send(_ row: ScriptRow, act: Int) {
             linesKnown += row.speaker.isEmpty ? 0 : 1
             line.yield((row, cast[row.speaker] ?? .george, act))
@@ -137,6 +165,10 @@ actor Booth {
                 people = plan.cast.map { $0.name.uppercased() }
                 cast = KokoroVoice.cast(plan.cast)
                 add(.step, plan.title.uppercased())
+                music = Bandstand.ready ? Score.Style.suits(([idea, plan.title, plan.logline] + places).joined(separator: " ")) : .organ
+                // The band starts now, so it is about done when the voices are.
+                let choice = music
+                if choice.seat != nil { add(.booth, "TUNING UP: \(choice.rawValue.uppercased())", who: "THE BAND"); playing = Task { await rehearse(choice) } }
                 for member in plan.cast { add(.person, "VOICED BY \(cast[member.name]?.name.uppercased() ?? "")", who: member.name) }
                 send(ScriptRow(speaker: "ANNOUNCER", text: "Tonight's story: \(plan.title). \(plan.logline)"), act: 0)
             case .redo(let name, let fault):
@@ -175,6 +207,13 @@ actor Booth {
         line.finish()
         await withTaskCancellationHandler { await recording.value } onCancel: { recording.cancel() }
         if Task.isCancelled { return home() }
+        var good = true
+        if let playing {
+            if bandShare < 1 { onMic = ""; micText = ""; add(.step, "THE BAND IS PLAYING") }
+            good = await withTaskCancellationHandler { await playing.value } onCancel: { playing.cancel() }
+        }
+        if Task.isCancelled { return home() }
+        if !good { add(.fault, "THE BAND DID NOT SHOW. USING THE ORGAN."); music = .organ }
         ended = Date()
         guard takes > silent else { return fail("Kokoro could not read the script.") }
         onMic = ""; micText = ""
@@ -276,28 +315,59 @@ actor Booth {
 
     /// Lays music and sound effects around the voices and saves the result. Returns what went wrong, if anything.
     private func mix() async -> String? {
-        let (from, lines, scenes, style, name) = (voices, voiceCues, places, music, title), clock = Date()
-        let (made, loudness) = await Task.detached {
-            let made = Score.produce(voices: from, cues: lines, style: style, title: name, places: scenes)
-            return (made, Loudness.measure(made.samples))
+        let (from, lines, scenes, style, name, clips) = (voices, voiceCues, places, music, title, played[music] ?? [:]), clock = Date()
+        let (made, loudness, both) = await Task.detached {
+            let made = Score.produce(voices: from, cues: lines, style: style, title: name, places: scenes, band: clips), sound = made.sound
+            // The screen draws one channel at half the rate.
+            return (made, Loudness.measure(sound), stride(from: 0, to: sound.left.count, by: 2).map { (sound.left[$0] + sound.right[$0]) / 2 })
         }.value
         do {   // the old mix stays whole until the new one is safely saved
             let next = URL.documentsDirectory.appending(path: "next.wav"), file = URL.documentsDirectory.appending(path: "show.wav")
-            try saveShow(made.samples, as: "next.wav")
+            try saveStereo(made.sound, as: "next.wav")
             let ready = try AVAudioPlayer(contentsOf: next)
             ready.prepareToPlay()
             _ = try FileManager.default.replaceItemAt(file, withItemAt: next)
             player = ready
         } catch { return "Could not save the show. \(error.localizedDescription)" }
         show = []; strip = []
-        extend(made.samples)
+        extend(both)
         cues = made.cues
+        try? JSONEncoder().encode(cues).write(to: .documentsDirectory.appending(path: "final.json"))
         print("MIXED \(style.rawValue) in \(Date().timeIntervalSince(clock)) s, effects \(made.effects), no effect for \(made.unknown), rooms \(made.rooms) for \(scenes), loudness \(loudness)")
         return nil
     }
 
-    /// Swaps the music on a finished show, staying at the same line.
+    /// Has the band play every piece in one style. False when it could not.
+    private func rehearse(_ style: Score.Style) async -> Bool {
+        let start = Date()
+        bandShare = 0
+        do {
+            let clips = try await band.play(style, title: title) { done in Task { @MainActor in self.bandShare = max(self.bandShare, done) } }
+            try Task.checkCancellation()
+            played[style] = clips; bandShare = 1
+            print("BAND \(style.rawValue) played \(clips.values.reduce(0.0) { $0 + Double($1.left.count) / Magenta.rate }) s in \(Date().timeIntervalSince(start)) s, memory \(memoryMB()) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue)")
+            return true
+        } catch { print("BAND_STOPPED \(style.rawValue) \(error)"); return false }
+    }
+
+    private func stopBand() { bandWork?.cancel(); bandWork = nil; learning = nil }
+
+    /// Swaps the music on a finished show. New music takes the band a while, and the show can keep playing until it is done.
     func change(to style: Score.Style) {
+        guard stage == .ready, !mixing else { return }
+        stopBand()
+        guard style != music else { return }
+        guard style.seat != nil, played[style] == nil else { return swap(to: style) }
+        learning = style; bandShare = 0; failure = ""
+        bandWork = Task {
+            let good = await rehearse(style)
+            guard !Task.isCancelled, stage == .ready else { return }
+            learning = nil
+            if good { swap(to: style) } else { failure = "The band could not play that one. Try again." }
+        }
+    }
+
+    private func swap(to style: Score.Style) {
         guard stage == .ready, !mixing, style != music else { return }
         mixing = true; failure = ""
         let was = playing, before = music, at = playTime, spot = cues.lastIndex { $0.start <= at }, into = spot.map { at - cues[$0].start } ?? 0

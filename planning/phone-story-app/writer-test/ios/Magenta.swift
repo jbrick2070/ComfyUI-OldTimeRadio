@@ -69,9 +69,14 @@ final class Magenta {
     /// Makes `seconds` of stereo music. `refresh` clears the model's memory every so many seconds; 0 never does.
     func play(seconds: Double, style vector: [Float], seed: UInt64, heat: Float = 1.3, refresh: Double = 10,
               progress: ((Double) -> Void)? = nil) throws -> (left: [Float], right: [Float]) {
+        try play(seconds: seconds, seed: seed, heat: heat, refresh: refresh, progress: progress) { _ in vector }
+    }
+
+    /// The same, with a style that may change as it plays: `steer` is asked for one at each 1/25 second.
+    func play(seconds: Double, seed: UInt64, heat: Float = 1.3, refresh: Double = 10, progress: ((Double) -> Void)? = nil,
+              steer: (Double) -> [Float]) throws -> (left: [Float], right: [Float]) {
         guard (0.1...3600).contains(seconds) else { throw Trouble.badRequest("seconds must be 0.1 to 3600") }
         guard refresh == 0 || (1...3600).contains(refresh) else { throw Trouble.badRequest("refresh must be 0, or 1 to 3600") }
-        guard vector.count == Self.code else { throw Trouble.badRequest("a style is \(Self.code) numbers") }
         let start = Date()
         let load = timing.load
         timing = Timing(load: load)
@@ -83,7 +88,6 @@ final class Magenta {
         let inputAt = input.dataPointer.bindMemory(to: Float.self, capacity: Self.model)
         for i in 0..<Self.model { inputAt[i] = opening[i] }
         let styleAt = style.dataPointer.bindMemory(to: Float.self, capacity: Self.code)
-        for i in 0..<Self.code { styleAt[i] = vector[i] }
         coolness.dataPointer.bindMemory(to: Float.self, capacity: 1)[0] = 1 / max(0.05, heat)
 
         var packet = ["temporal_inputs": MLFeatureValue(multiArray: input),
@@ -101,7 +105,11 @@ final class Magenta {
         while sound.left.count < wanted {
             // Let go of each step's results at once: Core ML runs out of room for them within seconds.
             try autoreleasepool {
+                try Task.checkCancellation()
                 if refresh > 0, step > 0, step % Int(refresh * 25) == 0 { past = 0 }
+                let now = steer(Double(step) / 25 - Double(Self.warmUp) / Self.rate)
+                guard now.count == Self.code else { throw Trouble.badRequest("a style is \(Self.code) numbers") }
+                for i in 0..<Self.code { styleAt[i] = now[i] }
                 setBias(past)
                 var clock = Date()
                 let next = try temporal.prediction(from: temporalIn)

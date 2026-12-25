@@ -33,7 +33,7 @@ final class Kokoro: @unchecked Sendable {
 
     init?(folder: URL, threads: Int32) {
         func path(_ name: String) -> UnsafeMutablePointer<CChar> { strdup(folder.appending(path: name).path) }
-        let strings = ["model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"].map(path) + [strdup("cpu")   /* "coreml" crashes with this int8 model */, strdup("en-us")]
+        let strings = ["model.half.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt"].map(path) + [strdup("cpu")   /* "coreml" crashed with the int8 model; not tried with this one */, strdup("en-us")]
         defer { strings.forEach { free($0) } }
         var config = SherpaOnnxOfflineTtsConfig()
         config.model.kokoro.model = UnsafePointer(strings[0])

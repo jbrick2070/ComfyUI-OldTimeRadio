@@ -94,6 +94,20 @@ func saveShow(_ show: [Float], as name: String) throws {
     try file.write(from: buffer)
 }
 
+/// The finished show, in stereo at 48 kHz.
+func saveStereo(_ show: Clip, as name: String) throws {
+    let out = URL.documentsDirectory.appending(path: name)
+    try? FileManager.default.removeItem(at: out)
+    let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000.0, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false]
+    let file = try AVAudioFile(forWriting: out, settings: settings)
+    let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(show.left.count))!
+    buffer.frameLength = buffer.frameCapacity
+    for (side, samples) in [show.left, show.right].enumerated() {
+        samples.withUnsafeBufferPointer { buffer.floatChannelData![side].update(from: $0.baseAddress!, count: samples.count) }
+    }
+    try file.write(from: buffer)
+}
+
 /// Lists the languages this iPhone can write and speak, then writes and reads one short scene in six of them.
 @MainActor func runForeign() async -> String {
     defer { print("TEST_DONE") }

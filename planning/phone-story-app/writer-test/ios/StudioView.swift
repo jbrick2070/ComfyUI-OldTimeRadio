@@ -43,7 +43,7 @@ struct StudioView: View {
                 return
             }
             await studio.make(chosen.idea)
-            if let style = Score.Style.allCases.first(where: { extra.contains($0.rawValue) }) { studio.change(to: style); while studio.mixing { try? await Task.sleep(for: .milliseconds(50)) } }
+            if let style = Score.Style.allCases.first(where: { extra.contains($0.rawValue) }) { studio.change(to: style); while studio.mixing || studio.learning != nil { try? await Task.sleep(for: .milliseconds(50)) } }
             if extra.contains("play"), studio.stage == .ready { studio.play() }
             print("TEST_DONE")
         }
@@ -53,7 +53,7 @@ struct StudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("MAKE\nA SHOW").font(mono(58, .black)).lineSpacing(-8).foregroundStyle(Ink.yellow).padding(.top, 28)
-                Text("Your iPhone writes it and performs it in about a minute and a half. Nothing leaves the phone.").font(.body)
+                Text("Your iPhone writes it and performs it in about two minutes. Nothing leaves the phone.").font(.body)
                 TextField("Story idea", text: $idea, prompt: Text("Who is in it, and what goes wrong?").foregroundStyle(Color(white: 0.67)), axis: .vertical)
                     .lineLimit(3...6).font(.body).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.08)))
@@ -117,9 +117,17 @@ struct StudioView: View {
                     Text(clock(studio.length))
                 }.font(mono(14, .bold)).padding(.horizontal, 20).frame(minHeight: 44)
             }
-            Picker("Music", selection: Binding(get: { studio.music }, set: { studio.change(to: $0) })) {
-                ForEach(Score.Style.allCases, id: \.self) { Text($0.rawValue) }
-            }.pickerStyle(.segmented).padding(.horizontal, 16).disabled(studio.mixing)
+            HStack(spacing: 10) {
+                Text("Music").font(.headline)
+                Picker("Music", selection: Binding(get: { studio.learning ?? studio.music }, set: { studio.change(to: $0) })) {
+                    ForEach(studio.styles, id: \.self) { Text($0.rawValue) }
+                }.pickerStyle(.menu).tint(Ink.yellow).disabled(studio.mixing)
+                Spacer()
+                if studio.learning != nil {
+                    Text("Playing it now, \(Int(studio.bandShare * 100))%").font(.callout).monospacedDigit()
+                    ProgressView(value: studio.bandShare).tint(Ink.yellow).frame(width: 60).accessibilityHidden(true)
+                }
+            }.padding(.horizontal, 20).frame(minHeight: 44)
             if !studio.failure.isEmpty { Text(studio.failure).font(.callout).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
         if studio.stage == .ready || studio.stage == .failed {
@@ -213,7 +221,12 @@ private struct Big: ButtonStyle {
         let share = studio.stage == .ready ? 1 : studio.voiceShare
         track(c, CGRect(x: x, y: y, width: wide, height: 34), share: share, lit: 1)
         c.draw(Text("VOICED \(studio.takes) OF \(studio.linesKnown)\(studio.writing ? " SO FAR" : "")").font(mono(13, .bold)).foregroundStyle(Ink.gold), at: CGPoint(x: x, y: y + 48), anchor: .leading)
-        return y + 66
+        guard studio.stage == .making, written >= 0.5, studio.music.seat != nil else { return y + 66 }
+        let bar = CGRect(x: x, y: y + 64, width: wide, height: 8)
+        c.fill(Path(bar), with: .color(Ink.yellow.opacity(0.16)))
+        c.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: bar.width * studio.bandShare, height: bar.height)), with: .color(Ink.yellow))
+        c.draw(Text("BAND: \(studio.music.rawValue.uppercased()) \(Int(studio.bandShare * 100))%").font(mono(13, .bold)).foregroundStyle(Ink.gold), at: CGPoint(x: x, y: y + 84), anchor: .leading)
+        return y + 102
     }
 
     /// The whole show's waveform in the first `share` of the box; the part after `lit` is dim.

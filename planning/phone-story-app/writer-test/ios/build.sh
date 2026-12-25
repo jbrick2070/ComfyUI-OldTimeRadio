@@ -17,8 +17,13 @@ if [ -n "${KOKORO:-}" ]; then
   F="$KOKORO/engine/SherpaOnnxC.xcframework/ios-arm64"
   mkdir -p "$APP/Frameworks" "$APP/kokoro"
   cp -R "$F/SherpaOnnxC.framework" "$APP/Frameworks/"
-  cp "$KOKORO"/files/{model.int8.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
-  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift)
+  cp "$KOKORO"/files/{model.half.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
+  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift)
+  # The AI band is added when $MUSIC names a folder holding its three models, codebooks, start.bin and band.bin.
+  if [ -n "${MUSIC:-}" ]; then
+    mkdir -p "$APP/music"
+    cp -R "$MUSIC"/{MRT2TemporalBodyStreamingCarry.mlmodelc,MRT2DepthBodyRollout.f16.mlmodelc,SpectroStreamDecoder.f16.mlmodelc,SpectroStreamRVQCodebooks.f32.bin,start.bin,band.bin} "$APP/music/"
+  fi
   xcrun --sdk iphoneos metal -std=metal3.1 -mios-version-min=26.0 Glass.metal -o "$APP/default.metallib"
 fi
 xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift StoryLoop.swift Voices.swift Pronounce.swift ${EXTRA[@]+"${EXTRA[@]}"} -o "$APP/WriterTest"
