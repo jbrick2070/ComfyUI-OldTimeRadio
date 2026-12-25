@@ -41,7 +41,7 @@ the "ship has air for two" scene the characters never made the choice.
 On the Pixel 8a (`writer-test/results_pixel8a.md`): Gemma 4 E2B wrote all four scenes in
 21 to 40 s each. Android closed background apps to fit it. Better mood and talk than
 Apple's model, same thin plots. OTR's plan-then-write logic is in `STORY_LOOP.md`; on the
-iPhone one of four test stories fully reached its planned ending, two came close, and one broke down.
+iPhone the five-call version wrote twelve stories with no breakdowns, in under 30 s each.
 
 Limits: Apple's guide says 4,096 tokens per session, input plus output; the iPhone
 reported 8,192. One short call per scene either way.

@@ -1,5 +1,5 @@
 import Foundation
-@main struct Checks { static func main() {
+@MainActor @main struct Checks { static func main() async {
   func ok(_ b: Bool, _ n: String) { print(b ? "ok  " : "FAIL", n) }
   let idea = "Captain IVES hides it. The engineer SOTO finds out. The young pilot WREN does not know."
   ok(StoryText.namesIn(idea) == ["IVES","SOTO","WREN"], "names in idea")
@@ -17,15 +17,12 @@ import Foundation
   ok(StoryText.castName("DETECTIVE ROSE", ["ROSE","HOLT"]) == "ROSE" && StoryText.castName("IVES", ["CAPTAIN IVES","YOUNG PILOT WREN"]) == "CAPTAIN IVES", "titles still match")
   ok(StoryText.gender("name  female, sharp") == "female", "gender in description")
   ok(StoryText.castName("GUY", ["GUS","DOT","PEARL"]) == "GUS", "GUY means GUS")
+  ok(StoryText.castName("PERL", ["GUS","DOT","PEARL"]) == "PEARL" && StoryText.castName("DO", ["GUS","DOT","PEARL"]) == "DOT", "a dropped letter is a slip")
   ok(StoryText.castName("MEDIC", ["CAPTAIN IVES","ENGINEER SOTO"]) == nil, "stranger stays out")
   ok(StoryText.unquoted("\u{201C}Window\u{201D}? That is code.") == "\u{201C}Window\u{201D}? That is code.", "inner quote kept")
   ok(StoryText.unquoted("\"Hello there.\"") == "Hello there.", "outer quotes gone")
   let q = StoryText.parsePlan("TITLE: T\nLOGLINE: L\nPERSON 1: ROSE | female | a\nPERSON 2: HOLT | male | b\n**ACT 1 PLACE:** study\nACT 1 EVENT: a\nACT 1 LAST MOMENT: b\nACT 2 PLACE: c\nACT 2 EVENT: d\nACT 2 LAST MOMENT: e\nACT 3 PLACE: f\nACT 3 EVENT: g\nENDING: h")
   ok(StoryText.planFault(q) == nil && q.acts[0].place == "study" && q.acts[1].end == "e", "plan parses")
-  let long = (1...28).map { ScriptRow(speaker: "A", text: "line \($0)") } + [ScriptRow(speaker: "", text: "door")]
-  let cut = StoryText.capped(long, isLast: true)
-  ok(cut.count == 15 && cut[3].text == "line 4" && cut[4].text == "line 19" && cut[13].text == "line 28" && cut[14].text == "door", "last act keeps its ending")
-  ok(StoryText.capped(Array(repeating: ScriptRow(speaker:"A",text:"x"), count: 40)).count == 14, "cap")
   ok(StoryText.beforeStutter("FINN: I, I found it!\nMARA: No, no. Where?\nFINN: I... I... I...\nMARA: Slow down, Finn.") == nil, "hesitation is allowed")
   ok(StoryText.beforeStutter("MARA: Why?\nFINN: I'm... I'm...\nMARA: Tell me.\nFINN: I... I...\nMARA: Now.\nFINN: I\u{2019}m... I\u{2019}m...") == "MARA: Why?", "stutter cut at its start")
   ok(StoryText.beforeStutter("MARA: Why?\nFINN: I... I... I... I... I... I...") == "MARA: Why?", "one endless line")
@@ -41,13 +38,31 @@ import Foundation
   ok(StoryText.addMissing(&five, from: "ANN BOB CAL DEE and NASA").count == 4, "four voices at most")
   let b = StoryText.cleanAct("ROSE: Stop.\n[SOUND: thunder] in the distance\n[softly] HOLT: I\u{2014}I (shivers) know.", ["ROSE","HOLT"]).rows
   ok(b.count == 3 && b[0].text == "Stop." && b[1].text == "thunder" && b[2].text == "I, I know.", "sounds and tags stay out of speech")
-  var once = long; once[5] = ScriptRow(speaker: "WREN", text: "Wait.")
-  let heard = StoryText.capped(once, isLast: true, keep: ["WREN"])
-  ok(heard.count == 16 && heard[4].speaker == "WREN", "the only line of a needed voice is kept")
+  ok(StoryText.namesIn("A GHOST STORY ABOUT TWO SISTERS").isEmpty, "all capitals name nobody")
+  ok(StoryText.beforeStutter("A: Yes.\nB: So he knew?\nA: Yes.\nB: And you?\nA: Yes.\nB: No, no.\nB: No, no.\nB: No, no.") == nil, "short answers are allowed")
+  let talk = (1...20).map { "ROSE: This is a whole spoken line number \($0)" }.joined(separator: "\n")
+  ok(StoryText.enough(talk, limit: 7)?.split(separator: "\n").count == 7 && StoryText.enough("ROSE: One line\nHOLT: Half a", limit: 2) == nil, "stops on whole lines")
+  ok(StoryText.enough("A: I am opening the door right now.\nB: Run!\nA: Where to?\nB: Go!\n", limit: 9) == "A: I am opening the door right now.", "stops at scraps")
+  let parrot = StoryText.withoutParroting([ScriptRow(speaker:"HOLT",text:"She left a letter."), ScriptRow(speaker:"ROSE",text:"A letter?"), ScriptRow(speaker:"HOLT",text:"It is torn."), ScriptRow(speaker:"ROSE",text:"Torn? Who tore it?"), ScriptRow(speaker:"HOLT",text:"What?")], after: nil)
+  ok(parrot.map(\.text) == ["She left a letter. It is torn.", "Who tore it?", "What?"], "parrot questions go")
+  var e = q; e.ending = "In the end Holt walks into the sea while Rose watches"
+  ok(StoryText.chooser(e) == "HOLT", "the chooser is found")
+  // The whole loop with a pretend writer that always runs far too long
+  let planText = "TITLE: T\nLOGLINE: L\nPERSON 1: ROSE | female | a\nPERSON 2: HOLT | male | b\nCLUE: \u{201C}a wet glove\u{201D}\nACT 1 EVENT: a\nACT 1 LAST MOMENT: b\nACT 2 EVENT: d\nACT 2 LAST MOMENT: e\nACT 3 EVENT: g\nENDING: Holt gives himself up"
+  var asked: [String] = []
+  let show = await writeStory(id: "t", idea: "ROSE meets HOLT.", run: 1) { _, request, lines in
+    asked.append(request)
+    if lines == nil { return planText }
+    let topics = ["harbor boats", "kitchen knives", "garden roses", "winter coats", "silver coins", "broken clocks", "yellow paint"]
+    return (0..<30).map { "\($0 % 2 == 0 ? "ROSE" : "HOLT"): \(topics[$0 % 7]) matter because witness \(asked.count * 100 + $0) mentioned \(["Lima", "Oslo", "Cairo", "Delhi", "Quito"][$0 % 5])" }.joined(separator: "\n")
+  }
+  ok(show.calls == 5 && show.error == nil && show.rows.count == 39, "five calls, 12+12+8+7 lines: \(show.calls) \(show.rows.count) \(show.error ?? "")")
+  ok(asked[4].contains("HOLT speaks the final line") && !asked[1].contains("THE SECRET") && asked[1].contains("a wet glove"), "the ending has its own call")
   // Replays saved phone replies: checks <file with a JSON list of {"name", "text"}>
   if CommandLine.arguments.count > 1, let data = FileManager.default.contents(atPath: CommandLine.arguments[1]),
      let saved = try? JSONDecoder().decode([[String: String]].self, from: data) {
-    let stuck = saved.filter { StoryText.beforeStutter($0["text"]!) != nil }.map { $0["name"]! }
-    print("replayed \(saved.count), stuck: \(stuck)")
+    let real = saved.filter { !$0["name"]!.hasSuffix("reply 0") }
+    let stuck = real.filter { r in StoryText.beforeStutter(StoryText.enough(r["text"]! + "\n", limit: 12) ?? r["text"]!) != nil }.map { $0["name"]! }
+    print("replayed \(real.count) acts at 12 lines, stuck: \(stuck)")
   }
 } }

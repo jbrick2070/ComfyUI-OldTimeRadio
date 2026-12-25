@@ -4,15 +4,15 @@ OTR's `my_story` lane is: understand the idea, plan (treatment), write each act,
 write the announcer frame, then judge and repair lines. Source:
 `nodes/_otr_my_story.py`, `nodes/_otr_ledger_clean.py`,
 `nodes/story_packs/my_story/my_story.json`. The phone keeps that order with the
-fewest model calls. Target: 4 calls, at most 8, for a three-act show.
+fewest model calls. Now 5 calls, at most 10, for a three-act show.
 
 | Step | Who | What it does | OTR source |
 |---|---|---|---|
-| 1. Plan | model, 1 call | title, logline, cast with gender and voice, the secret, three acts (where, what changes, where it ends), the ending as a concrete choice | interpret + treatment, merged |
+| 1. Plan | model, 1 call | title, logline, cast with gender and voice, the secret, a clue, three acts (where, what happens, last moment), the ending as a concrete choice | interpret + treatment, merged |
 | 2. Check plan | code | three acts, 2 to 4 unique names, no announcer in the cast, ending present; one retry naming the fault | treatment validator |
-| 3. Acts 1 to 3 | model, 1 call each | spoken lines only, `NAME: words` | act pass |
+| 3. Acts | model, 4 calls: act 1, act 2, act 3, the ending | spoken lines only, `NAME: words`; the app stops the reply at 12, 12, 8 and 7 lines | act pass |
 | 4. Clean each act | code | strip brackets, asterisks, headings, labels; fix near-miss names; keep `[SOUND: ...]` rows apart | script prep, act validator |
-| 5. Redo | model, once per act, only if it is too short or someone never speaks | same prompt plus the named fault | retry ladder, cut to one |
+| 5. Redo | model, once per act, only if it is too short, circles, stutters or someone never speaks | same prompt plus the named fault; after a stutter, a calmer prompt | retry ladder, cut to one |
 | 6. Frame | code | announcer open from title and logline, fixed close | frame pass, no call |
 
 Each act call sends the logline, the cast cards, this act's plan, a short list of what
@@ -64,9 +64,28 @@ The phone and the Mac run different models. Apps can read the name: the iPhone s
 "AFM 3 Core", the Mac "AFM 3 Core Advanced". That fits the Mac writing better. Apple updates
 the model with iOS, so log the name and iOS version, and rerun these ideas after updates.
 
-Next: catch the stutter and stop that reply early, and mark a story as failed when its
-redo is still faulty. Two rounds of fixes are used, so get an outside review before a third.
-Then the same loop with Gemma.
+## The five-call version (same day)
+
+Twelve stories, three runs of each idea, 19 to 29 s, 5 or 6 calls, no stutters, none marked failed:
+`writer-test/results_loop3_iphone16pro.md`.
+
+What was really wrong, found by outside review (agy, then Fable) and checked in the raw replies:
+
+- The writer ignores "8 to 12 lines, then stop" and ran to 50. The longer it ran, the worse it
+  got, until it repeated itself. Stopping the reply by line count fixed it: of 67 saved acts cut
+  at 12 lines, none is stuck.
+- It did write endings, early, and our code kept the rambling tail instead. The ending now has
+  its own short call.
+- Describing how a person talks ("rapid, fidgety words") set off the stutter. The plan now
+  says what each person wants.
+- Code removes parrot questions ("A letter?"), and a story still faulty after its redo is
+  marked failed.
+- An idea typed all in capitals no longer turns every word into a character.
+
+Still weak: the talk is plain and repeats its key words, clues are named more than used, the
+secret sometimes slips out before act 3, and the ship story is the shakiest.
+
+Next: the same loop with Gemma for comparison, or voices.
 
 Reviewed before building by agy (Gemini). Taken: full memory for act 3 (removed after
 the first phone run), hide the secret from act 1, fewer redos. Not taken: dropping sound cues, and

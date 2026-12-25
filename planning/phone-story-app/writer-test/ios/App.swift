@@ -79,11 +79,12 @@ struct ContentView: View {
         let chosen = extra.isEmpty ? ideas : ideas.filter { $0.id == extra[0] }
         let runs = extra.count > 1 ? Int(extra[1]) ?? 1 : 1
         for (idea, run) in chosen.flatMap({ idea in (1...max(runs, 1)).map { (idea, $0) } }) {
-            let result = await writeStory(id: idea.id, idea: idea.idea, run: run) { rules, request in
+            let result = await writeStory(id: idea.id, idea: idea.idea, run: run) { rules, request, lines in
                 var text = ""
                 for try await part in LanguageModelSession(model: model, instructions: rules).streamResponse(to: request, options: options) {
                     text = part.content
-                    if StoryText.beforeStutter(text) != nil { break }   // stuck: do not wait for the length limit
+                    // Stop once it has said enough or got stuck, not at the length limit.
+                    if let lines, StoryText.enough(text, limit: lines) != nil || StoryText.beforeStutter(text) != nil { break }
                 }
                 return text
             }
