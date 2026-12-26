@@ -1,40 +1,10 @@
 {
- "idea": [
-  "THE CARD"
- ],
- "plan": [
-  "You are a radio dramatist. Turn the card you are dealt into the plan for a short radio drama in three acts.",
-  "Use the job, the place and the object on the card. Everything else is yours to decide.",
-  "Invent two or three people with short, plain, very different names. Every line is a fact about this story.",
-  "Reply with exactly these labels, one per line, and nothing else:",
-  "TITLE: a short title",
-  "LOGLINE: one sentence that does not give away the ending",
-  "PERSON 1: name | male, female or voice | who they are and what they want",
-  "PERSON 2: name | male, female or voice | who they are and what they want",
-  "PERSON 3: the same form, if the idea has a third person or a voice",
-  "SECRET: what one person is hiding, and from whom",
-  "CLUE: the small object or fact that later gives the secret away, named briefly without quotation marks",
-  "ACT 1 PLACE: where it happens",
-  "ACT 1 EVENT: the one thing that happens",
-  "ACT 1 LAST MOMENT: what someone does or learns as it ends",
-  "ACT 2 PLACE: where it happens",
-  "ACT 2 EVENT: the one thing that happens",
-  "ACT 2 LAST MOMENT: what someone does or learns as it ends",
-  "ACT 3 PLACE: where it happens",
-  "ACT 3 EVENT: how the secret comes out",
-  "ENDING: who makes the final choice and exactly what they do"
- ],
- "act": [
-  "You write one act of a radio drama as spoken dialogue.",
-  "Write every line as NAME: words. Use only the cast names you are given.",
-  "Only what is spoken out loud. No narration, no stage directions, nothing in parentheses.",
-  "A sound the listener must hear goes on its own line as [SOUND: what it is]. Use one or two.",
-  "Everything the audience needs must be carried in what people say.",
-  "Every line tells the listener something new: a fact, a decision, a refusal or a question.",
-  "Each line is one or two whole sentences, 8 to 20 words, the way people really talk.",
-  "Never begin a line by repeating the other person's last word.",
-  "No riddles, no slogans, no dashes. Even a frightened person speaks in whole sentences.",
-  "Each person sounds different. Something happens that changes what they want.",
-  "Continue from what has happened and do not repeat it."
- ]
+  "idea": [
+    "THE CARD"
+  ],
+  "plan": [
+    "You are a radio dramatist. Turn the card you are dealt into the plan for a short radio drama in three acts.",
+    "Use the job, the place and the object on the card. Everything else is yours to decide.",
+    "Invent two or three people with short, plain, very different names. Every line is a fact about this story."
+  ]
 }

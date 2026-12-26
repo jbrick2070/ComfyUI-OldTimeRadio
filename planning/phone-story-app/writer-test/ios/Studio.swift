@@ -154,7 +154,17 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     /// "play" also plays it, and "stop 5" presses Stop after 5 seconds.
     func test() async {
         let extra = Array(CommandLine.arguments.drop { $0 != "studio" }.dropFirst())
-        guard let id = extra.first, let bank = Banks.shared.bank(id), let offers = try? Banks.shared.offers(bank),
+        if extra.first == "mine" {   // adds a script bank the way the Add your own page does, performs it, and takes it away again
+            do {
+                let id = try OwnBanks.add(script: OwnBanks.story(title: "The Last Train", author: "", text: "SCENE: A train station at night\nMARA: Is this the last train?\n[SOUND: train whistle]\nFINN: It left an hour ago. You will have to wait for morning.\nMARA: Then I will wait. I have waited longer for less.\nSCENE: The same platform at dawn\nFINN: Good morning. You kept your word.\nMARA: And here comes the train."))
+                Banks.reload()
+                if let bank = Banks.shared.bank(id) { await make(bank, "mine") } else { print("OWN_BANK_MISSING \(Banks.shared.faults)") }
+                try OwnBanks.delete(id); Banks.reload()
+                print("OWN_BANK gone \(Banks.shared.bank(id) == nil), origin none \(script?.origin == nil)")
+            } catch { print("OWN_BANK_FAILED \(error)") }
+            print("TEST_DONE"); return
+        }
+        guard let id = extra.first, let bank = Banks.shared.bank(id), await (extra.contains("live") ? Banks.shared.refresh(bank) : true), let offers = try? Banks.shared.offers(bank),
               let choice = (offers.first { extra.contains($0.id) } ?? offers.first)?.id else { return }
         if let i = extra.firstIndex(of: "stop"), i + 1 < extra.count, let wait = Double(extra[i + 1]) {
             start(bank, choice)

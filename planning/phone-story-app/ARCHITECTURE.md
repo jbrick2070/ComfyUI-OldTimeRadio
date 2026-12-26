@@ -39,8 +39,28 @@ Same shape as Old Time Radio. Everything flows one way, and every arrow is a pla
 | Surprise me | `dealt`: cards from OTR's spark deck | `drama` | 5 to 10 |
 | Classics | `library`: public-domain stories, cut into scenes | `verbatim` | 0 |
 | Shakespeare | `plays`: one good passage, chosen by luck | `verbatim` | 0 |
+| Science news | `feed`: today's headlines from NASA, MIT and UCLA | `drama` | 5 to 10 |
+| Film and radio history | `feed`: Library of Congress, National Archives, film preservation | `drama` | 5 to 10 |
+| Add your own | `typed` (their ideas), `feed` (a website's news) or `library` (their script) | either | 0 to 10 |
 
-Next, not built: science news (needs the internet, so it comes last) and banks people add themselves.
+That is every bank Old Time Radio has: `my_story`, `original`, `public_domain`, `shakespeare`, `scifi_news_pro`,
+`media_archive` and `custom_source_bank`.
+
+## News
+
+- The phone reads the feeds itself. It keeps only paragraphs, never menus or captions. No feed is needed to use the app: each
+  news bank carries `saved.json`, headlines from United States government sites, for when there is no internet.
+- The story is made up; the news is not. The announcer ends by reading one whole sentence of the item as published, with who
+  said it and when. The AI never writes that part. `Script.origin` keeps the headline and link, and the finished show links to it.
+- Nobody real is in the cast. A character named after someone in the news is renamed by code, everywhere. Memorials are left out.
+- `feeds.json` also holds story shapes, taken from OTR's own decks; one is dealt to each show.
+- To save newer headlines: build `mac/tryout.swift`, then `tryout ../banks bake science`.
+
+## Banks people add
+
+A folder in the app's Documents, `banks/own_…/`, with the same files as a bank that comes with the app. It holds only data, as in
+OTR. It can borrow another bank's instructions by naming it in `rules`. A broken one is left out and logged; the rest still work.
+Nothing is sent anywhere, except that a news bank asks the website its owner typed in.
 
 ## Why no AI rewrites the classics
 
@@ -61,13 +81,30 @@ so a new writer needs no new screen. A step can be sealed, which hides the endin
 - Just audio: the listener's own words, or a classic read as written.
 - Pictures: the listener's own words, or a person or place from a show on the shelf. The writer can add detail.
 
+Every maker below the script was checked against the new banks on 2026-12-25; none had to change.
+
 Voices read cast and rows. Music reads the hint and places. Pictures read look, picture and object. Video will read all of
 it plus the timings, which stay in the recording's cue list because only the voices know them.
+
+## Pictures and video, from the picture tests
+
+The tested team (REPORT.md in the picture lab) fits the script as it stands. It is not wired in yet.
+
+| Part of a shot | Reads |
+|---|---|
+| Place (Supra2 with the small decoder) and its depth | `scene.picture`, or `scene.place` |
+| People and objects (Mini Pixel Art) | `cast.look`, `scene.object` |
+| Who is on screen, captions, when to cut | the cue list: who, words, start, end, act |
+| Moving mouths (LipSync-2D) | the finished voices, line by line |
+
+That team drew every place, person and object for a 91-second show in 31 seconds. Two of its models need their licenses settled
+before the app could be sold.
 
 ## Adding a bank
 
 1. Add a row to `banks.json` naming a source and a writer that exist.
-2. Put its data in `banks/<id>/`: `rules.json` if its writer uses the AI, and `ideas`, `deck`, `stories` or `plays.json`.
+2. Put its data in `banks/<id>/`: `rules.json` if its writer uses the AI (only what is special about
+   it; the plan's form and how acts are written are in `banks/shared`), and `ideas`, `deck`, `stories`, `plays` or `feeds.json`.
 3. Run the checks. The bank then shows up by itself; no screen or maker changes.
 
 A new kind of source or writer is one new case and one new function.

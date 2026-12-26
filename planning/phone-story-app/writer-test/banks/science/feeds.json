@@ -1,0 +1,46 @@
+{
+ "shapes": [
+  "Told through the one person on duty when the anomaly arrives; a small room against a very large sky; intimate procedural.",
+  "Two characters who never share a scene, joined only by a channel -- a wire, a pipe, a wall; the drama lives in the relay.",
+  "An instrument gives its final measurement; the story is who believes it and what believing costs; quiet suspense.",
+  "Seen by the assistant who knows the machine better than its celebrated inventor; loyalty against credit; chamber drama.",
+  "A rural community absorbs a discovery meant for capitals; kitchen and general store scale; warm ensemble comedy of manners.",
+  "The discovery is slow -- a signal, a growth, a thaw -- and patience is the drama; scenes marked by what has not yet happened.",
+  "A decision that should take an institution falls to two people at a table after hours; civic stakes at domestic scale.",
+  "Messages arrive out of their proper order; the science bends distance or delay; a correspondence story with a fold in it.",
+  "Someone maintains a machine they were told never to understand; duty against curiosity; a slow domestic mystery.",
+  "A traveler returns changed by the science while home has stayed still; reunion drama where the distance is the antagonist.",
+  "The science lets one person speak with or for another; ownership of words; two-hander built on who is really talking.",
+  "An inspector arrives to close a project the very night it finally works; paperwork against wonder; deadpan procedural.",
+  "A junior's small correction to a great calculation; pride against proof; a duel fought entirely in politeness.",
+  "A chain of strangers must hand a fragile signal along, each link one scene; an ensemble story about trust between people who never meet."
+ ],
+ "feeds": [
+  {
+   "name": "NASA",
+   "url": "https://www.nasa.gov/feed/",
+   "keep": true,
+   "skip": [
+    "APOD",
+    "Coverage",
+    "to Cover"
+   ]
+  },
+  {
+   "name": "MIT News",
+   "url": "https://news.mit.edu/topic/mitrobotics-rss.xml"
+  },
+  {
+   "name": "MIT News",
+   "url": "https://news.mit.edu/topic/mitquantum-computing-rss.xml"
+  },
+  {
+   "name": "MIT News",
+   "url": "https://news.mit.edu/rss/topic/neuroscience-neurology-and-cognitive-sciences"
+  },
+  {
+   "name": "UCLA",
+   "url": "https://newsroom.ucla.edu/cats/health_+_behavior.xml"
+  }
+ ]
+}

@@ -18,6 +18,11 @@ struct StudioView: View {
     @SceneStorage("idea") private var idea = ""
     @SceneStorage("bank") private var bankID = ""
     @State private var offers: [Offer] = []
+    @State private var library = Banks.shared
+    @State private var adding = ProcessInfo.processInfo.arguments.contains("addbank")
+    @State private var deleting = false
+    @State private var news = News.none
+    private enum News { case none, asking, today, saved }
     @Environment(\.dynamicTypeSize) private var type
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -37,19 +42,39 @@ struct StudioView: View {
                 Text("Where does the story come from?").font(.title3.bold())
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
                     ForEach(banks) { bank in BankTile(bank: bank, chosen: bank.id == self.bank?.id) { typing = false; bankID = bank.id } }
+                    Tile(icon: "plus", name: "Add your own", line: "Your ideas, a website’s news, or a script.", chosen: false) { typing = false; adding = true }
                 }
                 if let held { Text(held).font(.callout) }
                 if let bank { choices(bank) }
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }.scrollDismissesKeyboard(.interactively)
         .onChange(of: bankID, initial: true) { deal() }
+        .task(id: bankID) { await catchUp() }
+        .sheet(isPresented: $adding) { AddBank { library = Banks.shared; bankID = $0 } }
         .onAppear { if ProcessInfo.processInfo.arguments.contains("open"), let asked = banks.first(where: { ProcessInfo.processInfo.arguments.contains($0.id) }) { bankID = asked.id } }   // "open radio classics", for tests
         .sensoryFeedback(.selection, trigger: bankID)
     }
 
-    private var banks: [Bank] { Banks.shared.all.filter { $0.makes.contains(Make.radio.rawValue) } }
+    private var banks: [Bank] { library.all.filter { $0.makes.contains(Make.radio.rawValue) } }
     private var bank: Bank? { banks.first { $0.id == bankID } ?? banks.first }
-    private func deal() { offers = bank.flatMap { try? Banks.shared.offers($0) } ?? [] }
+    private func deal() { offers = bank.flatMap { try? library.offers($0) } ?? [] }
+    /// Shows what the phone already has, then swaps in today's news when it comes.
+    private func catchUp() async {
+        guard let bank, bank.source == .feed else { news = .none; return }
+        news = .asking
+        let came = await library.refresh(bank)
+        guard !Task.isCancelled else { return }
+        if came { withAnimation(calm ? nil : .snappy) { deal() } }
+        news = came ? .today : .saved
+    }
+    private func heading(_ bank: Bank) -> String {
+        switch bank.source {
+        case .typed: "Or tap an idea to start"
+        case .dealt: "Tap a card to start"
+        case .feed: news == .asking ? "Getting today’s headlines" : news == .saved ? "No news came in. These were saved earlier." : "Tap a headline to start"
+        default: "Tap one to start"
+        }
+    }
 
     /// What the chosen bank has. How it looks depends only on the kind of source, so a new bank needs nothing here.
     @ViewBuilder private func choices(_ bank: Bank) -> some View {
@@ -62,9 +87,10 @@ struct StudioView: View {
                 .buttonStyle(Big()).disabled(held != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
         }
         HStack {
-            Text(bank.source == .typed ? "Or tap an idea to start" : bank.source == .dealt ? "Tap a card to start" : "Tap one to start").font(.headline)
+            Text(heading(bank)).font(.headline)
             Spacer()
             if bank.source == .dealt { Button("Deal again", systemImage: "shuffle") { withAnimation(calm ? nil : .snappy) { deal() } }.font(.headline).foregroundStyle(Ink.gold).frame(minHeight: 44) }
+            if bank.source == .feed, news == .asking { ProgressView().tint(Ink.gold).accessibilityHidden(true) }
         }
         ForEach(offers) { offer in
             Button { studio.start(bank, offer.id) } label: {
@@ -76,6 +102,12 @@ struct StudioView: View {
                     Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
                 }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(held != nil)
+        }
+        if library.isOwn(bank) {
+            Button("Delete \(bank.name)", systemImage: "trash", role: .destructive) { deleting = true }.font(.headline).foregroundStyle(Ink.red).frame(minHeight: 44)
+                .confirmationDialog("Delete \(bank.name)? Shows you made from it stay on your shelf.", isPresented: $deleting, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) { try? OwnBanks.delete(bank.id); Banks.reload(); library = Banks.shared; bankID = "" }
+                }
         }
         Text(bank.credit).font(.footnote)
         ModelCredits(models: bank.writer.usesAI ? [.writer, .voices, .band] : [.voices, .band]).padding(.top, 10)
@@ -136,6 +168,9 @@ struct StudioView: View {
                     ProgressView(value: studio.bandShare).tint(Ink.gold).frame(width: 60).accessibilityHidden(true)
                 }
             }.padding(.horizontal, 20).frame(minHeight: 44)
+            if let origin = studio.script?.origin, let link = URL(string: origin.link) {
+                Link(destination: link) { Label("The real news, from \(origin.outlet)", systemImage: "arrow.up.right.square").font(.callout).multilineTextAlignment(.leading) }.foregroundStyle(Ink.gold).padding(.horizontal, 20).frame(minHeight: 44)
+            }
             ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(.callout).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
         if studio.stage == .ready || studio.stage == .failed {
@@ -154,12 +189,17 @@ struct StudioView: View {
 /// One place stories come from.
 private struct BankTile: View {
     let bank: Bank, chosen: Bool, pick: () -> Void
+    var body: some View { Tile(icon: bank.icon, name: bank.name, line: bank.line, chosen: chosen, pick: pick) }
+}
+
+private struct Tile: View {
+    let icon: String, name: String, line: String, chosen: Bool, pick: () -> Void
     var body: some View {
         Button(action: pick) {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: bank.icon).font(.title2).foregroundStyle(Ink.gold).frame(height: 28).accessibilityHidden(true)
-                Text(bank.name).font(.headline)
-                Text(bank.line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: icon).font(.title2).foregroundStyle(Ink.gold).frame(height: 28).accessibilityHidden(true)
+                Text(name).font(.headline)
+                Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading).padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 14).fill(chosen ? Ink.velvet : Ink.panel))

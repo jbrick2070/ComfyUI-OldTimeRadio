@@ -113,10 +113,30 @@ def plays():
     save(HERE / "shakespeare" / "plays.json", out)
 
 
+def news():
+    """The feeds each news bank reads, with OTR's own story shapes. `keep` marks United States government writing, which may be
+    saved in the app for when there is no internet; mac/tryout.swift fetches it: tryout ../banks bake science"""
+    packs = REPO / "nodes" / "story_packs"
+    shapes = [c["shape"] for c in read(packs / "scifi_news_pro" / "frame_deck.json")["cards"]]
+    save(HERE / "science" / "feeds.json", {"shapes": shapes, "feeds": [
+        {"name": "NASA", "url": "https://www.nasa.gov/feed/", "keep": True, "skip": ["APOD", "Coverage", "to Cover"]},
+        {"name": "MIT News", "url": "https://news.mit.edu/topic/mitrobotics-rss.xml"},
+        {"name": "MIT News", "url": "https://news.mit.edu/topic/mitquantum-computing-rss.xml"},
+        {"name": "MIT News", "url": "https://news.mit.edu/rss/topic/neuroscience-neurology-and-cognitive-sciences"},
+        {"name": "UCLA", "url": "https://newsroom.ucla.edu/cats/health_+_behavior.xml"}]})
+    seeds = read(packs / "media_archive" / "drama_seeds.json")["seeds"]
+    save(HERE / "film_radio" / "feeds.json", {"shapes": [f"a mystery in the spirit of the title {s}" for s in seeds], "feeds": [
+        {"name": "the Library of Congress", "url": "https://blogs.loc.gov/now-see-hear/feed/", "keep": True, "skip": ["Movies at the", "Film Loans"]},
+        {"name": "the National Archives", "url": "https://unwritten-record.blogs.archives.gov/feed/", "keep": True, "skip": ["Link Roundup"]},
+        {"name": "the National Film Preservation Foundation", "url": "https://www.filmpreservation.org/blog.atom"},
+        {"name": "the Library of Congress", "url": "https://blogs.loc.gov/folklife/feed/", "keep": True}]})
+
+
 if __name__ == "__main__":
     deck = read(REPO / "nodes" / "story_packs" / "original" / "spark_deck.json")["axes"]
     # A card reads as one sentence, so only the verbs that can be done to an object are dealt.
     verbs = [v for v in deck["tension_verb"] if v in ("conceals", "inherits", "returns", "misdelivers", "barters", "unearths")]
     save(HERE / "surprise" / "deck.json", {"who": deck["occupation"], "does": verbs, "what": [o.replace("theatre", "theater") for o in deck["object"]], "where": deck["place"]})
+    news()
     plays()
     classics()

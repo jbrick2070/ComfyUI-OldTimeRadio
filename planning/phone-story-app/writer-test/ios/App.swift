@@ -84,7 +84,7 @@ struct ContentView: View {
 
     @MainActor private func runLoop(_ model: SystemLanguageModel) async {
         guard let bank = Banks.shared.bank("my_story"), let ideas = try? Banks.shared.offers(bank).map({ StoryIdea(id: $0.id, idea: $0.title) }),
-              let rules = try? Banks.shared.rules(bank.id), let plan = rules["plan"], let act = rules["act"] else {
+              let rules = try? Banks.shared.rules(bank), let plan = rules["plan"], let act = rules["act"] else {
             print("NO_IDEAS"); print("TEST_DONE"); return
         }
         let options = GenerationOptions(maximumResponseTokens: 600)

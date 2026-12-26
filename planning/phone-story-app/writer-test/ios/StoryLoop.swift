@@ -80,6 +80,32 @@ enum StoryText {
         return Array(missing)
     }
 
+    /// Nobody real is put in a made-up story: a character named after someone in the news gets an invented name everywhere.
+    static func renameReal(_ plan: inout StoryPlan, in news: String) -> [String] {
+        let titles: Set<String> = ["MR", "MRS", "MS", "DR", "THE", "CAPTAIN", "DETECTIVE", "PROFESSOR", "DOCTOR", "ENGINEER", "PILOT", "NURSE"]
+        let all = news.split { !$0.isLetter }.map(String.init), low = Set(all), high = Set(all.filter { $0.first!.isUppercase }.map { $0.uppercased() })
+        var changed: [String] = []
+        for i in plan.cast.indices where !plan.cast[i].gender.isEmpty {
+            let old = plan.cast[i].name, words = old.split { !$0.isLetter }.map(String.init)
+            let real = words.filter { $0.count > 2 && !titles.contains($0) && high.contains($0) && !low.contains($0.lowercased()) }
+            let pool = plan.cast[i].gender == "female" ? ["NORA", "VERA", "IRIS", "OPAL", "TESS"] : ["AMOS", "CYRUS", "OTIS", "SILAS", "WALT"]
+            guard !real.isEmpty, let new = pool.first(where: { name in !high.contains(name) && !plan.cast.contains { $0.name.contains(name) } }) else { continue }
+            let swap = { (text: String) in
+                var out = text
+                for word in [old] + words.filter({ $0.count > 2 && !titles.contains($0) }) {
+                    out = out.replacingOccurrences(of: #"\b"# + NSRegularExpression.escapedPattern(for: word) + #"\b"#, with: new.capitalized, options: [.regularExpression, .caseInsensitive])
+                }
+                return out
+            }
+            changed.append(old)
+            plan.cast[i] = CastMember(name: new, gender: plan.cast[i].gender, card: plan.cast[i].card)
+            for n in plan.cast.indices { plan.cast[n] = CastMember(name: plan.cast[n].name, gender: plan.cast[n].gender, card: swap(plan.cast[n].card)) }
+            plan.title = swap(plan.title); plan.logline = swap(plan.logline); plan.secret = swap(plan.secret); plan.proof = swap(plan.proof); plan.ending = swap(plan.ending)
+            for n in plan.acts.indices { plan.acts[n] = ActPlan(place: swap(plan.acts[n].place), change: swap(plan.acts[n].change), end: swap(plan.acts[n].end)) }
+        }
+        return changed
+    }
+
     static func planFault(_ plan: StoryPlan) -> String? {
         let names = plan.cast.map(\.name)
         if plan.acts.count != 3 || plan.acts.contains(where: { $0.change.isEmpty }) { return "Each of the three acts needs an EVENT line." }
@@ -349,7 +375,7 @@ enum StoryText {
 }
 
 /// Runs one story. `ask` sends rules and a request to whatever model the phone has; the rules come from the bank.
-@MainActor func writeStory(id: String, idea: String, run: Int, planRules: String, actRules: String, label: String = "THE LISTENER'S IDEA",
+@MainActor func writeStory(id: String, idea: String, news: String? = nil, run: Int, planRules: String, actRules: String, label: String = "THE LISTENER'S IDEA",
                            tell: (StoryEvent) -> Void = { _ in }, ask: Ask) async -> LoopResult {
     let start = Date()
     var calls = 0, notes: [String] = [], rows: [ScriptRow] = [], raw: [String] = []
@@ -390,7 +416,7 @@ enum StoryText {
         do { first = try await reply(planRules, request) } catch { try Task.checkCancellation(); notes.append("plan failed: \(error)") }   // it gets its second try below
         var draft = StoryText.parsePlan(first)
         func repair() {
-            let added = StoryText.addMissing(&draft, from: idea)
+            let added = news == nil ? StoryText.addMissing(&draft, from: idea) : []   // capitals in the news are NASA and MIT, not people
             if !added.isEmpty { notes.append("plan forgot \(added.joined(separator: ", ")), put back") }
         }
         repair()
@@ -400,6 +426,10 @@ enum StoryText {
             draft = StoryText.parsePlan(try await reply(planRules, request + "\nYour last plan had a fault: \(fault)"))
             repair()
             if let still = StoryText.planFault(draft) { plan = draft; return done("plan: \(still)") }
+        }
+        if let news {
+            let changed = StoryText.renameReal(&draft, in: news)
+            if !changed.isEmpty { notes.append("real names changed: \(changed.joined(separator: ", "))") }
         }
         plan = draft
         tell(.opened(StoryText.header(draft)))

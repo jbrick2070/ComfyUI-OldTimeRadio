@@ -1,13 +1,22 @@
 // Writes shows with the Mac's own copy of Apple's model, to read them without a phone:
-//   swiftc -parse-as-library ../ios/{Script,Banks,Writers,StoryLoop,Pronounce}.swift tryout.swift -o /tmp/tryout
+//   swiftc -parse-as-library ../ios/{Script,Banks,Feeds,OwnBanks,Writers,StoryLoop,Pronounce}.swift tryout.swift -o /tmp/tryout
 //   /tmp/tryout ../banks classics monkeys_paw        (or "all" for everything a bank offers)
 import Foundation
 import FoundationModels
 
 @MainActor @main struct Tryout {
     static func main() async {
-        let words = CommandLine.arguments, banks = Banks(URL(filePath: words[1]))
+        let words = CommandLine.arguments, banks = Banks(URL(filePath: words[1]), cache: .temporaryDirectory.appending(path: "news"))
+        if words[3] == "bake" {   // saves a news bank's free-to-keep items for when there is no internet
+            let home = URL(filePath: words[1]).appending(path: words[2]), list = try! JSONDecoder().decode(FeedList.self, from: Data(contentsOf: home.appending(path: "feeds.json")))
+            let items = await Wire.latest(list.feeds.filter { $0.keep == true }), pen = JSONEncoder()
+            pen.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes, .sortedKeys]
+            for one in items { print("- \(one.title) | \(one.outlet) | \(one.date) | \(one.text.count)\n    \(one.fact)") }
+            if !items.isEmpty { try! pen.encode(items).write(to: home.appending(path: "saved.json")) }
+            return
+        }
         guard let bank = banks.bank(words[2]) else { return print("no such bank \(banks.faults)") }
+        if words[3] == "live" { print("live \(await banks.refresh(bank))"); for one in try! banks.news(bank) { print("- \(one.title) | \(one.outlet) | \(one.date) | \(one.text.count)\n    \(one.fact)") }; return }
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
         var quiet = false
         let room = WriterRoom(banks: banks) { rules, request, lines in

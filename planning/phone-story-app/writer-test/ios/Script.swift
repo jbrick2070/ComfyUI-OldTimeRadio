@@ -5,6 +5,9 @@ import Foundation
 struct CastMember: Codable, Sendable, Equatable { let name: String; let gender: String; let card: String; var look: String? = nil }   // look: what a camera would see; "" for a voice that is never seen
 struct ScriptRow: Codable, Equatable, Sendable { let speaker: String; let text: String }   // speaker "" is a sound cue
 
+/// The real news behind a made-up story.
+struct Origin: Codable, Equatable, Sendable { let title: String, outlet: String, date: String, link: String }
+
 struct Script: Codable, Sendable {
     struct Scene: Codable, Sendable { var place = "", picture = "", object = "", rows: [ScriptRow] = [] }   // picture: the empty place in a painter's words; object: one thing to show close up, "" if there is none
     static let announcer = "ANNOUNCER", most = 4   // the music has room for four scenes
@@ -14,6 +17,7 @@ struct Script: Codable, Sendable {
     var opening = "", closing = ""   // what the announcer says
     var music = ""                   // a Score.Style by name, or "" to choose from the words
     var cast: [CastMember] = [], scenes: [Scene] = []
+    var origin: Origin? = nil
 
     /// Fills what the writer left out, so no maker ever meets a hole.
     mutating func complete() {

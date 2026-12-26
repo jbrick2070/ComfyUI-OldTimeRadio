@@ -16,7 +16,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         var script = Script(), kept: Set<Int> = []
         let hear: (StoryEvent) -> Void = { event in
             switch event {
-            case .opened(let header): script = header; script.bank = bank.id; script.credit = bank.credit; tell(.opened(script)); return
+            case .opened(let header): script = header; script.bank = bank.id; script.credit = bank.credit; if case .news(let item, _) = material { Self.tie(&script, to: item) }; tell(.opened(script)); return
             case .kept(let n, let rows): if script.scenes.indices.contains(n), kept.insert(n).inserted { script.scenes[n].rows = rows }
             default: break
             }
@@ -24,7 +24,9 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         }
         let flag: String
         switch (bank.writer, material) {
-        case (.drama, .idea(let idea)): flag = try await drama(idea, rules: banks.rules(bank.id), tell: hear)
+        case (.drama, .idea(let idea)): flag = try await drama(idea, rules: banks.rules(bank), tell: hear)
+        case (.drama, .news(let item, let shape)):
+            flag = try await drama("\(item.title)\n\(item.text)" + (shape.isEmpty ? "" : "\nTHE SHAPE OF THE STORY: \(shape)"), news: item.title + " " + item.text, rules: banks.rules(bank), tell: hear)
         case (.verbatim, .story(let story)): flag = ""; perform(story, tell: hear)
         case (.verbatim, .play(let play, let run)): flag = ""; perform(play, run: run, tell: hear)
         default: throw Banks.Trouble(words: "\(bank.name) gives its writer something it cannot use.")
@@ -38,18 +40,25 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
 
     // MARK: An original story
 
-    private func drama(_ idea: String, rules: [String: String], tell: (StoryEvent) -> Void) async throws -> String {
+    private func drama(_ idea: String, news: String? = nil, rules: [String: String], tell: (StoryEvent) -> Void) async throws -> String {
         guard let plan = rules["plan"], let act = rules["act"] else { throw Banks.Trouble(words: "This bank has no plan or act rules.") }
-        let result = await writeStory(id: "show", idea: idea, run: 1, planRules: plan, actRules: act, label: rules["idea"] ?? "THE IDEA", tell: tell, ask: ask)
+        let result = await writeStory(id: "show", idea: idea, news: news, run: 1, planRules: plan, actRules: act, label: rules["idea"] ?? "THE IDEA", tell: tell, ask: ask)
         return result.error ?? ""
+    }
+
+    /// The announcer ends a news story by saying what is real, in the newspaper's own words.
+    private static func tie(_ script: inout Script, to item: News) {
+        script.origin = Origin(title: item.title, outlet: item.outlet, date: item.date, link: item.link)
+        script.closing = "You have been listening to \(script.title). The people in it were made up. The news behind it is real. From \(item.outlet)\(item.date.isEmpty ? "" : ", \(item.date)"): \(item.fact.isEmpty ? item.title + "." : item.fact) Good night."
     }
 
     // MARK: Famous words as their author wrote them, with no AI at all. Computers cut them to length beforehand, see banks/make_library.py
 
     private func perform(_ story: Story, tell: (StoryEvent) -> Void) {
+        let by = story.author.isEmpty ? "" : ", by \(story.author)"
         tell(.steps(story.scenes.indices.map { n in WriteStep(name: "SCENE \(n + 1)", lines: story.scenes[n].rows.count + 1) }))
-        tell(.opened(Script(title: story.title, logline: story.logline, opening: "Tonight, \(story.title), by \(story.author). \(story.logline)",
-                            closing: "You have been listening to \(story.title), by \(story.author), shortened for radio in the author's own words. Good night.",
+        tell(.opened(Script(title: story.title, logline: story.logline, opening: "Tonight, \(story.title)\(by). \(story.logline)".trimmingCharacters(in: .whitespaces),
+                            closing: "You have been listening to \(story.title)\(by)\(story.own == true ? "" : ", shortened for radio in the author's own words"). Good night.",
                             music: story.music, cast: story.cast, scenes: story.scenes.map { Script.Scene(place: $0.place, picture: $0.picture, object: $0.object) })))
         for (n, scene) in story.scenes.enumerated() {
             tell(.step(n))
@@ -81,7 +90,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
     private func paint(_ out: inout Script) async {
         let script = out
         let people = script.cast.indices.filter { script.cast[$0].look == nil }, places = script.scenes.indices.filter { n in script.scenes[n].picture.isEmpty && !script.scenes[..<n].contains { $0.place == script.scenes[n].place } }
-        guard !(people.isEmpty && places.isEmpty), let rules = try? banks.rules("shared")["looks"] else { return }
+        guard !(people.isEmpty && places.isEmpty), let rules = try? banks.shared()["looks"] else { return }
         var request = "THE STORY: \(script.logline)\n", labels: [String] = []
         for i in people { request += "PERSON \(i + 1): \(["female": "a woman, ", "male": "a man, "][script.cast[i].gender] ?? "")\(script.cast[i].card)\n"; labels.append("LOOK \(i + 1):") }
         for i in places { request += "SCENE \(i + 1): \(script.scenes[i].place)\n"; labels += ["PLACE \(i + 1):", "OBJECT \(i + 1):"] }
@@ -121,7 +130,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
 
     /// Turns a few words into something a picture AI can work with.
     func detail(_ words: String) async throws -> String {
-        guard let rules = try banks.rules("shared")["detail"] else { return words }
+        guard let rules = try banks.shared()["detail"] else { return words }
         let reply = try await ask(rules, "THEY SAID: \(words)", nil)
         let line = StoryText.unquoted(reply.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "")
         // A refusal must not replace what they said. A picture is never described as "I".

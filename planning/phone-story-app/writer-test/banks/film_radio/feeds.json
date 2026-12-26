@@ -1,0 +1,47 @@
+{
+ "shapes": [
+  "a mystery in the spirit of the title The Lost Reel",
+  "a mystery in the spirit of the title The China Girl Mystery",
+  "a mystery in the spirit of the title The Hidden Cut",
+  "a mystery in the spirit of the title The Locked Archive",
+  "a mystery in the spirit of the title The Vanishing Witness",
+  "a mystery in the spirit of the title The Unseen Frame",
+  "a mystery in the spirit of the title The Forgotten Broadcast",
+  "a mystery in the spirit of the title The Secret Location",
+  "a mystery in the spirit of the title The Returned Tape",
+  "a mystery in the spirit of the title The Missing Expedition",
+  "a mystery in the spirit of the title The Buried Interview",
+  "a mystery in the spirit of the title The False Ending",
+  "a mystery in the spirit of the title The Last Screening",
+  "a mystery in the spirit of the title The Vanished Landmark",
+  "a mystery in the spirit of the title The Clue in the Film"
+ ],
+ "feeds": [
+  {
+   "name": "the Library of Congress",
+   "url": "https://blogs.loc.gov/now-see-hear/feed/",
+   "keep": true,
+   "skip": [
+    "Movies at the",
+    "Film Loans"
+   ]
+  },
+  {
+   "name": "the National Archives",
+   "url": "https://unwritten-record.blogs.archives.gov/feed/",
+   "keep": true,
+   "skip": [
+    "Link Roundup"
+   ]
+  },
+  {
+   "name": "the National Film Preservation Foundation",
+   "url": "https://www.filmpreservation.org/blog.atom"
+  },
+  {
+   "name": "the Library of Congress",
+   "url": "https://blogs.loc.gov/folklife/feed/",
+   "keep": true
+  }
+ ]
+}

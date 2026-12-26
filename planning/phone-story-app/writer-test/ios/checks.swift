@@ -84,7 +84,7 @@ import Foundation
   ok(StoryText.cleanAct("ROSE: It is mine now\nROSE: Take it", ["ROSE"]).rows.map(\.text) == ["It is mine now. Take it"], "two lines joined keep their stop")
   // The banks: every row has to load, and everything offered has to lead to material its writer can use.
   let banks = Banks(URL(filePath: CommandLine.arguments[1]))
-  ok(banks.faults.isEmpty && banks.all.count == 4, "all four banks load \(banks.faults)")
+  ok(banks.faults.isEmpty && banks.all.count == 6, "all six banks load \(banks.faults)")
   for bank in banks.all {
     let offers = (try? banks.offers(bank)) ?? []
     ok(!offers.isEmpty && offers.allSatisfy { (try? banks.material(bank, $0.id)) != nil }, "\(bank.name) offers \(offers.count)")
@@ -108,6 +108,48 @@ import Foundation
       }
       ok(whole, "\(offer.title), \(play.where): \(play.runs.count) passages, word for word")
     }
+  }
+  // The news: reading it, writing from it, and keeping real people out of it.
+  let page = """
+  <rss xmlns:content="u" xmlns:media="m"><channel><title>Site</title><item><title>Rover &amp;amp; friends</title><link>https://a.org/1</link><pubDate>Thu, 24 Dec 2026 10:00:00 +0000</pubDate><media:title>wrong</media:title><description>Short.</description>
+  <content:encoded><![CDATA[<div>Home Menu About</div><p class="x">This is a guest post by Someone at the great library of the whole wide town.</p><p>Engineer Kate Rubins of <b>NASA</b> found a rock that hums, and it&#8217;s the first one anybody has heard.</p>]]></content:encoded></item>
+  <item><title>APOD: a star</title><link>https://a.org/2</link><description>A long enough description of a star that would otherwise have been let into the list of news.</description></item><item><title>Cut o
+  """
+  let wire = Wire.read(Data(page.utf8), Feed(name: "NASA", url: "", skip: ["APOD"]))
+  ok(wire.count == 1 && wire[0].title == "Rover & friends" && wire[0].date == "December 24, 2026" && !wire[0].text.contains("Menu") && wire[0].fact == "Engineer Kate Rubins of NASA found a rock that hums, and it’s the first one anybody has heard.", "a feed is read, menus and junk left out")
+  let atom = Wire.read(Data("<feed xmlns='a'><entry><title>Reel</title><link rel='alternate' href='https://b.org/3'/><updated>2026-12-01T09:00:00Z</updated><content type='html'>&lt;p&gt;Archivists opened a tin box and found eleven minutes of film nobody had seen since 1919.&lt;/p&gt;</content></entry></feed>".utf8), Feed(name: "B", url: ""))
+  ok(atom.count == 1 && atom[0].link == "https://b.org/3" && atom[0].date == "December 1, 2026" && atom[0].fact.hasPrefix("Archivists") && Wire.unescaped("R&D; A&amp;B & C") == "R&D; A&B & C", "Atom is read too")
+  let plan6 = "TITLE: Kate's Rock\nLOGLINE: Kate hears a rock\nPERSON 1: KATE RUBINS | female | an engineer\nPERSON 2: HOLT | male | loves Kate\nSECRET: s\nCLUE: c\nACT 1 PLACE: study\nACT 1 EVENT: Kate Rubins listens\nACT 1 LAST MOMENT: b\nACT 2 PLACE: c\nACT 2 EVENT: d\nACT 2 LAST MOMENT: e\nACT 3 PLACE: f\nACT 3 EVENT: g\nENDING: Kate leaves"
+  var real = StoryText.parsePlan(plan6)
+  ok(StoryText.renameReal(&real, in: wire[0].text) == ["KATE RUBINS"] && real.cast.map(\.name) == ["NORA", "HOLT"] && real.title == "Nora's Rock" && real.acts[0].change == "Nora listens" && real.cast[1].card == "loves Nora", "real people get invented names")
+  if let science = banks.bank("science") {
+    let subjects = ["the bridge", "a letter", "my brother", "the storm", "this engine", "our garden", "the doctor", "a stolen watch", "the harbor", "his coat", "the school", "a broken lamp"]
+    var turn = 0, asked = ""
+    let made = try? await WriterRoom(banks: banks) { _, request, _ in
+      turn += 1
+      if turn == 1 { asked = request; return plan6 }
+      return subjects.enumerated().map { "\($0.offset % 2 == 0 ? "NORA" : "HOLT"): \(["Tomorrow", "Yesterday", "Tonight", "Sunday", "Maybe"][turn % 5]) \($0.element) \(["moves", "falls", "sings", "burns", "waits"][(turn + $0.offset) % 5]) near number \(turn * 100 + $0.offset)." }.joined(separator: "\n")
+    }.write(science, .news(wire[0], shape: "two rooms")) { _ in }
+    ok(made?.script.origin == Origin(title: "Rover & friends", outlet: "NASA", date: "December 24, 2026", link: "https://a.org/1") && made!.script.closing.contains(wire[0].fact) && !made!.script.cast.contains { $0.name == "NASA" } && asked.contains("hums") && asked.contains("two rooms"), "a news show ends with the real news")
+  }
+  for id in ["my_story", "surprise", "science", "film_radio"] { ok(banks.bank(id).flatMap { try? banks.rules($0) }.map { $0["plan"]!.contains("ACT 3 EVENT:") && $0["act"] != nil && $0["idea"] != nil } == true, "\(id) has whole instructions") }
+  // Banks people add.
+  let home = URL.temporaryDirectory.appending(path: "own-\(UUID().uuidString)")
+  let mine = try? OwnBanks.story(title: "The Last Train", author: "Jo", text: "SCENE 1: A station\nMara: Is this the last train?\nIt is so late.\n[SOUND: train whistle]\nFINN: It left: an hour ago.\n\nSCENE: The road\nMARA:\nThen we walk.")
+  ok(mine?.scenes.count == 2 && mine?.cast.map(\.name) == ["MARA", "FINN"] && mine?.scenes[0].rows.map(\.text) == ["Is this the last train?", "It is so late.", "train whistle", "It left: an hour ago."] && mine?.scenes[1].rows.map(\.text) == ["Then we walk."], "a script someone wrote is read")
+  ok(["", "hello there", "SCENE: a\nSCENE: b\nMARA: hi", String(repeating: "SCENE: x\nMARA: hi\n", count: 5), "MARA: " + String(repeating: "word ", count: 1300)].allSatisfy { (try? OwnBanks.story(title: "x", author: "", text: $0)) == nil }, "scripts that cannot be performed are refused")
+  ok(OwnBanks.address(" http://a.org/feed ") == "https://a.org/feed" && OwnBanks.address("a.org") == "https://a.org" && OwnBanks.address("hello") == nil && OwnBanks.address("") == nil, "web addresses")
+  if let mine {
+    let ids = [try? OwnBanks.add(ideas: ["A dog finds a door."], name: "Dogs", in: home), try? OwnBanks.add(feed: "https://a.org/feed", name: "Town", items: wire, in: home), try? OwnBanks.add(script: mine, in: home)].compactMap { $0 }
+    try? FileManager.default.createDirectory(at: home.appending(path: "own_bad"), withIntermediateDirectories: true)
+    try? Data("{}".utf8).write(to: home.appending(path: "own_bad/bank.json"))
+    let all = Banks(banks.folder, own: home), made = ids.compactMap(all.bank)
+    ok(made.count == 3 && all.all.count == 9 && all.faults.count == 1 && made.allSatisfy { bank in all.isOwn(bank) && ((try? all.offers(bank)) ?? []).contains { (try? all.material(bank, $0.id)) != nil } }, "added banks work, a broken one is left out \(all.faults)")
+    if let bank = made.last, let play = try? await WriterRoom(banks: all) { _, _, _ in throw Banks.Trouble(words: "no AI") }.write(bank, .story(mine)) { _ in } {
+      ok(play.script.opening == "Tonight, The Last Train, by Jo." && !play.script.closing.contains("shortened"), "their script is introduced as theirs \(play.script.opening)")
+    } else { ok(false, "their script is performed") }
+    try? OwnBanks.delete(ids[0], in: home); ok(Banks(banks.folder, own: home).all.count == 8, "a bank can be deleted")
+    try? FileManager.default.removeItem(at: home)
   }
   var bare = StoryText.header(q); bare.complete()
   ok(bare.cast[0].look == "woman, a" && bare.scenes.count == 4 && bare.scenes[3].picture == "f" && bare.fault != nil, "code fills the looks; no rows is a fault")
