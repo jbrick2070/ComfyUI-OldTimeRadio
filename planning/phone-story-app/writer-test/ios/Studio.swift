@@ -21,6 +21,8 @@ actor Booth {
         if kokoro == nil { kokoro = Kokoro(folder: Bundle.main.bundleURL.appending(path: "kokoro"), threads: 2) }
         return kokoro != nil
     }
+    /// Lets the voices out of memory, so the pictures have room. The next show opens them again.
+    func close() { kokoro = nil }
     /// One line. A long speech is read a piece at a time, because Kokoro loses its place after about 500 sounds.
     func record(_ text: String, _ voice: KokoroVoice) -> Take {
         let start = Date()
@@ -169,6 +171,15 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
             } catch { print("OWN_BANK_FAILED \(error)") }
             print("TEST_DONE"); return
         }
+        if extra.first == "shots" {   // plans the shots of every show on the shelf, old ones too
+            print("LOOKS ready \(Looks.shared.all.map(\.id)), left out \(Looks.shared.faults)")
+            for item in Shelf.shared.items where item.kind == .radio {
+                guard let sheet = Shelf.shared.direct(item.id), let reel = Shelf.shared.reel(item.id) else { print("NO_SHOTS \(item.title)"); continue }
+                print("PLAN '\(item.title)' script \(item.script != nil), \(sheet.fault.isEmpty ? "whole" : "FAULT: \(sheet.fault)"), \(sheet.shots.map { "\($0.kind.rawValue)\($0.last - $0.first + 1)" }.joined(separator: " "))")
+                print("REEL \(reel.fault ?? "whole"), \(reel.captions.count) captions, credits \(reel.credits.map { "\($0.job): \($0.name)" }), file '\(Delivery.name(item.title))'")
+            }
+            print("TEST_DONE"); return
+        }
         guard let id = extra.first, let bank = Banks.shared.bank(id), await (extra.contains("live") ? Banks.shared.refresh(bank) : true), let offers = try? Banks.shared.offers(bank),
               let choice = (offers.first { extra.contains($0.id) } ?? offers.first)?.id else { return }
         if let i = extra.firstIndex(of: "stop"), i + 1 < extra.count, let wait = Double(extra[i + 1]) {
@@ -297,7 +308,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         hit()
         stage = .ready
         keep()
-        print("SHOW_READY \(title): \(takes) takes, \(silent) silent, \(audioSeconds) s of voices, show \(Double(show.count) / PhoneVoices.rate) s, made in \(ended.timeIntervalSince(began)) s, voice work \(workSeconds) s, memory \(memory) MB, heat \(heat), flagged '\(flagged)'")
+        print("SHOW_READY \(title): \(takes) takes, \(silent) silent, \(audioSeconds) s of voices, show \(Double(show.count) / PhoneVoices.rate) s, made in \(ended.timeIntervalSince(began)) s, voice work \(workSeconds) s, memory \(memoryMB()) MB, most \(memoryMB(peak: true)) MB, heat \(heat), flagged '\(flagged)'")
     }
 
     /// Puts the finished show on the shelf, in the place it already has if it was there.
@@ -307,6 +318,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         let kept = Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues, script: script, sheet: sheet),
                                      sound: .documentsDirectory.appending(path: "show.wav"), voices: .documentsDirectory.appending(path: "voices.wav"))
         unkept = kept ? "" : Shelf.shared.trouble
+        if kept { Shelf.shared.direct(shelfID) }
     }
 
     private func fail(_ why: String) { failure = why; writing = false; ended = Date(); stage = .failed; add(.fault, why); hit(); print("SHOW_FAILED \(why)") }
@@ -384,6 +396,9 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
                 hit(0.35)
             }
         }
+        let full = memoryMB()
+        await booth.close()   // waited for, so it can never close on the next show's voices
+        print("BOOTH closed, memory \(full) MB, then \(memoryMB()) MB")
     }
 
     private func extend(_ samples: [Float]) {

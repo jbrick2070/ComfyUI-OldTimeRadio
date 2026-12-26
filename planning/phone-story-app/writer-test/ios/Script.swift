@@ -21,7 +21,7 @@ struct Script: Codable, Sendable {
 
     /// Fills what the writer left out, so no maker ever meets a hole.
     mutating func complete() {
-        for i in cast.indices where cast[i].look == nil { cast[i].look = [cast[i].gender == "female" ? "woman" : cast[i].gender == "male" ? "man" : "", cast[i].card].filter { !$0.isEmpty }.joined(separator: ", ") }
+        for i in cast.indices where cast[i].look == nil { cast[i].look = [cast[i].gender == "female" ? "woman" : cast[i].gender == "male" ? "man" : cast[i].card.isEmpty ? "a person" : "", cast[i].card].filter { !$0.isEmpty }.joined(separator: ", ") }   // never "", which means unseen
         for i in scenes.indices where scenes[i].picture.isEmpty { scenes[i].picture = scenes[i].place }
     }
     /// What is still missing, in words, or nil.

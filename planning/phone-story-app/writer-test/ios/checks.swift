@@ -181,7 +181,7 @@ import Foundation
   var bare = StoryText.header(q); bare.complete()
   ok(bare.cast[0].look == "woman, a" && bare.scenes.count == 4 && bare.scenes[3].picture == "f" && bare.fault != nil, "code fills the looks; no rows is a fault")
   let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall man, red coat\nPLACE 3:\na dark cellar\n\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
-  ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[3].object == "a key", "the painter's words land where they belong")
+  ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[2].object == "a key" && painted.scenes[3].object.isEmpty, "the painter's words land where they belong")
   ok(WriterRoom.look("gray hair, long coat", gender: "male") == "man, gray hair, long coat" && WriterRoom.look("a pale mist", gender: "") == "a pale mist" && WriterRoom.look("young boy, red cap", gender: "male") == "young boy, red cap" && WriterRoom.look("old man, a man's coat", gender: "female") == "old woman, a man's coat", "the cast list decides who is a man or a woman")
   // Casting: one place settles who is a woman or a man, and voices follow it.
   for (name, said, card, want) in [("CLARA", "archivist", "wants to preserve the reel", "female"), ("NOAH", "", "", "male"), ("ROBIN", "", "mourns his late wife", ""), ("ROBIN", "", "misses her only son", ""), ("ROBIN", "", "searches for a missing girl", ""), ("ROBIN", "", "a retired waitress", "female"), ("ROBIN", "", "Mara\u{2019}s nervous nephew", "male"), ("LUCY", "spacecraft", "a probe", ""), ("CLARA", "computer programmer", "", "female"), ("ROBIN", "", "hunts the man who did it", ""), ("TOM", "", "father of a girl", "male"), ("PEARL", "name", "the food critic", "female"), ("MARA", "", "", "female"), ("FINN", "", "", "male"),
@@ -218,7 +218,7 @@ import Foundation
     for offer in ((try? banks.offers(bank)) ?? []).prefix(3) {
       guard let material = try? banks.material(bank, offer.id), let (script, _) = try? await silentRoom.write(bank, material, tell: { _ in }) else { ok(false, "\(bank.id) \(offer.id) performs"); continue }
       whole = whole ?? script
-      for style in [Score.Style.organ, .none] { let (s, c, h, t) = act(script, style), fault = Ledger.fault(s, c, h, seconds: t); ok(fault == nil, "ledger of \(script.title), \(style.rawValue): \(fault ?? "whole")") }
+      for style in [Score.Style.organ, .none] { let (s, c, h, t) = act(script, style), fault = Ledger.fault(s, c, h, seconds: t); ok(fault == nil, "ledger of \(script.title), \(style.rawValue): \(fault ?? "whole")"); let v = Director.sheet(s, c); ok(v.fault.isEmpty && Director.times(v.shots, c, seconds: t).allSatisfy { $0.end > $0.start }, "shots of the real mix, \(v.shots.count) \(v.fault)") }
     }
   }
   var twin = StoryText.header(q); twin.bank = "my_story"; twin.credit = "c"; twin.scenes[3].place = twin.scenes[2].place
@@ -236,6 +236,96 @@ import Foundation
   broken("a sound nobody accounted for") { _, c, _ in c[2].effect = nil }
   broken("a row past the end") { _, c, _ in c[c.count - 1].end = 9999 }
   broken("no look") { s, _, _ in s.cast[0].look = nil }
+  // The shots: every bank's shows, with and without music, are covered from the first moment to the last.
+  func pictured(_ script: Script?, _ cues: [Cue], _ seconds: Double, _ name: String) -> VisualSheet {
+    let sheet = Director.sheet(script, cues), times = Director.times(sheet.shots, cues, seconds: seconds)
+    ok(sheet.fault.isEmpty && times.first?.start == 0 && times.last?.end == seconds && zip(times, times.dropFirst()).allSatisfy { $0.end == $1.start } && times.allSatisfy { $0.end > $0.start }, "\(sheet.shots.count) shots, \(sheet.pictures.count) pictures for \(name) \(sheet.fault)")
+    let reel = Reel(title: name, script: script, cues: cues, sheet: nil, visuals: sheet, seconds: seconds)
+    let printed = reel.captions.filter { !$0.who.isEmpty }.flatMap(\.lines).joined(separator: " "), said = cues.filter { !$0.who.isEmpty }.map(\.text).joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    ok(reel.fault == nil && printed == said, "every word of \(name) is captioned, once \(reel.fault ?? "")")
+    return sheet
+  }
+  func spaced(_ script: Script, gap: Double) -> (Script, [Cue]) {   // the rows with a break before each act, and no audio
+    var script = script, at = 0.0, act = -1; script.complete()
+    return (script, script.performed.map { row, n in
+      if n != act { at += gap; act = n }
+      defer { at += 0.4 }
+      return Cue(who: row.speaker, text: row.text, sounds: "x", start: at, end: at + 0.3, act: n, take: at)
+    })
+  }
+  for bank in banks.all where !bank.writer.usesAI {
+    for offer in (try? banks.offers(bank)) ?? [] {
+      guard let material = try? banks.material(bank, offer.id), let (script, _) = try? await silentRoom.write(bank, material, tell: { _ in }) else { continue }
+      let (a, b) = spaced(script, gap: 0), (e, f) = spaced(script, gap: 4.6)
+      ok(pictured(a, b, b.last!.end, script.title).shots == pictured(e, f, f.last!.end + 8.5, script.title + ", moved by music").shots, "new music never changes the shots of \(script.title)")
+    }
+  }
+  let filmed = pictured(s, c, t, "two scenes in one place")
+  ok(filmed.shots.first?.kind == .title && filmed.shots.last?.kind == .credits && filmed.pictures.filter { $0.kind == .place }.count == 3, "a title, credits, and one picture of a place used twice")
+  ok(Director.placeWords(Script.Scene(place: "a back porch", picture: "wooden steps, weak light")) == "a back porch, wooden steps, weak light" && Director.placeWords(Script.Scene(place: "a study", picture: "A study at night")) == "A study at night", "a place is drawn by name")
+  ok(pictured(nil, c, t, "a show with no script").shots.map(\.kind) == [.title, .radio, .radio, .radio, .radio, .credits], "an old show gets the radio")
+  func film(_ rows: [(String, String)], object: String = "", looks: [String: String] = ["ROSE": "woman", "HOLT": "man"]) -> (Script, [Cue], VisualSheet) {
+    var one = Script(); one.bank = "x"; one.title = "T"; one.credit = "c"; one.opening = "Hello."; one.closing = "Bye."
+    one.cast = looks.keys.sorted().map { CastMember(name: $0, gender: "", card: "", look: looks[$0]) }
+    one.scenes = [Script.Scene(place: "a study", picture: "a study", object: object, rows: rows.map { ScriptRow(speaker: $0.0, text: $0.1) })]
+    let (a, b, _, d) = act(one, .organ); return (a, b, pictured(a, b, d, rows.map(\.0).joined(separator: ",")))
+  }
+  let secret = film([("ROSE", "Good evening to you."), ("HOLT", "Come in out of the cold."), ("ROSE", "Where is the lantern?"), ("HOLT", "The lantern is gone.")], object: "a dark lantern on a shelf").2
+  ok(secret.shots.filter { $0.kind == .object }.map(\.first) == [3], "a thing is shown when it is first named, and once \(secret.shots.map(\.kind))")
+  ok(!film([("ROSE", "It is dark on this shelf.")], object: "a dark lantern on a shelf").2.pictures.contains { $0.kind == .object }, "a thing nobody names is never shown")
+  let ghost = film([("ROSE", "Who is there?"), ("VOICE", "Nobody at all."), ("ANNOUNCER", "An hour later."), ("ROSE", "Go away.")], looks: ["ROSE": "woman", "VOICE": ""]).2
+  ok(!ghost.shots.contains { $0.seen.contains("VOICE") || $0.seen.contains("ANNOUNCER") } && ghost.shots.map(\.kind) == [.title, .wide, .radio, .wide, .credits], "a voice is heard and not seen, and the announcer gets the radio \(ghost.shots.map(\.kind))")
+  let party = film((1...6).map { ("GUEST \($0)", "Good evening, everybody here tonight.") }, looks: Dictionary(uniqueKeysWithValues: (1...6).map { ("GUEST \($0)", "guest") })).2
+  ok(party.shots.allSatisfy { $0.seen.count <= 3 } && Set(party.shots.flatMap(\.seen)).count == 6, "six guests, never more than three at once")
+  let blank = Script(cast: [CastMember(name: "SAM", gender: "", card: "")]); var filled = blank; filled.complete(); ok(filled.cast[0].look == "a person", "somebody nothing is known about is still somebody")
+  ok(Director.mentions("Fetch the box.", "box, brown") && Director.mentions("Two keys!", "a small key") && !Director.mentions("The stone is wet.", "a small bone charm on wet stone") && !Director.mentions("x", ""), "which word is the thing")
+  func spoiled(_ why: String, _ change: (inout VisualSheet) -> Void) { var v = filmed; change(&v); let f = v.hole(s, c) { $0 != "lost.png" }; ok(f != nil, "noticed \(why): \(f ?? "NOTHING")") }
+  spoiled("a missing shot") { $0.shots.remove(at: 1) }
+  spoiled("no credits") { $0.shots.removeLast() }
+  spoiled("a stranger") { $0.shots[1].seen.append("NOBODY") }
+  spoiled("the wrong face") { $0.shots[1].seen = [] }
+  spoiled("no picture of a place") { $0.pictures.removeAll { $0.kind == .place } }
+  spoiled("no words to draw from") { let p = $0.pictures[0]; $0.pictures[0] = Picture(id: p.id, kind: p.kind, words: "", seed: 1) }
+  spoiled("a lost file") { $0.pictures[0].file = "lost.png" }
+  if let data = try? JSONEncoder().encode(filmed) { ok((try? JSONDecoder().decode(VisualSheet.self, from: data)) == filmed, "a shot list survives being saved") }
+  // Assembly: captions, credits, and whether an old movie still belongs to its show.
+  let speech = Reel.pages(Cue(who: "A", text: String(repeating: "wonderful things ", count: 16), sounds: "x", start: 10, end: 26, act: 1))
+  ok(speech.count == 4 && speech.allSatisfy { $0.lines.count <= 2 && $0.lines.allSatisfy { $0.count <= Shape.wide.letters } } && speech.first!.start == 10 && abs(speech.last!.end - 26) < 0.001, "a long speech turns \(speech.count) pages")
+  func bang(_ effect: String?) -> Int { Reel.pages(Cue(who: "", text: "door slams", sounds: "", start: 0, end: 1, act: 1, effect: effect)).count }
+  ok(bang("door") == 1 && bang(Effects.off) == 0 && bang(Effects.none) == 0 && bang(nil) == 0, "a sound is captioned only when it is heard")
+  var sound = h; sound.voices = ["ANNOUNCER": "George", "ROSE": "Heart", "HOLT": "Fenrir"]
+  let reel = Reel(title: "T", script: s, cues: c, sheet: sound, visuals: filmed, seconds: t, makers: [Credit(job: "Voices by", name: "Kokoro-82M")])
+  ok(reel.credits.map(\.job) == ["Announcer", "Rose", "Holt", "Music", "Story", "Voices by"], "credits name everyone \(reel.credits)")
+  ok(reel.caption(at: 0.5) == nil && reel.caption(at: c[0].start + 0.01) != nil && reel.caption(at: c[0].start + 0.01, on: false) == nil && reel.part(at: t + 5)?.shot == filmed.shots.count - 1, "captions clear between lines and turn off")
+  func reeled(_ sheet: SoundSheet, _ look: VisualSheet, _ title: String = "T", _ shape: Shape = .wide) -> Reel { Reel(title: title, script: s, cues: c, sheet: sheet, visuals: look, seconds: t, makers: [Credit(job: "Voices by", name: "Kokoro-82M")], shape: shape) }
+  var newer = sound; newer.mix = UUID()
+  var redrawn = filmed; redrawn.pictures[0].maker = "nano"; redrawn.pictures[0].file = "a.png"
+  let names = [reeled(sound, filmed), reeled(newer, filmed), reeled(sound, redrawn), reeled(sound, filmed, "U"), reeled(sound, filmed, "T", .tall)].map { $0.movie(captions: true) } + [reel.movie(captions: false)]
+  ok(Set(names).count == 6 && names[0] == reel.movie(captions: true), "new music, a new picture, title, shape or caption choice is another movie, and the same show is the same one \(names[0])")
+  let plainVoices = act(s, .none), unscored = Reel(title: "T", script: plainVoices.0, cues: plainVoices.1, sheet: nil, visuals: Director.sheet(plainVoices.0, plainVoices.1), seconds: plainVoices.3)
+  ok(unscored.seconds >= unscored.roll + 3 && unscored.parts.last!.end == unscored.seconds && unscored.captions.allSatisfy { $0.end <= unscored.roll + 0.01 } && unscored.fault == nil, "voices only still leaves time to read the credits: \(unscored.sound) to \(unscored.seconds)")
+  ok(Reel.pages(Cue(who: "A", text: String(repeating: "wonderful things ", count: 16), sounds: "x", start: 0, end: 9, act: 1), letters: Shape.tall.letters).allSatisfy { $0.lines.allSatisfy { $0.count <= 24 } }, "a tall frame has shorter lines")
+  ok(Delivery.name("Who? Me/You: \"Now\"") == "Who Me You Now.mp4" && Delivery.name("???") == "My show.mp4" && Delivery.name("The Monkey's Paw") == "The Monkey's Paw.mp4", "a file name any app will take")
+  // The looks: a row that names a part the app does not have is left out by name, and works as soon as the part is there.
+  let rows = (try? Data(contentsOf: banks.folder.deletingLastPathComponent().appending(path: "looks.json"))) ?? Data(), today = Looks(rows)
+  ok(today.all.isEmpty && today.faults.count == 3 && today.faults.allSatisfy { $0.contains("stage") }, "no stage is built yet, and every look says so \(today.faults)")
+  let sets: [String: Set<String>] = ["shadow": [], "panels": ["place", "person"], "pixel": ["person"]]
+  ok(Looks(rows, stages: sets).all.map(\.id) == ["shadow", "painted", "pixel"], "all three work once their stages are there \(Looks(rows, stages: sets).faults)")
+  ok(Looks(rows, stages: ["panels": [], "pixel": []]).all.isEmpty, "a look with no backup left is left out too")
+  func look(_ steps: String) -> [String] { Looks(Data(#"{"looks":[{"id":"x","name":"X","line":"","stage":"s","steps":[\#(steps)]}]}"#.utf8), makers: ["paint": MakerPlug(needs: [.words], makes: .still), "deep": MakerPlug(needs: [.still], makes: .depth), "film": MakerPlug(needs: [.still], makes: .clip)], stages: ["s": ["back"]]).faults }
+  let still = #"{"slot":"a","maker":"paint"}"#
+  ok(look(still + #",{"slot":"back","maker":"film","from":["a"]}"#).isEmpty, "a clip made from a still plugs in")
+  ok(look(#"{"slot":"back","maker":"film"}"#).first?.contains("needs a still") == true && look(#"{"slot":"back","maker":"film","from":["a"]},"# + still).first?.contains("not made yet") == true && look(still).first?.contains("nothing makes") == true && look(#"{"slot":"back","maker":"sora"}"#).first?.contains("not in the app") == true, "each way a look can be wrong has its own words")
+  // Real shows from the phone: checks <banks folder> shelf <folder of shows>
+  if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "shelf" {
+    struct Kept: Decodable { let title: String, seconds: Double, cues: [Cue], script: Script? }
+    let folder = URL(filePath: CommandLine.arguments[3])
+    for one in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+      guard let data = try? Data(contentsOf: one.appending(path: "item.json")), let item = try? JSONDecoder().decode(Kept.self, from: data), !item.cues.isEmpty else { continue }
+      let sheet = pictured(item.script, item.cues, item.seconds, "the real \(item.title)"), times = Director.times(sheet.shots, item.cues, seconds: item.seconds).map { $0.end - $0.start }
+      print("REAL \(item.title): \(zip(sheet.shots, times).map { "\($0.kind.rawValue) \(String(format: "%.0f", $1))" }.joined(separator: ", ")) | shortest \(String(format: "%.1f", times.min()!)) longest \(String(format: "%.1f", times.max()!))")
+    }
+  }
   if let whole, let data = try? JSONEncoder().encode(whole), let back = try? JSONDecoder().decode(Script.self, from: data) { ok(back.performed.count == whole.performed.count, "a script survives being saved") } else { ok(false, "a script survives being saved") }
   let older = #"[{"who":"A","text":"x","sounds":"","start":0,"end":1,"act":0}]"#
   ok((try? JSONDecoder().decode([Cue].self, from: Data(older.utf8)))?.first?.take == nil && (try? JSONDecoder().decode([Cue].self, from: Data(older.utf8))) != nil, "shows made before this still open")

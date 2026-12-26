@@ -49,6 +49,29 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private func spoken(_ id: UUID, _ kind: String) -> URL { folder(id).appending(path: "voices.\(kind)") }
     /// The voices by themselves, for mouths that move and for new music. Each cue's `take` says where its row starts.
     func voices(_ id: UUID) -> URL? { ["wav", "m4a"].map { spoken(id, $0) }.first { FileManager.default.fileExists(atPath: $0.path) } }
+    private func plan(_ id: UUID) -> URL { folder(id).appending(path: "visuals.json") }
+    /// What this show looks like: its shots, and the pictures they need.
+    func visuals(_ id: UUID) -> VisualSheet? { try? JSONDecoder().decode(VisualSheet.self, from: Data(contentsOf: plan(id))) }
+    /// Plans the shots of a finished show, once. New music moves the rows but never changes them, so the plan and its pictures stay.
+    @discardableResult func direct(_ id: UUID) -> VisualSheet? {
+        guard let item = items.first(where: { $0.id == id }), item.kind == .radio else { return nil }
+        if let old = visuals(id), old.hole(item.script, item.cues, has: { _ in true }) == nil { return old }   // a lost file is redrawn, not replanned
+        let sheet = Director.sheet(item.script, item.cues)
+        do { try JSONEncoder().encode(sheet).write(to: plan(id), options: .atomic) } catch { print("VISUALS_NOT_KEPT \(error)") }   // it can always be planned again
+        print("SHOTS '\(item.title)' \(sheet.fault.isEmpty ? "whole" : "FAULT: \(sheet.fault)"): \(sheet.shots.count) shots, \(sheet.pictures.count) pictures to make")
+        return sheet
+    }
+    /// The whole show laid out in time: shots, captions and credits, for the screen and for a movie.
+    func reel(_ id: UUID) -> Reel? {
+        guard let item = items.first(where: { $0.id == id }), let plan = direct(id) else { return nil }
+        var makers = [Credit(job: "Voices by", name: AIModel.voices.name)]
+        if let script = item.script {
+            if Banks.shared.bank(script.bank)?.writer.usesAI == true { makers.insert(Credit(job: "Written by", name: AIModel.writer.name), at: 0) }
+            if let music = item.sheet?.music, Score.Style(rawValue: music)?.seat != nil { makers.append(Credit(job: "Music by", name: AIModel.band.credit)) }
+        }
+        for model in AIModel.pictures where plan.pictures.contains(where: { $0.maker == model.id && !$0.file.isEmpty }) { makers.append(Credit(job: "Pictures by", name: model.credit)) }
+        return Reel(title: item.title, script: item.script, cues: item.cues, sheet: item.sheet, visuals: plan, seconds: item.seconds, makers: makers)
+    }
     private func picture(_ id: UUID) -> URL { folder(id).appending(path: "picture.png") }
     /// The sound to play or the picture to show. The full sound is newer whenever it is there.
     func file(_ id: UUID) -> URL? { [full(id), small(id), picture(id)].first { FileManager.default.fileExists(atPath: $0.path) } }

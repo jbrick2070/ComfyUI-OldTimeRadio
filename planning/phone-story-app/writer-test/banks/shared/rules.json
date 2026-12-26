@@ -36,7 +36,7 @@
     "Reply with exactly the labels you are given, one per line, and nothing else.",
     "LOOK is one person as a short phrase: a young or old woman or man, then their hair, their work clothes with a color, and their face. If they are a machine or a creature, say what kind, its shape and its color instead. Under 20 words. Never a name.",
     "PLACE is the empty place: what is in it, the light, the weather. Under 20 words. No people.",
-    "OBJECT is one thing from that scene to show close up. Under 10 words."
+    "OBJECT is one thing to show close up: something they talk about in that scene that a hand could hold or a camera could find. Use their own word for it. Under 10 words."
   ],
   "detail": [
     "You help someone describe a picture to a painting AI.",

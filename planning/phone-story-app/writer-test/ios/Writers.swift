@@ -90,17 +90,22 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
     private func paint(_ out: inout Script) async {
         let script = out
         let people = script.cast.indices.filter { script.cast[$0].look == nil }, places = script.scenes.indices.filter { n in script.scenes[n].picture.isEmpty && !script.scenes[..<n].contains { $0.place == script.scenes[n].place } }
+        let things = script.scenes.indices.filter { script.scenes[$0].picture.isEmpty }   // two scenes in one place still have their own thing to show
         guard !(people.isEmpty && places.isEmpty), let rules = try? banks.shared()["looks"] else { return }
         var request = "THE STORY: \(script.logline)\n", labels: [String] = []
         for i in people { request += "PERSON \(i + 1): \(["female": "a woman, ", "male": "a man, "][script.cast[i].gender] ?? "a person or a machine, ")\(script.cast[i].card)\n"; labels.append("LOOK \(i + 1):") }
-        for i in places { request += "SCENE \(i + 1): \(script.scenes[i].place)\n"; labels += ["PLACE \(i + 1):", "OBJECT \(i + 1):"] }
+        for i in things {
+            let talk = script.scenes[i].rows.filter { !$0.speaker.isEmpty }.map(\.text).joined(separator: " ").split(separator: " ").prefix(110).joined(separator: " ")
+            request += "SCENE \(i + 1): \(script.scenes[i].place)\(talk.isEmpty ? "" : "\nTHEY SAY: \(talk)")\n"
+            labels += (places.contains(i) ? ["PLACE \(i + 1):"] : []) + ["OBJECT \(i + 1):"]
+        }
         guard let reply = try? await ask(rules, request + "Reply with these labels:\n" + labels.joined(separator: "\n"), nil) else { return }
         for (label, text) in Self.labeled(reply) {
             guard let space = label.lastIndex(of: " "), let n = Int(label[label.index(after: space)...]).map({ $0 - 1 }) else { continue }
             switch label[..<space] {
             case "LOOK" where people.contains(n): out.cast[n].look = Self.look(text, gender: out.cast[n].gender)
             case "PLACE" where places.contains(n): for i in out.scenes.indices where out.scenes[i].place == out.scenes[n].place { out.scenes[i].picture = text }
-            case "OBJECT" where places.contains(n): for i in out.scenes.indices where out.scenes[i].place == out.scenes[n].place { out.scenes[i].object = text }
+            case "OBJECT" where things.contains(n): out.scenes[n].object = text
             default: continue
             }
         }

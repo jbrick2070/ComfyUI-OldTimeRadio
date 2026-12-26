@@ -20,6 +20,8 @@ struct AIModel: Identifiable, Sendable {
     let license: String, page: URL
     let bytes: Int64?     // nil: it is part of iOS
     var source: ModelSource? = nil   // nil: built in
+    var notice = ""       // what its license asks us to say in the credits
+    var credit: String { notice.isEmpty ? name : "\(name), \(notice)" }
 }
 
 extension AIModel {
@@ -31,7 +33,7 @@ extension AIModel {
         license: "Apache 2.0", page: URL(string: "https://huggingface.co/hexgrad/Kokoro-82M")!, bytes: 204_000_000)
     static let band = AIModel(id: "magenta", name: "Magenta RealTime 2", maker: "Google", icon: "pianokeys", job: "Plays the music",
         story: "A music model that plays live instead of picking from recordings. The app tells it what the scene feels like, and it improvises from there.",
-        license: "CC BY 4.0", page: URL(string: "https://huggingface.co/google/magenta-realtime-2")!, bytes: 524_000_000)
+        license: "CC BY 4.0", page: URL(string: "https://huggingface.co/google/magenta-realtime-2")!, bytes: 524_000_000, notice: "by Google, CC BY 4.0")
     static let mini = AIModel(id: "mini", name: "Mini Pixel Art", maker: "AnticPan", icon: "square.grid.3x3.fill", job: "Little pixel characters",
         story: "One of the smallest picture models anywhere: 4 million numbers. It draws 16 by 16 dots and leaves the background empty, so its characters can stand on a stage. It learned from 1.4 million AI-made sprites.",
         license: "MIT", page: URL(string: "https://github.com/AnticPan/mini-pixel-art")!, bytes: 17_900_000)
@@ -65,7 +67,7 @@ extension AIModel {
         ModelFile(path: "NitroE_VAEDecoder.mlpackage/Manifest.json", bytes: 617, sha256: "16e6f3d1b23fc4b9f2f771abad359742d845e29217b4440c67207e762a573627"),
         ModelFile(path: "NitroE_VAEDecoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", bytes: 249407, sha256: "af08f60424c7cbf23a5af44d24887b0d72afc48f23f1ecb9c81f9358da55cb5c"),
         ModelFile(path: "NitroE_VAEDecoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", bytes: 166682944, sha256: "0449fb7f2091b4a719f69dbc6c423259999d535bdc5af9c18b0004f47d8d4809"),
-        ], compiles: true))
+        ], compiles: true), notice: "by AMD. Built with Llama")
     static let all = [writer, voices, band, mini, nano, nitro]
     static let pictures = [mini, nano, nitro]
 }

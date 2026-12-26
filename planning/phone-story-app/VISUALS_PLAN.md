@@ -1,6 +1,7 @@
 # Visuals plan: the open architecture first (2026-12-25)
 
-Status: a plan. Nothing here is built. Nothing is downloaded without asking Jeffrey first.
+Status: steps 1 and 2 are built and tested on the iPhone 16 Pro, with nothing new on screen yet. Drawing starts at step 3. Nothing is
+downloaded without asking Jeffrey first.
 
 ## The question, answered
 
@@ -16,8 +17,8 @@ picture and how they join. The looks we build first are mixes: still art that co
 
 ## 1. The open architecture
 
-    ledger  ->  Director  ->  ShotList  ->  Makers  ->  Stage  ->  Captions  ->  screen or movie file
-                 (code)       (data)      (plugs)     (layers)    (always)
+    ledger  ->  Director  ->  ShotList  ->  Makers  ->  Stage  ->  Assembly  ->  screen or movie  ->  delivery
+                 (code)       (data)      (plugs)     (layers)  (joins, captions, credits)      (Apple's own sheets)
 
 **Three plugs, and a look that joins them.** This is the same idea as OTR's video engines: each one says what it needs, what it makes,
 and why it cannot run.
@@ -56,29 +57,59 @@ and why it cannot run.
 - Words come from the cues, with the speaker's name. Real shows have lines up to 280 letters, so long ones turn pages, two lines at a time.
 - Each look keeps a caption area clear, on or off, so faces are never covered. If every picture fails, the captions still play.
 
+### Assembly, storage and delivery
+
+One timed plan, the `Reel` (`Assembly.swift`), is worked out from the record each time and never saved. The live screen and the movie file
+both play it, so they cannot differ.
+
+- **Joining.** Every shot runs until the next begins. Joins are plain cuts; a look may add its own fades between two shots, inside the same
+  times. The screen follows the sound's own clock. A movie draws picture *n* at exactly *n*/30 s, so small errors never add up.
+- **Captions** are drawn last (above). A sound is captioned, such as [door slams], only when the record says it was heard. The words are also
+  given to VoiceOver.
+- **Credits** start after the last word and come from the record: announcer and cast with their voices, the music, the news story or book, and
+  the real names of the AI models with what their licenses ask for (Magenta: Google, CC BY 4.0; Nitro-E: Built with Llama). Voices only ends
+  with its last word, so a silent moment is added there for reading them.
+- **Shape.** Wide (1920 by 1080) first. Tall and square use the same reel with shorter caption lines.
+- **Movie file.** H.264 and AAC, 30 frames a second, ready to stream in Messages, with Apple's AVAssetWriter. It opens the sound once at the
+  start and holds it, and the shelf waits before shrinking or replacing that sound. Room for the movie and a shared copy is checked first.
+- **Stopping.** iOS does not let an app draw in the background. The phone stays awake while a movie is made. If the app is left, a call takes
+  over or someone taps Stop, the half movie is thrown away; the pictures are already saved, so it starts again quickly on return. Leftovers are
+  swept at launch.
+- **Storage.** The movie sits in the show's own folder under a name made from everything in it: sound mix, pictures, words, credits, shape and
+  caption choice. It moves there only when finished. So a movie that is there is always the right one, and other movies are removed. It is
+  left out of iCloud backup, because it can be made again. Deleting the show deletes it.
+- **Delivery** is Apple's own share sheet: Messages, AirDrop, Save to Files and Save Video are all in it. It opens once the movie is ready, with a
+  copy named after the show in a folder of its own, removed when the sheet is done and at launch. The Photos line in Info.plist is there now;
+  without it the app would close on Save. Saying no to Photos leaves every other way open.
+- **Works with no network.** Writing, voices, music, pictures, watching and saving all happen on the phone. Only two things use the internet:
+  today's headlines, if someone picks a news source, and a model someone chooses to download. With no network the news sources use the
+  stories built into the app.
+- **No login, no accounts, no points or rewards.** Decided 2026-12-25.
+
 ## 2. The ledger
 
 `visuals.json`, beside `item.json`, never changing the sound. It holds the look, the shots, and for each picture its words, maker, seed,
 file, and whether it is a stand-in. Finished art is saved with the show, so it still plays if a model is deleted later.
 
 - **Shots point at cues, never at seconds.** Some music changes move the lines: going to Voices only does, one band style to another does not. Times are worked out from the cues each time, and a saved
-  movie remembers which mix it was made for (`sheet.mix`), so an old one is never shown with new sound.
+  movie's name includes the mix it was made for (`sheet.mix`), so an old one is never shown with new sound.
 - **Every moment is covered.** Real shows have 4.6 s before the first word, gaps up to 5.3 s, and about 9 s at the end. These get a title
   card, a held picture and credits. Mouths close and captions clear in the gaps.
 - **Who is seen and who is speaking are separate.** A voice with `look == ""` is never drawn; the show stays on the room or the listener. The
-  announcer gets the radio, not a body, even inside a scene. A person whose description simply failed must not be mistaken
-  for an unseen voice; today both can end up as "".
+  announcer gets the radio, not a body, even inside a scene. A person whose description simply failed is "a person",
+  never mistaken for an unseen voice.
 - **At most three people on screen.** The speaker comes first, and others wait off screen.
 - **Same place, same room picture.** Objects belong to the scene, so a clue does not show up early.
-  Today the writer copies one object to every scene in the same place (`Writers.swift`, `paint`), so that needs a small change.
+  The writer now picks each scene's object from what is said in it. It is shown close up only when somebody names it, which was 6 of 16
+  scenes in four new stories.
 - **Old shows** without a script, sheet or voices recording get titles, captions and a radio that glows with the sound.
 
-`VisualLedger.fault` checks that every cue is in one shot, in order; everyone drawn is in the cast and meant to be seen; and every file exists.
+`VisualSheet.hole` checks that every cue is in one shot, in order; everyone drawn is in the cast and meant to be seen; and every file exists.
 
 ## 3. Memory, heat and stopping
 
-- **The voice model is never let go today** (`Booth` in `Studio.swift`). That is the first fix. Voices and band close, then makers open one at a
-  time. The last show ended at 1,460 MB, and its true peak was not recorded; measure it before setting a limit.
+- **Voices and band now close when they are done.** A full three-minute show with music on the iPhone 16 Pro used 1,569 MB at its highest, while
+  the voices recorded, and 525 MB at the end. The show before this fix ended at 1,460 MB. Makers open one at a time after that.
 - Shows already end at `serious` heat. So the show opens in Shadow theater at once, and AI pictures fill in as the phone cools to `fair`.
   At `critical`, drawing stops.
 - **Stop means stop.** Canceling keeps the pictures already done and draws nothing else. Only a failed picture gets a stand-in.
@@ -98,8 +129,9 @@ little characters, and can tap a person to see other tries. Both come after the 
 
 ## 5. Order of work, each step shown on the iPhone
 
-1. Let the voices and band out of memory, and measure the true peak.
-2. ShotList, Director, looks, `visuals.json` and their checks, run on shows from every bank.
+1. **Done.** Let the voices and band out of memory, and measure the true peak.
+2. **Done.** ShotList, Director, looks, `visuals.json` and their checks, run on shows from every bank. The reel, captions and
+   credits are worked out and checked too, ready to be drawn.
 3. Stage, captions and Shadow theater, live with the sound, plus a short saved movie to prove both match. "Radio with video" opens.
 4. Painted panels, side by side with Shadow on the same show. Jeffrey and Claude judge.
 5. Pixel stage, character size, and choosing a picture.
@@ -124,3 +156,6 @@ Codex and agy read the draft against the code and the test pictures. Both agreed
 Pixel. Both asked for plugs that say what they need and make, which replaced the draft's fixed slots. The draft had also blamed another model's
 68 to 96 seconds on Drishya; that is corrected.
 On the settled version agy agreed. Codex found the architecture sound and one sentence wrong, about which music changes move the lines; it is fixed.
+They read the assembly section separately. Both called for changes before it is built: name a movie by everything in it, plan for leaving the
+app mid-movie, credit what licenses ask for, leave time for credits after Voices only, and do not caption an old sound without proof it
+played. All of these are above.

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "looks": [
+    {"id": "shadow", "name": "Shadow theater", "line": "Paper figures against lit windows.", "stage": "shadow", "steps": []},
+    {"id": "painted", "name": "Painted panels", "line": "Big painted faces and rooms.", "stage": "panels", "backup": "shadow", "steps": [{"slot": "place", "maker": "nano"}, {"slot": "person", "maker": "nano"}, {"slot": "object", "maker": "nano"}]},
+    {"id": "pixel", "name": "Pixel stage", "line": "Little pixel actors.", "stage": "pixel", "backup": "shadow", "steps": [{"slot": "person", "maker": "mini"}, {"slot": "object", "maker": "mini"}]}
+  ]
+}

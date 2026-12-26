@@ -1,5 +1,5 @@
 // Writes shows with the Mac's own copy of Apple's model, to read them without a phone:
-//   swiftc -parse-as-library ../ios/{Script,Banks,Feeds,OwnBanks,Writers,StoryLoop,Pronounce}.swift tryout.swift -o /tmp/tryout
+//   swiftc -parse-as-library ../ios/{Script,Ledger,Visuals,Casting,Banks,Feeds,OwnBanks,Writers,StoryLoop,Pronounce,Score,Band,Magenta,Sound,Loudness,Rooms}.swift tryout.swift -o /tmp/tryout
 //   /tmp/tryout ../banks classics monkeys_paw        (or "all" for everything a bank offers)
 import Foundation
 import FoundationModels
@@ -39,7 +39,7 @@ import FoundationModels
                 print("\n===== \(script.title) [\(script.bank)] music \(script.music) flag '\(flag)' fault \(script.fault ?? "none")\n\(script.opening)")
                 for one in script.cast { print("  \(one.name) (\(one.gender)): \(one.look ?? "?")") }
                 for (n, scene) in script.scenes.enumerated() {
-                    print("\n--- \(n + 1). \(scene.place) | \(scene.picture) | \(scene.object)")
+                    print("\n--- \(n + 1). \(scene.place) | \(scene.picture) | \(scene.object) | close-up: \(scene.rows.contains { !$0.speaker.isEmpty && Director.mentions($0.text, scene.object) })")
                     for row in scene.rows { print(row.speaker.isEmpty ? "[\(row.text)]" : "\(row.speaker): \(row.text)") }
                 }
                 print(script.closing)
