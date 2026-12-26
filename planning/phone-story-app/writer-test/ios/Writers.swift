@@ -100,15 +100,24 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
             labels += (places.contains(i) ? ["PLACE \(i + 1):"] : []) + ["OBJECT \(i + 1):"]
         }
         guard let reply = try? await ask(rules, request + "Reply with these labels:\n" + labels.joined(separator: "\n"), nil) else { return }
+        var given: [String] = []
         for (label, text) in Self.labeled(reply) {
             guard let space = label.lastIndex(of: " "), let n = Int(label[label.index(after: space)...]).map({ $0 - 1 }) else { continue }
             switch label[..<space] {
-            case "LOOK" where people.contains(n): out.cast[n].look = Self.look(text, gender: out.cast[n].gender)
+            case "LOOK" where people.contains(n):
+                guard Self.describesSomebody(text), !given.contains(text.lowercased()) else { print("LOOK_LEFT_OUT \(out.cast[n].name): \(text)"); continue }   // the cast card says more
+                given.append(text.lowercased())
+                out.cast[n].look = Self.look(text, gender: out.cast[n].gender)
             case "PLACE" where places.contains(n): for i in out.scenes.indices where out.scenes[i].place == out.scenes[n].place { out.scenes[i].picture = text }
             case "OBJECT" where things.contains(n): out.scenes[n].object = text
             default: continue
             }
         }
+    }
+
+    /// Apple's model sometimes answers with the room, "a closed door, dim light", or gives the whole cast the same look.
+    static func describesSomebody(_ text: String) -> Bool {
+        text.range(of: #"\b(hair(ed)?|bald|face[ds]?|eyes?|beard(ed)?|mustache|moustache|skin(ned)?|shoulders?|clothes|clothing|coat|jacket|dress(ed)?|suit|uniform|shirt|robes?|cloak|gown|apron|hat|cap|hood(ed)?|veil|scarf|boots|armor|rags|machine|robot|android|metal(lic)? (body|frame|shell|skin|arms?|case)|creature|animal|ghost|spirit|monster|fur|feathers|wings|wom[ae]n|m[ae]n|girl|boy|child|soldier|sailor)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The cast list knows who is a man and who is a woman; the AI sometimes mixes them up.

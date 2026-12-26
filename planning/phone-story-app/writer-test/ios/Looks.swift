@@ -9,7 +9,8 @@ struct MakerPlug: Sendable { let needs: Set<Port>, makes: Port }
 /// The parts that are really in the app. A row in looks.json may name one before it is built; that look is then left out, and says why.
 enum Plugs {
     static let makers: [String: MakerPlug] = ["mini": MakerPlug(needs: [.words], makes: .still), "nano": MakerPlug(needs: [.words], makes: .still), "nitro": MakerPlug(needs: [.words], makes: .still)]
-    static let stages: [String: Set<String>] = [:]   // each stage and the slots a look must fill for it. None yet: Shadow theater brings the first.
+    static let stages: [String: Set<String>] = ["shadow": []]   // each stage, and the slots a look must fill for it
+    static func stage(_ name: String, _ show: Showing) -> (any Stage)? { name == "shadow" ? Shadow(show) : nil }
 }
 
 struct Look: Codable, Identifiable, Sendable, Equatable {

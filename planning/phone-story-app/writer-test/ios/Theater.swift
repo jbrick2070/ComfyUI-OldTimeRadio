@@ -1,0 +1,195 @@
+// The Watch screen: a kept show plays with its cast on screen, drawn live by the same projector that writes the movie.
+import AVFoundation
+import AVKit
+import SwiftUI
+
+/// Draws away from the screen's own thread, one picture at a time.
+actor Drawer {
+    private let projector: Projector
+    private var page: CGContext?
+    private(set) var took: [Double] = []   // milliseconds for each picture, for tests
+    init(_ show: Showing) { projector = Projector(show) }
+    func draw(_ time: Double, _ size: CGSize, captions: Bool, calm: Bool) async -> CGImage? {
+        let w = Int(size.width), h = Int(size.height)
+        guard w > 0, h > 0 else { return nil }
+        await projector.ready(at: time)
+        if page?.width != w || page?.height != h { page = Projector.context(w, h) }
+        guard let page else { return nil }
+        let began = CACurrentMediaTime()
+        projector.draw(page, size, at: time, captions: captions, calm: calm)
+        let image = page.makeImage()
+        took.append((CACurrentMediaTime() - began) * 1000)
+        return image
+    }
+}
+
+/// One show being watched. The sound is the clock; after it ends, a plain clock runs on until the credits are over.
+@MainActor @Observable final class Screening: Identifiable {
+    let item: ShelfItem, reel: Reel
+    private(set) var playing = false
+    private(set) var trouble = ""
+    @ObservationIgnored private(set) var drawer: Drawer?
+    private var player: AVAudioPlayer?
+    @ObservationIgnored private var rest: (from: Double, since: Double)?   // the quiet after the sound, on a plain clock
+    var ready: Bool { player != nil && drawer != nil }
+    private(set) var open = false
+
+    init?(_ id: UUID) {
+        guard let item = Shelf.shared.items.first(where: { $0.id == id }), let reel = Shelf.shared.reel(id) else { return nil }
+        self.item = item; self.reel = reel
+    }
+    func start() async {
+        guard !open, let sound = Shelf.shared.file(item.id), let look = Shelf.shared.visuals(item.id) else { if !open { trouble = "That show could not be opened." }; return }
+        let voices = Shelf.shared.voices(item.id), cues = item.cues, base = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel)
+        do {
+            // The player opens the file before anything slow, so the smaller copy replacing it cannot take it away.
+            let made = try AVAudioPlayer(contentsOf: sound); made.prepareToPlay(); player = made
+            var show = base
+            show.loud = await Task.detached { Mouths.read(voices: voices, sound: sound, cues: cues) }.value
+            guard !Task.isCancelled else { return }
+            drawer = Drawer(show); open = true; play()
+        } catch { trouble = "That show would not play. \(error.localizedDescription)" }
+    }
+    var time: Double {
+        if let rest { return min(reel.seconds, playing ? rest.from + CACurrentMediaTime() - rest.since : rest.from) }
+        return player?.currentTime ?? 0
+    }
+    /// What should be on screen now. Sound sent to a speaker or a TV arrives late, so the picture waits for it.
+    var seen: Double { rest == nil && playing ? max(0, time - AVAudioSession.sharedInstance().outputLatency) : time }
+    func play() {
+        guard let player else { return }
+        if time >= reel.seconds - 0.05 { rest = nil; player.currentTime = 0 }
+        do { try AVAudioSession.sharedInstance().setCategory(.playback); try AVAudioSession.sharedInstance().setActive(true) } catch { trouble = error.localizedDescription; return }
+        if let rest { self.rest = (rest.from, CACurrentMediaTime()); playing = true } else { playing = player.play() }
+        trouble = playing ? "" : "That show would not play."
+    }
+    func pause() { if let rest { self.rest = (min(reel.seconds, playing ? rest.from + CACurrentMediaTime() - rest.since : rest.from), 0) } else { player?.pause() }; playing = false }
+    func seek(_ to: Double) {
+        guard let player else { return }
+        if to < player.duration - 0.05 { let was = rest != nil; rest = nil; player.currentTime = max(0, to); if was, playing { playing = player.play() } }
+        else { player.pause(); rest = (min(to, reel.seconds), CACurrentMediaTime()) }
+    }
+    /// Called with every picture: the sound ran out, or something else on the phone took it.
+    @ObservationIgnored private var last = 0.0
+    func watch() {
+        guard playing, let player else { return }
+        if rest == nil {
+            if player.isPlaying { last = player.currentTime } else if last > player.duration - 0.6 { rest = (player.duration, CACurrentMediaTime()); last = 0 } else { playing = false }
+        } else if time >= reel.seconds { rest = (reel.seconds, 0); playing = false }
+    }
+    func close() { player?.stop(); player = nil; drawer = nil; playing = false; rest = nil }
+}
+
+struct TheaterView: View {
+    @State private var show: Screening
+    @AppStorage("captions") private var captions = true
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @Environment(\.verticalSizeClass) private var tall
+    @State private var controls = true
+
+    init(_ show: Screening) { _show = State(initialValue: show) }
+
+    var body: some View {
+        let side = tall == .compact
+        ZStack {
+            Ink.night.ignoresSafeArea()
+            if side { stage.aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea().onTapGesture { withAnimation(.snappy) { controls.toggle() } } }
+            VStack(spacing: 0) {
+                if !side || controls { bar }
+                if side { Spacer(minLength: 0) } else { stage }
+                if !side || controls { foot }
+            }.background { if side && controls { LinearGradient(colors: [Ink.night.opacity(0.85), .clear, Ink.night.opacity(0.9)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) } }
+        }
+        .foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).statusBarHidden(side).persistentSystemOverlays(side && !controls ? .hidden : .automatic)
+        .task { await show.start() }
+        .onAppear { Turning.allow(true) }
+        .onDisappear { show.close(); Turning.allow(false) }
+        .onChange(of: phase) { if phase == .background { show.pause() } }
+        .onChange(of: show.playing, initial: true) { UIApplication.shared.isIdleTimerDisabled = show.playing }
+    }
+
+    private var stage: some View {
+        ZStack {
+            StageView(show: show, captions: captions, calm: calm).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)
+            if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } else if !show.open { ProgressView().tint(Ink.gold) }
+        }
+    }
+    private var bar: some View {
+        HStack(spacing: 4) {
+            Button { dismiss() } label: { icon("xmark") }.accessibilityLabel("Close")
+            Text(show.item.title).font(Face.text(.headline)).lineLimit(1).frame(maxWidth: .infinity)
+            RoutePicker().frame(width: 48, height: 48).accessibilityLabel("Play the sound on a speaker or TV")
+            Button { captions.toggle() } label: { icon(captions ? "captions.bubble.fill" : "captions.bubble") }.accessibilityLabel("Captions").accessibilityValue(captions ? "On" : "Off")
+        }.padding(.horizontal, 10)
+    }
+    private func icon(_ name: String) -> some View { Image(systemName: name).font(Face.text(.title3, bold: true)).foregroundStyle(Ink.gold).frame(width: 48, height: 48).contentShape(Rectangle()) }
+    private func clock(_ t: Double) -> String { String(format: "%d:%02d", Int(t) / 60, Int(t) % 60) }
+    private var foot: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            HStack(spacing: 12) {
+                Button { show.playing ? show.pause() : show.play() } label: {
+                    Image(systemName: show.playing ? "pause.fill" : "play.fill").font(Face.text(.title2)).foregroundStyle(Ink.night).contentTransition(.symbolEffect(.replace)).frame(width: 56, height: 56).background(Circle().fill(Ink.gold))
+                }.buttonStyle(.plain).disabled(!show.open).accessibilityLabel(show.playing ? "Pause" : "Play")
+                Text(clock(show.time))
+                Slider(value: Binding(get: { show.time }, set: { show.seek($0) }), in: 0...max(1, show.reel.seconds)).accessibilityLabel("Place in the show").accessibilityValue(clock(show.time))
+                Text(clock(show.reel.seconds))
+            }.font(mono(14, .bold)).padding(.horizontal, 20).padding(.vertical, 12)
+        }
+    }
+}
+
+/// Apple's own button for sending sound to a speaker or a TV.
+private struct RoutePicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView { let v = AVRoutePickerView(); v.tintColor = UIColor(Ink.gold); v.activeTintColor = UIColor(Ink.cream); return v }
+    func updateUIView(_ v: AVRoutePickerView, context: Context) {}
+}
+
+private struct StageView: UIViewRepresentable {
+    let show: Screening, captions: Bool, calm: Bool
+    func makeUIView(context: Context) -> Canvas { Canvas(show) }
+    func updateUIView(_ v: Canvas, context: Context) { v.captions = captions; v.calm = calm }
+    static func dismantleUIView(_ v: Canvas, coordinator: ()) { v.stop() }
+
+    /// Asks for a picture 30 times a second. A slow one is waited for, and the ones it missed are skipped, so the picture never falls behind.
+    final class Canvas: UIView {
+        var captions = true, calm = false
+        private let show: Screening
+        private var link: CADisplayLink?, busy = false, drawn = ""
+        init(_ show: Screening) {
+            self.show = show; super.init(frame: .zero)
+            isOpaque = true; layer.contentsGravity = .resizeAspect; layer.backgroundColor = Tint.night.cg()
+            let link = CADisplayLink(target: Beat(self), selector: #selector(Beat.tick)); link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30); link.add(to: .main, forMode: .common); self.link = link
+        }
+        required init?(coder: NSCoder) { nil }
+        func stop() { link?.invalidate(); link = nil }
+        func beat() {
+            show.watch()
+            let scale = window?.screen.scale ?? 2, size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
+            let want = "\(time) \(size) \(captions) \(calm)"
+            guard !busy, want != drawn, let drawer = show.drawer, size.width > 1 else { return }
+            busy = true; drawn = want
+            Task { [captions, calm] in
+                let image = await drawer.draw(time, size, captions: captions, calm: calm)
+                CATransaction.begin(); CATransaction.setDisableActions(true); layer.contents = image; CATransaction.commit()
+                busy = false
+            }
+        }
+    }
+    /// Holds the view loosely, since a display link never lets go of what it calls.
+    @MainActor private final class Beat: NSObject { weak var view: Canvas?; init(_ view: Canvas) { self.view = view }; @objc func tick() { view?.beat() } }
+}
+
+/// The app stands upright; only the Watch screen may be turned on its side.
+@MainActor final class Turning: NSObject, UIApplicationDelegate {
+    static private(set) var free = false
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { Self.free ? .allButUpsideDown : .portrait }
+    static func allow(_ on: Bool) {
+        free = on
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            if !on { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) }
+            for window in scene.windows { var top = window.rootViewController; while let one = top { one.setNeedsUpdateOfSupportedInterfaceOrientations(); top = one.presentedViewController } }
+        }
+    }
+}

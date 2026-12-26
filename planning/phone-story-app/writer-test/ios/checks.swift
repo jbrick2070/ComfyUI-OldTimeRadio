@@ -182,6 +182,7 @@ import Foundation
   ok(bare.cast[0].look == "woman, a" && bare.scenes.count == 4 && bare.scenes[3].picture == "f" && bare.fault != nil, "code fills the looks; no rows is a fault")
   let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall man, red coat\nPLACE 3:\na dark cellar\n\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
   ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[2].object == "a key" && painted.scenes[3].object.isEmpty, "the painter's words land where they belong")
+  ok(["young woman, brown hair", "old man, thin gray beard", "machine, metallic frame, silver surface", "gaunt soldier", "a woman"].allSatisfy(WriterRoom.describesSomebody) && !["a closed door, dim light, cold wind", "metal walls, dim light", "a table with a clock"].contains(where: WriterRoom.describesSomebody), "a room is not a face")
   ok(WriterRoom.look("gray hair, long coat", gender: "male") == "man, gray hair, long coat" && WriterRoom.look("a pale mist", gender: "") == "a pale mist" && WriterRoom.look("young boy, red cap", gender: "male") == "young boy, red cap" && WriterRoom.look("old man, a man's coat", gender: "female") == "old woman, a man's coat", "the cast list decides who is a man or a woman")
   // Casting: one place settles who is a woman or a man, and voices follow it.
   for (name, said, card, want) in [("CLARA", "archivist", "wants to preserve the reel", "female"), ("NOAH", "", "", "male"), ("ROBIN", "", "mourns his late wife", ""), ("ROBIN", "", "misses her only son", ""), ("ROBIN", "", "searches for a missing girl", ""), ("ROBIN", "", "a retired waitress", "female"), ("ROBIN", "", "Mara\u{2019}s nervous nephew", "male"), ("LUCY", "spacecraft", "a probe", ""), ("CLARA", "computer programmer", "", "female"), ("ROBIN", "", "hunts the man who did it", ""), ("TOM", "", "father of a girl", "male"), ("PEARL", "name", "the food critic", "female"), ("MARA", "", "", "female"), ("FINN", "", "", "male"),
@@ -313,7 +314,23 @@ import Foundation
   ok(Delivery.name("Who? Me/You: \"Now\"") == "Who Me You Now.mp4" && Delivery.name("???") == "My show.mp4" && Delivery.name("The Monkey's Paw") == "The Monkey's Paw.mp4", "a file name any app will take")
   // The looks: a row that names a part the app does not have is left out by name, and works as soon as the part is there.
   let rows = (try? Data(contentsOf: banks.folder.deletingLastPathComponent().appending(path: "looks.json"))) ?? Data(), today = Looks(rows)
-  ok(today.all.isEmpty && today.faults.count == 3 && today.faults.allSatisfy { $0.contains("stage") }, "no stage is built yet, and every look says so \(today.faults)")
+  ok(today.all.map(\.id) == ["shadow"] && today.faults.count == 2 && today.faults.allSatisfy { $0.contains("stage") }, "Shadow theater works, and the other two say what they wait for \(today.faults)")
+  // Shadow theater: people from their words, places, things, and mouths that follow the voice.
+  func figure(_ look: String, _ gender: String, _ name: String = "SAM") -> Figure { Figure(name: name, look: look, gender: gender) }
+  let elder = figure("old man, thin gray beard, worn house coat, stooped shoulders", "male")
+  ok(elder.age == .old && elder.beard && elder.stooped && elder.wear == .coat && !elder.woman, "an old man with a beard and a coat")
+  ok(!figure("man, no beard, short hair", "male").beard && !figure("woman, long hair, without glasses", "female").glasses, "no beard means no beard")
+  ok(figure("machine, metallic frame", "", "THE REEL").body == .machine && figure("a person", "", "THE JUDGE'S WILL").body == .thing && figure("tall, brown hair", "male", "WILL").body == .person && figure("a person", "male", "WILL").body == .person, "a will is a thing, and a man named Will is not")
+  let brothers = Figure.troupe([("DROMIO ONE", "man, short dark hair, red cap"), ("DROMIO TWO", "man, short dark hair, blue cap"), ("DROMIO THREE", "man, short dark hair, green cap")].map { CastMember(name: $0.0, gender: "male", card: "", look: $0.1) })
+  ok(!brothers["DROMIO ONE"]!.twin(brothers["DROMIO TWO"]!) && !brothers["DROMIO TWO"]!.twin(brothers["DROMIO THREE"]!) && !brothers["DROMIO ONE"]!.twin(brothers["DROMIO THREE"]!), "three brothers can be told apart by their outlines")
+  let spots: [(String, PaperSet.Kind)] = [("A train station at night", .platform), ("The ship's engine room", .engine), ("Baker Street sitting room", .parlor), ("A heath near Forres", .heath), ("The bridge of the Aurora", .space), ("The keeper's kitchen", .kitchen), ("Nowhere at all", .plain)]
+  ok(spots.allSatisfy { PaperSet($0.0).kind == $0.1 }, "places are known by their words \(spots.map { PaperSet($0.0).kind.rawValue })")
+  ok(PaperThing.shape("A rusted brass key on a hook") == "key" && PaperThing.shape("bell-rope") != "bell" && PaperThing.shape("a purple hippopotamus") == nil, "an object with no shape is not shown as something else")
+  ok(Set(PaperThing.shapes.map(\.0)).count == PaperThing.shapes.count, "one row for each shape")
+  let spoken = [Cue(who: "A", text: "x", sounds: "", start: 1, end: 2, act: 1, take: 0), Cue(who: "", text: "bang", sounds: "", start: 3, end: 4, act: 1), Cue(who: "B", text: "y", sounds: "", start: 5, end: 6, act: 1, take: 1)]
+  let mouth = Mouths.follow((0..<60).map { ($0 < 30 ? 0.4 : 0.04) * ($0 % 10 < 6 ? 1 : 0) }, spoken, alone: true)
+  ok(mouth[0..<30].allSatisfy { $0 == 0 } && mouth[61..<150].allSatisfy { $0 == 0 }, "mouths are shut before, between and through sound effects")
+  ok(abs(mouth[30..<60].max()! - mouth[150..<180].max()!) < 0.02 && mouth[30..<60].max()! > 0.9 && mouth[30..<60].min()! < 0.15, "a quiet voice moves its mouth as much as a loud one, and both shut between words")
   let sets: [String: Set<String>] = ["shadow": [], "panels": ["place", "person"], "pixel": ["person"]]
   ok(Looks(rows, stages: sets).all.map(\.id) == ["shadow", "painted", "pixel"], "all three work once their stages are there \(Looks(rows, stages: sets).faults)")
   ok(Looks(rows, stages: ["panels": [], "pixel": []]).all.isEmpty, "a look with no backup left is left out too")

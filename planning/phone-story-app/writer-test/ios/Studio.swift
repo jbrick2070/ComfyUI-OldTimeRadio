@@ -120,7 +120,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     private let booth = Booth()
     private var starting = false
     private var sheet = SoundSheet()       // what the makers did, kept with the show
-    private var shelfID = UUID()           // one place on the shelf per show, whatever its music
+    private(set) var shelfID = UUID()           // one place on the shelf per show, whatever its music
     var onStage = true                     // false while another page is open, so nothing starts playing behind it
 
     /// Whether what is being written now stays hidden from people watching.

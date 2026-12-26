@@ -12,6 +12,9 @@ struct StoryResult: Codable {
 }
 
 @main struct WriterTestApp: App {
+    #if canImport(SherpaOnnxC)
+    @UIApplicationDelegateAdaptor(Turning.self) private var turning
+    #endif
     var body: some Scene {
         WindowGroup {
             #if canImport(SherpaOnnxC)

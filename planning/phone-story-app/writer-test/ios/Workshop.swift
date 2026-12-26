@@ -13,7 +13,6 @@ enum Make: String, Codable, CaseIterable, Hashable, Sendable {
         case .video: "The same show, with the cast on screen."
         }
     }
-    var built: Bool { self != .video }
 }
 
 struct Workshop: View {
@@ -22,6 +21,7 @@ struct Workshop: View {
     @State private var reader = Reader()
     @State private var easel = Easel()
     @State private var models = false
+    @State private var screening: Screening?   // for tests
     private let shelf = Shelf.shared
 
     var body: some View {
@@ -30,18 +30,18 @@ struct Workshop: View {
                 .navigationDestination(for: Make.self) { make in
                     Group {
                         switch make {
-                        case .radio: StudioView(studio: studio, drawing: easel.working, held: easel.working ? "A picture is being drawn. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
+                        case .radio, .video: StudioView(studio: studio, make: make, drawing: easel.working, held: easel.working ? "A picture is being drawn. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
                         case .audio: ReadView(reader: reader, held: easel.working ? "A picture is being drawn. This opens up when it is done." : studio.stage == .making ? "Your show is using the voices. This opens up when it is done." : nil)
                         case .pictures: PicturesView(easel: easel, held: studio.stage == .making || studio.learning != nil || studio.mixing ? "Your show needs the whole phone. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
-                        case .video: ComingView()
                         }
                     }
                     .toolbarBackground(.hidden, for: .navigationBar)
                 }
         }
         .tint(Ink.gold).foregroundStyle(Ink.cream).preferredColorScheme(.dark)
-        .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio; if !studio.onStage { studio.pause() } }
+        .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio || path.last == .video; if !studio.onStage { studio.pause() } }
         .sheet(isPresented: $models) { ModelsPage() }
+        .fullScreenCover(item: $screening) { TheaterView($0) }
         .task { await test() }
     }
 
@@ -55,6 +55,23 @@ struct Workshop: View {
             print("CLEARED, \(shelf.items.count) left: \(shelf.items.map(\.title))"); print("TEST_DONE")
         }
         if words.contains("models") { models = true }
+        if let i = words.firstIndex(of: "watch"), i + 1 < words.count, let item = shelf.items.first(where: { $0.kind == .radio && $0.title.hasPrefix(words[i + 1]) }), let show = Screening(item.id) {   // "watch Macbeth 40 20": from second 40, for 20 seconds
+            screening = show
+            let from = i + 2 < words.count ? Double(words[i + 2]) ?? 0 : 0, span = i + 3 < words.count ? Double(words[i + 3]) ?? 20 : 20
+            while !show.open, show.trouble.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+            let empty = memoryMB(); show.seek(from); try? await Task.sleep(for: .seconds(span))
+            let took = await show.drawer?.took.sorted() ?? []
+            if let mid = took.dropFirst(took.count / 2).first { print("DRAWN \(took.count) pictures in \(span) s, middle \(mid) ms, 95 in 100 under \(took[took.count * 95 / 100]) ms, worst \(took.last!) ms") }
+            print("WATCHED '\(item.title)' to \(show.time) of \(show.reel.seconds), \(show.playing ? "playing" : "stopped") \(show.trouble), memory \(empty) then \(memoryMB()), peak \(memoryMB(peak: true)) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue)"); print("TEST_DONE")
+        }
+        if let i = words.firstIndex(of: "film"), i + 1 < words.count, let item = shelf.items.first(where: { $0.kind == .radio && $0.title.hasPrefix(words[i + 1]) }), let reel = shelf.reel(item.id), let look = shelf.visuals(item.id), let sound = shelf.file(item.id) {   // the first 20 seconds as a movie, or all of it with "whole"
+            let file = URL.documentsDirectory.appending(path: "film_test.mp4"), voices = shelf.voices(item.id), cues = item.cues, began = Date()
+            let show = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel, loud: await Task.detached { Mouths.read(voices: voices, sound: sound, cues: cues) }.value)
+            do { try await Task.detached { try await MovieMaker.make(show, sound: sound, to: file, length: words.contains("whole") ? nil : 20, captions: true) }.value
+                print("FILMED '\(item.title)' in \(Date().timeIntervalSince(began)) s, \((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1) bytes, peak \(memoryMB(peak: true)) MB")
+            } catch { print("FILM_FAILED \(error)") }
+            print("TEST_DONE")
+        }
         if let i = words.firstIndex(of: "fetch"), i + 1 < words.count, let model = AIModel.all.first(where: { $0.id == words[i + 1] }) {   // "fetch nano pause" stops partway once
             path = [.pictures]
             let store = ModelStore.shared
@@ -140,7 +157,7 @@ private struct Press: ButtonStyle {
     }
 }
 
-/// One choice. Radio drama is the main event, what works comes next, and what is not built yet stays quiet.
+/// One choice. Radio drama is the main event, and the rest come after it.
 private struct Door: View {
     let make: Make, news: String?
     @Environment(\.dynamicTypeSize) private var type
@@ -150,18 +167,18 @@ private struct Door: View {
         let row = make == .audio && !type.isAccessibilitySize
         let plan = row ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: lead ? 12 : 8))
         plan {
-            DoorArt(make: make, ink: make.built ? Ink.gold : Ink.hint).frame(width: row ? 96 : nil, height: lead ? 84 : 44)
-                .opacity(make.built ? 1 : 0.7).accessibilityHidden(true)
+            DoorArt(make: make, ink: Ink.gold).frame(width: row ? 96 : nil, height: lead ? 84 : 44)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(make.name).font(Face.head(lead ? .title : make.built ? .title3 : .headline)).lineLimit(2).minimumScaleFactor(0.7)
-                    .foregroundStyle(make.built ? Ink.gold : Ink.hint)
-                Text(make.built ? news ?? make.line : "Not built yet").font(Face.text(lead ? .body : .subheadline)).fontWeight(news == nil ? .regular : .bold)
-                    .foregroundStyle(make.built ? Ink.cream : Ink.hint).fixedSize(horizontal: false, vertical: true)
+                Text(make.name).font(Face.head(lead ? .title : .title3)).lineLimit(2).minimumScaleFactor(0.7)
+                    .foregroundStyle(Ink.gold)
+                Text(news ?? make.line).font(Face.text(lead ? .body : .subheadline)).fontWeight(news == nil ? .regular : .bold)
+                    .foregroundStyle(Ink.cream).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .multilineTextAlignment(.leading)
         .padding(lead ? 16 : 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background { if make.built { RoundedRectangle(cornerRadius: 14).fill(lead ? Ink.velvet : Ink.panel) } else { RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.panel, lineWidth: 2) } }
+        .background { RoundedRectangle(cornerRadius: 14).fill(lead ? Ink.velvet : Ink.panel) }
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
@@ -233,22 +250,6 @@ private struct DoorArt: View {
     }
 }
 
-/// An honest page for the maker that has a plan but is not built yet.
-private struct ComingView: View {
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(Make.video.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                Text("This one is not built yet.").font(Face.text(.title3, bold: true))
-                Text("We have not found an AI that makes good video on a phone. So this page will bring drawn pictures to life: the cast moves with their voices while the picture slowly drifts and zooms.").font(Face.text(.body))
-                Text("These will draw for it").font(Face.head(.title2)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
-                ForEach(AIModel.pictures) { ModelCard(model: $0) }
-                RoomLeft()
-            }.padding(.horizontal, 20).padding(.bottom, 40)
-        }.background(Ink.night.ignoresSafeArea())
-    }
-}
-
 struct ShelfList: View {
     private let shelf = Shelf.shared
     var body: some View {
@@ -266,6 +267,7 @@ struct ShelfRow: View {
     private let shelf = Shelf.shared
     @State private var asking = false
     @State private var looking = false
+    @State private var watching: Screening?
     private var about: String {
         let length = Duration.seconds(item.seconds).formatted(.time(pattern: .minuteSecond))
         return switch item.kind {
@@ -296,6 +298,10 @@ struct ShelfRow: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
+            if item.kind == .radio {
+                Button { shelf.stop(); watching = Screening(item.id) } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).labelStyle(.titleAndIcon).foregroundStyle(Ink.gold).padding(.horizontal, 10).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
+                    .buttonStyle(Press()).accessibilityLabel("Watch \(item.title)").fullScreenCover(item: $watching) { TheaterView($0) }
+            }
             Menu {
                 if shelf.shrinking.contains(item.id) { Text("Getting ready to share") } else if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }

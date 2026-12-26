@@ -10,6 +10,7 @@ struct Shot: Codable, Equatable, Sendable {
     var first: Int, last: Int            // the rows it covers
     var seen: [String] = []              // who is on screen, left to right
     var move = Move.hold, weather = ""   // "", "rain", "snow" or "fog"
+    var look: String? = nil              // a look of its own, so one movie can mix them. nil: the show's
 }
 
 /// One picture to be made, and later what became of it.
@@ -109,6 +110,17 @@ enum Director {
     /// Whether these words name the object. "A small bone charm on wet stone" is a charm, so stones do not count. "A note written in red ink" is a note,
     /// and "a pair of glasses" is glasses.
     static func mentions(_ words: String, _ object: String) -> Bool {
+        let thing = thing(object)
+        guard thing.count > 2 else { return false }
+        let names = forms(thing)
+        return words.lowercased().split { !$0.isLetter }.contains { !forms(String($0)).isDisjoint(with: names) }
+    }
+    static func forms(_ word: String) -> Set<String> {   // the word, and what it could be one of
+        guard word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") else { return [word] }
+        return ["xes", "ches", "shes", "sses"].contains(where: word.hasSuffix) ? [word, String(word.dropLast()), String(word.dropLast(2))] : [word, String(word.dropLast())]
+    }
+    /// The one word an object is called by.
+    static func thing(_ object: String) -> String {
         let stops: Set<String> = ["on", "in", "of", "with", "beside", "at", "by", "under", "near", "from", "over", "behind", "inside", "throwing", "holding", "burning", "lying", "that", "which", "against", "for", "to"]
         let done: Set<String> = ["written", "covered", "filled", "shaped", "wrapped", "tied", "marked", "stained", "carved", "engraved", "etched", "hidden", "tucked", "hanging", "sitting", "resting", "made", "sealed", "framed", "pinned", "addressed", "folded", "locked", "painted", "soaked", "stuffed"]
         let vague: Set<String> = ["pair", "piece", "set", "bunch", "pile", "stack", "bit"]
@@ -118,14 +130,7 @@ enum Director {
             let thing = (rest.isEmpty ? front.last : front.last { !done.contains($0) }) ?? ""
             return vague.contains(thing) && rest.first == "of" ? noun(rest.dropFirst()) : thing
         }
-        let thing = noun(all[...])
-        guard thing.count > 2 else { return false }
-        func forms(_ word: String) -> Set<String> {   // the word, and what it could be one of
-            guard word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") else { return [word] }
-            return ["xes", "ches", "shes", "sses"].contains(where: word.hasSuffix) ? [word, String(word.dropLast()), String(word.dropLast(2))] : [word, String(word.dropLast())]
-        }
-        let names = forms(thing)
-        return words.lowercased().split { !$0.isLetter }.contains { !forms(String($0)).isDisjoint(with: names) }
+        return noun(all[...])
     }
 
     /// From the place, its picture and its sounds, not from what people say about the weather.

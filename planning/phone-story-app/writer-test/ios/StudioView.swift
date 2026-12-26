@@ -12,6 +12,7 @@ enum Ink {
 
 struct StudioView: View {
     let studio: Studio
+    var make = Make.radio   // .video puts Watch first
     let drawing: Bool   // the picture AI has the phone, so the band waits
     let held: String?   // why it has to wait, when something else needs the phone
     @SceneStorage("idea") private var idea = ""
@@ -20,6 +21,7 @@ struct StudioView: View {
     @State private var library = Banks.shared
     @State private var adding = ProcessInfo.processInfo.arguments.contains("addbank")
     @State private var deleting = false
+    @State private var watching: Screening?
     @State private var news = News.none
     @State private var settling = false   // the list just changed, so a tap may have been meant for the old one
     private enum News { case none, asking, today, saved }
@@ -38,7 +40,7 @@ struct StudioView: View {
     private var home: some View {
         ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(Make.radio.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                Text(make.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 Text("Where does the story come from?").font(Face.text(.title3, bold: true))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
                     ForEach(banks) { bank in BankTile(bank: bank, chosen: bank.id == self.bank?.id) { typing = false; bankID = bank.id; show(page) } }
@@ -156,6 +158,12 @@ struct StudioView: View {
         }
     }
 
+    private var watch: some View {
+        Button { studio.pause(); watching = Screening(studio.shelfID) } label: { Label("Watch", systemImage: "play.tv").frame(maxWidth: make == .video ? .infinity : nil) }
+            .buttonStyle(Big(quiet: make != .video)).disabled(studio.mixing || studio.learning != nil || !studio.unkept.isEmpty)
+            .fullScreenCover(item: $watching) { TheaterView($0) }
+    }
+
     private func clock(_ t: Double) -> String { String(format: "%d:%02d", Int(t) / 60, Int(t) % 60) }
 
     @ViewBuilder private var controls: some View {
@@ -191,9 +199,11 @@ struct StudioView: View {
         if studio.stage == .ready || studio.stage == .failed {
             HStack(spacing: 12) {
                 if studio.stage == .ready {
+                    if make == .video { watch }
                     Button { studio.playing ? studio.pause() : studio.play() } label: {
-                        Label(studio.playing ? "Pause" : "Play the show", systemImage: studio.playing ? "pause.fill" : "play.fill").frame(maxWidth: .infinity)
-                    }.buttonStyle(Big()).disabled(studio.mixing)
+                        Label(studio.playing ? "Pause" : make == .video ? "Listen" : "Play", systemImage: studio.playing ? "pause.fill" : "play.fill").frame(maxWidth: make == .video ? nil : .infinity)
+                    }.buttonStyle(Big(quiet: make == .video)).disabled(studio.mixing)
+                    if make != .video { watch }
                 }
                 Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true)).disabled(studio.mixing)
             }.padding(.horizontal, 16).padding(.vertical, 10)
