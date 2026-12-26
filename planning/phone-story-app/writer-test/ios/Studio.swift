@@ -163,7 +163,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         let extra = Array(CommandLine.arguments.drop { $0 != "studio" }.dropFirst())
         if extra.first == "mine" {   // adds a script bank the way the Add your own page does, performs it, and takes it away again
             // A test cut short leaves its script behind. Only a script with this test's own nonsense in it is taken away.
-            for home in (try? FileManager.default.contentsOfDirectory(at: OwnBanks.folder, includingPropertiesForKeys: nil)) ?? [] where (try? String(contentsOf: home.appending(path: "stories.json"), encoding: .utf8))?.contains("a purple idea") == true { try? OwnBanks.delete(home.lastPathComponent); print("SWEPT \(home.lastPathComponent)") }
+            for home in (try? FileManager.default.contentsOfDirectory(at: OwnBanks.folder, includingPropertiesForKeys: nil)) ?? [] where (try? String(contentsOf: home.appending(path: "stories.json"), encoding: .utf8)).map({ text in ["The Last Train", "a purple idea", "Ω Ω Ω"].allSatisfy { text.contains($0) } }) == true { try? OwnBanks.delete(home.lastPathComponent); print("SWEPT \(home.lastPathComponent)") }
             Banks.reload()
             if extra.contains("sweep") { print("TEST_DONE"); return }
             do {
@@ -172,6 +172,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
                 if let bank = Banks.shared.bank(id) { await make(bank, "mine") } else { print("OWN_BANK_MISSING \(Banks.shared.faults)") }
                 try OwnBanks.delete(id); Banks.reload()
                 print("OWN_BANK gone \(Banks.shared.bank(id) == nil), origin none \(script?.origin == nil)")
+                if stage == .ready { let show = shelfID; try? await Task.sleep(for: .seconds(8)); Shelf.shared.delete(show); print("SHOW gone \(!Shelf.shared.items.contains { $0.id == show })") }   // time for a look, then its show goes too
             } catch { print("OWN_BANK_FAILED \(error)") }
             print("TEST_DONE"); return
         }

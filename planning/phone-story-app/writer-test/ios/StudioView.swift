@@ -181,7 +181,7 @@ struct StudioView: View {
                 }.font(mono(14, .bold)).padding(.horizontal, 20).frame(minHeight: 44)
             }
             HStack(spacing: 10) {
-                Text("Music").font(Face.text(.headline))
+                Text("Music").font(Face.text(.headline)).lineLimit(1).minimumScaleFactor(0.6)
                 Picker("Music", selection: Binding(get: { studio.learning ?? studio.music }, set: { studio.change(to: $0) })) {
                     ForEach(studio.styles, id: \.self) { Text($0.rawValue) }
                 }.pickerStyle(.menu).tint(Ink.gold).fixedSize().disabled(studio.mixing || drawing)
@@ -190,24 +190,25 @@ struct StudioView: View {
                     Text("\(Int(studio.bandShare * 100))%").font(Face.text(.callout)).monospacedDigit().accessibilityLabel("Making the new music, \(Int(studio.bandShare * 100)) percent")
                     ProgressView(value: studio.bandShare).tint(Ink.gold).frame(width: 60).accessibilityHidden(true)
                 }
-            }.padding(.horizontal, 20).frame(minHeight: 44)
+            }.padding(.horizontal, 20).frame(minHeight: 44).dynamicTypeSize(...DynamicTypeSize.accessibility1)   // one row, so any larger and it is wider than the phone
             if let origin = studio.script?.origin, let link = URL(string: origin.link) {
                 Link(destination: link) { Label("The real news, from \(origin.outlet)", systemImage: "arrow.up.right.square").font(Face.text(.callout)).multilineTextAlignment(.leading) }.foregroundStyle(Ink.gold).padding(.horizontal, 20).frame(minHeight: 44)
             }
             ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(Face.text(.callout)).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
         if studio.stage == .ready || studio.stage == .failed {
-            HStack(spacing: 12) {
-                if studio.stage == .ready {
-                    if make == .video { watch }
-                    Button { studio.playing ? studio.pause() : studio.play() } label: {
-                        Label(studio.playing ? "Pause" : make == .video ? "Listen" : "Play", systemImage: studio.playing ? "pause.fill" : "play.fill").frame(maxWidth: make == .video ? nil : .infinity)
-                    }.buttonStyle(Big(quiet: make == .video)).disabled(studio.mixing)
-                    if make != .video { watch }
-                }
-                Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true)).disabled(studio.mixing)
-            }.padding(.horizontal, 16).padding(.vertical, 10)
+            ViewThatFits(in: .horizontal) { HStack(spacing: 12) { choices }; VStack(spacing: 10) { choices } }.padding(.horizontal, 16).padding(.vertical, 10)   // very large text stacks them
         }
+    }
+    @ViewBuilder private var choices: some View {
+        if studio.stage == .ready {
+            if make == .video { watch }
+            Button { studio.playing ? studio.pause() : studio.play() } label: {
+                Label(studio.playing ? "Pause" : make == .video ? "Listen" : "Play", systemImage: studio.playing ? "pause.fill" : "play.fill").frame(maxWidth: make == .video ? nil : .infinity)
+            }.buttonStyle(Big(quiet: make == .video)).disabled(studio.mixing)
+            if make != .video { watch }
+        }
+        Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true)).disabled(studio.mixing)
     }
 }
 
@@ -238,7 +239,7 @@ struct Big: ButtonStyle {
     var quiet = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(Face.text(.headline)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14).frame(minHeight: 52)
+        configuration.label.font(Face.text(.headline)).lineLimit(2).minimumScaleFactor(0.7).padding(.horizontal, 14).frame(minHeight: 52)
             .foregroundStyle(!enabled ? Ink.cream.opacity(0.75) : quiet ? Ink.gold : Ink.night)
             .background(RoundedRectangle(cornerRadius: 14).fill(!enabled ? Ink.velvet.opacity(0.6) : quiet ? Ink.panel : Ink.gold))
             .opacity(configuration.isPressed ? 0.7 : 1)

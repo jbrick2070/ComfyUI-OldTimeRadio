@@ -286,14 +286,14 @@ struct ShelfRow: View {
                     AsyncImage(url: file) { $0.resizable().scaledToFill() } placeholder: { Ink.mat }.frame(width: 48, height: 48).background(Ink.mat).clipShape(RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(Press()).accessibilityLabel("Show \(item.title)").sheet(isPresented: $looking) { PictureSheet(item: item, file: file) }
             } else { Button { shelf.toggle(item.id) } label: {
-                Image(systemName: live ? "pause.fill" : "play.fill").font(Face.text(.title3)).foregroundStyle(Ink.night)
+                Image(systemName: live ? "pause.fill" : "play.fill").font(.system(size: 20)).foregroundStyle(Ink.night)
                     .contentTransition(.symbolEffect(.replace)).frame(width: 48, height: 48).background(Circle().fill(Ink.gold))
             }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)") }
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title).font(Face.text(.headline)).lineLimit(2)
+                Text(item.title).font(Face.text(.headline)).lineLimit(3).minimumScaleFactor(0.6)
                 Text(about).font(Face.text(.subheadline)).foregroundStyle(Ink.cream.opacity(0.8))
                 if item.kind == .radio {   // under the title, where it always has room for its whole name
-                    Button { shelf.stop(); watching = Screening(item.id) } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).lineLimit(1).fixedSize().foregroundStyle(Ink.gold).padding(.horizontal, 14).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
+                    Button { shelf.stop(); watching = Screening(item.id) } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.horizontal, 14).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
                         .buttonStyle(Press()).padding(.top, 4).accessibilityLabel("Watch \(item.title)").fullScreenCover(item: $watching) { TheaterView($0) }
                 }
                 if shelf.onAir == item.id {
@@ -306,7 +306,7 @@ struct ShelfRow: View {
             Menu {
                 if shelf.shrinking.contains(item.id) { Text("Getting ready to share") } else if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
-            } label: { Image(systemName: "ellipsis").font(Face.text(.title3)).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            } label: { Image(systemName: "ellipsis").font(.system(size: 20)).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("More for \(item.title)")
         }
         .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
