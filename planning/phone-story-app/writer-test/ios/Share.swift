@@ -123,7 +123,7 @@ struct ShareSheet: View {
                 }.disabled(shop.working)
             }.padding(20).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Ink.cream).tint(Ink.gold).background(Ink.night.ignoresSafeArea()).presentationDetents([.large]).preferredColorScheme(.dark)
+        .foregroundStyle(Ink.cream).tint(Ink.gold).background(Ink.night.ignoresSafeArea()).presentationDetents([.large]).presentationSizing(.page).preferredColorScheme(.dark)
         .interactiveDismissDisabled(shop.working)
         .task(id: asked) { found() }
         .task(id: shelf.shrinking.contains(id)) { if !shelf.shrinking.contains(id), let item, let file = shelf.file(id) { sound = Delivery.copy(file, item.title) } }

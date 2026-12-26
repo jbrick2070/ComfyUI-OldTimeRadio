@@ -54,7 +54,7 @@ struct ModelStory: View {
                 Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(Big())
             }.padding(20).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Ink.cream).background(Ink.night.ignoresSafeArea()).presentationDetents([.large]).preferredColorScheme(.dark)
+        .foregroundStyle(Ink.cream).background(Ink.night.ignoresSafeArea()).presentationDetents([.large]).presentationSizing(.page).preferredColorScheme(.dark)
     }
     private func fact(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) { Text(name).font(Face.text(.footnote)).foregroundStyle(Ink.hint); Text(value).font(Face.text(.callout)) }.accessibilityElement(children: .combine)
@@ -193,7 +193,7 @@ struct MoreWays: View {
                     Text("Share models with other apps").font(Face.text(.headline))
                     Text(store.sharing ? "NanoDiffuser is kept in your “AI Models” folder. Other apps you allow can use it, so it is not downloaded twice."
                          : store.lostFolder ? "Your shared folder can’t be found. It may have been moved or deleted. Pick it again, or go on without it."
-                         : "Pick a place once, such as On My iPhone. This app makes an “AI Models” folder there, and other apps can use what is in it.").font(Face.text(.subheadline))
+                         : "Pick a place once, such as On My \(Device.name). This app makes an “AI Models” folder there, and other apps can use what is in it.").font(Face.text(.subheadline))
                     Text("Nitro-E is made ready for this app alone, so it stays here.").font(Face.text(.footnote)).foregroundStyle(Ink.hint)
                     if !store.sharing { Button { asked = .share; picking = true } label: { Text("Pick a place").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(busy) }
                     if store.sharing || store.lostFolder { Button { stopping = true } label: { Text("Stop sharing").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(busy) }

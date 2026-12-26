@@ -44,8 +44,8 @@ struct Workshop: View {
         .tint(Ink.gold).foregroundStyle(Ink.cream).preferredColorScheme(.dark)
         .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio || path.last == .video; if !studio.onStage { studio.pause() } }
         .onChange(of: Set(shelf.items.map(\.id))) { _, kept in studio.forget(kept) }
-        .sheet(isPresented: $models) { ModelsPage() }
-        .sheet(isPresented: $about) { AboutPage() }
+        .sheet(isPresented: $models) { ModelsPage().presentationSizing(.page) }
+        .sheet(isPresented: $about) { AboutPage().presentationSizing(.page) }
         .fullScreenCover(item: $screening) { TheaterView($0) }
         .sheet(item: $sharing) { ShareSheet(id: $0.id) }
         .onAppear { Release.log(); Delivery.sweep() }

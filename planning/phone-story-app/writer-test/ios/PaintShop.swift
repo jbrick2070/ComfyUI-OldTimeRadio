@@ -103,7 +103,7 @@ struct LooksSheet: View {
                 ForEach(Looks.shared.all) { row($0) }
             }.padding(20).fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Ink.cream).tint(Ink.gold).background(Ink.night.ignoresSafeArea()).presentationDetents([.medium, .large]).preferredColorScheme(.dark)
+        .foregroundStyle(Ink.cream).tint(Ink.gold).background(Ink.night.ignoresSafeArea()).presentationDetents([.medium, .large]).presentationSizing(.page).preferredColorScheme(.dark)
         .interactiveDismissDisabled(shop.working)
     }
 

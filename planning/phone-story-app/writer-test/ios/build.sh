@@ -77,6 +77,11 @@ P
 xcrun actool Assets.xcassets --compile "$APP" --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone --target-device ipad --app-icon AppIcon --output-partial-info-plist build/icon.plist > build/actool.log
 /usr/libexec/PlistBuddy -c "Merge build/icon.plist" "$APP/Info.plist"
 cp PrivacyInfo.xcprivacy "$APP/"
+# Xcode writes these for an app it builds itself, and the App Store asks for them.
+B=/usr/libexec/PlistBuddy; X=$(xcodebuild -version | awk 'NR==2{print $3}'); V=$(xcrun --sdk iphoneos --show-sdk-version); K=$(xcrun --sdk iphoneos --show-sdk-build-version)
+for pair in "CFBundleInfoDictionaryVersion 6.0" "CFBundleDevelopmentRegion en" "DTPlatformName iphoneos" "DTPlatformVersion $V" "DTPlatformBuild $K" "DTSDKName iphoneos$V" "DTSDKBuild $K" "DTXcodeBuild $X" \
+  "DTXcode $(defaults read "$(xcode-select -p)/../Info" DTXcode)" "DTCompiler com.apple.compilers.llvm.clang.1_0" "BuildMachineOSBuild $(sw_vers -buildVersion)"; do $B -c "Add :${pair%% *} string ${pair#* }" "$APP/Info.plist"; done
+$B -c "Add :UIRequiredDeviceCapabilities array" -c "Add :UIRequiredDeviceCapabilities:0 string arm64" "$APP/Info.plist"
 for f in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision; do
   security cms -D -i "$f" 2>/dev/null > build/p.plist
   if [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' build/p.plist)" = "$TEAM.*" ] \

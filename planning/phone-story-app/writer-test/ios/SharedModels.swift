@@ -45,7 +45,7 @@ enum SharedModels {
             try FileManager.default.createDirectory(at: at, withIntermediateDirectories: true)
             let about = at.appending(path: "README.txt")
             if !FileManager.default.fileExists(atPath: about.path) { try Data(readme.utf8).write(to: about, options: .atomic) }
-        } catch { if scoped { url.stopAccessingSecurityScopedResource() }; throw Trouble(errorDescription: "That folder can’t be written to. Pick one under On My iPhone.") }
+        } catch { if scoped { url.stopAccessingSecurityScopedResource() }; throw Trouble(errorDescription: "That folder can’t be written to. Pick one that is on this device, not in the cloud.") }
         var kept = at, values = URLResourceValues(); values.isExcludedFromBackup = true
         try? kept.setResourceValues(values)
         lock.withLock { if let was = picked { was.stopAccessingSecurityScopedResource() }; picked = scoped ? url : nil; home = at; trusted = [:] }

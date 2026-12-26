@@ -170,7 +170,7 @@ struct TheaterView: View {
     private var bar: some View {
         HStack(spacing: 4) {
             Button { dismiss() } label: { icon("xmark") }.accessibilityLabel("Close")
-            Text(show.item.title).font(Face.text(.headline)).lineLimit(1).frame(maxWidth: .infinity)
+            Text(show.item.title).font(Face.text(.headline)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             RoutePicker().frame(width: 48, height: 48).accessibilityLabel("Play the sound on a speaker or TV")
             Button { picking = true } label: { icon("paintbrush.fill") }.disabled(!show.open).accessibilityLabel("Pick a look")
             Button { show.pause(); sharing = true } label: { icon("square.and.arrow.up") }.disabled(!show.open).accessibilityLabel("Share")
