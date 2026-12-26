@@ -1,5 +1,4 @@
 NARRATOR: Mr. Utterson was sitting by his fireside one evening after dinner, when he was surprised to receive a visit from Poole.
-[SOUND: door]
 UTTERSON: Bless me, Poole, what brings you here? What ails you? Is the doctor ill?
 POOLE: Mr. Utterson, there is something wrong.
 UTTERSON: Take a seat, and here is a glass of wine for you. Now, take your time, and tell me plainly what you want.
@@ -29,8 +28,8 @@ NARRATOR: Poole led Mr. Utterson back across the yard and into the great kitchen
 POOLE: Sir, was that my master’s voice?
 UTTERSON: It seems much changed.
 POOLE: Changed? Well, yes, I think so. Have I been twenty years in this man’s house, to be deceived about his voice?
-POOLE: No, sir; master’s made away with; he was made away with eight days ago, when we heard him cry out upon the name of God;
-POOLE: and who’s in there instead of him, and why it stays there, is a thing that cries to Heaven, Mr. Utterson!
+POOLE: No, sir; master’s made away with; he was made away with eight days ago, when we heard him cry out upon the name of God.
+POOLE: And who’s in there instead of him, and why it stays there, is a thing that cries to Heaven, Mr. Utterson!
 UTTERSON: That is a very strange tale, Poole. Suppose it were as you suppose, supposing Dr. Jekyll to have been murdered, what could induce the murderer to stay?
 UTTERSON: That won’t hold water; it doesn’t commend itself to reason.
 ---
@@ -64,9 +63,9 @@ UTTERSON: O Poole! He was alive and here this day. He must be still alive, he mu
 POOLE: Why don’t you read it, sir?
 UTTERSON: Because I fear.
 NARRATOR: He brought the paper to his eyes and read as follows.
-UTTERSON: My dear Utterson, When this shall fall into your hands, I shall have disappeared. The end is sure and must be early.
-UTTERSON: Go then, and first read the narrative which Lanyon warned me he was to place in your hands;
-UTTERSON: and if you care to hear more, turn to the confession of your unworthy and unhappy friend, Henry Jekyll.
+UTTERSON: My dear Utterson. When this shall fall into your hands, I shall have disappeared. The end is sure and must be early.
+UTTERSON: Go then, and first read the narrative which Lanyon warned me he was to place in your hands.
+UTTERSON: And if you care to hear more, turn to the confession of your unworthy and unhappy friend, Henry Jekyll.
 UTTERSON: There was a third enclosure?
 POOLE: Here, sir.
 NARRATOR: Poole gave into his hands a considerable packet sealed in several places.

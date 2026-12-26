@@ -2,8 +2,8 @@ SILVER: Flint was cap’n; I was quartermaster, along of my timber leg. The same
 DICK: Ah! He was the flower of the flock, was Flint!
 SILVER: I laid by nine hundred safe, from England, and two thousand after Flint. That ain’t bad for a man before the mast, all safe in bank.
 SILVER: ’Tain’t earning now, it’s saving does it, you may lay to that. Where’s all England’s men now? I dunno. Where’s Flint’s? Why, most on ’em aboard here.
-SILVER: Old Pew spends twelve hundred pound in a year, like a lord in Parliament. Where is he now? Well, he’s dead now and under hatches;
-SILVER: but for two year before that, shiver my timbers, the man was starving!
+SILVER: Old Pew spends twelve hundred pound in a year, like a lord in Parliament. Where is he now? Well, he’s dead now and under hatches.
+SILVER: But for two year before that, shiver my timbers, the man was starving!
 DICK: Well, it ain’t much use, after all.
 SILVER: ’Tain’t much use for fools, you may lay to it. But now, you look here: you’re young, you are, but you’re as smart as paint.
 SILVER: I see that when I set my eyes on you, and I’ll talk to you like a man.
@@ -21,18 +21,19 @@ DICK: Well, I tell you now, I didn’t half a quarter like the job till I had th
 SILVER: And a brave lad you were, and smart too.
 [SOUND: creak]
 JIM: By this time I had begun to understand the meaning of their terms.
-JIM: By a gentleman of fortune they plainly meant neither more nor less than a common pirate,
-JIM: and the little scene that I had overheard was the last act in the corruption of one of the honest hands.
+JIM: By a gentleman of fortune they plainly meant neither more nor less than a common pirate.
+JIM: And the little scene that I had overheard was the last act in the corruption of one of the honest hands.
 [SOUND: footsteps]
 JIM: Silver giving a little whistle, a third man strolled up and sat down by the party.
 ---
 SILVER: Dick’s square.
-ISRAEL: Oh, I know’d Dick was square. He’s no fool, is Dick. But look here, here’s what I want to know, Barbecue:
+ISRAEL: Oh, I know’d Dick was square. He’s no fool, is Dick. But look here, here’s what I want to know, Barbecue: how long are we a-going to stand off and on like a blessed bumboat?
 ISRAEL: I’ve had a’most enough o’ Cap’n Smollett; he’s hazed me long enough, by thunder! I want to go into that cabin, I do.
 SILVER: Israel, your head ain’t much account, nor ever was. You’ll speak soft, and you’ll keep sober till I give the word.
 ISRAEL: Well, I don’t say no, do I? What I say is, when?
 SILVER: When! By the powers! The last moment I can manage, and that’s when. Here’s a first-rate seaman, Cap’n Smollett, sails the blessed ship for us.
 SILVER: I mean this squire and doctor shall find the stuff, and help us to get it aboard, by the powers. Then we’ll see.
+SILVER: If I was sure of you all, I’d have Cap’n Smollett navigate us half-way back again before I struck.
 DICK: Why, we’re all seamen aboard here, I should think.
 SILVER: We’re all forecastle hands, you mean. We can steer a course, but who’s to set one? I’ll finish with ’em at the island, as soon’s the blunt’s on board.
 SILVER: But you’re never happy till you’re drunk.
@@ -47,6 +48,7 @@ SILVER: This time it’s serious. Dooty is dooty, mates. I give my vote: death.
 ISRAEL: John, you’re a man!
 SILVER: Only one thing I claim. I claim Trelawney. Dick! You just jump up, like a sweet lad, and get me an apple.
 JIM: You may fancy the terror I was in!
+JIM: I should have leaped out and run for it if I had found the strength.
 [SOUND: creak]
 JIM: I heard Dick begin to rise, and then someone seemingly stopped him.
 ISRAEL: Oh, stow that! Let’s have a go of the rum.
@@ -54,6 +56,7 @@ SILVER: Dick, I trust you. There’s the key; you fill a pannikin and bring it u
 [SOUND: metal]
 JIM: Dick was gone but a little while, and during his absence Israel spoke straight on in the cook’s ear.
 JIM: This whole clause was audible: Not another man of them’ll jine. Hence there were still faithful men on board.
+JIM: When Dick returned, one after another of the trio took the pannikin and drank.
 SILVER: Here’s to ourselves, and hold your luff, plenty of prizes and plenty of duff.
-JIM: Just then a sort of brightness fell upon me in the barrel, and looking up, I found the moon had risen;
-JIM: and almost at the same time the voice of the lookout shouted, Land ho!
+JIM: Just then a sort of brightness fell upon me in the barrel, and looking up, I found the moon had risen.
+JIM: And almost at the same time the voice of the lookout shouted, Land ho!

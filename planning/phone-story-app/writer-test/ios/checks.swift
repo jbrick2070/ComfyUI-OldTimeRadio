@@ -111,8 +111,9 @@ import Foundation
   }
   var bare = StoryText.header(q); bare.complete()
   ok(bare.cast[0].look == "woman, a" && bare.scenes.count == 4 && bare.scenes[3].picture == "f" && bare.fault != nil, "code fills the looks; no rows is a fault")
-  let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall woman, red coat\nPLACE 3: a dark cellar\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
+  let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall man, red coat\nPLACE 3:\na dark cellar\n\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
   ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[3].object == "a key", "the painter's words land where they belong")
+  ok(WriterRoom.look("gray hair, long coat", gender: "male") == "man, gray hair, long coat" && WriterRoom.look("a pale mist", gender: "") == "a pale mist", "the cast list decides who is a man or a woman")
   // Replays saved phone replies: checks <banks folder> <file with a JSON list of {"name", "text"}>
   if CommandLine.arguments.count > 2, let data = FileManager.default.contents(atPath: CommandLine.arguments[2]),
      let saved = try? JSONDecoder().decode([[String: String]].self, from: data) {

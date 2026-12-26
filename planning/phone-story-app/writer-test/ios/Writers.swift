@@ -80,13 +80,13 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         let people = script.cast.indices.filter { script.cast[$0].look == nil }, places = script.scenes.indices.filter { n in script.scenes[n].picture.isEmpty && !script.scenes[..<n].contains { $0.place == script.scenes[n].place } }
         guard !(people.isEmpty && places.isEmpty), let rules = try? banks.rules("shared")["looks"] else { return }
         var request = "THE STORY: \(script.logline)\n", labels: [String] = []
-        for i in people { request += "PERSON \(i + 1): \(script.cast[i].gender), \(script.cast[i].card)\n"; labels.append("LOOK \(i + 1):") }
+        for i in people { request += "PERSON \(i + 1): \(["female": "a woman, ", "male": "a man, "][script.cast[i].gender] ?? "")\(script.cast[i].card)\n"; labels.append("LOOK \(i + 1):") }
         for i in places { request += "SCENE \(i + 1): \(script.scenes[i].place)\n"; labels += ["PLACE \(i + 1):", "OBJECT \(i + 1):"] }
         guard let reply = try? await ask(rules, request + "Reply with these labels:\n" + labels.joined(separator: "\n"), nil) else { return }
         for (label, text) in Self.labeled(reply) {
             guard let space = label.lastIndex(of: " "), let n = Int(label[label.index(after: space)...]).map({ $0 - 1 }) else { continue }
             switch label[..<space] {
-            case "LOOK" where people.contains(n): out.cast[n].look = text
+            case "LOOK" where people.contains(n): out.cast[n].look = Self.look(text, gender: out.cast[n].gender)
             case "PLACE" where places.contains(n): for i in out.scenes.indices where out.scenes[i].place == out.scenes[n].place { out.scenes[i].picture = text }
             case "OBJECT" where places.contains(n): for i in out.scenes.indices where out.scenes[i].place == out.scenes[n].place { out.scenes[i].object = text }
             default: continue
@@ -94,13 +94,25 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         }
     }
 
+    /// The cast list knows who is a man and who is a woman; the AI sometimes mixes them up.
+    static func look(_ text: String, gender: String) -> String {
+        guard let right = ["female": "woman", "male": "man"][gender] else { return text }
+        let fixed = text.replacingOccurrences(of: #"\b(wo)?man\b"#, with: right, options: [.regularExpression, .caseInsensitive])
+        return fixed.range(of: #"\b(wo)?man\b"#, options: .regularExpression) == nil ? "\(right), \(fixed)" : fixed
+    }
+
+    /// Reads "LABEL 1: words", and also a label with its words on the line below, which Apple's model likes to write.
     static func labeled(_ reply: String) -> [(String, String)] {
-        reply.split(whereSeparator: \.isNewline).compactMap { line in
+        var out: [(String, String)] = [], waiting: String?
+        for line in reply.split(whereSeparator: \.isNewline) {
             let clean = line.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -#\t"))
-            guard let colon = clean.firstIndex(of: ":") else { return nil }
-            let text = clean[clean.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-            return text.isEmpty ? nil : (clean[..<colon].trimmingCharacters(in: .whitespaces).uppercased(), text)
+            guard !clean.isEmpty else { continue }
+            if let label = clean.range(of: #"^(LOOK|PLACE|OBJECT) \d+\s*:"#, options: [.regularExpression, .caseInsensitive]) {
+                let name = clean[label].dropLast().trimmingCharacters(in: .whitespaces).uppercased(), text = clean[label.upperBound...].trimmingCharacters(in: .whitespaces)
+                if text.isEmpty { waiting = name } else { out.append((name, text)); waiting = nil }
+            } else if let name = waiting { out.append((name, clean)); waiting = nil }
         }
+        return out
     }
 
     /// Turns a few words into something a picture AI can work with.

@@ -1159,10 +1159,6 @@
       "text": "There was a table set out under a tree, and the March Hare and the Hatter were having tea at it. A Dormouse was sitting between them, fast asleep."
      },
      {
-      "speaker": "NARRATOR",
-      "text": "The three were all crowded together at one corner of it."
-     },
-     {
       "speaker": "MARCH HARE",
       "text": "No room! No room!"
      },
@@ -1232,15 +1228,15 @@
      },
      {
       "speaker": "HATTER",
-      "text": "Not the same thing a bit! You might just as well say that \"I see what I eat\" is the same thing as \"I eat what I see\"!"
+      "text": "Not the same thing a bit! You might just as well say that I see what I eat is the same thing as I eat what I see!"
      },
      {
       "speaker": "MARCH HARE",
-      "text": "You might just as well say that \"I like what I get\" is the same thing as \"I get what I like\"!"
+      "text": "You might just as well say that I like what I get is the same thing as I get what I like!"
      },
      {
       "speaker": "DORMOUSE",
-      "text": "You might just as well say that \"I breathe when I sleep\" is the same thing as \"I sleep when I breathe\"!"
+      "text": "You might just as well say that I breathe when I sleep is the same thing as I sleep when I breathe!"
      },
      {
       "speaker": "HATTER",
@@ -1248,7 +1244,7 @@
      },
      {
       "speaker": "NARRATOR",
-      "text": "Here the conversation dropped, and the party sat silent for a minute."
+      "text": "Here the conversation dropped."
      }
     ]
    },
@@ -1309,7 +1305,7 @@
      },
      {
       "speaker": "HATTER",
-      "text": "It was at the great concert given by the Queen of Hearts, and I had to sing \"Twinkle, twinkle, little bat!\""
+      "text": "It was at the great concert given by the Queen of Hearts, and I had to sing Twinkle, twinkle, little bat!"
      },
      {
       "speaker": "NARRATOR",
@@ -1321,7 +1317,7 @@
      },
      {
       "speaker": "HATTER",
-      "text": "Well, I'd hardly finished the first verse, when the Queen jumped up and bawled out, \"He's murdering the time! Off with his head!\""
+      "text": "Well, I'd hardly finished the first verse, when the Queen jumped up and bawled out, He's murdering the time! Off with his head!"
      },
      {
       "speaker": "ALICE",
@@ -1482,6 +1478,10 @@
       "text": "Why not?"
      },
      {
+      "speaker": "NARRATOR",
+      "text": "On being pinched by the Hatter, it woke up again, and went on."
+     },
+     {
       "speaker": "DORMOUSE",
       "text": "That begins with an M, such as mouse-traps, and the moon, and memory, and muchness. Did you ever see such a thing as a drawing of a muchness?"
      },
@@ -1623,11 +1623,11 @@
      },
      {
       "speaker": "GHOST",
-      "text": "It is absurd asking me to behave myself. I must rattle my chains, and groan through keyholes, and walk about at night. It is my only reason for existing."
+      "text": "It is absurd asking me to behave myself. I must rattle my chains, and groan through keyholes. It is my only reason for existing."
      },
      {
       "speaker": "VIRGINIA",
-      "text": "It is no reason at all for existing, and you know you have been very wicked. You had killed your wife."
+      "text": "It is no reason at all for existing. Mrs. Umney told us that you had killed your wife."
      },
      {
       "speaker": "GHOST",
@@ -1639,23 +1639,23 @@
      },
      {
       "speaker": "GHOST",
-      "text": "No, thank you, I never eat anything now. You are much nicer than the rest of your horrid, rude, vulgar, dishonest family."
+      "text": "No, thank you, I never eat anything now. You are much nicer than the rest of your family."
      },
      {
       "speaker": "VIRGINIA",
-      "text": "Stop! It is you who are rude, and horrid, and vulgar, and as for dishonesty, you know you stole the paints out of my box."
+      "text": "Stop! It is you who are rude, and horrid, and vulgar, and as for dishonesty, you know you stole the paints out of my box to try and furbish up that ridiculous blood-stain in the library."
      },
      {
       "speaker": "GHOST",
       "text": "Well, really, what was I to do? It is a very difficult thing to get real blood nowadays."
      },
      {
-      "speaker": "GHOST",
-      "text": "Please don't go, Miss Virginia. I am so lonely and so unhappy. I want to go to sleep and I cannot."
+      "speaker": "VIRGINIA",
+      "text": "Good evening; I will go and ask papa to get the twins an extra week's holiday."
      },
      {
-      "speaker": "VIRGINIA",
-      "text": "That's quite absurd! You have merely to go to bed and blow out the candle."
+      "speaker": "GHOST",
+      "text": "Please don't go, Miss Virginia. I am so lonely and so unhappy. I want to go to sleep and I cannot."
      },
      {
       "speaker": "GHOST",
@@ -1680,7 +1680,7 @@
     "rows": [
      {
       "speaker": "GHOST",
-      "text": "Far away beyond the pine-woods there is a little garden. There the grass grows long and deep, there the nightingale sings all night long."
+      "text": "Far away beyond the pine-woods there is a little garden. There the nightingale sings all night long."
      },
      {
       "speaker": "VIRGINIA",
@@ -1696,7 +1696,11 @@
      },
      {
       "speaker": "VIRGINIA",
-      "text": "Oh, often. But I don't know what they mean."
+      "text": "Oh, often. When a golden girl can win prayer from out the lips of sin, when the barren almond bears, and a little child gives away its tears, then shall all the house be still and peace come to Canterville."
+     },
+     {
+      "speaker": "VIRGINIA",
+      "text": "But I don't know what they mean."
      },
      {
       "speaker": "GHOST",
@@ -1712,7 +1716,7 @@
      },
      {
       "speaker": "NARRATOR",
-      "text": "He rose from his seat with a faint cry of joy. His fingers were as cold as ice, but Virginia did not falter, as he led her across the dusky room."
+      "text": "His fingers were as cold as ice, but Virginia did not falter, as he led her across the dusky room."
      },
      {
       "speaker": "",
@@ -1848,15 +1852,15 @@
      },
      {
       "speaker": "HELEN",
-      "text": "\"Tell me, Helen,\" said she, \"have you ever heard anyone whistle in the dead of the night?\""
+      "text": "Tell me, Helen, said she, have you ever heard anyone whistle in the dead of the night?"
      },
      {
       "speaker": "HELEN",
-      "text": "\"Never,\" said I. \"Certainly not. But why?\""
+      "text": "Never, said I. But why?"
      },
      {
       "speaker": "HELEN",
-      "text": "\"During the last few nights I have always, about three in the morning, heard a low, clear whistle.\""
+      "text": "Because during the last few nights I have always, about three in the morning, heard a low, clear whistle."
      },
      {
       "speaker": "HELEN",
@@ -1900,7 +1904,7 @@
      },
      {
       "speaker": "HELEN",
-      "text": "She suddenly shrieked out in a voice which I shall never forget, \"Oh, my God! Helen! It was the band! The speckled band!\""
+      "text": "She suddenly shrieked out in a voice which I shall never forget, Oh, my God! Helen! It was the band! The speckled band!"
      },
      {
       "speaker": "HELEN",
@@ -1921,7 +1925,7 @@
      },
      {
       "speaker": "WATSON",
-      "text": "He asked, pointing to a thick bell-rope which hung down beside the bed."
+      "text": "A thick bell-rope hung down beside the bed."
      },
      {
       "speaker": "HELEN",
@@ -1946,6 +1950,10 @@
      {
       "speaker": "WATSON",
       "text": "Dr. Grimesby Roylott's chamber was plainly furnished. A camp-bed, a plain wooden chair against the wall, and a large iron safe were the principal things which met the eye."
+     },
+     {
+      "speaker": "",
+      "text": "knock"
      },
      {
       "speaker": "HOLMES",
@@ -1989,7 +1997,7 @@
      },
      {
       "speaker": "HOLMES",
-      "text": "It's a wicked world, and when a clever man turns his brains to crime it is the worst of all. I think that I have seen enough now, Miss Stoner, and with your permission we shall walk out upon the lawn."
+      "text": "I think that I have seen enough now, Miss Stoner, and with your permission we shall walk out upon the lawn."
      }
     ]
    },
@@ -2023,6 +2031,10 @@
      {
       "speaker": "HOLMES",
       "text": "It means that it is all over. Take your pistol, and we will enter Dr. Roylott's room."
+     },
+     {
+      "speaker": "",
+      "text": "knock"
      },
      {
       "speaker": "WATSON",
@@ -2067,7 +2079,7 @@
     "rows": [
      {
       "speaker": "HOLMES",
-      "text": "I had come to an entirely erroneous conclusion, my dear Watson. The presence of the gipsies, and the use of the word \"band,\" were sufficient to put me upon an entirely wrong scent."
+      "text": "I had come to an entirely erroneous conclusion, my dear Watson. The presence of the gipsies, and the use of the word band, were sufficient to put me upon an entirely wrong scent."
      },
      {
       "speaker": "HOLMES",
@@ -2145,7 +2157,7 @@
     "rows": [
      {
       "speaker": "GUEST",
-      "text": "The next Thursday I went again to Richmond, and, arriving late, found four or five men already assembled in his drawing-room. I looked round for the Time Traveller."
+      "text": "The next Thursday I went again to Richmond. I suppose I was one of the Time Traveller's most constant guests, and, arriving late, found four or five men already assembled in his drawing-room. I looked round for the Time Traveller."
      },
      {
       "speaker": "DOCTOR",
@@ -2275,6 +2287,14 @@
      },
      {
       "speaker": "GUEST",
+      "text": "The Time Traveller pushed his glass towards the Silent Man and rang it with his fingernail."
+     },
+     {
+      "speaker": "",
+      "text": "glass"
+     },
+     {
+      "speaker": "GUEST",
       "text": "At last the Time Traveller pushed his plate away."
      },
      {
@@ -2353,10 +2373,6 @@
      {
       "speaker": "NARRATOR",
       "text": "Mr. Utterson was sitting by his fireside one evening after dinner, when he was surprised to receive a visit from Poole."
-     },
-     {
-      "speaker": "",
-      "text": "door"
      },
      {
       "speaker": "UTTERSON",
@@ -2481,7 +2497,11 @@
      },
      {
       "speaker": "POOLE",
-      "text": "No, sir; master’s made away with; he was made away with eight days ago, when we heard him cry out upon the name of God; and who’s in there instead of him, and why it stays there, is a thing that cries to Heaven, Mr. Utterson!"
+      "text": "No, sir; master’s made away with; he was made away with eight days ago, when we heard him cry out upon the name of God."
+     },
+     {
+      "speaker": "POOLE",
+      "text": "And who’s in there instead of him, and why it stays there, is a thing that cries to Heaven, Mr. Utterson!"
      },
      {
       "speaker": "UTTERSON",
@@ -2627,11 +2647,15 @@
      },
      {
       "speaker": "UTTERSON",
-      "text": "My dear Utterson, When this shall fall into your hands, I shall have disappeared. The end is sure and must be early."
+      "text": "My dear Utterson. When this shall fall into your hands, I shall have disappeared. The end is sure and must be early."
      },
      {
       "speaker": "UTTERSON",
-      "text": "Go then, and first read the narrative which Lanyon warned me he was to place in your hands; and if you care to hear more, turn to the confession of your unworthy and unhappy friend, Henry Jekyll."
+      "text": "Go then, and first read the narrative which Lanyon warned me he was to place in your hands."
+     },
+     {
+      "speaker": "UTTERSON",
+      "text": "And if you care to hear more, turn to the confession of your unworthy and unhappy friend, Henry Jekyll."
      },
      {
       "speaker": "UTTERSON",
@@ -2720,7 +2744,11 @@
      },
      {
       "speaker": "SILVER",
-      "text": "Old Pew spends twelve hundred pound in a year, like a lord in Parliament. Where is he now? Well, he’s dead now and under hatches; but for two year before that, shiver my timbers, the man was starving!"
+      "text": "Old Pew spends twelve hundred pound in a year, like a lord in Parliament. Where is he now? Well, he’s dead now and under hatches."
+     },
+     {
+      "speaker": "SILVER",
+      "text": "But for two year before that, shiver my timbers, the man was starving!"
      },
      {
       "speaker": "DICK",
@@ -2797,7 +2825,11 @@
      },
      {
       "speaker": "JIM",
-      "text": "By a gentleman of fortune they plainly meant neither more nor less than a common pirate, and the little scene that I had overheard was the last act in the corruption of one of the honest hands."
+      "text": "By a gentleman of fortune they plainly meant neither more nor less than a common pirate."
+     },
+     {
+      "speaker": "JIM",
+      "text": "And the little scene that I had overheard was the last act in the corruption of one of the honest hands."
      },
      {
       "speaker": "",
@@ -2822,7 +2854,11 @@
      },
      {
       "speaker": "ISRAEL",
-      "text": "Oh, I know’d Dick was square. He’s no fool, is Dick. But look here, here’s what I want to know, Barbecue: I’ve had a’most enough o’ Cap’n Smollett; he’s hazed me long enough, by thunder! I want to go into that cabin, I do."
+      "text": "Oh, I know’d Dick was square. He’s no fool, is Dick. But look here, here’s what I want to know, Barbecue: how long are we a-going to stand off and on like a blessed bumboat?"
+     },
+     {
+      "speaker": "ISRAEL",
+      "text": "I’ve had a’most enough o’ Cap’n Smollett; he’s hazed me long enough, by thunder! I want to go into that cabin, I do."
      },
      {
       "speaker": "SILVER",
@@ -2839,6 +2875,10 @@
      {
       "speaker": "SILVER",
       "text": "I mean this squire and doctor shall find the stuff, and help us to get it aboard, by the powers. Then we’ll see."
+     },
+     {
+      "speaker": "SILVER",
+      "text": "If I was sure of you all, I’d have Cap’n Smollett navigate us half-way back again before I struck."
      },
      {
       "speaker": "DICK",
@@ -2902,6 +2942,10 @@
       "text": "You may fancy the terror I was in!"
      },
      {
+      "speaker": "JIM",
+      "text": "I should have leaped out and run for it if I had found the strength."
+     },
+     {
       "speaker": "",
       "text": "creak"
      },
@@ -2930,12 +2974,20 @@
       "text": "This whole clause was audible: Not another man of them’ll jine. Hence there were still faithful men on board."
      },
      {
+      "speaker": "JIM",
+      "text": "When Dick returned, one after another of the trio took the pannikin and drank."
+     },
+     {
       "speaker": "SILVER",
       "text": "Here’s to ourselves, and hold your luff, plenty of prizes and plenty of duff."
      },
      {
       "speaker": "JIM",
-      "text": "Just then a sort of brightness fell upon me in the barrel, and looking up, I found the moon had risen; and almost at the same time the voice of the lookout shouted, Land ho!"
+      "text": "Just then a sort of brightness fell upon me in the barrel, and looking up, I found the moon had risen."
+     },
+     {
+      "speaker": "JIM",
+      "text": "And almost at the same time the voice of the lookout shouted, Land ho!"
      }
     ]
    }
@@ -3014,6 +3066,10 @@
      {
       "speaker": "BILL",
       "text": "We’re playing Indian. I’m Old Hank, the Trapper, Red Chief’s captive, and I’m to be scalped at daybreak. That kid can kick hard."
+     },
+     {
+      "speaker": "SAM",
+      "text": "He immediately christened me Snake-eye, the Spy."
      },
      {
       "speaker": "RED CHIEF",
@@ -3118,6 +3174,10 @@
       "text": "rustle"
      },
      {
+      "speaker": "",
+      "text": "footsteps"
+     },
+     {
       "speaker": "SAM",
       "text": "In about half an hour I heard the bushes rustle, and Bill wabbled out into the little glade in front of the cave."
      },
@@ -3203,6 +3263,10 @@
       "text": "When the kid found out we were going to leave him at home he started up a howl and fastened himself as tight as a leech to Bill’s leg."
      },
      {
+      "speaker": "SAM",
+      "text": "His father peeled him away gradually."
+     },
+     {
       "speaker": "BILL",
       "text": "How long can you hold him?"
      },
@@ -3213,6 +3277,10 @@
      {
       "speaker": "BILL",
       "text": "Enough. In ten minutes I shall cross the Central, Southern and Middle Western States, and be legging it trippingly for the Canadian border."
+     },
+     {
+      "speaker": "",
+      "text": "footsteps"
      },
      {
       "speaker": "SAM",

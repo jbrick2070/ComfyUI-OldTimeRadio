@@ -1,4 +1,4 @@
-GUEST: The next Thursday I went again to Richmond, and, arriving late, found four or five men already assembled in his drawing-room. I looked round for the Time Traveller.
+GUEST: The next Thursday I went again to Richmond. I suppose I was one of the Time Traveller's most constant guests, and, arriving late, found four or five men already assembled in his drawing-room. I looked round for the Time Traveller.
 DOCTOR: It's half-past seven now. I suppose we'd better have dinner?
 DOCTOR: You've just come? It's rather odd. He's unavoidably detained. He asks me in this note to lead off with dinner at seven if he's not back. Says he'll explain when he comes.
 EDITOR: It seems a pity to let the dinner spoil.
@@ -28,6 +28,8 @@ EDITOR: Story!
 TRAVELLER: Story be damned! I want something to eat.
 GUEST: Have you been time travelling?
 TRAVELLER: Yes.
+GUEST: The Time Traveller pushed his glass towards the Silent Man and rang it with his fingernail.
+[SOUND: glass]
 GUEST: At last the Time Traveller pushed his plate away.
 TRAVELLER: I suppose I must apologise. I was simply starving. I've had a most amazing time. But come into the smoking-room.
 [SOUND: bell]

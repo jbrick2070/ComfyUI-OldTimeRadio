@@ -6,6 +6,7 @@ SAM: We got him down in the bottom of the buggy and drove away. We took him up t
 SAM: The boy was watching a pot of boiling coffee, with two buzzard tail-feathers stuck in his red hair.
 RED CHIEF: Ha! cursed paleface, do you dare to enter the camp of Red Chief, the terror of the plains?
 BILL: We’re playing Indian. I’m Old Hank, the Trapper, Red Chief’s captive, and I’m to be scalped at daybreak. That kid can kick hard.
+SAM: He immediately christened me Snake-eye, the Spy.
 RED CHIEF: I like this fine. I never camped out before. Are there any real Indians in these woods? I want some more gravy.
 RED CHIEF: What makes your nose so red, Hank? Why are oranges round? A parrot can talk, but a monkey or a fish can’t.
 SAM: Red Chief, would you like to go home?
@@ -29,6 +30,7 @@ SAM: Sure. A rowdy kid like that is just the kind that parents dote on.
 SAM: Now, you and the Chief get up and cook breakfast, while I go up on the top of this mountain and reconnoitre.
 ---
 [SOUND: rustle]
+[SOUND: footsteps]
 SAM: In about half an hour I heard the bushes rustle, and Bill wabbled out into the little glade in front of the cave.
 SAM: Behind him was the kid, stepping softly like a scout, with a broad grin on his face.
 BILL: Sam, I suppose you’ll think I’m a renegade, but I couldn’t help it. The boy is gone. I have sent him home.
@@ -49,7 +51,9 @@ SAM: We took him home that night. It was just twelve o’clock when we knocked a
 [SOUND: knock]
 SAM: Bill was counting out two hundred and fifty dollars into Dorset’s hand.
 SAM: When the kid found out we were going to leave him at home he started up a howl and fastened himself as tight as a leech to Bill’s leg.
+SAM: His father peeled him away gradually.
 BILL: How long can you hold him?
 DORSET: I’m not as strong as I used to be, but I think I can promise you ten minutes.
 BILL: Enough. In ten minutes I shall cross the Central, Southern and Middle Western States, and be legging it trippingly for the Canadian border.
+[SOUND: footsteps]
 SAM: And, as dark as it was, and as fat as Bill was, and as good a runner as I am, he was a good mile and a half out of Summit before I could catch up with him.

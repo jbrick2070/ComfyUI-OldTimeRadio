@@ -6,7 +6,7 @@ struct CastMember: Codable, Sendable, Equatable { let name: String; let gender: 
 struct ScriptRow: Codable, Equatable, Sendable { let speaker: String; let text: String }   // speaker "" is a sound cue
 
 struct Script: Codable, Sendable {
-    struct Scene: Codable, Sendable { var place = "", picture = "", object = "", rows: [ScriptRow] = [] }   // picture: the empty place in a painter's words; object: one thing to show close up
+    struct Scene: Codable, Sendable { var place = "", picture = "", object = "", rows: [ScriptRow] = [] }   // picture: the empty place in a painter's words; object: one thing to show close up, "" if there is none
     static let announcer = "ANNOUNCER", most = 4   // the music has room for four scenes
 
     var version = 1
