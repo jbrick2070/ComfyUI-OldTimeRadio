@@ -1,6 +1,6 @@
 # The Google Play page, draft of December 26, 2026
 
-Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). The words, icon, feature graphic and six phone pictures are saved there as a draft. Nothing is sent for review or public.
+Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). Saved there: the listing with all eight pictures labeled as made with AI, the category, and every app content form except the content rating, which asks for a contact email. Also open: store contact details, the signed bundle and the closed test. Nothing is sent for review or public.
 
 ## Words
 
@@ -8,7 +8,7 @@ Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick20
 - **Short description (80):** Type an idea. Get a radio play with a cast, music and pictures.
 - **Category:** Entertainment. **Price:** free, no ads, no purchases.
 - **Contact:** jbrick2070@gmail.com. **Site:** https://jbrick2070.github.io/ComfyUI-OldTimeRadio/
-- **Privacy policy:** https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/privacy.html (needs the report paragraph below first)
+- **Privacy policy:** https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/privacy.html
 
 **Full description (4000)**
 

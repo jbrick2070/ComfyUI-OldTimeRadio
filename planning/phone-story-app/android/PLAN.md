@@ -40,8 +40,8 @@ voice speaks. The live screen shows the writing, then the booth.
 7. [x] Screens: home, bank, making, player with captions, shelf, models, about, report
 8. [x] Shots and shadow theater; pixel stage; mouths
 9. [x] Movie file (MediaCodec and MediaMuxer), share sheet
-10. [ ] Report page sends to a Google Form, tried from the Pixel. Still to do, with Jeffrey's yes: the paragraph for the privacy page
-11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. Still to do: upload key, Play page, closed test, submit
+10. [x] Report page sends to a Google Form, tried from the Pixel. The privacy page says what a report contains
+11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. The Play page is saved except the content rating and contact details. Still to do: those two, upload key, closed test, submit
 
 ## Version 1 is exactly this
 
