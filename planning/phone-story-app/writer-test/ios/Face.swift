@@ -40,4 +40,4 @@ extension View {
 }
 
 /// What the person is holding, for sentences about it.
-@MainActor enum Device { static let name = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
+@MainActor enum Device { static let name = UIDevice.current.userInterfaceIdiom == .pad || Trial.words.contains("pad") ? "iPad" : "iPhone" }
