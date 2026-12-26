@@ -237,8 +237,8 @@ private struct Unfinished: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("“\(title)” is written, but the voices never finished.").font(Face.text(.headline))
             HStack(spacing: 10) {
-                Button(action: finish) { Text("Finish it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(busy)
-                Button { asking = true } label: { Text("Throw away") }.buttonStyle(Big(quiet: true))
+                Button(action: finish) { Text("Finish it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(busy).accessibilityLabel("Finish it: \(title)")
+                Button { asking = true } label: { Text("Throw away") }.buttonStyle(Big(quiet: true)).accessibilityLabel("Throw away \(title)")
             }
         }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
         .confirmationDialog("Throw away “\(title)”? This can’t be undone.", isPresented: $asking, titleVisibility: .visible) { Button("Throw away", role: .destructive, action: drop) }
@@ -362,6 +362,8 @@ struct ShelfRow: View {
         }
     }
     private var live: Bool { shelf.onAir == item.id && shelf.playing }
+    @Environment(\.dynamicTypeSize) private var type
+    private var postered: Bool { item.kind == .radio && !type.isAccessibilitySize && shelf.posterFile(item.id) != nil }   // very large words need the room
     private func watch() { shelf.stop(); watching = Screening(item.id) }
     private func playing(_ size: CGFloat) -> some View {
         Button { shelf.toggle(item.id) } label: {
@@ -376,16 +378,16 @@ struct ShelfRow: View {
                 Button { looking = true } label: {
                     AsyncImage(url: file) { $0.resizable().scaledToFill() } placeholder: { Ink.mat }.frame(width: 48, height: 48).background(Ink.mat).clipShape(RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(Press()).accessibilityLabel("Show \(item.title)").sheet(isPresented: $looking) { PictureSheet(item: item, file: file) }
-            } else if item.kind == .radio, shelf.posterFile(item.id) != nil {
+            } else if postered {
                 Button { watch() } label: { PosterPicture(id: item.id).frame(width: 74, height: 111).clipShape(RoundedRectangle(cornerRadius: 8)) }.buttonStyle(Press()).accessibilityHidden(true)   // the Watch button beside it does the same
             } else { playing(48) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title).font(Face.text(.headline)).lineLimit(3).minimumScaleFactor(0.6)
-                Text(about).font(Face.text(.subheadline)).foregroundStyle(Ink.cream.opacity(0.8))
+                Text(item.title).font(Face.text(.headline)).lineLimit(type.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.6)
+                Text(about).fixedSize(horizontal: false, vertical: true).font(Face.text(.subheadline)).foregroundStyle(Ink.cream.opacity(0.8))
                 if item.kind == .radio {   // under the title, where it always has room for its whole name
                     HStack(spacing: 10) {
-                        if shelf.posterFile(item.id) != nil { playing(44) }
-                        Button { watch() } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.horizontal, 14).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
+                        if postered { playing(44) }
+                        Button { watch() } label: { Group { if type.isAccessibilitySize { Text("Watch") } else { Label("Watch", systemImage: "play.tv") } }.font(Face.text(.callout, bold: true)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.horizontal, 14).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
                             .buttonStyle(Press()).accessibilityLabel("Watch \(item.title)").fullScreenCover(item: $watching) { TheaterView($0) }
                     }.padding(.top, 4)
                 }

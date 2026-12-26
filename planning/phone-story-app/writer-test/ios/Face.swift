@@ -26,6 +26,14 @@ enum Face {
 }
 func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { Face.log(size, weight) }
 
+/// Things side by side, or one under the other when the text is very large.
+struct Row<Inside: View>: View {
+    var spacing: CGFloat = 8
+    @ViewBuilder let inside: Inside
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View { (type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))) { inside } }
+}
+
 extension View {
     /// The words of a page: a comfortable width for reading, in the middle of a big screen.
     func page(_ most: CGFloat = 760) -> some View { padding(.horizontal, 20).padding(.bottom, 40).frame(maxWidth: most).frame(maxWidth: .infinity) }

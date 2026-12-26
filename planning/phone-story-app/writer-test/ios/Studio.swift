@@ -17,7 +17,7 @@ struct Take: Sendable { let samples: [Float], sounds: String, seconds: Double, m
 /// Whether Apple's writer can work here, in words when it cannot.
 enum Pen {
     static var why: String? {
-        let rest = " Classics, Shakespeare and your own scripts work without it."
+        let rest = " The classics and your own scripts work without it."
         return switch SystemLanguageModel.default.availability {
         case .available: nil
         case .unavailable(.deviceNotEligible): "New stories need Apple Intelligence, which this device does not have." + rest

@@ -132,21 +132,24 @@ struct ShareSheet: View {
         .onDisappear { shop.stop() }
     }
     @State private var designing = false
+    @State private var same = ""      // why the poster did not change
+    @State private var printed: URL?
     private var poster: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Poster").font(Face.text(.headline))
-            HStack(alignment: .top, spacing: 14) {
+            Row(spacing: 14) {
                 PosterPicture(id: id).frame(width: 128, height: 192).clipShape(RoundedRectangle(cornerRadius: 8)).overlay { if designing { ProgressView().tint(Ink.gold).padding(12).background(Circle().fill(Ink.night.opacity(0.7))) } }
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("The AI read the show, picked the cast and wrote the line.").font(Face.text(.callout))
-                    if let item, let file = shelf.posterFile(id).flatMap({ Delivery.copy($0, item.title + " poster") }) { ShareLink(item: file) { Text("Share it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(designing) }
-                    Button { design(true) } label: { Text("Try another").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(designing)
+                    Text(!same.isEmpty ? same : shelf.designed(id) ? "The AI read the show, picked the cast and wrote the line." : "The app drew this one from the show’s first scene.").font(Face.text(.callout))
+                    if let file = printed { ShareLink(item: file) { Text("Share it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(designing) }
+                    if Pen.why == nil { Button { design(true) } label: { Text("Try another").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(designing) }
                 }
             }
         }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).disabled(shop.working)
         .onAppear { if shelf.posterFile(id) == nil { design(false) } }
+        .task(id: shelf.posters[id]) { if let item { printed = shelf.posterFile(id).flatMap { Delivery.copy($0, item.title + " poster") } } }
     }
-    private func design(_ another: Bool) { guard !designing else { return }; designing = true; Task { await shelf.makePoster(id, another: another); designing = false } }
+    private func design(_ another: Bool) { guard !designing else { return }; designing = true; same = ""; Task { if await !shelf.makePoster(id, another: another), another { same = "The AI could not design another one just now. This one stays." }; designing = false } }
     private func found() { movie = item.flatMap { item in shop.ready(id, shape, captions: captions).flatMap { Delivery.copy($0, item.title) } } }
 
     private var film: some View {
@@ -181,7 +184,7 @@ struct ShareSheet: View {
         return Button { shape = one } label: {
             VStack(spacing: 8) {
                 RoundedRectangle(cornerRadius: 5).strokeBorder(on ? Ink.gold : Ink.hint, lineWidth: 3).frame(width: w * k, height: h * k).frame(height: 58)
-                Text(one.rawValue.capitalized).font(Face.text(.callout, bold: on))
+                Text(one.rawValue.capitalized).font(Face.text(.callout, bold: on)).lineLimit(1).minimumScaleFactor(0.4)
             }.frame(maxWidth: .infinity, minHeight: 104).background(RoundedRectangle(cornerRadius: 12).fill(on ? Ink.velvet : .clear)).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(Shape.words(one)).accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -190,7 +193,7 @@ struct ShareSheet: View {
         else { HStack { row(name, icon); if waiting { ProgressView().tint(Ink.gold) } }.opacity(0.6) }
     }
     private func row(_ name: String, _ icon: String) -> some View {
-        HStack(spacing: 12) { Image(systemName: icon).font(Face.text(.title3)).foregroundStyle(Ink.gold).frame(width: 32); Text(name).font(Face.text(.callout, bold: true)); Spacer(); Image(systemName: "square.and.arrow.up").foregroundStyle(Ink.gold) }
+        HStack(spacing: 12) { Image(systemName: icon).font(Face.text(.title3)).foregroundStyle(Ink.gold).frame(minWidth: 32); Text(name).font(Face.text(.callout, bold: true)).multilineTextAlignment(.leading); Spacer(); Image(systemName: "square.and.arrow.up").foregroundStyle(Ink.gold) }
             .frame(minHeight: 48).contentShape(Rectangle())
     }
 }

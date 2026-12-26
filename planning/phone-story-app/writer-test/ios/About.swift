@@ -33,14 +33,14 @@ struct AboutPage: View {
                         Text("\(Release.name) is a little studio for radio plays with pictures. AI writes, speaks, scores and paints them, right here on your \(Device.name).").font(Face.text(.body))
                     }
                     Button { UIPasteboard.general.string = Release.line + ", iOS " + UIDevice.current.systemVersion; copied = true } label: {
-                        HStack {
+                        Row {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Version \(Release.number)").font(Face.text(.headline))
                                 if !Release.mark.isEmpty { Text("Source \(Release.mark)").font(Face.text(.footnote)).foregroundStyle(Ink.hint) }
                             }
                             Spacer(minLength: 8)
                             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").font(Face.text(.subheadline, bold: true)).foregroundStyle(Ink.gold)
-                        }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
                     }.buttonStyle(.plain).sensoryFeedback(.success, trigger: copied) { _, now in now }.accessibilityElement(children: .combine).accessibilityHint("Copies the version, for a message about a problem")
                     part("Yours, and only yours", "Your ideas, scripts, shows and pictures are made on this \(Device.name) and stay on it until you share them. There is no account, no ads and no tracking, and we never see any of it.")
                     part("When it uses the internet", "Only to download an extra AI you ask for, or to read the headlines when you choose a news show or add a website. Everything else works in airplane mode.")

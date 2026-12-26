@@ -72,16 +72,21 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private func poster(_ id: UUID) -> URL { folder(id).appending(path: "poster.jpg") }
     /// The show's poster, if one was made.
     func posterFile(_ id: UUID) -> URL? { _ = posters[id]; return FileManager.default.fileExists(atPath: poster(id).path) ? poster(id) : nil }
-    /// Designs and draws a poster, or draws the one there was again, in the look the show has now. `another`: a new design.
-    func makePoster(_ id: UUID, another: Bool = false) async {
-        guard let item = items.first(where: { $0.id == id }), let script = item.script, direct(id) != nil, let sheet = visuals(id), let reel = reel(id) else { return }
-        let note = folder(id).appending(path: "poster.json"), kept = another ? nil : (try? Data(contentsOf: note)).flatMap { try? JSONDecoder().decode(PosterPlan.self, from: $0) }
+    /// Whether an AI designed the poster there is.
+    func designed(_ id: UUID) -> Bool { _ = posters[id]; return posterPlan(id)?.by != nil }
+    private func posterPlan(_ id: UUID) -> PosterPlan? { (try? Data(contentsOf: folder(id).appending(path: "poster.json"))).flatMap { try? JSONDecoder().decode(PosterPlan.self, from: $0) } }
+    /// Designs and draws a poster, or draws the one there was again, in the look the show has now. `another`: a new design. False when the old one stays.
+    @discardableResult func makePoster(_ id: UUID, another: Bool = false) async -> Bool {
+        guard let item = items.first(where: { $0.id == id }), let script = item.script, direct(id) != nil, let sheet = visuals(id), let reel = reel(id) else { return false }
+        let note = folder(id).appending(path: "poster.json"), kept = another ? nil : posterPlan(id)
         var plan = kept ?? PosterPlan(script, sheet)
         if kept == nil, Pen.why == nil { do { plan = try await PosterPlan.ask(script, sheet, again: another) } catch { print("POSTER_NOT_DESIGNED \(error)") } }
+        if another, plan.by == nil { return false }   // a plain one never takes the place of a designed one
         let show = Showing(title: item.title, script: script, cues: item.cues, visuals: sheet, reel: reel, folder: folder(id)), chosen = plan, to = poster(id)
-        guard let data = await Task.detached(priority: .userInitiated, operation: { Poster.draw(chosen, show).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.88) } }).value, !gone.contains(id) else { return }
-        do { try JSONEncoder().encode(plan).write(to: note, options: .atomic); try data.write(to: to, options: .atomic); posters[id, default: 0] += 1 } catch { print("POSTER_NOT_KEPT \(error)") }
+        guard let data = await Task.detached(priority: .userInitiated, operation: { Poster.draw(chosen, show).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.88) } }).value, !gone.contains(id) else { return false }
+        do { try JSONEncoder().encode(plan).write(to: note, options: .atomic); try data.write(to: to, options: .atomic); posters[id, default: 0] += 1 } catch { print("POSTER_NOT_KEPT \(error)"); return false }
         print("POSTER '\(item.title)' \(plan.line) \(plan.stars)")
+        return true
     }
     /// Remembers which look a show is seen in. False when it could not be written.
     @discardableResult func wear(_ id: UUID, look: String) -> Bool {
@@ -124,6 +129,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         let work = Task {
             let began = Date(), made = await AIDirector.direct(script, item.cues, plain, ask: AIDirector.beats)
             guard !gone.contains(id), var now = planned(id), now.shots == plain.shots else { return }
+            if made.answered == 0, made.later { return print("NOT_DIRECTED_YET \(made.trouble)") }   // busy or cut short, so it is asked again another time
             let good = made.answered > 0 && made.sheet.hole(script, item.cues, has: { _ in true }) == nil
             if good { now.shots = made.sheet.shots }
             now.by = good ? AIModel.writer.id : "rules"   // one that would not, is not asked again

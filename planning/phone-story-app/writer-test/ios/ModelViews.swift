@@ -94,11 +94,11 @@ struct ModelCard: View {
     }
 
     private var name: some View {
-        HStack(spacing: 12) {
+        Row(spacing: 12) {
             ModelIcon(model: model)
             VStack(alignment: .leading, spacing: 2) { Text(model.name).font(Face.text(.headline)); Text(model.job).font(Face.text(.subheadline)) }
             Spacer(minLength: 0)
-        }.multilineTextAlignment(.leading)
+        }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
     private var bar: some View {
         GeometryReader { box in

@@ -144,7 +144,7 @@ extension AIModel {
         guard !wanted.isEmpty else { return "Every model we know is on this \(Device.name) already." }
         var best = "Nothing in there matches a model we have tested, so none of it was used."
         for model in wanted {
-            guard let source = model.source else { continue }
+            guard let source = model.source, idle(model), state(model) == .missing else { continue }   // one may have begun to download meanwhile
             guard fits(model) else { best = "Not enough room for \(model.name). It needs \(Self.size(needs(model))) free."; continue }
             states[model.id] = .finishing; moving.insert(model.id)
             defer { moving.remove(model.id) }

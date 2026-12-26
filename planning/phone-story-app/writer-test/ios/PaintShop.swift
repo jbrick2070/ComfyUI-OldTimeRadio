@@ -80,7 +80,7 @@ import SwiftUI
         print("PAINTED \(kept) of \(jobs.count) for '\(item.title)' in \(seconds) s, \(again) painted again, memory \(memoryMB()), peak \(memoryMB(peak: true)) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
         let rooms = shelf.rooms(id)
         await Task.detached { Depth.read(rooms) }.value
-        if kept > 0, shelf.wear(id, look: look.id) { await shelf.makePoster(id) }
+        if kept == jobs.count, shelf.wear(id, look: look.id) { await shelf.makePoster(id) }   // half a set is kept, but not worn
         return kept == jobs.count
     }
 }
@@ -122,7 +122,7 @@ struct LooksSheet: View {
             else if left > 0 {
                 Button { Task { await show.paint(look); if show.look == look.id, show.unpainted(look) == 0 { dismiss() } } } label: { Text(left == show.pictures(look) ? "Paint \(left) pictures" : "Paint the last \(left)").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(shop.working || shop.busy() != nil)
                 Text(shop.busy() ?? "It happens on this \(Device.name), with no internet. The show waits while it paints.").font(Face.text(.footnote))
-            } else if !chosen { Button { show.wear(look); dismiss() } label: { Text("Use this look").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(shop.working) }
+            } else if !chosen { Button { show.wear(look); Task { await Shelf.shared.makePoster(show.item.id) }; dismiss() } label: { Text("Use this look").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(shop.working) }
             if !look.steps.isEmpty, !painting, !shop.trouble.isEmpty, shop.troubled == show.item.id, shop.look == look.id { Text(shop.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
         }
         .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(chosen ? Ink.velvet : Ink.panel))

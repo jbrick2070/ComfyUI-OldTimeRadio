@@ -26,9 +26,14 @@ enum AIDirector {
         return out
     }
 
+    /// Trouble that goes away by itself, such as a busy model, as opposed to a refusal.
+    private static func passing(_ error: any Error) -> Bool {
+        if error is CancellationError { return true }
+        return switch error as? LanguageModelSession.GenerationError { case .rateLimited, .assetsUnavailable, .concurrentRequests: true; default: false }
+    }
     /// The whole show, a scene at a time. `ask` gets the rules, the request and how many answers it needs, and gives back each shot's direction by number, from 1.
-    static func direct(_ script: Script, _ cues: [Cue], _ sheet: VisualSheet, ask: (String, String, Int) async throws -> [Int: Direction]) async -> (sheet: VisualSheet, asked: Int, answered: Int, trouble: [String]) {
-        var out = sheet, asked = 0, answered = 0, trouble: [String] = []
+    static func direct(_ script: Script, _ cues: [Cue], _ sheet: VisualSheet, ask: (String, String, Int) async throws -> [Int: Direction]) async -> (sheet: VisualSheet, asked: Int, answered: Int, trouble: [String], later: Bool) {
+        var out = sheet, asked = 0, answered = 0, trouble: [String] = [], later = false
         for n in script.scenes.indices {
             let picks = out.shots.indices.filter { out.shots[$0].scene == n && out.shots[$0].kind != .radio }
             guard !picks.isEmpty, !Task.isCancelled else { continue }
@@ -36,10 +41,10 @@ enum AIDirector {
             do {
                 let made = try await ask(rules, paper(script, cues, sheet.shots, picks), picks.count)
                 for (i, k) in picks.enumerated() { if let one = made[i + 1] { answered += 1; put(one, on: &out.shots[k]) } }
-            } catch { trouble.append("Scene \(n + 1): \(error.localizedDescription)") }
+            } catch { later = later || passing(error); trouble.append("Scene \(n + 1): \(error.localizedDescription)") }
         }
         settle(&out.shots, cues)
-        return (out, asked, answered, trouble)
+        return (out, asked, answered, trouble, later)
     }
     private static func put(_ one: Direction, on shot: inout Shot) {
         if let move = one.move { shot.move = move }

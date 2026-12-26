@@ -311,6 +311,7 @@ extension PhoneVoices {
     window.frame = CGRect(x: 0, y: 0, width: w, height: h); window.rootViewController = host; window.windowLevel = .normal + 1
     window.traitOverrides.horizontalSizeClass = w > 600 ? .regular : .compact; window.traitOverrides.verticalSizeClass = h > 500 ? .regular : .compact
     if words[i + 4] == "pad" { window.traitOverrides.userInterfaceIdiom = .pad }
+    if words.contains("huge") { window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge }   // the largest text there is
     window.isHidden = false
     try? await Task.sleep(for: .seconds(Double(words.last ?? "") ?? 3))
     let form = UIGraphicsImageRendererFormat(); form.scale = scale; form.opaque = true
