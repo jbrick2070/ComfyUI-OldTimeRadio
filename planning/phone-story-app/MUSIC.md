@@ -14,15 +14,17 @@
 - **Code:** `Band.swift` (what the band plays), `Magenta.swift` (the player), `Score.swift` (the mix), `Sound.swift` (voice cleanup).
   `music_styles/bake_moods.py` makes `band.bin`, the 227 KB file with the styles, moods and notes.
 
-| Four different shows made on the iPhone 16 Pro | Time to make | Show length | Words heard |
+| Shows made on the iPhone 16 Pro | Time to make | Show length | Words heard |
 |---|---|---|---|
 | Whispers on the Coast, mystery strings (longer music) | 158 s | 194 s | 326 of 363, checked in long pieces |
 | The Last Sip, noir jazz | 132 s | 169 s | 334 of 342 |
 | Airbound, changed to quiet piano | 157 s | 169 s | 270 of 287 |
 | The Last Steak, big band | 143 s | 170 s | 296 of 313 |
+| The Last Sip again, phone already hot | 187 s | 188 s | not checked |
+| Whispers of the Beacon, after 5 minutes of cooling | 132 s | 182 s | not checked |
 
 Before the band a show took 86 to 91 s. The voices and the band slow each other down, and the phone reports serious heat (2 on a scale of 0 to 3)
-in every run. The runs were close together and other test apps were in use on the same phone, so a cool phone may do better.
+in every run. Cooling first helps: 132 s, against 187 s on a hot phone.
 
 **Known weak spots:** the noir scare chord is sometimes no louder than the music before it, and the theater organ drifts off key more than the
 others (measured on Mac-made shows). An ending longer than about 23 s plays its last part without music. The Pixel 8a still has only the code music.
