@@ -270,6 +270,9 @@ import Foundation
     one.scenes = [Script.Scene(place: "a study", picture: "a study", object: object, rows: rows.map { ScriptRow(speaker: $0.0, text: $0.1) })]
     let (a, b, _, d) = act(one, .organ); return (a, b, pictured(a, b, d, rows.map(\.0).joined(separator: ",")))
   }
+  let sides = film([("ROSE", "Good evening to you, sir."), ("HOLT", "Come in out of the cold, my dear."), ("ROSE", "Thank you, it is bitter out there tonight.")]).2
+  ok(sides.shots.filter { $0.seen.count == 2 }.count > 1 && sides.shots.allSatisfy { $0.seen.count < 2 || $0.seen == ["HOLT", "ROSE"] }, "people keep their sides, whoever speaks first \(sides.shots.map(\.seen))")
+  ok(Director.placeWords(Script.Scene(place: "")) == "a quiet room" && Director.placeWords(Script.Scene(place: "", picture: "stone steps")) == "stone steps", "a scene with no place can still be drawn")
   let secret = film([("ROSE", "Good evening to you."), ("HOLT", "Come in out of the cold."), ("ROSE", "Where is the lantern?"), ("HOLT", "The lantern is gone.")], object: "a dark lantern on a shelf").2
   ok(secret.shots.filter { $0.kind == .object }.map(\.first) == [3], "a thing is shown when it is first named, and once \(secret.shots.map(\.kind))")
   ok(!film([("ROSE", "It is dark on this shelf.")], object: "a dark lantern on a shelf").2.pictures.contains { $0.kind == .object }, "a thing nobody names is never shown")
@@ -278,7 +281,7 @@ import Foundation
   let party = film((1...6).map { ("GUEST \($0)", "Good evening, everybody here tonight.") }, looks: Dictionary(uniqueKeysWithValues: (1...6).map { ("GUEST \($0)", "guest") })).2
   ok(party.shots.allSatisfy { $0.seen.count <= 3 } && Set(party.shots.flatMap(\.seen)).count == 6, "six guests, never more than three at once")
   let blank = Script(cast: [CastMember(name: "SAM", gender: "", card: "")]); var filled = blank; filled.complete(); ok(filled.cast[0].look == "a person", "somebody nothing is known about is still somebody")
-  ok(Director.mentions("Fetch the box.", "box, brown") && Director.mentions("Two keys!", "a small key") && !Director.mentions("The stone is wet.", "a small bone charm on wet stone") && !Director.mentions("x", ""), "which word is the thing")
+  ok(Director.mentions("Fetch the box.", "box, brown") && Director.mentions("Two keys!", "a small key") && !Director.mentions("The stone is wet.", "a small bone charm on wet stone") && !Director.mentions("x", "") && Director.mentions("Read the note.", "a note written in red ink") && Director.mentions("My key!", "a brass key covered in rust") && Director.mentions("Where are my glasses?", "a pair of glasses") && !Director.mentions("A pair of hands.", "a pair of glasses") && Director.mentions("Open the boxes.", "a box") && Director.mentions("The ring!", "a golden ring"), "which word is the thing")
   func spoiled(_ why: String, _ change: (inout VisualSheet) -> Void) { var v = filmed; change(&v); let f = v.hole(s, c) { $0 != "lost.png" }; ok(f != nil, "noticed \(why): \(f ?? "NOTHING")") }
   spoiled("a missing shot") { $0.shots.remove(at: 1) }
   spoiled("no credits") { $0.shots.removeLast() }
@@ -302,6 +305,8 @@ import Foundation
   var redrawn = filmed; redrawn.pictures[0].maker = "nano"; redrawn.pictures[0].file = "a.png"
   let names = [reeled(sound, filmed), reeled(newer, filmed), reeled(sound, redrawn), reeled(sound, filmed, "U"), reeled(sound, filmed, "T", .tall)].map { $0.movie(captions: true) } + [reel.movie(captions: false)]
   ok(Set(names).count == 6 && names[0] == reel.movie(captions: true), "new music, a new picture, title, shape or caption choice is another movie, and the same show is the same one \(names[0])")
+  var again = filmed, moved = filmed; again.pictures[0] = Picture(id: again.pictures[0].id, kind: again.pictures[0].kind, words: again.pictures[0].words, seed: 5); moved.shots[1].move = .left
+  ok(Set([reeled(sound, again), reeled(sound, moved), reeled(sound, filmed)].map { $0.movie(captions: true) }).count == 3, "only another seed, or only another camera move, is another movie")
   let plainVoices = act(s, .none), unscored = Reel(title: "T", script: plainVoices.0, cues: plainVoices.1, sheet: nil, visuals: Director.sheet(plainVoices.0, plainVoices.1), seconds: plainVoices.3)
   ok(unscored.seconds >= unscored.roll + 3 && unscored.parts.last!.end == unscored.seconds && unscored.captions.allSatisfy { $0.end <= unscored.roll + 0.01 } && unscored.fault == nil, "voices only still leaves time to read the credits: \(unscored.sound) to \(unscored.seconds)")
   ok(Reel.pages(Cue(who: "A", text: String(repeating: "wonderful things ", count: 16), sounds: "x", start: 0, end: 9, act: 1), letters: Shape.tall.letters).allSatisfy { $0.lines.allSatisfy { $0.count <= 24 } }, "a tall frame has shorter lines")

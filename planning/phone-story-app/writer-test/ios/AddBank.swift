@@ -23,23 +23,23 @@ struct AddBank: View {
                     Picker("What to add", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
                     switch kind {
                     case .ideas:
-                        Text("Your story ideas, one on each line. The AI writes the show from the one you pick.").font(.callout)
+                        Text("Your story ideas, one on each line. The AI writes the show from the one you pick.").font(Face.text(.callout))
                         box("Name", $name, "Bedtime stories")
                         box("Ideas", $ideas, "A lighthouse keeper hears a voice on the radio.\nTwo sisters find a map in a piano.", lines: 5...14)
                     case .news:
-                        Text("A website’s news. The AI makes up a story from the headline you pick, and the announcer reads the real news at the end. It needs the site’s RSS address.").font(.callout)
+                        Text("A website’s news. The AI makes up a story from the headline you pick, and the announcer reads the real news at the end. It needs the site’s RSS address.").font(Face.text(.callout))
                         box("Name", $name, "My town news")
                         box("RSS address", $address, "example.com/feed").textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     case .script:
-                        Text("Your own script, performed word for word.").font(.callout)
+                        Text("Your own script, performed word for word.").font(Face.text(.callout))
                         box("Title", $name, "The Last Train")
                         box("Written by", $author, "You can leave this empty")
                         box("Script", $script, "SCENE: A train station at night\nMARA: Is this the last train?\n[SOUND: train whistle]\nFINN: It left an hour ago.", lines: 8...20)
                         if let story = try? read().get() { people(story) }
                     }
-                    if !trouble.isEmpty { Text(trouble).font(.callout).foregroundStyle(Ink.red) }
+                    if !trouble.isEmpty { Text(trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                     Button { typing = false; add() } label: { Text(asking == nil ? "Add it" : "Asking the website…").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(!ready || asking != nil)
-                    Text("It stays on this iPhone.").font(.footnote)
+                    Text("It stays on this iPhone.").font(Face.text(.footnote))
                 }.padding(20)
             }.scrollDismissesKeyboard(.interactively)
             .background(Ink.night).navigationTitle("Add your own").navigationBarTitleDisplayMode(.inline)
@@ -52,7 +52,7 @@ struct AddBank: View {
 
     private func box(_ label: String, _ words: Binding<String>, _ hint: String, lines: ClosedRange<Int> = 1...1) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.headline).accessibilityHidden(true)
+            Text(label).font(Face.text(.headline)).accessibilityHidden(true)
             TextField(label, text: words, prompt: Text(hint).foregroundStyle(Ink.hint), axis: lines.upperBound > 1 ? .vertical : .horizontal)
                 .lineLimit(lines).focused($typing).padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
         }
@@ -60,7 +60,7 @@ struct AddBank: View {
 
     private func people(_ story: Story) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("The voices").font(.headline)
+            Text("The voices").font(Face.text(.headline))
             ForEach(story.cast, id: \.name) { one in
                 HStack {
                     Text(one.name.capitalized)

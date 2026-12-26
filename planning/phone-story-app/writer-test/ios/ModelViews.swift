@@ -17,12 +17,12 @@ struct ModelCredits: View {
     @State private var reading: AIModel?
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("The AI doing the work").font(.headline)
+            Text("The AI doing the work").font(Face.text(.headline))
             ForEach(models) { model in
                 Button { reading = model } label: {
                     HStack(spacing: 12) {
                         ModelIcon(model: model, side: 40)
-                        VStack(alignment: .leading, spacing: 2) { Text(model.name).font(.callout.bold()); Text(model.job).font(.footnote) }
+                        VStack(alignment: .leading, spacing: 2) { Text(model.name).font(Face.text(.callout, bold: true)); Text(model.job).font(Face.text(.footnote)) }
                         Spacer(minLength: 0)
                         Image(systemName: "info.circle").foregroundStyle(Ink.gold).accessibilityHidden(true)
                     }.multilineTextAlignment(.leading).frame(minHeight: 48).contentShape(Rectangle())
@@ -41,12 +41,12 @@ struct ModelStory: View {
                 HStack(spacing: 14) {
                     ModelIcon(model: model, side: 64)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(model.name).font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                        Text("by \(model.maker)").font(.subheadline)
+                        Text(model.name).font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                        Text("by \(model.maker)").font(Face.text(.subheadline))
                     }
                 }
-                Text(model.job).font(.title3.bold())
-                Text(model.story).font(.body)
+                Text(model.job).font(Face.text(.title3, bold: true))
+                Text(model.story).font(Face.text(.body))
                 fact("Size", model.bytes.map(ModelStore.size) ?? "Part of iOS")
                 fact("Works", "On this iPhone, with no internet")
                 fact("License", model.license)
@@ -57,7 +57,7 @@ struct ModelStory: View {
         .foregroundStyle(Ink.cream).background(Ink.night.ignoresSafeArea()).presentationDetents([.large]).preferredColorScheme(.dark)
     }
     private func fact(_ name: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) { Text(name).font(.footnote).foregroundStyle(Ink.hint); Text(value).font(.callout) }.accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 2) { Text(name).font(Face.text(.footnote)).foregroundStyle(Ink.hint); Text(value).font(Face.text(.callout)) }.accessibilityElement(children: .combine)
     }
 }
 
@@ -78,12 +78,12 @@ struct ModelCard: View {
                 if let chosen {
                     Button(action: choose) { name.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
                 } else { name.accessibilityElement(children: .combine) }
-                Button { reading = true } label: { Image(systemName: "info.circle").font(.title3).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                Button { reading = true } label: { Image(systemName: "info.circle").font(Face.text(.title3)).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("About \(model.name)")
             }
             bar
             ViewThatFits(in: .horizontal) { HStack { status.fixedSize(); Spacer(minLength: 8); action }; VStack(alignment: .leading, spacing: 8) { status; action } }
-            if let trouble = store.trouble[model.id] { Text(trouble).font(.callout).foregroundStyle(Ink.red) }
+            if let trouble = store.trouble[model.id] { Text(trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
         }
         .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(chosen == true ? Ink.velvet : Ink.panel))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(chosen == true ? 1 : 0), lineWidth: 2))
@@ -96,7 +96,7 @@ struct ModelCard: View {
     private var name: some View {
         HStack(spacing: 12) {
             ModelIcon(model: model)
-            VStack(alignment: .leading, spacing: 2) { Text(model.name).font(.headline); Text(model.job).font(.subheadline) }
+            VStack(alignment: .leading, spacing: 2) { Text(model.name).font(Face.text(.headline)); Text(model.job).font(Face.text(.subheadline)) }
             Spacer(minLength: 0)
         }.multilineTextAlignment(.leading)
     }
@@ -114,7 +114,7 @@ struct ModelCard: View {
             case .finishing: Text("Getting it ready")
             case .missing: Text(store.share(model) > 0 ? "Paused at \(Int(store.share(model) * 100))% of \(size)" : "Download needed, \(size)")
             }
-        }.font(.subheadline.bold())
+        }.font(Face.text(.subheadline, bold: true))
     }
     @ViewBuilder private var action: some View {
         switch state {
@@ -129,7 +129,7 @@ struct ModelCard: View {
         }
     }
     private func small(_ title: String, quiet: Bool = false, _ act: @escaping () -> Void) -> some View {
-        Button(title, action: act).font(.subheadline.bold()).foregroundStyle(quiet ? Ink.gold : Ink.night).padding(.horizontal, 16).frame(minHeight: 44)
+        Button(title, action: act).font(Face.text(.subheadline, bold: true)).foregroundStyle(quiet ? Ink.gold : Ink.night).padding(.horizontal, 16).frame(minHeight: 44)
             .background(Capsule().fill(quiet ? .clear : Ink.gold)).buttonStyle(.plain).accessibilityLabel("\(title) \(model.name)")
     }
 }
@@ -140,12 +140,12 @@ struct RoomLeft: View {
     var body: some View {
         let used = 1 - Double(store.free) / Double(max(1, store.total))
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(ModelStore.size(store.free)) free on this iPhone").font(.headline)
+            Text("\(ModelStore.size(store.free)) free on this iPhone").font(Face.text(.headline))
             GeometryReader { box in
                 Capsule().fill(Ink.night)
                 Capsule().fill(Ink.hint).frame(width: box.size.width * min(1, max(0, used)))
             }.frame(height: 10).overlay(Capsule().strokeBorder(Ink.hint.opacity(0.6), lineWidth: 1)).accessibilityHidden(true)
-            Text("of \(ModelStore.size(store.total))").font(.footnote)
+            Text("of \(ModelStore.size(store.total))").font(Face.text(.footnote))
         }.accessibilityElement(children: .combine).onAppear { store.measure() }
     }
 }
@@ -156,11 +156,11 @@ struct ModelsPage: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("The AI inside").textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                    Text("These are real AI models with real names. They all run on this iPhone.").font(.body)
+                    Text("The AI inside").textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                    Text("These are real AI models with real names. They all run on this iPhone.").font(Face.text(.body))
                     RoomLeft()
                     ForEach(AIModel.all) { ModelCard(model: $0) }
-                    Text("The icons are ours, not the makers’ logos.").font(.footnote)
+                    Text("The icons are ours, not the makers’ logos.").font(Face.text(.footnote))
                 }.padding(.horizontal, 20).padding(.bottom, 40)
             }
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)

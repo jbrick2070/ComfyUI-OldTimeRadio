@@ -99,7 +99,7 @@ struct PicturesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(Make.pictures.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                Text(Make.pictures.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 TextField("What to draw", text: $words, prompt: Text("A stormy lighthouse").foregroundStyle(Ink.hint), axis: .vertical)
                     .lineLimit(2...4).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
@@ -107,15 +107,15 @@ struct PicturesView: View {
                 HStack {
                     Button(helping ? "Adding detail…" : "Add detail", systemImage: "wand.and.stars") { help() }.disabled(helping || easel.working || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if let before, before.after == words { Spacer(); Button("Undo") { words = before.words; self.before = nil } }
-                }.onAppear { if ProcessInfo.processInfo.arguments.contains("detail") { words = "a robot in a garden"; help() } }.font(.headline).foregroundStyle(Ink.gold).frame(minHeight: 44)
-                if !helpless.isEmpty { Text(helpless).font(.callout).foregroundStyle(Ink.red) }
+                }.onAppear { if ProcessInfo.processInfo.arguments.contains("detail") { words = "a robot in a garden"; help() } }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44)
+                if !helpless.isEmpty { Text(helpless).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                 if !casting.isEmpty {
-                    Text("From your shows").font(.headline)
+                    Text("From your shows").font(Face.text(.headline))
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(casting, id: \.id) { one in
                                 Button { typing = false; words = one.line } label: {
-                                    VStack(alignment: .leading, spacing: 2) { Text(one.title).font(.headline); Text(one.show).font(.footnote) }.lineLimit(1).foregroundStyle(Ink.cream)
+                                    VStack(alignment: .leading, spacing: 2) { Text(one.title).font(Face.text(.headline)); Text(one.show).font(Face.text(.footnote)) }.lineLimit(1).foregroundStyle(Ink.cream)
                                         .padding(.horizontal, 16).frame(minHeight: 56).background(RoundedRectangle(cornerRadius: 14).fill(words == one.line ? Ink.velvet : Ink.panel))
                                 }.buttonStyle(.plain).disabled(easel.working)
                             }
@@ -128,17 +128,17 @@ struct PicturesView: View {
                             Text(easel.done == 0 ? "\(easel.model.name) is drawing, \(Int(clock.date.timeIntervalSince(easel.began))) s" : "\(easel.model.name): \(easel.done) of 4").monospacedDigit()
                         }
                         Spacer()
-                        Button(easel.stopping ? "Stopping…" : "Stop") { easel.cancel() }.disabled(easel.stopping).font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
+                        Button(easel.stopping ? "Stopping…" : "Stop") { easel.cancel() }.disabled(easel.stopping).font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
                     }
                 } else {
                     Button { typing = false; easel.start(words, with: model) } label: { Text(ready ? "Draw four" : "\(model.name) needs its download").frame(maxWidth: .infinity) }
                         .buttonStyle(Big()).disabled(!ready || helping || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                if easel.working, easel.model.id == "nitro", easel.done == 0 { Text("Its first drawing takes about a minute while the iPhone gets it ready.").font(.callout) }
-                if let held { Text(held).font(.callout) }
-                if !easel.trouble.isEmpty { Text(easel.trouble).font(.callout).foregroundStyle(Ink.red) }
+                if easel.working, easel.model.id == "nitro", easel.done == 0 { Text("Its first drawing takes about a minute while the iPhone gets it ready.").font(Face.text(.callout)) }
+                if let held { Text(held).font(Face.text(.callout)) }
+                if !easel.trouble.isEmpty { Text(easel.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                 if !easel.pictures.isEmpty { results }
-                Text("Who draws it?").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                Text("Who draws it?").font(Face.head(.title2)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 ForEach(AIModel.pictures) { one in ModelCard(model: one, chosen: one.id == painter) { painter = one.id } }
                 RoomLeft()
             }.padding(.horizontal, 20).padding(.bottom, 40)
@@ -160,11 +160,11 @@ struct PicturesView: View {
                         }
                         .aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
                         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(easel.kept.contains(n) ? 1 : 0), lineWidth: 4))
-                        .overlay(alignment: .bottomTrailing) { if easel.kept.contains(n) { Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Ink.night, Ink.gold).padding(8) } }
+                        .overlay(alignment: .bottomTrailing) { if easel.kept.contains(n) { Image(systemName: "checkmark.circle.fill").font(Face.text(.title)).foregroundStyle(Ink.night, Ink.gold).padding(8) } }
                     }.buttonStyle(.plain).disabled(easel.pictures[n] == nil).accessibilityLabel("Picture \(n + 1) of \(easel.words)").accessibilityAddTraits(easel.kept.contains(n) ? .isSelected : [])
                 }
             }.animation(calm ? nil : .easeOut(duration: 0.3), value: easel.done)
-            if easel.done > 0 { Text(easel.kept.isEmpty ? "Tap the one you like. It goes on your shelf." : "Kept on your shelf.").font(.callout) }
+            if easel.done > 0 { Text(easel.kept.isEmpty ? "Tap the one you like. It goes on your shelf." : "Kept on your shelf.").font(Face.text(.callout)) }
         }
     }
 }
@@ -177,8 +177,8 @@ struct PictureSheet: View {
         VStack(spacing: 18) {
             Spacer()
             if let art = UIImage(contentsOfFile: file.path) { Image(uiImage: art).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14)).accessibilityLabel(item.title) }
-            Text(item.title).font(.title3.bold()).multilineTextAlignment(.center)
-            if let model = item.model { Text("Drawn by \(model)").font(.callout) }
+            Text(item.title).font(Face.text(.title3, bold: true)).multilineTextAlignment(.center)
+            if let model = item.model { Text("Drawn by \(model)").font(Face.text(.callout)) }
             Spacer()
             HStack(spacing: 12) {
                 ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))

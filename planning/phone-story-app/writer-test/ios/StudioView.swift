@@ -9,7 +9,6 @@ enum Ink {
     static let gold = hex(0xDDB65C), cream = hex(0xF1E7D3), hint = hex(0xB5A6CC), red = hex(0xFF9A8A)
     static let sealed = hex(0x7A6594)
 }
-func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .system(size: size, weight: weight, design: .monospaced) }
 
 struct StudioView: View {
     let studio: Studio
@@ -39,13 +38,13 @@ struct StudioView: View {
     private var home: some View {
         ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(Make.radio.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                Text("Where does the story come from?").font(.title3.bold())
+                Text(Make.radio.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                Text("Where does the story come from?").font(Face.text(.title3, bold: true))
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
                     ForEach(banks) { bank in BankTile(bank: bank, chosen: bank.id == self.bank?.id) { typing = false; bankID = bank.id; show(page) } }
                     Tile(icon: "plus", name: "Add your own", line: "Your ideas, a website’s news, or a script.", chosen: false) { typing = false; adding = true }
                 }
-                if let held { Text(held).font(.callout) }
+                if let held { Text(held).font(Face.text(.callout)) }
                 Color.clear.frame(height: 0).id("choices").accessibilityHidden(true)
                 if let bank { choices(bank) }
             }.padding(.horizontal, 20).padding(.bottom, 40)
@@ -96,36 +95,36 @@ struct StudioView: View {
     @ViewBuilder private func choices(_ bank: Bank) -> some View {
         if bank.source == .typed {
             TextField("Story idea", text: $idea, prompt: Text(bank.prompt).foregroundStyle(Ink.hint), axis: .vertical)
-                .lineLimit(3...6).font(.body).focused($typing).padding(14)
+                .lineLimit(3...6).font(Face.text(.body)).focused($typing).padding(14)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
             Button { typing = false; studio.start(bank, idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
                 .buttonStyle(Big()).disabled(held != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
         }
         HStack {
-            Text(heading(bank)).font(.headline)
+            Text(heading(bank)).font(Face.text(.headline))
             Spacer()
-            if bank.source == .dealt { Button("Deal again", systemImage: "shuffle") { withAnimation(calm ? nil : .snappy) { deal() } }.font(.headline).foregroundStyle(Ink.gold).frame(minHeight: 44) }
+            if bank.source == .dealt { Button("Deal again", systemImage: "shuffle") { withAnimation(calm ? nil : .snappy) { deal() } }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44) }
             if bank.source == .feed, news == .asking { ProgressView().tint(Ink.gold).accessibilityHidden(true) }
         }
         ForEach(offers) { offer in
             Button { studio.start(bank, offer.id) } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(offer.title).font(offer.line.isEmpty ? .callout : .headline)
-                        if !offer.line.isEmpty { Text(offer.line).font(.subheadline) }
+                        Text(offer.title).font(Face.text(offer.line.isEmpty ? .callout : .headline))
+                        if !offer.line.isEmpty { Text(offer.line).font(Face.text(.subheadline)) }
                     }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
                 }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(held != nil).allowsHitTesting(!settling)
         }
         if library.isOwn(bank) {
-            Button("Delete \(bank.name)", systemImage: "trash", role: .destructive) { deleting = true }.font(.headline).foregroundStyle(Ink.red).frame(minHeight: 44)
+            Button("Delete \(bank.name)", systemImage: "trash", role: .destructive) { deleting = true }.font(Face.text(.headline)).foregroundStyle(Ink.red).frame(minHeight: 44)
                 .confirmationDialog("Delete \(bank.name)? Shows you made from it stay on your shelf.", isPresented: $deleting, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { try? OwnBanks.delete(bank.id); Banks.reload(); library = Banks.shared; bankID = "" }
                 }
         }
-        Text(bank.credit).font(.footnote)
+        Text(bank.credit).font(Face.text(.footnote))
         ModelCredits(models: bank.writer.usesAI ? [.writer, .voices, .band] : [.voices, .band]).padding(.top, 10)
     }
 
@@ -162,7 +161,7 @@ struct StudioView: View {
     @ViewBuilder private var controls: some View {
         if studio.stage == .making {
             Button(studio.stopping ? "Stopping…" : "Stop") { studio.cancel() }
-                .font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 120, minHeight: 44).disabled(studio.stopping)
+                .font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minWidth: 120, minHeight: 44).disabled(studio.stopping)
         }
         if studio.stage == .ready {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
@@ -174,20 +173,20 @@ struct StudioView: View {
                 }.font(mono(14, .bold)).padding(.horizontal, 20).frame(minHeight: 44)
             }
             HStack(spacing: 10) {
-                Text("Music").font(.headline)
+                Text("Music").font(Face.text(.headline))
                 Picker("Music", selection: Binding(get: { studio.learning ?? studio.music }, set: { studio.change(to: $0) })) {
                     ForEach(studio.styles, id: \.self) { Text($0.rawValue) }
                 }.pickerStyle(.menu).tint(Ink.gold).fixedSize().disabled(studio.mixing || drawing)
                 Spacer()
                 if studio.learning != nil {
-                    Text("\(Int(studio.bandShare * 100))%").font(.callout).monospacedDigit().accessibilityLabel("Making the new music, \(Int(studio.bandShare * 100)) percent")
+                    Text("\(Int(studio.bandShare * 100))%").font(Face.text(.callout)).monospacedDigit().accessibilityLabel("Making the new music, \(Int(studio.bandShare * 100)) percent")
                     ProgressView(value: studio.bandShare).tint(Ink.gold).frame(width: 60).accessibilityHidden(true)
                 }
             }.padding(.horizontal, 20).frame(minHeight: 44)
             if let origin = studio.script?.origin, let link = URL(string: origin.link) {
-                Link(destination: link) { Label("The real news, from \(origin.outlet)", systemImage: "arrow.up.right.square").font(.callout).multilineTextAlignment(.leading) }.foregroundStyle(Ink.gold).padding(.horizontal, 20).frame(minHeight: 44)
+                Link(destination: link) { Label("The real news, from \(origin.outlet)", systemImage: "arrow.up.right.square").font(Face.text(.callout)).multilineTextAlignment(.leading) }.foregroundStyle(Ink.gold).padding(.horizontal, 20).frame(minHeight: 44)
             }
-            ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(.callout).foregroundStyle(Ink.red).padding(.horizontal, 16) }
+            ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(Face.text(.callout)).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
         if studio.stage == .ready || studio.stage == .failed {
             HStack(spacing: 12) {
@@ -213,9 +212,9 @@ private struct Tile: View {
     var body: some View {
         Button(action: pick) {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: icon).font(.title2).foregroundStyle(Ink.gold).frame(height: 28).accessibilityHidden(true)
-                Text(name).font(.headline)
-                Text(line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: icon).font(Face.text(.title2)).foregroundStyle(Ink.gold).frame(height: 28).accessibilityHidden(true)
+                Text(name).font(Face.text(.headline))
+                Text(line).font(Face.text(.subheadline)).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading).padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 14).fill(chosen ? Ink.velvet : Ink.panel))
@@ -229,7 +228,7 @@ struct Big: ButtonStyle {
     var quiet = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).padding(.horizontal, 18).frame(minHeight: 52)
+        configuration.label.font(Face.text(.headline)).padding(.horizontal, 18).frame(minHeight: 52)
             .foregroundStyle(!enabled ? Ink.cream.opacity(0.75) : quiet ? Ink.gold : Ink.night)
             .background(RoundedRectangle(cornerRadius: 14).fill(!enabled ? Ink.velvet.opacity(0.6) : quiet ? Ink.panel : Ink.gold))
             .opacity(configuration.isPressed ? 0.7 : 1)

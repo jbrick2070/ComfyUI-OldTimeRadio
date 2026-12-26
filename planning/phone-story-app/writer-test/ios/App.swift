@@ -16,7 +16,7 @@ struct StoryResult: Codable {
         WindowGroup {
             #if canImport(SherpaOnnxC)
             let tests: Set = ["prompts", "loop", "voices", "foreign", "kokoro", "magenta"]
-            if tests.isDisjoint(with: CommandLine.arguments) { Workshop() } else { ContentView() }
+            if tests.isDisjoint(with: CommandLine.arguments) { Workshop().font(Face.text(.body)) } else { ContentView() }
             #else
             ContentView()
             #endif

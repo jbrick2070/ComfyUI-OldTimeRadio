@@ -24,7 +24,7 @@ struct Reel: Sendable {
     let seconds: Double    // how long the show is: a silent moment is added when the credits need it
     let roll: Double       // when the credits start, after the last word
     let parts: [Part], captions: [Caption], credits: [Credit]
-    private let mix: UUID?, look: String, art: [String]
+    private let mix: UUID?, look: String, art: String
 
     init(title: String, script: Script?, cues: [Cue], sheet: SoundSheet?, visuals: VisualSheet, seconds sound: Double, makers: [Credit] = [], shape: Shape = .wide) {
         self.title = title; self.shape = shape; self.sound = sound
@@ -35,7 +35,8 @@ struct Reel: Sendable {
         parts = Director.times(visuals.shots, cues, seconds: length).enumerated().map { Part(shot: $0, start: $1.start, end: $1.end) }
         captions = cues.flatMap { Self.pages($0, letters: shape.letters) }
         mix = sheet?.mix; look = visuals.look
-        art = visuals.pictures.map { "\($0.id)|\($0.maker)|\($0.file)" }
+        let plain = JSONEncoder(); plain.outputFormatting = .sortedKeys
+        art = [try? plain.encode(visuals.shots), try? plain.encode(visuals.pictures)].map { $0.map { String(decoding: $0, as: UTF8.self) } ?? "" }.joined()   // who is seen, what was drawn, and from what
     }
 
     func part(at time: Double) -> Part? { parts.last { $0.start <= time } ?? parts.first }

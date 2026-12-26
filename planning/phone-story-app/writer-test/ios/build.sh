@@ -18,7 +18,7 @@ if [ -n "${KOKORO:-}" ]; then
   mkdir -p "$APP/Frameworks" "$APP/kokoro"
   cp -R "$F/SherpaOnnxC.framework" "$APP/Frameworks/"
   cp "$KOKORO"/files/{model.half.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
-  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Ledger.swift Visuals.swift Looks.swift Assembly.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift AddBank.swift Shelf.swift Reader.swift Models.swift ModelViews.swift Painter.swift Pictures.swift Workshop.swift
+  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Ledger.swift Visuals.swift Face.swift Looks.swift Assembly.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift AddBank.swift Shelf.swift Reader.swift Models.swift ModelViews.swift Painter.swift Pictures.swift Workshop.swift
     -import-objc-header Onnx.h build/Onnx.o -F "$ORT" -framework onnxruntime -framework CoreML -lc++ -lsqlite3 -lz)
   # The picture engine: ONNX Runtime, linked in, and the smallest picture model. $ORT holds onnxruntime.framework, $MINI the model.
   : "${ORT:?set ORT}" "${MINI:?set MINI}"

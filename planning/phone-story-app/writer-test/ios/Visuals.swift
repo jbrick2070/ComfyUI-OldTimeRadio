@@ -21,7 +21,8 @@ struct Picture: Codable, Equatable, Sendable, Identifiable {
 
 /// Kept as visuals.json beside the show. It never changes the sound, and the same show can be given another one.
 struct VisualSheet: Codable, Equatable, Sendable {
-    var version = 1
+    static let now = 2             // goes up when the Director plans differently
+    var version = VisualSheet.now
     var look = ""                  // the Look it was drawn in, "" until one is chosen
     var shots: [Shot] = [], pictures: [Picture] = []
     var fault = ""                 // what `hole` found, "" when the record is whole
@@ -59,7 +60,7 @@ enum Director {
             func wide() {
                 var near: [String] = []
                 for one in cues[i...].prefix(while: { $0.act == cue.act }).filter({ !$0.who.isEmpty }).prefix(5) where visible.contains(one.who) && !near.contains(one.who) { near.append(one.who) }
-                cut(.wide, n, Array(near.prefix(most)), [.closer, .left, .right, .back][n % 4])
+                cut(.wide, n, near.prefix(most).sorted { place($0, script) < place($1, script) }, [.closer, .left, .right, .back][n % 4])
             }
             let speaker = visible.contains(cue.who) ? cue.who : ""
             defer { if !speaker.isEmpty { before = speaker } }
@@ -97,19 +98,32 @@ enum Director {
     }
     /// The place's name and what is in it: "wooden steps, weak light" alone would not say it is a back porch.
     static func placeWords(_ scene: Script.Scene) -> String {
-        scene.picture.isEmpty || scene.picture.localizedCaseInsensitiveContains(scene.place) ? (scene.picture.isEmpty ? scene.place : scene.picture) : "\(scene.place), \(scene.picture)"
+        if scene.place.isEmpty || scene.picture.localizedCaseInsensitiveContains(scene.place) { return scene.picture.isEmpty ? "a quiet room" : scene.picture }
+        return scene.picture.isEmpty ? scene.place : "\(scene.place), \(scene.picture)"
     }
     /// Scenes in the same place share one picture of it.
     static func placeID(_ script: Script, _ n: Int) -> String {
         "place \((script.scenes.firstIndex { $0.place == script.scenes[n].place && $0.picture == script.scenes[n].picture } ?? n) + 1)"
     }
 
-    /// Whether these words name the object. "A small bone charm on wet stone" is a charm, so stones do not count.
+    /// Whether these words name the object. "A small bone charm on wet stone" is a charm, so stones do not count. "A note written in red ink" is a note,
+    /// and "a pair of glasses" is glasses.
     static func mentions(_ words: String, _ object: String) -> Bool {
-        let stops: Set<String> = ["on", "in", "of", "with", "beside", "at", "by", "under", "near", "from", "over", "behind", "inside", "throwing", "holding", "burning", "lying"]
-        let name = object.lowercased().split { ",.;(".contains($0) }.first ?? "", thing = name.split { !$0.isLetter }.map(String.init).prefix { !stops.contains($0) }.last ?? ""
+        let stops: Set<String> = ["on", "in", "of", "with", "beside", "at", "by", "under", "near", "from", "over", "behind", "inside", "throwing", "holding", "burning", "lying", "that", "which", "against", "for", "to"]
+        let done: Set<String> = ["written", "covered", "filled", "shaped", "wrapped", "tied", "marked", "stained", "carved", "engraved", "etched", "hidden", "tucked", "hanging", "sitting", "resting", "made"]
+        let vague: Set<String> = ["pair", "piece", "set", "bunch", "pile", "stack", "bit"]
+        let name = object.lowercased().split { ",.;(".contains($0) }.first ?? "", all = name.split { !$0.isLetter }.map(String.init)
+        func noun(_ words: ArraySlice<String>) -> String {
+            let front = words.prefix { !stops.contains($0) }, rest = words[front.endIndex...]
+            let thing = (rest.isEmpty ? front.last : front.last { !done.contains($0) }) ?? ""
+            return vague.contains(thing) && rest.first == "of" ? noun(rest.dropFirst()) : thing
+        }
+        let thing = noun(all[...])
         guard thing.count > 2 else { return false }
-        func one(_ word: String) -> String { word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss") ? String(word.dropLast()) : word }
+        func one(_ word: String) -> String {
+            if word.count > 4, ["xes", "ches", "shes", "sses"].contains(where: word.hasSuffix) { return String(word.dropLast(2)) }
+            return word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss") ? String(word.dropLast()) : word
+        }
         return words.lowercased().split { !$0.isLetter }.contains { one(String($0)) == one(thing) }
     }
 

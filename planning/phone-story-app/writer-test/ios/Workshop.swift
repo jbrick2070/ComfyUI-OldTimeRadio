@@ -102,10 +102,10 @@ private struct FrontDoor: View {
                 pair { door(.pictures); door(.video) }.fixedSize(horizontal: false, vertical: true)
                 Button { models = true } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "cpu").font(.title2).foregroundStyle(Ink.gold).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) { Text("The AI inside").font(.headline); Text("See which models do the work, and add more.").font(.subheadline) }
+                        Image(systemName: "cpu").font(Face.text(.title2)).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) { Text("The AI inside").font(Face.text(.headline)); Text("See which models do the work, and add more.").font(Face.text(.subheadline)) }
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                        Image(systemName: "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
                     }.multilineTextAlignment(.leading).padding(14).contentShape(Rectangle())
                 }.buttonStyle(Press())
                 ShelfList().padding(.top, 12)
@@ -153,9 +153,9 @@ private struct Door: View {
             DoorArt(make: make, ink: make.built ? Ink.gold : Ink.hint).frame(width: row ? 96 : nil, height: lead ? 84 : 44)
                 .opacity(make.built ? 1 : 0.7).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(make.name).font(.system(lead ? .title : make.built ? .title3 : .headline, design: .monospaced, weight: .black)).lineLimit(2).minimumScaleFactor(0.7)
+                Text(make.name).font(Face.head(lead ? .title : make.built ? .title3 : .headline)).lineLimit(2).minimumScaleFactor(0.7)
                     .foregroundStyle(make.built ? Ink.gold : Ink.hint)
-                Text(make.built ? news ?? make.line : "Not built yet").font(lead ? .body : .subheadline).fontWeight(news == nil ? .regular : .bold)
+                Text(make.built ? news ?? make.line : "Not built yet").font(Face.text(lead ? .body : .subheadline)).fontWeight(news == nil ? .regular : .bold)
                     .foregroundStyle(make.built ? Ink.cream : Ink.hint).fixedSize(horizontal: false, vertical: true)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -238,10 +238,10 @@ private struct ComingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(Make.video.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                Text("This one is not built yet.").font(.title3.bold())
-                Text("We have not found an AI that makes good video on a phone. So this page will bring drawn pictures to life: the cast moves with their voices while the picture slowly drifts and zooms.").font(.body)
-                Text("These will draw for it").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                Text(Make.video.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                Text("This one is not built yet.").font(Face.text(.title3, bold: true))
+                Text("We have not found an AI that makes good video on a phone. So this page will bring drawn pictures to life: the cast moves with their voices while the picture slowly drifts and zooms.").font(Face.text(.body))
+                Text("These will draw for it").font(Face.head(.title2)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 ForEach(AIModel.pictures) { ModelCard(model: $0) }
                 RoomLeft()
             }.padding(.horizontal, 20).padding(.bottom, 40)
@@ -253,9 +253,9 @@ struct ShelfList: View {
     private let shelf = Shelf.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Your shelf").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-            if !shelf.trouble.isEmpty { Text(shelf.trouble).font(.callout).foregroundStyle(Ink.red) }
-            if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(.body) }
+            Text("Your shelf").font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+            if !shelf.trouble.isEmpty { Text(shelf.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
+            if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
             ForEach(shelf.items) { ShelfRow(item: $0) }
         }
     }
@@ -283,12 +283,12 @@ struct ShelfRow: View {
                     AsyncImage(url: file) { $0.resizable().scaledToFill() } placeholder: { Ink.mat }.frame(width: 48, height: 48).background(Ink.mat).clipShape(RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(Press()).accessibilityLabel("Show \(item.title)").sheet(isPresented: $looking) { PictureSheet(item: item, file: file) }
             } else { Button { shelf.toggle(item.id) } label: {
-                Image(systemName: live ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(Ink.night)
+                Image(systemName: live ? "pause.fill" : "play.fill").font(Face.text(.title3)).foregroundStyle(Ink.night)
                     .contentTransition(.symbolEffect(.replace)).frame(width: 48, height: 48).background(Circle().fill(Ink.gold))
             }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)") }
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.title).font(.headline).lineLimit(2)
-                Text(about).font(.subheadline).foregroundStyle(Ink.cream.opacity(0.8))
+                Text(item.title).font(Face.text(.headline)).lineLimit(2)
+                Text(about).font(Face.text(.subheadline)).foregroundStyle(Ink.cream.opacity(0.8))
                 if shelf.onAir == item.id {
                     TimelineView(.periodic(from: .now, by: 0.2)) { clock in
                         ProgressView(value: min(1, shelf.share(item.id))).tint(Ink.gold).accessibilityHidden(true)
@@ -299,7 +299,7 @@ struct ShelfRow: View {
             Menu {
                 if shelf.shrinking.contains(item.id) { Text("Getting ready to share") } else if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
-            } label: { Image(systemName: "ellipsis").font(.title3).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            } label: { Image(systemName: "ellipsis").font(Face.text(.title3)).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("More for \(item.title)")
         }
         .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))

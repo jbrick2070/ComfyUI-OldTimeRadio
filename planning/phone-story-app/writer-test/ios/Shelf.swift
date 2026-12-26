@@ -55,7 +55,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     /// Plans the shots of a finished show, once. New music moves the rows but never changes them, so the plan and its pictures stay.
     @discardableResult func direct(_ id: UUID) -> VisualSheet? {
         guard let item = items.first(where: { $0.id == id }), item.kind == .radio else { return nil }
-        if let old = visuals(id), old.hole(item.script, item.cues, has: { _ in true }) == nil { return old }   // a lost file is redrawn, not replanned
+        if let old = visuals(id), old.version == VisualSheet.now || !old.look.isEmpty, old.hole(item.script, item.cues, has: { _ in true }) == nil { return old }   // a lost file is redrawn, not replanned
         let sheet = Director.sheet(item.script, item.cues)
         do { try JSONEncoder().encode(sheet).write(to: plan(id), options: .atomic) } catch { print("VISUALS_NOT_KEPT \(error)") }   // it can always be planned again
         print("SHOTS '\(item.title)' \(sheet.fault.isEmpty ? "whole" : "FAULT: \(sheet.fault)"): \(sheet.shots.count) shots, \(sheet.pictures.count) pictures to make")

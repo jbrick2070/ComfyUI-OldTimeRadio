@@ -63,7 +63,7 @@ struct ReadView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(Make.audio.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                Text(Make.audio.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 TextField("Words to read", text: $words, prompt: Text("Type or paste what you want to hear").foregroundStyle(Ink.hint), axis: .vertical)
                     .lineLimit(5...12).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
@@ -73,9 +73,9 @@ struct ReadView: View {
                         ForEach(shelf.stories, id: \.id) { story in
                             Menu(story.title) { ForEach(story.scenes.indices, id: \.self) { n in Button("Part \(n + 1): \(story.scenes[n].place)") { page = ("\(story.title), part \(n + 1), by \(story.author)", story.scenes[n].text); words = story.scenes[n].text } } }
                         }
-                    } label: { Label("Or read one of the \(shelf.bank.name.lowercased())", systemImage: shelf.bank.icon).font(.headline).foregroundStyle(Ink.gold).frame(minHeight: 44) }.disabled(reader.working)
+                    } label: { Label("Or read one of the \(shelf.bank.name.lowercased())", systemImage: shelf.bank.icon).font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44) }.disabled(reader.working)
                 }
-                Text("Voice").font(.headline)
+                Text("Voice").font(Face.text(.headline))
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) { ForEach(Self.voices, id: \.self) { chip($0) } }.padding(.horizontal, 20)
                 }.padding(.horizontal, -20)
@@ -83,14 +83,14 @@ struct ReadView: View {
                     HStack(spacing: 14) {
                         ProgressView(value: Double(reader.done), total: Double(max(1, reader.total))).tint(Ink.gold)
                         Text("\(reader.done) of \(reader.total)").monospacedDigit()
-                        Button("Stop") { reader.cancel() }.font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
+                        Button("Stop") { reader.cancel() }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
                     }
                 } else {
                     Button { typing = false; reader.start(words, voice: KokoroVoice(id: Int32(voice)), title: page?.text == words ? page?.title : nil) } label: { Text("Read it").frame(maxWidth: .infinity) }
                         .buttonStyle(Big()).disabled(held != nil || Reading.pieces(words).isEmpty)
                 }
-                if let held { Text(held).font(.callout) }
-                if !reader.trouble.isEmpty { Text(reader.trouble).font(.callout).foregroundStyle(Ink.red) }
+                if let held { Text(held).font(Face.text(.callout)) }
+                if !reader.trouble.isEmpty { Text(reader.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                 if let item = shelf.items.first(where: { $0.id == reader.last }) { ShelfRow(item: item) }
                 ModelCredits(models: [.voices]).padding(.top, 10)
             }.padding(.horizontal, 20).padding(.bottom, 40)
@@ -103,8 +103,8 @@ struct ReadView: View {
         let on = Int(v.id) == voice
         return Button { voice = Int(v.id) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(v.name).font(.headline)
-                Text(v.british ? "British" : "American").font(.footnote)
+                Text(v.name).font(Face.text(.headline))
+                Text(v.british ? "British" : "American").font(Face.text(.footnote))
             }.foregroundStyle(Ink.cream).padding(.horizontal, 16).frame(minHeight: 56)
                 .background(RoundedRectangle(cornerRadius: 14).fill(on ? Ink.velvet : Ink.panel))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(on ? 1 : 0), lineWidth: 2))
