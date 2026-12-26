@@ -39,9 +39,9 @@ voice speaks. The live screen shows the writing, then the booth.
        playback pauses when the app is left, as on iPhone. That also avoids Google's foreground-service declarations.
 7. [x] Screens: home, bank, making, player with captions, shelf, models, about, report
 8. [x] Shots and shadow theater; pixel stage; mouths
-9. [ ] Movie file (MediaCodec and MediaMuxer), share sheet
-10. [ ] Report (below), 18+ notice, privacy page wording for Android
-11. [ ] Release bundle under 200 MB, store text, pictures, closed test, submit
+9. [x] Movie file (MediaCodec and MediaMuxer), share sheet
+10. [ ] Report page is in, and falls back to email. Still to do, both with Jeffrey's yes: the form, and the paragraph for the privacy page
+11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. Still to do: upload key, Play page, closed test, submit
 
 ## Version 1 is exactly this
 
@@ -55,6 +55,10 @@ In: everything above. Not in: depth and painted panels, NanoDiffuser and Nitro, 
 - Phone heat: takes slow down before Android does it for us.
 - Sound and movie files play in another player.
 - Reporting from every page with AI work, named in the privacy page and in Data Safety.
+
+Measured on the Pixel 8a, December 26, 2026, store build, phone already warm: a 3:21 comedy from a typed idea in 6:12, with no second
+tries and an empty ledger. A 3:02 movie in 68 s, 95 MB. Peak memory 2.7 GB while Gemma writes. Sound -16.2 LUFS, peak -1.3 dBFS.
+Not tested: any other Android phone, a tablet, TalkBack by ear, calls coming in during a show, a phone too hot to hold.
 
 ## Google Play's AI rules
 
