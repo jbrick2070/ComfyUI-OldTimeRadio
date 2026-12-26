@@ -10,7 +10,7 @@ Same shape as Old Time Radio. Everything flows one way, and every arrow is a pla
 | fetchers, `_otr_source_payload.py` | `Bank.Source` and `Material` in `ios/Banks.swift` |
 | story pack prompts (JSON) | `banks/<id>/rules.json` |
 | `default_story_pipeline`, `_otr_lane_specs.py` | `Bank.Writer` and `WriterRoom` in `ios/Writers.swift` |
-| the ledger | `Script` in `ios/Script.swift`, saved with each finished show |
+| the ledger | `Script` (what was written), the cues (when each row is heard) and `SoundSheet` (what the makers did), saved with each finished show |
 | voices, music, stills, video read the ledger | the makers read `Script` and nothing further upstream |
 
 ## From ComfyUI to iPhone to Android
@@ -76,6 +76,29 @@ A writer first says what its steps are, then hands over the header (everything b
 final. Voices start on scene 1 while scene 3 is still being written. The live screen draws whatever steps it is told about,
 so a new writer needs no new screen. A step can be sealed, which hides the ending from people watching.
 
+## The ledger, and who fills in what
+
+Every field has one owner. `Ledger.fault` in `ios/Ledger.swift` reads the whole record before a radio show goes on the shelf, and
+the checks run it on shows from every bank that needs no AI. A fault never throws a show away; it is logged and saved in `sheet.fault`.
+
+| Field | Owner | When |
+|---|---|---|
+| title, logline, opening, closing, music hint, cast, places, rows | the writer | as it writes; a scene's rows are final once kept |
+| who is a woman or a man | `Casting.gender` for an AI's cast and added scripts; the person who adds a script can change it; library and play data say it themselves | before any voice speaks |
+| `cast.look`, `scene.picture`, `scene.object` | the writer's `paint`, then `Script.complete` fills a missing look or picture. A look of `""` is a voice nobody sees; an object of `""` is none | while the voices work |
+| `sheet.voices` | `KokoroVoice.cast` | with the header |
+| cue words, `take`, `sounds`, `missed` | the voice booth | as each row is recorded. A line that cannot be spoken keeps its words and a pause |
+| cue times, cue `effect`, `sheet.rooms` | `Score.produce` | each mix |
+| `sheet.music`, `sheet.mix` | `Studio.mix` | each mix, so new music is recorded too |
+| `sheet.note` | the writer: what it could not get right | when the script is done |
+
+A sound cue's `effect` is the effect it became, `none` when nothing suits its words, or `off` when the listener chose voices only.
+A cue's `end` is when the next thing may start; rain and other long sounds ring on under it.
+
+The shelf keeps `voices.m4a`, the voices alone, beside the finished sound. Each cue's `take` says where its row starts in it, so
+moving mouths can be made later. `sheet.mix` ties the record to its own sound: if the app is closed in the middle of new
+music, the next launch finishes the change or forgets it.
+
 ## What each maker takes
 
 - Radio drama, and later radio with video: any bank.
@@ -85,7 +108,7 @@ so a new writer needs no new screen. A step can be sealed, which hides the endin
 Every maker below the script was checked against the new banks on 2026-12-25; none had to change.
 
 Voices read cast and rows. Music reads the hint and places. Pictures read look, picture and object. Video will read all of
-it plus the timings, which stay in the recording's cue list because only the voices know them.
+it plus the timings, which stay in the cue list because only the voices know them.
 
 Two things sit beside this path on purpose: Just audio reads a classic's text straight from its bank, with no script, and the play
 writer names Shakespeare and the Folger text itself, so another playwright needs those words moved into the data first.
@@ -99,7 +122,7 @@ The tested team (REPORT.md in the picture lab) fits the script as it stands. It 
 | Place (Supra2 with the small decoder) and its depth | `scene.picture`, or `scene.place` |
 | People and objects (Mini Pixel Art) | `cast.look`, `scene.object` |
 | Who is on screen, captions, when to cut | the cue list: who, words, start, end, act |
-| Moving mouths (LipSync-2D) | the finished voices, line by line |
+| Moving mouths (LipSync-2D) | `voices.m4a` and each cue's `take` |
 
 That team drew every place, person and object for a 91-second show in 31 seconds. Two of its models need their licenses settled
 before the app could be sold.

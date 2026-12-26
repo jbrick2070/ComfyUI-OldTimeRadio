@@ -15,12 +15,6 @@ struct LoopResult: Codable {
 }
 
 enum StoryText {
-    /// Voices need "female", "male" or "" for a character with neither.
-    static func gender(_ text: String) -> String {
-        let words = text.lowercased().split { !$0.isLetter }
-        return words.contains("female") ? "female" : words.contains("male") ? "male" : ""
-    }
-
     static func parsePlan(_ raw: String) -> StoryPlan {
         var plan = StoryPlan()
         for line in raw.split(whereSeparator: \.isNewline) {
@@ -29,7 +23,7 @@ enum StoryText {
             guard let colon = clean.firstIndex(of: ":") else { continue }
             let label = clean[..<colon].trimmingCharacters(in: .whitespaces).uppercased()
             let value = clean[clean.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-            let parts = value.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+            let parts = value.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
             switch label {
             case "TITLE": plan.title = value
             case "LOGLINE": plan.logline = value
@@ -37,9 +31,10 @@ enum StoryText {
             case "CLUE", "PROOF": plan.proof = value.filter { !"\"\u{201C}\u{201D}".contains($0) }
             case "ENDING": plan.ending = value
             case "PERSON 1", "PERSON 2", "PERSON 3", "PERSON 4":
-                guard parts.count >= 2 else { continue }
-                plan.cast.append(CastMember(name: parts[0].uppercased(), gender: gender(parts[1]).isEmpty ? gender(parts.dropFirst(2).joined(separator: " ")) : gender(parts[1]),
-                                            card: parts.dropFirst(2).joined(separator: ", ")))
+                guard parts.count >= 2, !parts[0].isEmpty else { continue }
+                let card = parts.dropFirst(2).filter { !$0.isEmpty }.joined(separator: ", ")
+                plan.cast.append(CastMember(name: parts[0].uppercased(), gender: Casting.gender(name: parts[0], said: parts[1], card: card),
+                                            card: card.isEmpty ? parts[1] : card, look: Casting.bodiless(parts[1]) ? "" : nil))   // a voice is never seen
             case _ where label.hasPrefix("ACT "):
                 let words = label.split(separator: " ")
                 guard words.count > 1, let n = Int(words[1]), (1...3).contains(n), !value.isEmpty else { continue }
@@ -75,7 +70,7 @@ enum StoryText {
         }.prefix(max(0, 4 - plan.cast.count))   // four voices at most; capitals can also be initials
         for name in missing {
             let about = idea.split(separator: ".").first { $0.contains(name) }.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-            plan.cast.append(CastMember(name: name, gender: "", card: about))
+            plan.cast.append(CastMember(name: name, gender: Casting.gender(name: name), card: about))
         }
         return Array(missing)
     }
@@ -99,8 +94,8 @@ enum StoryText {
                 return out
             }
             changed.append(old)
-            plan.cast[i] = CastMember(name: new, gender: plan.cast[i].gender, card: plan.cast[i].card)
-            for n in plan.cast.indices { plan.cast[n] = CastMember(name: plan.cast[n].name, gender: plan.cast[n].gender, card: swap(plan.cast[n].card)) }
+            plan.cast[i].name = new
+            for n in plan.cast.indices { plan.cast[n].card = swap(plan.cast[n].card) }
             plan.title = swap(plan.title); plan.logline = swap(plan.logline); plan.secret = swap(plan.secret); plan.proof = swap(plan.proof); plan.ending = swap(plan.ending)
             for n in plan.acts.indices { plan.acts[n] = ActPlan(place: swap(plan.acts[n].place), change: swap(plan.acts[n].change), end: swap(plan.acts[n].end)) }
         }

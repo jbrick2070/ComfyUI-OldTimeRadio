@@ -12,7 +12,7 @@ struct LogLine: Identifiable {
     let born: Date
 }
 
-struct Take: Sendable { let samples: [Float]; let sounds: String; let seconds: Double }
+struct Take: Sendable { let samples: [Float], sounds: String, seconds: Double, missed: Bool }   // missed: some of the words, or all of them, could not be spoken
 
 /// Kokoro, off the main thread, one line at a time.
 actor Booth {
@@ -24,13 +24,17 @@ actor Booth {
     /// One line. A long speech is read a piece at a time, because Kokoro loses its place after about 500 sounds.
     func record(_ text: String, _ voice: KokoroVoice) -> Take {
         let start = Date()
-        var samples: [Float] = [], sounds: [String] = []
-        for piece in text.count > 300 ? Reading.pieces(text, limit: 280) : [text] {
-            guard let made = kokoro?.speak(piece, voice), made.rate == PhoneVoices.rate, !made.samples.isEmpty else { return Take(samples: [], sounds: "", seconds: 0) }
+        var samples: [Float] = [], sounds: [String] = [], missed = false
+        func say(_ piece: String) -> Bool {
+            guard let made = kokoro?.speak(piece, voice), made.rate == PhoneVoices.rate, made.samples.contains(where: { abs($0) > 0.003 }) else { return false }
             samples += (samples.isEmpty ? [] : [Float](repeating: 0, count: Int(PhoneVoices.rate * 0.2))) + made.samples
             sounds.append(made.sounds)
+            return true
         }
-        return Take(samples: samples, sounds: sounds.joined(separator: " "), seconds: Date().timeIntervalSince(start))
+        for piece in text.count > 300 ? Reading.pieces(text, limit: 280) : [text] where !say(piece) {
+            for part in Reading.pieces(piece, limit: 90) where !say(part) { missed = true }   // once more, in shorter pieces; what is said is kept
+        }
+        return Take(samples: samples, sounds: sounds.joined(separator: " "), seconds: Date().timeIntervalSince(start), missed: missed)
     }
 }
 
@@ -113,6 +117,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     private var silent = 0
     private let booth = Booth()
     private var starting = false
+    private var sheet = SoundSheet()       // what the makers did, kept with the show
     private var shelfID = UUID()           // one place on the shelf per show, whatever its music
     var onStage = true                     // false while another page is open, so nothing starts playing behind it
 
@@ -156,7 +161,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         let extra = Array(CommandLine.arguments.drop { $0 != "studio" }.dropFirst())
         if extra.first == "mine" {   // adds a script bank the way the Add your own page does, performs it, and takes it away again
             do {
-                let id = try OwnBanks.add(script: OwnBanks.story(title: "The Last Train", author: "", text: "SCENE: A train station at night\nMARA: Is this the last train?\n[SOUND: train whistle]\nFINN: It left an hour ago. You will have to wait for morning.\nMARA: Then I will wait. I have waited longer for less.\nSCENE: The same platform at dawn\nFINN: Good morning. You kept your word.\nMARA: And here comes the train."))
+                let id = try OwnBanks.add(script: OwnBanks.story(title: "The Last Train", author: "", text: "SCENE: A train station at night\nMARA: Is this the last train?\n[SOUND: train whistle]\nFINN: It left an hour ago. You will have to wait for morning.\nMARA: Then I will wait. I have waited longer for less.\n[SOUND: a purple idea]\n[SOUND: soft clunk]\nFINN: Ω Ω Ω\nSCENE: The same platform at dawn\nFINN: Good morning. You kept your word.\nMARA: And here comes the train."))
                 Banks.reload()
                 if let bank = Banks.shared.bank(id) { await make(bank, "mine") } else { print("OWN_BANK_MISSING \(Banks.shared.faults)") }
                 try OwnBanks.delete(id); Banks.reload()
@@ -188,7 +193,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         stopping = false; shelfID = UUID()
         stop(); stopBand(); played = [:]; bandShare = 0; stoodIn = false
         log = []; title = ""; failure = ""; unkept = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
-        onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; steps = []; script = nil; people = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
+        onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; steps = []; script = nil; sheet = SoundSheet(); people = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
         began = Date(); stage = .making; writing = true
         Awake.begin()
         defer { Awake.end() }
@@ -232,6 +237,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
                     script = header; title = header.title
                     people = header.cast.map { $0.name.uppercased() } + [Script.announcer]
                     cast = KokoroVoice.cast(header.cast)
+                    sheet.voices = cast.mapValues(\.name)
                     add(.step, title.uppercased())
                     music = !Bandstand.ready ? .organ : Score.Style(rawValue: header.music) ?? Score.Style.suits(([title, header.logline] + header.scenes.map(\.place)).joined(separator: " "))
                     // The band starts now, so it is about done when the voices are.
@@ -247,7 +253,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
                 case .kept(let n, let rows): rows.forEach { send($0, act: n + 1, hidden: hiding) }
                 }
             }
-            script = whole; flagged = flag
+            script = whole; flagged = flag; sheet.note = flag
         } catch {
             recording.cancel(); line.finish(); await recording.value
             writing = false
@@ -296,7 +302,10 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
 
     /// Puts the finished show on the shelf, in the place it already has if it was there.
     private func keep() {
-        let kept = Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues, script: script), sound: .documentsDirectory.appending(path: "show.wav"))
+        if let script { sheet.fault = Ledger.fault(script, cues, sheet, seconds: length) ?? "" }
+        print("LEDGER \(sheet.fault.isEmpty ? "whole" : "FAULT: \(sheet.fault)"): \(cues.count) rows, voices \(sheet.voices), music \(sheet.music), rooms \(sheet.rooms), sounds \(cues.compactMap(\.effect)), missed \(cues.filter { $0.missed == true }.count), note '\(sheet.note)'")
+        let kept = Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues, script: script, sheet: sheet),
+                                     sound: .documentsDirectory.appending(path: "show.wav"), voices: .documentsDirectory.appending(path: "voices.wav"))
         unkept = kept ? "" : Shelf.shared.trouble
     }
 
@@ -351,17 +360,24 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
             let at = Double(show.count) / PhoneVoices.rate
             guard !job.row.speaker.isEmpty else {
                 extend([Float](repeating: 0, count: Int(PhoneVoices.rate * 0.9)))
-                cues.append(Cue(who: "", text: job.row.text, sounds: "", start: at, end: at + 0.9, act: job.act))
+                cues.append(Cue(who: "", text: job.row.text, sounds: "", start: at, end: at + 0.9, act: job.act, take: at))
                 continue
             }
             onMic = job.row.speaker; micVoice = job.voice.name; micText = hidden ? Self.sealed(job.row.text) : job.row.text
             let take = await booth.record(job.row.text, job.voice)
             takes += 1
-            if take.samples.isEmpty { silent += 1; add(.fault, "NO SOUND ON TAKE \(takes)"); continue }
+            if take.missed { add(.fault, take.samples.isEmpty ? "NO SOUND ON TAKE \(takes)" : "WORDS MISSING ON TAKE \(takes)") }
+            if take.samples.isEmpty {   // the words stay in the show, with time to read them
+                silent += 1
+                let pause = max(1, Double(job.row.text.split(separator: " ").count) * 0.35)
+                extend([Float](repeating: 0, count: Int(PhoneVoices.rate * pause)))
+                cues.append(Cue(who: job.row.speaker, text: job.row.text, sounds: "", start: at, end: at + pause, act: job.act, take: at, missed: true))
+                continue
+            }
             let length = Double(take.samples.count) / PhoneVoices.rate
             audioSeconds += length; workSeconds += take.seconds
             extend(take.samples + [Float](repeating: 0, count: Int(PhoneVoices.rate * 0.35)))
-            cues.append(Cue(who: job.row.speaker, text: job.row.text, sounds: take.sounds, start: at, end: at + length, act: job.act))
+            cues.append(Cue(who: job.row.speaker, text: job.row.text, sounds: take.sounds, start: at, end: at + length, act: job.act, take: at, missed: take.missed ? true : nil))
             wave = Self.outline(take.samples); waveAt = Date(); sounds = hidden ? "" : take.sounds
             if !writing {   // the script was already shown while it was written, so log the take, not the words
                 add(.booth, String(format: "TAKE %d ✓ %.1f SECONDS", takes, length), who: job.row.speaker)
@@ -402,6 +418,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         show = []; strip = []
         extend(both)
         cues = made.cues
+        sheet.music = style.rawValue; sheet.rooms = made.rooms; sheet.mix = UUID()
         try? JSONEncoder().encode(cues).write(to: .documentsDirectory.appending(path: "final.json"))
         print("MIXED \(style.rawValue) in \(Date().timeIntervalSince(clock)) s, effects \(made.effects), no effect for \(made.unknown), rooms \(made.rooms) for \(scenes), loudness \(loudness)")
         return nil

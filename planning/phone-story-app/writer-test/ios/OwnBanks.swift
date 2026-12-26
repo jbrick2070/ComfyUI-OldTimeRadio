@@ -118,7 +118,7 @@ enum OwnBanks {
         guard scenes.count <= Script.most else { throw Banks.Trouble(words: "A show can have four scenes. This has \(scenes.count).") }
         if let n = scenes.firstIndex(where: { !$0.rows.contains { !$0.speaker.isEmpty } }) { throw Banks.Trouble(words: "Nobody speaks in scene \(n + 1).") }
         guard count <= mostWords else { throw Banks.Trouble(words: "This is \(count) words. A show can have \(mostWords).") }
-        return Story(id: "mine", title: title, author: author, year: "", logline: "", music: "", cast: names.map { CastMember(name: $0, gender: "", card: "") },
+        return Story(id: "mine", title: title, author: author, year: "", logline: "", music: "", cast: names.map { CastMember(name: $0, gender: Casting.gender(name: $0), card: "") },
                      scenes: scenes.map { scene in
                          let place = scene.place.isEmpty ? "A quiet room" : scene.place
                          return Story.Scene(place: place, picture: "", object: "", bridge: "", text: scene.rows.filter { !$0.speaker.isEmpty }.map(\.text).joined(separator: " "), rows: scene.rows)

@@ -18,7 +18,7 @@ if [ -n "${KOKORO:-}" ]; then
   mkdir -p "$APP/Frameworks" "$APP/kokoro"
   cp -R "$F/SherpaOnnxC.framework" "$APP/Frameworks/"
   cp "$KOKORO"/files/{model.half.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
-  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift AddBank.swift Shelf.swift Reader.swift Models.swift ModelViews.swift Painter.swift Pictures.swift Workshop.swift
+  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Ledger.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift AddBank.swift Shelf.swift Reader.swift Models.swift ModelViews.swift Painter.swift Pictures.swift Workshop.swift
     -import-objc-header Onnx.h build/Onnx.o -F "$ORT" -framework onnxruntime -framework CoreML -lc++ -lsqlite3 -lz)
   # The picture engine: ONNX Runtime, linked in, and the smallest picture model. $ORT holds onnxruntime.framework, $MINI the model.
   : "${ORT:?set ORT}" "${MINI:?set MINI}"
@@ -33,7 +33,7 @@ if [ -n "${KOKORO:-}" ]; then
   fi
   xcrun --sdk iphoneos metal -std=metal3.1 -mios-version-min=26.0 Glass.metal -o "$APP/default.metallib"
 fi
-xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift Script.swift Banks.swift Feeds.swift OwnBanks.swift Writers.swift StoryLoop.swift Voices.swift Pronounce.swift ${EXTRA[@]+"${EXTRA[@]}"} -o "$APP/WriterTest"
+xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift Script.swift Casting.swift Banks.swift Feeds.swift OwnBanks.swift Writers.swift StoryLoop.swift Voices.swift Pronounce.swift ${EXTRA[@]+"${EXTRA[@]}"} -o "$APP/WriterTest"
 cp ../prompts.json ../voice_script.json "$APP/"
 # The source banks: only what the phone reads, not the notes they are made from.
 (cd .. && for f in banks/banks.json banks/*/{ideas,rules,deck,stories,plays,feeds,saved}.json; do [ -f "$f" ] && mkdir -p "$OLDPWD/$APP/$(dirname "$f")" && cp "$f" "$OLDPWD/$APP/$f"; done; true)

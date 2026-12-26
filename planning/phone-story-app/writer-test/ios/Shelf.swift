@@ -8,6 +8,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     var cues: [Cue]   // who says what and when, for makers that add pictures
     var model: String? = nil   // the AI that drew it
     var script: Script? = nil  // what it was made from: the people, places and words. Older shows have none.
+    var sheet: SoundSheet? = nil   // what the voices, sound effects and music did with it
 }
 
 @MainActor @Observable final class Shelf {
@@ -26,28 +27,43 @@ struct ShelfItem: Codable, Identifiable, Sendable {
 
     private init() {
         let folders = (try? FileManager.default.contentsOfDirectory(at: Self.root, includingPropertiesForKeys: nil)) ?? []
+        folders.forEach(Self.settle)
         items = folders.compactMap { try? JSONDecoder().decode(ShelfItem.self, from: Data(contentsOf: $0.appending(path: "item.json"))) }
             .filter { file($0.id) != nil }.sorted { $0.made > $1.made }
         for item in items where FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
+        for item in items where FileManager.default.fileExists(atPath: spoken(item.id, "wav").path) { shrinkVoices(item.id) }
+    }
+    /// If the app was closed in the middle of new music, the record says which sound is its own, so the change is finished or forgotten.
+    private static func settle(_ folder: URL) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for next in files where next.lastPathComponent.hasPrefix("next") && next.pathExtension == "wav" {
+            let mix = (try? JSONDecoder().decode(ShelfItem.self, from: Data(contentsOf: folder.appending(path: "item.json"))))?.sheet?.mix
+            if let mix, next.lastPathComponent == "next \(mix).wav" { _ = try? FileManager.default.replaceItemAt(folder.appending(path: "sound.wav"), withItemAt: next) }
+            else { try? FileManager.default.removeItem(at: next) }
+        }
     }
 
     private func folder(_ id: UUID) -> URL { Self.root.appending(path: id.uuidString) }
     private func full(_ id: UUID) -> URL { folder(id).appending(path: "sound.wav") }
     private func small(_ id: UUID) -> URL { folder(id).appending(path: "sound.m4a") }
+    private func spoken(_ id: UUID, _ kind: String) -> URL { folder(id).appending(path: "voices.\(kind)") }
+    /// The voices by themselves, for mouths that move and for new music. Each cue's `take` says where its row starts.
+    func voices(_ id: UUID) -> URL? { ["wav", "m4a"].map { spoken(id, $0) }.first { FileManager.default.fileExists(atPath: $0.path) } }
     private func picture(_ id: UUID) -> URL { folder(id).appending(path: "picture.png") }
     /// The sound to play or the picture to show. The full sound is newer whenever it is there.
     func file(_ id: UUID) -> URL? { [full(id), small(id), picture(id)].first { FileManager.default.fileExists(atPath: $0.path) } }
 
     /// Puts a finished sound on the shelf. The same id again replaces it, as when a show gets new music.
     /// False when it could not be kept; `trouble` says why. Something deleted meanwhile stays deleted.
-    @discardableResult func keep(_ item: ShelfItem, sound: URL) -> Bool {
+    @discardableResult func keep(_ item: ShelfItem, sound: URL, voices: URL? = nil) -> Bool {
         guard !gone.contains(item.id) else { return true }
-        let next = folder(item.id).appending(path: "next.wav"), card = folder(item.id).appending(path: "item.json")
+        let next = folder(item.id).appending(path: "next \(item.sheet?.mix.uuidString ?? "").wav"), card = folder(item.id).appending(path: "item.json")
         let before = try? Data(contentsOf: card)
         do {   // everything that needs room is written first, so a full phone leaves the old one whole
             try FileManager.default.createDirectory(at: folder(item.id), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: next)
             try FileManager.default.copyItem(at: sound, to: next)
+            if let voices, self.voices(item.id) == nil { try FileManager.default.copyItem(at: voices, to: spoken(item.id, "wav")) }   // new music never changes them
             try JSONEncoder().encode(item).write(to: card, options: .atomic)
             _ = try FileManager.default.replaceItemAt(full(item.id), withItemAt: next)
         } catch {   // leave no half-kept item behind
@@ -60,6 +76,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         if let at = items.firstIndex(where: { $0.id == item.id }) { items[at] = item } else { items.insert(item, at: 0) }
         print("SHELF kept \(item.kind.rawValue) '\(item.title)' \(item.seconds) s, \(items.count) on the shelf")
         shrink(item.id)
+        if FileManager.default.fileExists(atPath: spoken(item.id, "wav").path) { shrinkVoices(item.id) }
         return true
     }
 
@@ -94,6 +111,21 @@ struct ShelfItem: Codable, Identifiable, Sendable {
                 try FileManager.default.removeItem(at: from)
                 print("SHELF shrunk to \((try? small(id).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1) bytes")
             } catch { print("SHELF_SHRINK_FAILED \(error)") }
+        }
+    }
+
+    private func shrinkVoices(_ id: UUID) {
+        let from = spoken(id, "wav"), next = folder(id).appending(path: "voices \(UUID()).m4a"), to = spoken(id, "m4a")
+        Task {
+            defer { try? FileManager.default.removeItem(at: next) }
+            guard let job = AVAssetExportSession(asset: AVURLAsset(url: from), presetName: AVAssetExportPresetAppleM4A) else { return }
+            do {
+                try await job.export(to: next, as: .m4a)
+                guard FileManager.default.fileExists(atPath: from.path), !FileManager.default.fileExists(atPath: to.path) else { return }
+                try FileManager.default.moveItem(at: next, to: to)
+                try FileManager.default.removeItem(at: from)
+                print("SHELF voices kept, \((try? to.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1) bytes")
+            } catch { print("SHELF_VOICES_FAILED \(error)") }
         }
     }
 

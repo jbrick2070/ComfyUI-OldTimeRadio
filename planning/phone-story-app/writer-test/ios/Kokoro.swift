@@ -3,30 +3,6 @@
 import AVFoundation
 import SherpaOnnxC
 
-/// One of Kokoro's 28 English voices, by its number in voices.bin.
-struct KokoroVoice: Hashable, Sendable {
-    let id: Int32
-    var british: Bool { id >= 20 }
-    var name: String { Self.names[Int(id)] }
-    private static let names = ["Alloy", "Aoede", "Bella", "Heart", "Jessica", "Kore", "Nicole", "Nova", "River", "Sarah", "Sky",
-                                "Adam", "Echo", "Eric", "Fenrir", "Liam", "Michael", "Onyx", "Puck", "Santa",
-                                "Alice", "Emma", "Isabella", "Lily", "Daniel", "Fable", "George", "Lewis"]
-    static let heart = Self(id: 3), fenrir = Self(id: 14), michael = Self(id: 16), george = Self(id: 26)
-
-    /// A different voice for each character, by gender. George is kept for the announcer.
-    static func cast(_ members: [CastMember]) -> [String: KokoroVoice] {
-        var pools: [String: [Int32]] = ["female": [3, 21, 2, 9, 22, 5], "male": [14, 16, 24, 18, 27, 11], "": [17, 8, 25, 0]]
-        var out: [String: KokoroVoice] = [:]
-        for member in members {
-            let key = pools[member.gender] == nil ? "" : member.gender
-            let id = pools[key]!.removeFirst()
-            pools[key]!.append(id)   // a very big cast starts sharing
-            out[member.name] = Self(id: id)
-        }
-        return out
-    }
-}
-
 final class Kokoro: @unchecked Sendable {
     private let engine: OpaquePointer
     private let us: Pronounce, gb: Pronounce

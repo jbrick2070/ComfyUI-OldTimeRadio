@@ -65,7 +65,7 @@ struct AddBank: View {
                 HStack {
                     Text(one.name.capitalized)
                     Spacer()
-                    Picker(one.name.capitalized, selection: Binding(get: { voices[one.name] ?? "" }, set: { voices[one.name] = $0 })) { Text("Any voice").tag(""); Text("Woman").tag("female"); Text("Man").tag("male") }.tint(Ink.gold)
+                    Picker(one.name.capitalized, selection: Binding(get: { voices[one.name] ?? one.gender }, set: { voices[one.name] = $0 })) { Text("Any voice").tag(""); Text("Woman").tag("female"); Text("Man").tag("male") }.tint(Ink.gold)
                 }.frame(minHeight: 44)
             }
         }
@@ -82,7 +82,7 @@ struct AddBank: View {
                 done(try OwnBanks.add(ideas: ideas.split(whereSeparator: \.isNewline).map { clean(String($0)) }.filter { !$0.isEmpty }, name: clean(name))); ideas = ""
             case .script:
                 var story = try read().get()
-                story.cast = story.cast.map { CastMember(name: $0.name, gender: voices[$0.name] ?? "", card: "") }
+                story.cast = story.cast.map { CastMember(name: $0.name, gender: voices[$0.name] ?? $0.gender, card: "") }
                 done(try OwnBanks.add(script: story)); script = ""; author = ""
             case .news:
                 guard let link = OwnBanks.address(address) else { trouble = "That does not look like a web address."; return }

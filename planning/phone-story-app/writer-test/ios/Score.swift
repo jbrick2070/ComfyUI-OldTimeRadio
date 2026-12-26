@@ -3,7 +3,13 @@
 import Foundation
 
 /// One line of the finished show and where it sits in the audio. Acts: 0 opening, 1 to 3, 4 ending, 5 sign-off.
-struct Cue: Codable, Sendable { let who: String, text: String, sounds: String; var start: Double, end: Double; let act: Int }
+/// `end` is when the next thing may start; a long effect such as rain rings on under it. The last three are empty in shows made before they were kept.
+struct Cue: Codable, Sendable {
+    let who: String, text: String, sounds: String; var start: Double, end: Double; let act: Int
+    var take: Double? = nil      // where this row starts in the show's voices-only recording
+    var effect: String? = nil    // the effect a sound cue became: Effects.none when nothing suits its words, Effects.off when it was left out on purpose
+    var missed: Bool? = nil      // true when some or all of the line could not be spoken
+}
 
 enum Score {
     /// The first seven are played by the AI band, in the order bake_moods.py wrote them. The next two are made in code, for phones without it.
@@ -45,7 +51,7 @@ enum Score {
     // MARK: Putting the show together
 
     static func produce(voices: [Float], cues: [Cue], style: Style, title: String, places: [String], band: [Part: Clip] = [:]) -> Mix {
-        guard style != .none, !cues.isEmpty else { let v = Sound.voice(voices); return Mix(sound: Loudness.set(Clip(left: v, right: v)), cues: cues, effects: [], unknown: [], rooms: []) }
+        guard style != .none, !cues.isEmpty else { let v = Sound.voice(voices); return Mix(sound: Loudness.set(Clip(left: v, right: v)), cues: cues.map { var c = $0; if c.who.isEmpty { c.effect = Effects.off }; return c }, effects: [], unknown: [], rooms: places.map { _ in Effects.off }) }
         var dice = Dice(title)
         let player = Player(style: style, dice: &dice)
         func at(_ seconds: Double) -> Int { Int(seconds * rate) }
@@ -63,6 +69,7 @@ enum Score {
             moved.start = Double(speech.count) / rate
             if cue.who.isEmpty {
                 let name = Effects.name(for: cue.text)
+                moved.effect = name ?? Effects.none
                 if let name { effects.append((name, moved.start)) } else { unknown.append(cue.text) }
                 speech += [Float](repeating: 0, count: at(name.map(Effects.hold) ?? 0.9))
                 moved.end = Double(speech.count) / rate
@@ -112,16 +119,16 @@ enum Score {
             }
         }
         // Each scene's place, from its sting to just past the next one. Two scenes in the same place are one stretch of sound.
-        var rooms: [String] = [], air = Dice(title + " rooms"), scenes: [(name: String, from: Double, to: Double)] = []
+        let rooms = places.map(Rooms.name)   // every scene says how its place sounds, also when two run together
+        var air = Dice(title + " rooms"), scenes: [(name: String, from: Double, to: Double)] = []
         for act in 1...4 {
             guard let (first, end) = acts[act], places.indices.contains(act - 1) else { continue }
-            let name = Rooms.name(for: places[act - 1]), from = (stings.first { $0.0 == act }?.1 ?? first) + 0.8
+            let name = rooms[act - 1], from = (stings.first { $0.0 == act }?.1 ?? first) + 0.8
             if let before = scenes.last, act > 1, before.name == name, places[act - 1] == places[act - 2] { scenes[scenes.count - 1].to = end + 1.4 } else { scenes.append((name, from, end + 1.4)) }
         }
         var sides = [out, out]   // a place sounds a little different to each ear, which is what makes it feel wide
         for scene in scenes {
             for side in 0...1 { Rooms.add(scene.name, to: &sides[side], from: at(scene.from), to: at(scene.to), level: loud * 0.045, dice: &air) }
-            rooms.append(scene.name)
         }
         let voice = Sound.voice(speech)
         var show = Clip(left: Sound.double(sides[0]), right: Sound.double(sides[1]))
@@ -287,18 +294,20 @@ enum Score {
 
 /// The sound-effects table: noise, thumps and tones shaped to suggest the real thing.
 enum Effects {
+    static let none = "none", off = "off"
     private static let table: [(name: String, words: [String])] = [
         ("knock", ["knock"]), ("thunder", ["thunder", "thunderclap", "lightning"]), ("rain", ["rain", "downpour", "storm"]), ("waves", ["wave", "sea", "surf", "ocean", "tide"]),
         ("wind", ["wind", "gust", "breeze", "howl"]), ("bell", ["bell", "doorbell", "chime", "gong", "ding"]), ("phone", ["phone", "telephone", "ring"]), ("glass", ["glass", "shatter", "clink", "coin"]),
-        ("shot", ["gun", "gunshot", "gunfire", "shot", "bang", "blast", "explosion"]), ("crash", ["crash", "thud", "slam", "bump", "smash", "fall", "falls", "drop"]), ("creak", ["creak", "groan", "hinge", "screech", "scrape", "squeak"]),
+        ("whistle", ["whistle"]), ("beep", ["beep", "blip", "bleep"]), ("shot", ["gun", "gunshot", "gunfire", "shot", "bang", "blast", "explosion"]), ("thump", ["clunk", "thunk", "thump"]), ("crash", ["crash", "thud", "slam", "bump", "smash", "fall", "falls", "drop"]), ("creak", ["creak", "groan", "hinge", "screech", "scrape", "squeak"]),
         ("steps", ["footstep", "steps", "walk", "stairs"]), ("clock", ["clock", "tick"]),
-        ("foghorn", ["foghorn", "horn", "ship"]), ("siren", ["siren", "alarm"]), ("engine", ["engine", "car", "truck", "motor", "train", "boat"]),
+        ("foghorn", ["foghorn", "horn", "ship"]), ("siren", ["siren", "alarm"]), ("engine", ["engine", "car", "truck", "motor", "train", "boat", "whir"]),
         ("heart", ["heart", "heartbeat", "pulse"]), ("static", ["static", "radio", "crackle", "buzz", "hum"]), ("sizzle", ["sizzle", "sizzling", "fry", "steam", "hiss", "leak"]),
-        ("rustle", ["rustle", "paper", "page", "fabric", "leaves", "shuffle"]), ("water", ["splash", "drip", "water", "pour", "bubble", "gurgle"]), ("metal", ["metal", "metallic", "clank", "clang", "clatter", "rattle", "dishes", "chain"]), ("click", ["click", "switch", "lock", "key", "snap", "latch"]), ("door", ["door"])]
+        ("rustle", ["rustle", "paper", "page", "fabric", "leaves", "shuffle", "slide", "slid", "drag"]), ("water", ["splash", "drip", "water", "pour", "bubble", "gurgle"]), ("metal", ["metal", "metallic", "clank", "clang", "clatter", "rattle", "dishes", "chain"]), ("click", ["click", "switch", "lock", "key", "snap", "latch"]), ("door", ["door"])]
 
     /// "Rings" and "knocking" count, but "card" is not a car.
     static func same(_ word: String, _ key: String) -> Bool {
         word == key || (word.hasPrefix(key) && (key.count < 4 ? ["s"] : ["s", "es", "ed", "ing", "y"]).contains(String(word.dropFirst(key.count))))
+            || (key.last.map { [key + "\($0)ed", key + "\($0)ing"].contains(word) } ?? false)   // slammed, humming
             || (key.hasSuffix("e") && [key.dropLast() + "ing", key.dropLast() + "y"].contains(word[...]))   // crackling, creaky
     }
 
@@ -308,7 +317,7 @@ enum Effects {
     }
 
     static func hold(_ name: String) -> Double {
-        ["rain", "waves", "wind", "engine", "static", "sizzle"].contains(name) ? 1.9 : ["thunder", "siren", "foghorn", "steps", "phone", "clock"].contains(name) ? 2.0 : 1.3
+        ["rain", "waves", "wind", "engine", "static", "sizzle"].contains(name) ? 1.9 : ["whistle", "thunder", "siren", "foghorn", "steps", "phone", "clock"].contains(name) ? 2.0 : 1.3
     }
 
     static func add(_ name: String, to out: inout [Float], from first: Int, dice: inout Score.Dice) {
@@ -327,6 +336,10 @@ enum Effects {
 
         switch name {
         case "knock": for i in 0..<3 { thump(0.05 + Float(i) * 0.24, 175, 0.5, 26) }
+        case "thump": thump(0.05, 95, 0.5, 18); thump(0.3, 78, 0.28, 20)
+        case "whistle":   // a steam train's chord, with breath in it
+            for (at, long) in [(0, 0.45), (0.6, 1.2)] as [(Float, Float)] { put(at, long) { t in ((tone(622, t) + tone(740, t) + tone(932, t) * 0.8) * 0.085 + bright(0.5) * 0.05) * min(1, t * 14) * min(1, (long - t) * 8) } }
+        case "beep": for i in 0..<3 { put(0.05 + Float(i) * 0.32, 0.14) { t in tone(1050, t) * 0.16 * min(1, t * 200) } }
         case "door": put(0.05, 0.05) { t in bright(0.4) * 0.3 * expf(-t * 90) }; thump(0.35, 85, 0.6, 16)
         case "crash": thump(0.05, 62, 0.75, 11); put(0.05, 0.5) { t in dull(0.6) * 0.8 * expf(-t * 10) }
         case "shot": put(0.05, 0.9) { t in dull(0.75) * (1.4 * expf(-t * 22) + 0.25 * expf(-t * 4)) }

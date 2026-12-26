@@ -20,7 +20,7 @@ import Foundation
   ok(StoryText.newRows([ScriptRow(speaker:"HOLT",text:"No.")], after: [ScriptRow(speaker:"ROSE",text:"No.")]).count == 1, "same words, other person")
   ok(StoryText.castName("MR. GREEN", ["MR. HOLT","ROSE"]) == nil && StoryText.castName("MARK", ["MARA","FINN"]) == "MARA", "title is not a name")
   ok(StoryText.castName("DETECTIVE ROSE", ["ROSE","HOLT"]) == "ROSE" && StoryText.castName("IVES", ["CAPTAIN IVES","YOUNG PILOT WREN"]) == "CAPTAIN IVES", "titles still match")
-  ok(StoryText.gender("name  female, sharp") == "female", "gender in description")
+  ok(Casting.gender(name: "X", said: "name  female, sharp") == "female", "gender in description")
   ok(StoryText.castName("GUY", ["GUS","DOT","PEARL"]) == "GUS", "GUY means GUS")
   ok(StoryText.castName("PERL", ["GUS","DOT","PEARL"]) == "PEARL" && StoryText.castName("DO", ["GUS","DOT","PEARL"]) == "DOT", "a dropped letter is a slip")
   ok(StoryText.castName("MEDIC", ["CAPTAIN IVES","ENGINEER SOTO"]) == nil, "stranger stays out")
@@ -33,7 +33,7 @@ import Foundation
   ok(StoryText.beforeStutter("MARA: Why?\nFINN: I... I... I... I... I... I...") == "MARA: Why?", "one endless line")
   let same = "FINN: Help me.\nMARA: You are lying!\nFINN: Yes.\nMARA: You are lying!\nFINN: So?\nMARA: You are lying!"
   ok(StoryText.beforeStutter(same) == "FINN: Help me.\nMARA: You are lying!\nFINN: Yes.", "same line three times")
-  ok(StoryText.gender("male") == "male" && StoryText.parsePlan("PERSON 1: HOLT | male | butler to a female judge").cast[0].gender == "male", "gender field wins")
+  ok(Casting.gender(name: "X", said: "male") == "male" && StoryText.parsePlan("PERSON 1: HOLT | male | butler to a female judge").cast[0].gender == "male", "gender field wins")
   ok(StoryText.castName("CAPTAIN", ["THE CAPTAIN","ROSE"]) == "THE CAPTAIN", "a title can be the name")
   var m = StoryPlan(); m.cast = [CastMember(name:"MARA",gender:"",card:"")]
   ok(StoryText.addMissing(&m, from: "MARK and MARA argue.") == ["MARK"], "MARK is not MARA")
@@ -183,6 +183,59 @@ import Foundation
   let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall man, red coat\nPLACE 3:\na dark cellar\n\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
   ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[3].object == "a key", "the painter's words land where they belong")
   ok(WriterRoom.look("gray hair, long coat", gender: "male") == "man, gray hair, long coat" && WriterRoom.look("a pale mist", gender: "") == "a pale mist" && WriterRoom.look("young boy, red cap", gender: "male") == "young boy, red cap" && WriterRoom.look("old man, a man's coat", gender: "female") == "old woman, a man's coat", "the cast list decides who is a man or a woman")
+  // Casting: one place settles who is a woman or a man, and voices follow it.
+  for (name, said, card, want) in [("CLARA", "archivist", "wants to preserve the reel", "female"), ("TOM", "", "father of a girl", "male"), ("PEARL", "name", "the food critic", "female"), ("MARA", "", "", "female"), ("FINN", "", "", "male"),
+                                   ("THE ECHO", "voice for the machine", "the drone", ""), ("THE REEL", "object with no body", "holds the missing sheet", ""), ("ROBIN", "male or female", "a sailor", ""), ("SUSAN KING", "", "", "female"), ("THE KING", "", "", "male"),
+                                   ("ROBIN", "", "misses her son", ""), ("ROVER 7", "", "a man's old machine", ""), ("HOLT", "male", "butler to a female judge", "male"), ("SAGE", "woman", "a guide", "female"), ("CAPTAIN HELEN HOWARD", "", "", "female")] {
+    let got = Casting.gender(name: name, said: said, card: card); ok(got == want, "\(name) \(said) is '\(got)'")
+  }
+  let slots = StoryText.parsePlan("PERSON 1: CLARA || wants the reel\nPERSON 2: ECHO | voice for the clock | keeps time\nPERSON 3: THE ARCHIVE | archivist |")
+  ok(slots.cast.map(\.gender) == ["female", "", ""] && slots.cast[0].card == "wants the reel" && slots.cast[0].look == nil && slots.cast[1].look == "" && slots.cast[2].card == "archivist", "an empty slot keeps the words in place, and a voice is never seen \(slots.cast)")
+  let crowd = KokoroVoice.cast((1...9).map { CastMember(name: "GUARD \($0)", gender: "", card: "") } + (1...6).map { CastMember(name: "W\($0)", gender: "female", card: "") })
+  ok(crowd.count == 16 && Set(crowd.values).count == 16 && crowd["ANNOUNCER"] == .george, "sixteen people, sixteen voices")
+  ok(KokoroVoice.cast([CastMember(name: "CLARA", gender: "female", card: ""), CastMember(name: "TOM", gender: "male", card: "")]).mapValues(\.name) == ["ANNOUNCER": "George", "CLARA": "Heart", "TOM": "Fenrir"], "first voices are the best ones")
+  for (words, want) in [("SOFT CLUNK: something sliding inside", "thump"), ("train whistle", "whistle"), ("a train passes", "engine"), ("wind whistling", "wind"), ("robot beeping", "beep"), ("drawer sliding shut", "rustle"), ("CLATTER: dishes hitting the floor", "metal"), ("a purple idea", "none"), ("a door slammed", "crash"), ("machine humming", "static"), ("a card", "none")] {
+    ok((Effects.name(for: words) ?? Effects.none) == want, "sound of \(words): \(Effects.name(for: words) ?? "none")")
+  }
+  // The ledger: a show from every bank that needs no AI must come out whole, with and without music, and any hole must be noticed.
+  func act(_ script: Script, _ style: Score.Style) -> (Script, [Cue], SoundSheet, Double) {
+    var script = script; script.complete()
+    var voices: [Float] = [], raw: [Cue] = []
+    for (row, act) in script.performed {
+      let at = Double(voices.count) / 24000
+      voices += [Float](repeating: 0.1, count: 7200) + [Float](repeating: 0, count: 2400)
+      raw.append(Cue(who: row.speaker, text: row.text, sounds: row.speaker.isEmpty ? "" : "x", start: at, end: at + 0.3, act: act, take: at))
+    }
+    let mix = Score.produce(voices: voices, cues: raw, style: style, title: script.title, places: script.scenes.map(\.place))
+    return (script, mix.cues, SoundSheet(voices: KokoroVoice.cast(script.cast).mapValues(\.name), music: style.rawValue, rooms: mix.rooms), Double(mix.sound.left.count) / 48000)
+  }
+  let silentRoom = WriterRoom(banks: banks) { _, _, _ in throw Banks.Trouble(words: "no AI") }
+  var whole: Script?
+  for bank in banks.all where !bank.writer.usesAI {
+    for offer in ((try? banks.offers(bank)) ?? []).prefix(3) {
+      guard let material = try? banks.material(bank, offer.id), let (script, _) = try? await silentRoom.write(bank, material, tell: { _ in }) else { ok(false, "\(bank.id) \(offer.id) performs"); continue }
+      whole = whole ?? script
+      for style in [Score.Style.organ, .none] { let (s, c, h, t) = act(script, style), fault = Ledger.fault(s, c, h, seconds: t); ok(fault == nil, "ledger of \(script.title), \(style.rawValue): \(fault ?? "whole")") }
+    }
+  }
+  var twin = StoryText.header(q); twin.bank = "my_story"; twin.credit = "c"; twin.scenes[3].place = twin.scenes[2].place
+  for n in twin.scenes.indices { twin.scenes[n].rows = [ScriptRow(speaker: "ROSE", text: "Hello \(n)."), ScriptRow(speaker: "", text: n == 0 ? "a purple idea" : "door"), ScriptRow(speaker: "HOLT", text: "Yes.")] }
+  let (s, c, h, t) = act(twin, .organ)
+  ok(Ledger.fault(s, c, h, seconds: t) == nil && h.rooms.count == 4 && c.compactMap(\.effect) == ["none", "door", "door", "door"], "two scenes in one place each keep their room \(Ledger.fault(s, c, h, seconds: t) ?? "") \(h.rooms)")
+  ok(act(twin, .none).2.rooms == ["off", "off", "off", "off"] && act(twin, .none).1.compactMap(\.effect) == ["off", "off", "off", "off"], "voices only says the sounds are off on purpose")
+  func broken(_ why: String, _ change: (inout Script, inout [Cue], inout SoundSheet) -> Void) { var (a, b, d) = (s, c, h); change(&a, &b, &d); let f = Ledger.fault(a, b, d, seconds: t); ok(f != nil, "noticed \(why): \(f ?? "NOTHING")") }
+  broken("a lost row") { _, c, _ in c.remove(at: 3) }
+  broken("rows in the wrong order") { _, c, _ in c.swapAt(1, 3) }
+  broken("no voice") { _, _, h in h.voices["ROSE"] = nil }
+  broken("a shared voice") { _, _, h in h.voices["ROSE"] = h.voices["HOLT"] }
+  broken("no music") { _, _, h in h.music = "" }
+  broken("a missing room") { _, _, h in h.rooms.removeLast() }
+  broken("a sound nobody accounted for") { _, c, _ in c[2].effect = nil }
+  broken("a row past the end") { _, c, _ in c[c.count - 1].end = 9999 }
+  broken("no look") { s, _, _ in s.cast[0].look = nil }
+  if let whole, let data = try? JSONEncoder().encode(whole), let back = try? JSONDecoder().decode(Script.self, from: data) { ok(back.performed.count == whole.performed.count, "a script survives being saved") } else { ok(false, "a script survives being saved") }
+  let older = #"[{"who":"A","text":"x","sounds":"","start":0,"end":1,"act":0}]"#
+  ok((try? JSONDecoder().decode([Cue].self, from: Data(older.utf8)))?.first?.take == nil && (try? JSONDecoder().decode([Cue].self, from: Data(older.utf8))) != nil, "shows made before this still open")
   // A classic's last scene can run well over a minute; its last lines still need the band.
   let speechy = (0..<(24000 * 150)).map { Float(sin(Double($0) * 0.05)) * 0.2 }
   let lengthy = (0..<15).map { Cue(who: "A", text: "x", sounds: "", start: Double($0) * 10, end: Double($0) * 10 + 9, act: $0 < 5 ? 3 : 4) }

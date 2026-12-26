@@ -2,7 +2,7 @@
 // and nothing further upstream. Same job as Old Time Radio's ledger, see planning/phone-story-app/ARCHITECTURE.md.
 import Foundation
 
-struct CastMember: Codable, Sendable, Equatable { let name: String; let gender: String; let card: String; var look: String? = nil }   // look: what a camera would see; "" for a voice that is never seen
+struct CastMember: Codable, Sendable, Equatable { var name: String, gender: String, card: String; var look: String? = nil }   // look: what a camera would see; "" for a voice that is never seen
 struct ScriptRow: Codable, Equatable, Sendable { let speaker: String; let text: String }   // speaker "" is a sound cue
 
 /// The real news behind a made-up story.
