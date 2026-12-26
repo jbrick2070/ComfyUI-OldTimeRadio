@@ -49,7 +49,7 @@ enum MovieMaker {
                 for n in 0..<frames {
                     try Task.checkCancellation(); try await room(\.seen)
                     let time = Double(n) / Double(Reel.rate)
-                    await projector.ready(at: time)
+                    projector.ready(at: time)
                     try autoreleasepool {
                         var page: CVPixelBuffer?
                         guard let pool = bench.pages.pixelBufferPool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &page) == kCVReturnSuccess, let page else { throw bench.writer.error ?? Trouble(words: "There was no room for the next picture.") }

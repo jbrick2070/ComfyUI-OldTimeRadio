@@ -21,7 +21,7 @@ import UniformTypeIdentifiers
         var spent = 0.0
         for (i, n) in picks.enumerated() {
             let part = reel.parts[n], at = n == reel.parts.count - 1 ? reel.seconds - 0.5 : part.start + (part.end - part.start) * 0.6
-            let one = Projector.context(w, h)!; await projector.ready(at: at); projector.draw(one, CGSize(width: w, height: h), at: at)
+            let one = Projector.context(w, h)!; projector.ready(at: at); projector.draw(one, CGSize(width: w, height: h), at: at)
             let began = Date(); for k in 0..<5 { projector.draw(one, CGSize(width: w, height: h), at: at + Double(k) * 0.01) }; spent += Date().timeIntervalSince(began) / 5
             page.at(Double(i % across * w), Double((i / across + 1) * h), scale: 1, -1) { page.draw(one.makeImage()!, in: CGRect(x: 0, y: 0, width: w, height: h)) }
         }

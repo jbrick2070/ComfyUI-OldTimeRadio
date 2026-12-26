@@ -10,7 +10,8 @@ import SwiftUI
     private(set) var total = 0
     private(set) var latest: UIImage?
     private(set) var subject = ""         // who or what the latest one is
-    private(set) var trouble = ""
+    private(set) var trouble = ""         // what went wrong, for `look` of `troubled`
+    private(set) var troubled: UUID?
     private(set) var stopping = false
     private(set) var seconds = 0.0
     private var work: Task<Bool, Never>?
@@ -39,14 +40,14 @@ import SwiftUI
 
     private func run(_ id: UUID, _ look: Look) async -> Bool {
         let shelf = Shelf.shared, store = ModelStore.shared
-        trouble = ""; stopping = false; latest = nil; subject = ""; done = 0; total = 0; seconds = 0
+        trouble = ""; troubled = id; self.look = look.id; stopping = false; latest = nil; subject = ""; done = 0; total = 0; seconds = 0
         guard let item = shelf.items.first(where: { $0.id == id }), let plan = shelf.visuals(id, look: look.id) else { trouble = "That show could not be opened."; return false }
         let jobs = PaintRoom.jobs(plan, item.script, look), every = PaintRoom.jobs(plan, item.script, look, all: true).count
         guard !jobs.isEmpty else { return true }
         if let why = hold(look) { trouble = why; return false }
         // One maker at a time, so only one model is ever in memory. A look can only get here with makers this app has.
         guard jobs.allSatisfy({ $0.picture.maker == "nano" }), store.state(.nano) == .ready else { trouble = "\(Self.models(look).first?.name ?? "The painter") needs its download."; return false }
-        show = id; self.look = look.id; total = every; done = every - jobs.count; store.drawing = AIModel.nano.id
+        show = id; total = every; done = every - jobs.count; store.drawing = AIModel.nano.id
         shelf.stop(); Awake.begin()
         defer { show = nil; stopping = false; store.drawing = nil; Awake.end() }
         let began = Date(), painter = NanoPainter(folder: ModelStore.folder(.nano))
@@ -118,7 +119,7 @@ struct LooksSheet: View {
                 Button { Task { await show.paint(look) } } label: { Text(left == show.pictures(look) ? "Paint \(left) pictures" : "Paint the last \(left)").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(shop.working || shop.busy() != nil)
                 Text(shop.busy() ?? "It happens on this iPhone, with no internet. The show waits while it paints.").font(Face.text(.footnote))
             } else if !chosen { Button { show.wear(look); dismiss() } label: { Text("Use this look").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(shop.working) }
-            if !look.steps.isEmpty, !painting, !shop.trouble.isEmpty { Text(shop.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
+            if !look.steps.isEmpty, !painting, !shop.trouble.isEmpty, shop.troubled == show.item.id, shop.look == look.id { Text(shop.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
         }
         .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(chosen ? Ink.velvet : Ink.panel))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(chosen ? 1 : 0), lineWidth: 2))

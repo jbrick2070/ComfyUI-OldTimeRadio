@@ -20,7 +20,7 @@ import Foundation
         for n in [15, Int(length * 15), Int(length * 30) - 10] {
             let image = try await shots.image(at: CMTime(value: CMTimeValue(n), timescale: 30)).image, w = image.width, h = image.height
             let a = Projector.context(w, h)!, b = Projector.context(w, h)!
-            a.at(0, Double(h), scale: 1, -1) { a.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }; await projector.ready(at: Double(n) / 30); projector.draw(b, CGSize(width: w, height: h), at: Double(n) / 30)
+            a.at(0, Double(h), scale: 1, -1) { a.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }; projector.ready(at: Double(n) / 30); projector.draw(b, CGSize(width: w, height: h), at: Double(n) / 30)
             let x = a.data!.assumingMemoryBound(to: UInt8.self), y = b.data!.assumingMemoryBound(to: UInt8.self), count = a.bytesPerRow * h
             worst = max(worst, stride(from: 0, to: count, by: 7).reduce(0.0) { $0 + abs(Double(x[$1]) - Double(y[$1])) } / Double(count / 7))
         }

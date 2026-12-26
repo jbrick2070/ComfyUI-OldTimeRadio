@@ -18,7 +18,7 @@ struct Panels: Stage {
     }
 
     /// Opens the files a shot needs, before its first picture is due.
-    func ready(_ shot: Shot) async {
+    func ready(_ shot: Shot) {
         if let room = room(shot) { album.open(room) }
         for name in shot.seen { if let one = pictures["person \(name)"] { album.open(one) } }
     }
@@ -204,6 +204,8 @@ extension Dots {
         }
     }
 
+    /// The dots from here to there that are in the picture. None when a face runs off its edge.
+    private func within(_ from: Double, _ to: Double) -> Range<Int> { let a = min(max(0, Int(from)), side); return a..<max(a, min(side, Int(to) + 1)) }
     private func dot(_ x: Int, _ y: Double, _ c: Int, _ from: [UInt8]) -> Double {
         let low = min(max(Int(y), 0), side - 1), high = min(low + 1, side - 1), k = min(1, max(0, y - Double(low)))
         return Double(from[(low * side + x) * 4 + c]) * (1 - k) + Double(from[(high * side + x) * 4 + c]) * k
@@ -214,12 +216,12 @@ extension Dots {
         let n = Double(side), from = v, left = face.mouth[0] * n, right = face.mouth[3] * n, middle = (left + right) / 2, half = max(2, (right - left) / 2)
         let drop = open * min(face.h * 0.085, (right - left) / n * 0.42 + 0.008) * n, reach = max((face.chin - face.mouth[2]) * n * 1.5, drop * 3), wide = half
         let slope = (face.mouth[4] - face.mouth[1]) * n / max(1, right - left), corner = (face.mouth[1] + face.mouth[4]) / 2 * n, sag = face.mouth[2] * n - corner
-        for x in max(0, Int(middle - wide))..<min(side, Int(middle + wide) + 1) {
+        for x in within(middle - wide, middle + wide) {
             let u = (Double(x) - middle) / half, lips = max(0, 1 - u * u)
             let line = corner + slope * (Double(x) - middle) + sag * lips   // where the lips part here
             let gap = drop * min(1, lips * 1.5)
             guard gap > 0.05 else { continue }
-            for y in max(0, Int(line))..<min(side, Int(line + reach) + 1) {
+            for y in within(line, line + reach) {
                 let d = Double(y) - line, i = (y * side + x) * 4
                 let source = line + (d < gap ? 0 : (d - gap) / max(1, reach - gap) * reach)
                 let dark = min(1, max(0, gap - d + 0.5)) * min(1, max(0, d + 0.5))
@@ -239,11 +241,11 @@ extension Dots {
         let n = Double(side), from = v
         for eye in face.eyes where eye.count == 4 {
             let cx = (eye[0] + eye[2]) / 2 * n, cy = (eye[1] + eye[3]) / 2 * n, rx = max(2, (eye[2] - eye[0]) / 2 * n * 1.22), ry = max(1.5, (eye[3] - eye[1]) / 2 * n * 1.35)
-            for x in max(0, Int(cx - rx))..<min(side, Int(cx + rx) + 1) {
+            for x in within(cx - rx, cx + rx) {
                 let u = (Double(x) - cx) / rx, tall = ry * max(0, 1 - u * u).squareRoot()
                 guard tall > 0.5 else { continue }
                 let top = cy - tall, low = cy + tall
-                for y in max(0, Int(top))..<min(side, Int(low) + 1) {
+                for y in within(top, low) {
                     let k = (Double(y) - top) / (low - top), i = (y * side + x) * 4, soft = min(1, (1 - abs(u)) * 5) * min(1, k * 4), lash = max(0, 1 - abs(k - 0.86) * 9) * 0.6
                     for c in 0..<3 { let lid = dot(x, top - (1 - k) * tall * 0.9 - 1, c, from) * (1 - lash); v[i + c] = UInt8(min(255, max(0, Double(v[i + c]) * (1 - soft) + lid * soft))) }
                 }

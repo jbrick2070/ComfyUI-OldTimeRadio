@@ -12,7 +12,7 @@ actor Drawer {
     func draw(_ time: Double, _ size: CGSize, captions: Bool, calm: Bool, lift: Double) async -> CGImage? {
         let w = Int(size.width), h = Int(size.height)
         guard w > 0, h > 0 else { return nil }
-        await projector.ready(at: time)
+        projector.ready(at: time)
         if page?.width != w || page?.height != h { page = Projector.context(w, h) }
         guard let page else { return nil }
         let began = CACurrentMediaTime()

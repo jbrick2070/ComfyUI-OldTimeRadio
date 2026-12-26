@@ -26,13 +26,19 @@ enum PaintRoom {
     static func jobs(_ sheet: VisualSheet, _ script: Script?, _ look: Look, maker: String? = nil, all: Bool = false) -> [PaintJob] {
         sheet.pictures.compactMap { picture in
             guard all || picture.file.isEmpty, let step = look.steps.first(where: { $0.slot == picture.kind.rawValue }), maker == nil || step.maker == maker else { return nil }
-            let who = script?.cast.first { "person \($0.name)" == picture.id }, human = who.map { Figure(name: $0.name, look: $0.look ?? "", gender: $0.gender).body == .person } ?? false
-            let say = picture.kind == .person && !human ? step.thing ?? step.say : step.say
+            let who = script?.cast.first { "person \($0.name)" == picture.id }, body = who.map { Figure(name: $0.name, look: $0.look ?? "", gender: $0.gender).body }, human = body == .person
+            let say = body == .machine || body == .thing ? step.thing ?? step.say : step.say   // a ghost or a hare still has a face
             // The painter reads about 75 word pieces, and how to paint comes last, so a very long description is cut before that is lost.
-            let words = picture.words.split(whereSeparator: \.isWhitespace).prefix(38).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " .,;"))
+            let told = human ? Self.sexed(picture.words, who?.gender ?? "") : picture.words, words = told.split(whereSeparator: \.isWhitespace).prefix(38).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " .,;"))
             var one = picture; one.maker = step.maker
             return PaintJob(picture: one, words: (say ?? "{words}").replacingOccurrences(of: "{words}", with: words), human: human)
         }
+    }
+
+    /// A look from a book may only say "scholar of thirty", and the painting has to match the voice.
+    static func sexed(_ words: String, _ gender: String) -> String {
+        guard let who = ["female": "a woman", "male": "a man"][gender], words.range(of: #"\b(wo)?(man|men)\b|\w+(man|woman)\b|\b(boy|girl|lady|gentleman|lad|lass|mother|father|wife|husband|widow|queen|king|child)\b"#, options: [.regularExpression, .caseInsensitive]) == nil else { return words }
+        return "\(who), \(words)"
     }
 
     struct Done { let image: CGImage; var picture: Picture; let good: Bool }
@@ -94,6 +100,7 @@ struct Dots {
         }
         guard ok else { return nil }
     }
+    init(side: Int) { self.side = side; v = [UInt8](repeating: 0, count: side * side * 4) }
     private static func page(_ at: UnsafeMutableRawPointer?, _ n: Int) -> CGContext? {
         CGContext(data: at, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
     }

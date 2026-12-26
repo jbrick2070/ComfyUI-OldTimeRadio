@@ -26,10 +26,10 @@ struct Moment: Sendable {
 protocol Layer { var still: Bool { get }; func draw(_ c: CGContext, _ now: Moment) }
 /// One way to put a show on screen. It can use drawings, painted pictures or film from any number of models, a different one for every shot.
 protocol Stage {
-    func ready(_ shot: Shot) async          // loads what a shot needs before it is drawn: pictures, or a piece of film
+    func ready(_ shot: Shot)                // loads what a shot needs before it is drawn: pictures, or a piece of film
     func layers(_ shot: Shot) -> [any Layer]?   // nil: it cannot show this, so the projector shows something it can
 }
-extension Stage { func ready(_ shot: Shot) async {} }
+extension Stage { func ready(_ shot: Shot) {} }
 
 final class Projector {
     let show: Showing
@@ -60,10 +60,10 @@ final class Projector {
     /// The stage that draws each shot, for tests.
     var stagesUsed: [String] { drawnBy }
 
-    /// Call before drawing a moment. The next shot is made ready too.
-    func ready(at time: Double) async {
+    /// Call before drawing a moment. The next shot is made ready too. It never waits, so two drawings can never be in here at once.
+    func ready(at time: Double) {
         guard let n = show.reel.part(at: time)?.shot else { return }
-        for i in [n, n + 1] where onScreen.indices.contains(i) { await stages[drawnBy[i]]?.ready(onScreen[i]) }
+        for i in [n, n + 1] where onScreen.indices.contains(i) { stages[drawnBy[i]]?.ready(onScreen[i]) }
     }
 
     /// Draws one moment into a context whose y goes down. Captions over the picture can be lifted, by a share of its height, out of the way of buttons.
