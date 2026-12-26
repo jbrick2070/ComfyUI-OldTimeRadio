@@ -65,16 +65,17 @@ final class Projector {
     /// Draws one moment into a context whose y goes down.
     func draw(_ c: CGContext, _ size: CGSize, at time: Double, captions: Bool = true, calm: Bool = false) {
         c.setFillColor(Tint.night.cg()); c.fill(CGRect(origin: .zero, size: size))
-        // A wide frame is all picture. Any other shape has the picture on top and the words under it.
-        let full = size.width / size.height > 1.6, w = size.width, high = full ? size.height : w * 9 / 16
-        let top = full ? 0 : max(0, (size.height - high) * 0.24 - (size.height > w ? 0 : (size.height - high) * 0.24))
+        // A wide frame is all picture. Any other shape has the picture on top, closer in, and the words under it. Nothing that matters is
+        // ever in the 200 at either side, so a narrow frame can leave those off and have a bigger picture.
+        let full = size.width / size.height > 1.6, w = size.width, high = full ? size.height : min(w * 3 / 4, size.height * 0.66)
+        let top = size.height > w * 1.1 ? (size.height - high) * 0.2 : 0
         let stageBox = CGRect(x: 0, y: top, width: w, height: high)
         let words = full ? CGRect(x: w * 0.1, y: size.height * 0.775, width: w * 0.8, height: size.height * 0.19) : CGRect(x: w * 0.05, y: stageBox.maxY + w * 0.03, width: w * 0.9, height: size.height - stageBox.maxY - w * 0.06)
         guard let part = show.reel.part(at: time), onScreen.indices.contains(part.shot) else { return }
         let shot = onScreen[part.shot], into = max(0, time - part.start), length = max(0.01, part.end - part.start), cue = show.cue(at: time)
         let now = Moment(time: time, into: into, share: min(1, into / length), cue: cue, loud: cue?.who.isEmpty == false ? show.loudness(at: time) : 0, calm: calm)
-        c.saveGState(); c.clip(to: stageBox); c.translateBy(x: stageBox.minX, y: stageBox.minY); c.scaleBy(x: w / Self.wide, y: high / Self.tall)
-        c.saveGState(); camera(c, shot, now); picture(c, part.shot, shot, stageBox.size, now); c.restoreGState()
+        c.saveGState(); c.clip(to: stageBox); c.translateBy(x: stageBox.midX - Self.wide / 2 * high / Self.tall, y: stageBox.minY); c.scaleBy(x: high / Self.tall, y: high / Self.tall)
+        c.saveGState(); camera(c, shot, now); picture(c, part.shot, shot, CGSize(width: high * 16 / 9, height: high), now); c.restoreGState()
         if shot.kind == .title { titleCard(c, now) }
         if shot.kind == .credits, time > show.reel.roll { credits(c, time - show.reel.roll) }
         // Each cut to another place comes up from dark; cuts inside a scene are plain.
@@ -161,8 +162,8 @@ final class Projector {
         let step = min(66, 720 / count), size = min(step * 0.72, rows.flatMap(\.1).map { step * 0.72 * 800 / max(800, Self.width($0, Self.bold, step * 0.72)) }.min() ?? 40)
         var y = 450 - step * count / 2 + step * 0.72
         for (job, names) in rows {
-            Self.put(c, job.uppercased(), Self.narrow, size * 0.86, .gold, x: 600 - Self.width(job.uppercased(), Self.narrow, size * 0.86), y: y, .left, alpha: shown)
-            for name in names { Self.put(c, name, Self.bold, size, .cream, x: 640, y: y, .left, alpha: shown); y += step }
+            Self.put(c, job.uppercased(), Self.narrow, size * 0.86, .gold, x: 510 - Self.width(job.uppercased(), Self.narrow, size * 0.86), y: y, .left, alpha: shown)
+            for name in names { Self.put(c, name, Self.bold, size, .cream, x: 550, y: y, .left, alpha: shown); y += step }
         }
     }
 }

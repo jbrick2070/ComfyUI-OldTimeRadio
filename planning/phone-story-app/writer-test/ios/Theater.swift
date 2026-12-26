@@ -74,7 +74,7 @@ actor Drawer {
     func watch() {
         guard playing, let player else { return }
         if rest == nil {
-            if player.isPlaying { last = player.currentTime } else if last > player.duration - 0.6 { rest = (player.duration, CACurrentMediaTime()); last = 0 } else { playing = false }
+            if player.isPlaying { last = player.currentTime } else if last > player.duration - 0.6 { rest = (player.duration - AVAudioSession.sharedInstance().outputLatency, CACurrentMediaTime()); last = 0 }   // a far speaker is still talking else { playing = false }
         } else if time >= reel.seconds { rest = (reel.seconds, 0); playing = false }
     }
     func close() { player?.stop(); player = nil; drawer = nil; playing = false; rest = nil }
@@ -88,6 +88,7 @@ struct TheaterView: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.verticalSizeClass) private var tall
     @State private var controls = true
+    @State private var kept = false   // the phone is being kept awake for this
 
     init(_ show: Screening) { _show = State(initialValue: show) }
 
@@ -105,11 +106,16 @@ struct TheaterView: View {
         .foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).statusBarHidden(side).persistentSystemOverlays(side && !controls ? .hidden : .automatic)
         .task { await show.start() }
         .onAppear { Turning.allow(true) }
-        .onDisappear { show.close(); Turning.allow(false) }
+        .onDisappear { show.close(); awake(false); Turning.allow(false) }
+        .task(id: "\(side) \(controls) \(show.playing)") {   // sideways, the controls would sit on the captions, so they step aside
+            guard side, controls, show.playing, !UIAccessibility.isVoiceOverRunning, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            withAnimation(.snappy) { controls = false }
+        }
         .onChange(of: phase) { if phase == .background { show.pause() } }
-        .onChange(of: show.playing, initial: true) { UIApplication.shared.isIdleTimerDisabled = show.playing }
+        .onChange(of: show.playing, initial: true) { awake(show.playing) }
     }
 
+    private func awake(_ on: Bool) { guard on != kept else { return }; kept = on; if on { Awake.begin() } else { Awake.end() } }
     private var stage: some View {
         ZStack {
             StageView(show: show, captions: captions, calm: calm).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)

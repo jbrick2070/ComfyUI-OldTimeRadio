@@ -23,7 +23,7 @@ struct Figure: Equatable, Sendable {
         func has(_ any: String) -> Bool { Self.has(look, any) }
         let parts = look.split(separator: ",").map(String.init)
         func part(_ any: String) -> String { parts.first { Self.has($0, any) } ?? "" }
-        let human = has("woman|man|girl|boy|child|lady|gentleman|soldier|sailor|hair|beard|face")
+        let human = has("woman|man|girl|boy|child|lady|gentleman|soldier|sailor|hair|beard")
         if !human {
             if has("machine|robot|android|computer|engine|metallic|mechanical|console") || Self.has(name, "machine|robot|computer|engine|gearbox|dispenser|reel|radio|ship|terminal|A\\.?I") { body = .machine }
             else if has("creature|animal|ghost|spirit|monster|beast|fur|feathers|wings|mist") { body = .creature }
@@ -57,9 +57,11 @@ struct Figure: Equatable, Sendable {
         let spare = [Tint(0x3D61B0), Tint(0xA83A45), Tint(0x4C7A55), Tint(0xC2963E), Tint(0x8A8699), Tint(0x86603F)].map { $0.mix(.plum, 0.5) }
         for one in cast where one.look?.isEmpty == false {
             var figure = Figure(name: one.name, look: one.look ?? "", gender: one.gender), n = 0
-            while n < 12, taken.contains(where: { $0.twin(figure) }) {
+            let bare = figure.hat == .none && figure.age != .child
+            while n < 16, taken.contains(where: { $0.twin(figure) }) {
                 figure.cloth = spare[(taken.count + n) % spare.count]
                 if n > 0 || figure.body == .person { figure.hair = Hair.allCases[(taken.count * 2 + n) % (figure.woman ? 7 : 4)] }
+                if n > 3, bare { figure.hat = n < 8 ? .cap : n < 12 ? .fedora : .none }   // out of hair, so a hat
                 if n > 2 { figure.wear = Wear.allCases[(taken.count + n) % Wear.allCases.count] }
                 n += 1
             }

@@ -117,7 +117,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
 
     /// Apple's model sometimes answers with the room, "a closed door, dim light", or gives the whole cast the same look.
     static func describesSomebody(_ text: String) -> Bool {
-        text.range(of: #"\b(hair(ed)?|bald|face[ds]?|eyes?|beard(ed)?|mustache|moustache|skin(ned)?|shoulders?|clothes|clothing|coat|jacket|dress(ed)?|suit|uniform|shirt|robes?|cloak|gown|apron|hat|cap|hood(ed)?|veil|scarf|boots|armor|rags|machine|robot|android|metal(lic)? (body|frame|shell|skin|arms?|case)|creature|animal|ghost|spirit|monster|fur|feathers|wings|wom[ae]n|m[ae]n|girl|boy|child|soldier|sailor)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        text.range(of: #"\b(hair(ed)?|bald|lady|gentlem[ae]n|elderly|glasses|spectacles|sweater|officer|soldier|sailor|face[ds]?|eyes?|beard(ed)?|mustache|moustache|skin(ned)?|shoulders?|clothes|clothing|coat|jacket|dress(ed)?|suit|uniform|shirt|robes?|cloak|gown|apron|hat|cap|hood(ed)?|veil|scarf|boots|armor|rags|machine|robot|android|metal(lic)? (body|frame|shell|skin|arms?|case)|creature|animal|ghost|spirit|monster|fur|feathers|wings|wom[ae]n|m[ae]n|girl|boy|child|soldier|sailor)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The cast list knows who is a man and who is a woman; the AI sometimes mixes them up.

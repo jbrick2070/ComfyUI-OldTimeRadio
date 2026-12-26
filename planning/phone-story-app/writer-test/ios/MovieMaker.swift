@@ -38,12 +38,13 @@ enum MovieMaker {
         }
         do {
             // Both at once: the file takes a little of each in turn, and either one alone would wait forever for the other.
-            async let sounds: Void = {
+            try await withThrowingTaskGroup(of: Void.self) { both in
+            both.addTask {
                 while true { try await room(\.said); guard let some = bench.heard.copyNextSampleBuffer() else { break }; guard bench.said.append(some) else { throw bench.writer.error ?? Trouble(words: "The sound could not be written.") } }
                 if bench.reader.status == .failed { throw bench.reader.error ?? Trouble(words: "The show's sound could not be read.") }
                 bench.said.markAsFinished()
-            }()
-            async let pictures: Void = {
+            }
+            both.addTask {
                 let projector = Projector(show, looks: looks)
                 for n in 0..<frames {
                     try Task.checkCancellation(); try await room(\.seen)
@@ -62,8 +63,9 @@ enum MovieMaker {
                     if n % 15 == 0 { progress(Double(n) / Double(max(1, frames))) }
                 }
                 bench.seen.markAsFinished()
-            }()
-            _ = try await (sounds, pictures)
+            }
+            for try await _ in both {}   // whichever fails first stops the other
+            }
         } catch { reader.cancelReading(); writer.cancelWriting(); throw error }
         writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(Reel.rate)))
         await writer.finishWriting()
