@@ -17,6 +17,9 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private(set) var onAir: UUID?          // what the player holds
     private(set) var playing = false
     private var player: AVAudioPlayer?
+    private var stale = false              // the player holds a recording that has since been replaced
+    private var gone: Set<UUID> = []
+    private(set) var shrinking: Set<UUID> = []   // sharing waits for these, since the full file is about to go
     private var version: [UUID: Int] = [:]   // so a slow shrink never replaces newer sound
 
     private init() {
@@ -33,28 +36,32 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     func file(_ id: UUID) -> URL? { [full(id), small(id)].first { FileManager.default.fileExists(atPath: $0.path) } }
 
     /// Puts a finished sound on the shelf. The same id again replaces it, as when a show gets new music.
-    func keep(_ item: ShelfItem, sound: URL) {
-        do {
+    /// False when it could not be kept; `trouble` says why. Something deleted meanwhile stays deleted.
+    @discardableResult func keep(_ item: ShelfItem, sound: URL) -> Bool {
+        guard !gone.contains(item.id) else { return true }
+        let next = folder(item.id).appending(path: "next.wav"), card = folder(item.id).appending(path: "item.json")
+        do {   // everything that needs room is written first, so a full phone leaves the old one whole
             try FileManager.default.createDirectory(at: folder(item.id), withIntermediateDirectories: true)
-            let next = folder(item.id).appending(path: "next.wav")
             try? FileManager.default.removeItem(at: next)
             try FileManager.default.copyItem(at: sound, to: next)
+            try JSONEncoder().encode(item).write(to: card, options: .atomic)
             _ = try FileManager.default.replaceItemAt(full(item.id), withItemAt: next)
-            try JSONEncoder().encode(item).write(to: folder(item.id).appending(path: "item.json"), options: .atomic)
-        } catch { trouble = "Could not keep \(item.title). \(error.localizedDescription)"; return }
+        } catch { trouble = "Could not keep \(item.title). \(error.localizedDescription)"; return false }
         trouble = ""
+        if onAir == item.id { stale = true }
         if let at = items.firstIndex(where: { $0.id == item.id }) { items[at] = item } else { items.insert(item, at: 0) }
         print("SHELF kept \(item.kind.rawValue) '\(item.title)' \(item.seconds) s, \(items.count) on the shelf")
         shrink(item.id)
+        return true
     }
 
     /// Swaps the full recording for one about a tenth the size. Anything left over is tried again at the next launch.
     private func shrink(_ id: UUID) {
         let mine = version[id, default: 0] + 1
-        version[id] = mine
+        version[id] = mine; shrinking.insert(id)
         let from = full(id), next = folder(id).appending(path: "next\(mine).m4a")
         Task {
-            defer { try? FileManager.default.removeItem(at: next) }
+            defer { try? FileManager.default.removeItem(at: next); if version[id] == mine { shrinking.remove(id) } }
             try? FileManager.default.removeItem(at: next)
             guard let job = AVAssetExportSession(asset: AVURLAsset(url: from), presetName: AVAssetExportPresetAppleM4A) else { return }
             do {
@@ -70,12 +77,12 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     func delete(_ id: UUID) {
         if onAir == id { stop() }
         do { try FileManager.default.removeItem(at: folder(id)) } catch { trouble = "Could not delete that. \(error.localizedDescription)"; return }
-        version[id, default: 0] += 1
+        version[id, default: 0] += 1; gone.insert(id); shrinking.remove(id)
         items.removeAll { $0.id == id }
     }
 
     func toggle(_ id: UUID) {
-        if onAir == id, let player {
+        if onAir == id, let player, playing || !stale {
             if playing { player.pause(); playing = false } else { playing = player.play() }
             return
         }
@@ -88,7 +95,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             player = made; onAir = id; playing = made.play(); trouble = playing ? "" : "That would not play."
         } catch { trouble = "That would not play. \(error.localizedDescription)" }
     }
-    func stop() { player?.stop(); player = nil; onAir = nil; playing = false }
+    func stop() { player?.stop(); player = nil; onAir = nil; playing = false; stale = false }
     func noticeEnd() { if playing, let player, !player.isPlaying { playing = false } }
     /// How far through its sound this item is, 0 to 1.
     func share(_ id: UUID) -> Double { onAir == id ? (player.map { $0.currentTime / max($0.duration, 0.1) } ?? 0) : 0 }

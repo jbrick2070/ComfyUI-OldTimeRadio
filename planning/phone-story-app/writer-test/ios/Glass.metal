@@ -26,7 +26,7 @@ using namespace metal;
     c.rgb += glow * (0.55h + 0.5h * half(hit) + 1.6h * half(level));
     c.rgb *= 0.96h + 0.04h * half(sin(q.y * 2.1 + time * 2));
     c.rgb *= half(1 - 0.20 * r2);
-    c.rgb += half3(1.0, 0.84, 0.04) * half(wave * 0.35);
+    c.rgb += half3(0.87, 0.71, 0.36) * half(wave * 0.35);
     float2 edge = step(0, q) * step(q, size);
-    return half4(c.rgb * half(edge.x * edge.y), 1);
+    return half4(mix(half3(0.09, 0.04, 0.17), c.rgb, half(edge.x * edge.y)), 1);   // the night purple shows past the edge
 }

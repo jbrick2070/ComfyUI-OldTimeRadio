@@ -1,13 +1,13 @@
 // The screen: pick an idea, watch the work log perform, then hear the show.
-// Black and yellow, one giant live line that shrinks away as new ones land, after LogBlaster.
+// Purple and gold, one giant live line that shrinks away as new ones land, after LogBlaster.
 import SwiftUI
 
+/// Deep purple with a worn, brassy gold.
 enum Ink {
-    static let black = Color(red: 0.02, green: 0.02, blue: 0.016), yellow = Color(red: 1, green: 0.84, blue: 0.04)
-    static let gold = Color(red: 1, green: 0.976, blue: 0.77), red = Color(red: 1, green: 0.36, blue: 0.3)
-    static let panel = Color(red: 0.105, green: 0.1, blue: 0.075), hint = Color(white: 0.67)
-    static let mat = Color(red: 0.30, green: 0.27, blue: 0.19)   // behind sprites, so dark ones show
-    static let sealed = Color(red: 0.42, green: 0.35, blue: 0)
+    private static func hex(_ v: UInt32) -> Color { Color(red: Double(v >> 16) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255) }
+    static let night = hex(0x170A2B), panel = hex(0x2A1649), velvet = hex(0x4B2A85), mat = hex(0x5A4389)   // from the back forward; mat goes behind sprites
+    static let gold = hex(0xDDB65C), cream = hex(0xF1E7D3), hint = hex(0xB5A6CC), red = hex(0xFF9A8A)
+    static let sealed = hex(0x7A6594)
 }
 func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .system(size: size, weight: weight, design: .monospaced) }
 
@@ -20,7 +20,7 @@ struct StudioView: View {
 
     var body: some View {
         ZStack {
-            Ink.black.ignoresSafeArea()
+            Ink.night.ignoresSafeArea()
             if studio.stage == .home { home } else { stage }
         }
         .statusBarHidden(studio.stage != .home)
@@ -29,19 +29,22 @@ struct StudioView: View {
     private var home: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Make a show").textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.yellow).accessibilityAddTraits(.isHeader)
+                Text(Make.radio.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 Text("Your iPhone writes it and performs it in two to three minutes. Nothing leaves the phone.").font(.body)
                 TextField("Story idea", text: $idea, prompt: Text("Who is in it, and what goes wrong?").foregroundStyle(Ink.hint), axis: .vertical)
                     .lineLimit(3...6).font(.body).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Ink.yellow.opacity(typing ? 1 : 0), lineWidth: 2))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
                 Button { typing = false; studio.start(idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
                     .buttonStyle(Big()).disabled(held || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
                 if held { Text("The voices are busy reading. This opens up when they are done.").font(.callout) }
-                Text("Or start with one of these").font(.headline).padding(.top, 10)
+                Text("Or tap an idea to start").font(.headline).padding(.top, 10)
                 ForEach(Studio.ideas, id: \.id) { item in
                     Button { studio.start(item.idea) } label: {
-                        Text(item.idea).font(.callout).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 12) {
+                            Text(item.idea).font(.callout).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                        }
                             .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
                     }.buttonStyle(.plain).disabled(held)
                 }
@@ -82,13 +85,13 @@ struct StudioView: View {
     @ViewBuilder private var controls: some View {
         if studio.stage == .making {
             Button(studio.stopping ? "Stopping…" : "Stop") { studio.cancel() }
-                .font(.headline).foregroundStyle(Ink.yellow).frame(minWidth: 120, minHeight: 44).disabled(studio.stopping)
+                .font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 120, minHeight: 44).disabled(studio.stopping)
         }
         if studio.stage == .ready {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 HStack(spacing: 12) {
                     Text(clock(studio.playTime))
-                    Slider(value: Binding(get: { studio.playTime }, set: { studio.seek($0) }), in: 0...max(1, studio.length)).tint(Ink.yellow)
+                    Slider(value: Binding(get: { studio.playTime }, set: { studio.seek($0) }), in: 0...max(1, studio.length)).tint(Ink.gold)
                         .accessibilityLabel("Place in the show").accessibilityValue(clock(studio.playTime))
                     Text(clock(studio.length))
                 }.font(mono(14, .bold)).padding(.horizontal, 20).frame(minHeight: 44)
@@ -97,11 +100,11 @@ struct StudioView: View {
                 Text("Music").font(.headline)
                 Picker("Music", selection: Binding(get: { studio.learning ?? studio.music }, set: { studio.change(to: $0) })) {
                     ForEach(studio.styles, id: \.self) { Text($0.rawValue) }
-                }.pickerStyle(.menu).tint(Ink.yellow).fixedSize().disabled(studio.mixing)
+                }.pickerStyle(.menu).tint(Ink.gold).fixedSize().disabled(studio.mixing)
                 Spacer()
                 if studio.learning != nil {
                     Text("\(Int(studio.bandShare * 100))%").font(.callout).monospacedDigit().accessibilityLabel("Making the new music, \(Int(studio.bandShare * 100)) percent")
-                    ProgressView(value: studio.bandShare).tint(Ink.yellow).frame(width: 60).accessibilityHidden(true)
+                    ProgressView(value: studio.bandShare).tint(Ink.gold).frame(width: 60).accessibilityHidden(true)
                 }
             }.padding(.horizontal, 20).frame(minHeight: 44)
             if !studio.failure.isEmpty { Text(studio.failure).font(.callout).foregroundStyle(Ink.red).padding(.horizontal, 16) }
@@ -124,8 +127,8 @@ struct Big: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).padding(.horizontal, 18).frame(minHeight: 52)
-            .foregroundStyle(!enabled ? Ink.hint : quiet ? Ink.yellow : Ink.black)
-            .background(RoundedRectangle(cornerRadius: 14).fill(quiet || !enabled ? Ink.panel : Ink.yellow))
+            .foregroundStyle(!enabled ? Ink.cream.opacity(0.75) : quiet ? Ink.gold : Ink.night)
+            .background(RoundedRectangle(cornerRadius: 14).fill(!enabled ? Ink.velvet.opacity(0.6) : quiet ? Ink.panel : Ink.gold))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -135,7 +138,7 @@ struct Big: ButtonStyle {
     let studio: Studio, now: Date, calm: Bool
 
     func draw(_ c: GraphicsContext, _ size: CGSize) {
-        c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Ink.black))
+        c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Ink.night))
         let edge: CGFloat = 20, wide = size.width - edge * 2
         rain(c, size)
         if studio.playing || (studio.stage == .ready && studio.playTime > 0) { return performance(c, size, edge, wide) }
@@ -164,7 +167,7 @@ struct Big: ButtonStyle {
             for k in 0..<7 {
                 let y = (t * speed + Double(column * 173)).truncatingRemainder(dividingBy: Double(size.height) + 260) - Double(k) * 26
                 let mark = symbols[(column * 5 + k) % symbols.count]
-                c.draw(Text(String(mark)).font(mono(18, .bold)).foregroundStyle(Ink.yellow.opacity(0.15 - Double(k) * 0.02)), at: CGPoint(x: x, y: y))
+                c.draw(Text(String(mark)).font(mono(18, .bold)).foregroundStyle(Ink.gold.opacity(0.15 - Double(k) * 0.02)), at: CGPoint(x: x, y: y))
             }
         }
     }
@@ -172,7 +175,7 @@ struct Big: ButtonStyle {
     private func header(_ c: GraphicsContext, _ x: CGFloat, _ wide: CGFloat) -> CGFloat {
         var y: CGFloat = 26
         let name = studio.title.isEmpty ? "NEW SHOW" : studio.title.uppercased()
-        let title = c.resolve(Text(name).font(mono(name.count > 16 ? 20 : 27, .black)).foregroundStyle(Ink.yellow))
+        let title = c.resolve(Text(name).font(mono(name.count > 16 ? 20 : 27, .black)).foregroundStyle(Ink.gold))
         let box = title.measure(in: CGSize(width: wide, height: 80))
         c.draw(title, in: CGRect(x: x, y: y, width: wide, height: box.height)); y += box.height + 12
         let written = studio.stage == .making ? takeover : 1
@@ -183,31 +186,31 @@ struct Big: ButtonStyle {
                 let r = CGRect(x: x + CGFloat(n) * (each + gap), y: y, width: each, height: 15)
                 let share = min(1, max(0, studio.writeShare * 5 - Double(n)))
                 let active = studio.writing && studio.step == n
-                c.fill(Path(r), with: .color(Ink.yellow.opacity(0.16)))
-                c.fill(Path(CGRect(x: r.minX, y: r.minY, width: r.width * share, height: r.height)), with: .color(Ink.yellow))
-                if active { c.stroke(Path(r.insetBy(dx: -2, dy: -2)), with: .color(Ink.gold), lineWidth: 1.5) }
-                c.draw(Text(share >= 1 ? "\(Studio.stepNames[n])✓" : Studio.stepNames[n]).font(mono(12, .bold)).foregroundStyle(active || share >= 1 ? Ink.gold : Ink.gold.opacity(0.6)), at: CGPoint(x: r.midX, y: y + 28))
+                c.fill(Path(r), with: .color(Ink.gold.opacity(0.16)))
+                c.fill(Path(CGRect(x: r.minX, y: r.minY, width: r.width * share, height: r.height)), with: .color(Ink.gold))
+                if active { c.stroke(Path(r.insetBy(dx: -2, dy: -2)), with: .color(Ink.cream), lineWidth: 1.5) }
+                c.draw(Text(share >= 1 ? "\(Studio.stepNames[n])✓" : Studio.stepNames[n]).font(mono(12, .bold)).foregroundStyle(active || share >= 1 ? Ink.cream : Ink.cream.opacity(0.6)), at: CGPoint(x: r.midX, y: y + 28))
             }
             y += 48
         } else if studio.stage != .failed {
-            c.draw(Text("SCRIPT COMPLETE ✓").font(mono(20, .black)).foregroundStyle(Ink.gold), at: CGPoint(x: x, y: y + 12), anchor: .leading)
+            c.draw(Text("SCRIPT COMPLETE ✓").font(mono(20, .black)).foregroundStyle(Ink.cream), at: CGPoint(x: x, y: y + 12), anchor: .leading)
             y += 36
         }
         // The show itself, growing as each take lands. Its length is the voice progress.
         let share = studio.stage == .ready ? 1 : studio.voiceShare
         track(c, CGRect(x: x, y: y, width: wide, height: 34), share: share, lit: 1)
-        c.draw(Text("VOICED \(studio.takes) OF \(studio.linesKnown)\(studio.writing ? " SO FAR" : "")").font(mono(13, .bold)).foregroundStyle(Ink.gold), at: CGPoint(x: x, y: y + 48), anchor: .leading)
+        c.draw(Text("VOICED \(studio.takes) OF \(studio.linesKnown)\(studio.writing ? " SO FAR" : "")").font(mono(13, .bold)).foregroundStyle(Ink.cream), at: CGPoint(x: x, y: y + 48), anchor: .leading)
         guard studio.stage == .making, written >= 0.5, studio.music.seat != nil else { return y + 66 }
         let bar = CGRect(x: x, y: y + 64, width: wide, height: 8)
-        c.fill(Path(bar), with: .color(Ink.yellow.opacity(0.16)))
-        c.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: bar.width * studio.bandShare, height: bar.height)), with: .color(Ink.yellow))
-        c.draw(Text("BAND: \(studio.music.rawValue.uppercased()) \(Int(studio.bandShare * 100))%").font(mono(13, .bold)).foregroundStyle(Ink.gold), at: CGPoint(x: x, y: y + 84), anchor: .leading)
+        c.fill(Path(bar), with: .color(Ink.gold.opacity(0.16)))
+        c.fill(Path(CGRect(x: bar.minX, y: bar.minY, width: bar.width * studio.bandShare, height: bar.height)), with: .color(Ink.gold))
+        c.draw(Text("BAND: \(studio.music.rawValue.uppercased()) \(Int(studio.bandShare * 100))%").font(mono(13, .bold)).foregroundStyle(Ink.cream), at: CGPoint(x: x, y: y + 84), anchor: .leading)
         return y + 102
     }
 
     /// The whole show's waveform in the first `share` of the box; the part after `lit` is dim.
     private func track(_ c: GraphicsContext, _ box: CGRect, share: Double, lit: Double) {
-        c.fill(Path(CGRect(x: box.minX, y: box.midY - 1, width: box.width, height: 2)), with: .color(Ink.yellow.opacity(0.35)))
+        c.fill(Path(CGRect(x: box.minX, y: box.midY - 1, width: box.width, height: 2)), with: .color(Ink.gold.opacity(0.35)))
         let strip = studio.strip, bars = Int(box.width * share / 3)
         guard bars > 0, !strip.isEmpty else { return }
         var on = Path(), off = Path()
@@ -217,8 +220,8 @@ struct Big: ButtonStyle {
             let r = CGRect(x: box.minX + CGFloat(i) * 3, y: box.midY - h / 2, width: 2, height: h)
             if Double(i) / Double(bars) <= lit { on.addRect(r) } else { off.addRect(r) }
         }
-        c.fill(off, with: .color(Ink.yellow.opacity(0.35)))
-        c.fill(on, with: .color(Ink.yellow))
+        c.fill(off, with: .color(Ink.gold.opacity(0.35)))
+        c.fill(on, with: .color(Ink.gold))
     }
 
     /// Newest line huge at the front, older ones shrinking up and away.
@@ -249,37 +252,37 @@ struct Big: ButtonStyle {
     private func styled(_ line: LogLine) -> Text {
         let n = line.text.count, size: CGFloat = n > 130 ? 18 : n > 80 ? 23 : n > 40 ? 28 : 34
         let words = Text(line.text)
-        let ink = line.text.contains("█") ? Ink.sealed : Ink.gold
+        let ink = line.text.contains("█") ? Ink.sealed : Ink.cream
         switch line.kind {
-        case .step: return words.font(mono(38, .black)).foregroundStyle(Ink.yellow)
+        case .step: return words.font(mono(38, .black)).foregroundStyle(Ink.gold)
         case .fault: return words.font(mono(min(size, 26), .black)).foregroundStyle(Ink.red)
-        case .sound: return words.font(mono(min(size, 26), .bold)).foregroundStyle(Ink.yellow.opacity(0.8))
-        case .person: return Text("\(Text(line.who).font(mono(38, .black)).foregroundStyle(Ink.yellow))\(Text("\n" + line.text).font(mono(20)).foregroundStyle(Ink.gold))")
+        case .sound: return words.font(mono(min(size, 26), .bold)).foregroundStyle(Ink.gold.opacity(0.8))
+        case .person: return Text("\(Text(line.who).font(mono(38, .black)).foregroundStyle(Ink.gold))\(Text("\n" + line.text).font(mono(20)).foregroundStyle(Ink.cream))")
         default:
             guard !line.who.isEmpty else { return words.font(mono(size)).foregroundStyle(ink) }
-            return Text("\(Text(line.who + "\n").font(mono(15, .black)).foregroundStyle(Ink.yellow))\(words.font(mono(size)).foregroundStyle(ink))")
+            return Text("\(Text(line.who + "\n").font(mono(15, .black)).foregroundStyle(Ink.gold))\(words.font(mono(size)).foregroundStyle(ink))")
         }
     }
 
     /// Who is at the microphone now, their line, and the shape of the take just recorded.
     /// `open` 0 is a strip under the writing; 1 is the main event.
     private func booth(_ c: GraphicsContext, _ box: CGRect, _ open: Double) {
-        c.fill(Path(CGRect(x: box.minX, y: box.minY, width: box.width, height: 2)), with: .color(Ink.yellow))
+        c.fill(Path(CGRect(x: box.minX, y: box.minY, width: box.width, height: 2)), with: .color(Ink.gold))
         let who = studio.onMic.isEmpty ? "VOICE BOOTH" : studio.onMic
         let name = open < 0.5 ? 16.0 : who.count > 16 ? 21 : 28
-        c.draw(Text(who).font(mono(name, .black)).foregroundStyle(Ink.yellow), at: CGPoint(x: box.minX, y: box.minY + 18 + 6 * open), anchor: .leading)
+        c.draw(Text(who).font(mono(name, .black)).foregroundStyle(Ink.gold), at: CGPoint(x: box.minX, y: box.minY + 18 + 6 * open), anchor: .leading)
         let take = studio.onMic.isEmpty ? "WAITING FOR ACT 1" : open < 0.5 ? "TAKE \(studio.takes + 1)" : "TAKE \(min(studio.takes + 1, studio.linesKnown)), VOICE: \(studio.micVoice.uppercased())"
-        if open < 0.5 { c.draw(Text(take).font(mono(13, .bold)).foregroundStyle(Ink.gold), at: CGPoint(x: box.maxX, y: box.minY + 18), anchor: .trailing) }
-        else { c.draw(Text(take).font(mono(14, .bold)).foregroundStyle(Ink.gold), at: CGPoint(x: box.minX, y: box.minY + 50), anchor: .leading) }
+        if open < 0.5 { c.draw(Text(take).font(mono(13, .bold)).foregroundStyle(Ink.cream), at: CGPoint(x: box.maxX, y: box.minY + 18), anchor: .trailing) }
+        else { c.draw(Text(take).font(mono(14, .bold)).foregroundStyle(Ink.cream), at: CGPoint(x: box.minX, y: box.minY + 50), anchor: .leading) }
         let wave = 58 + 42 * open
-        let ink = studio.micText.contains("█") ? Ink.sealed : Ink.gold
+        let ink = studio.micText.contains("█") ? Ink.sealed : Ink.cream
         if open < 0.5 {
             fit(c, studio.micText, CGRect(x: box.minX, y: box.minY + 31, width: box.width, height: 18), sizes: [12], ink)
         } else {
             fit(c, studio.micText, CGRect(x: box.minX, y: box.minY + 68, width: box.width, height: box.height - wave - 76), sizes: [30, 26, 22, 18, 15], ink)
         }
         let age = now.timeIntervalSince(studio.waveAt)   // a finished take dims while the next is made
-        scope(c, CGRect(x: box.minX, y: box.maxY - wave, width: box.width, height: wave), studio.wave, through: calm ? 1 : min(1, age / 0.7), ink: Ink.yellow.opacity(age > 1 ? 0.45 : 1))
+        scope(c, CGRect(x: box.minX, y: box.maxY - wave, width: box.width, height: wave), studio.wave, through: calm ? 1 : min(1, age / 0.7), ink: Ink.gold.opacity(age > 1 ? 0.45 : 1))
     }
 
     /// Draws words at the biggest listed size that fits the box; the smallest one is cut short with dots.
@@ -297,7 +300,7 @@ struct Big: ButtonStyle {
             bars.addRect(CGRect(x: x, y: box.midY - h / 2, width: max(1, box.width / CGFloat(wave.count) - 0.8), height: h))
         }
         c.fill(bars, with: .color(ink))
-        if wave.isEmpty { c.fill(Path(CGRect(x: box.minX, y: box.midY - 1, width: box.width, height: 1.5)), with: .color(Ink.yellow.opacity(0.5))) }
+        if wave.isEmpty { c.fill(Path(CGRect(x: box.minX, y: box.midY - 1, width: box.width, height: 1.5)), with: .color(Ink.gold.opacity(0.5))) }
     }
 
     private func meters(_ c: GraphicsContext, _ at: CGPoint, _ wide: CGFloat) {
@@ -306,18 +309,18 @@ struct Big: ButtonStyle {
         let items = [String(format: "%d:%02d", seconds / 60, seconds % 60), studio.speed > 0 ? String(format: "%.1f× LIVE", studio.speed) : "", "\(studio.memory) MB", heat].filter { !$0.isEmpty }
         for (i, item) in items.enumerated() {
             let share = items.count > 1 ? CGFloat(i) / CGFloat(items.count - 1) : 0
-            c.draw(Text(item).font(mono(14, .bold)).foregroundStyle(Ink.gold), at: CGPoint(x: at.x + share * wide, y: at.y), anchor: UnitPoint(x: share, y: 0.5))
+            c.draw(Text(item).font(mono(14, .bold)).foregroundStyle(Ink.cream), at: CGPoint(x: at.x + share * wide, y: at.y), anchor: UnitPoint(x: share, y: 0.5))
         }
     }
 
     /// Playback: the line being spoken, and the sound itself.
     private func performance(_ c: GraphicsContext, _ size: CGSize, _ x: CGFloat, _ wide: CGFloat) {
         let t = studio.playTime
-        fit(c, studio.title.uppercased(), CGRect(x: x, y: 28, width: wide, height: 46), sizes: [22, 18, 15], Ink.yellow)
+        fit(c, studio.title.uppercased(), CGRect(x: x, y: 28, width: wide, height: 46), sizes: [22, 18, 15], Ink.gold)
         if let cue = studio.cue(at: t) {
             let room = CGRect(x: x, y: 92, width: wide, height: size.height * 0.68 - 92)
-            if !cue.who.isEmpty { c.draw(Text(cue.who).font(mono(cue.who.count > 16 ? 19 : 25, .black)).foregroundStyle(Ink.yellow), at: CGPoint(x: x, y: room.minY), anchor: .leading) }
-            fit(c, cue.text, CGRect(x: x, y: room.minY + 24, width: wide, height: room.height - 24), sizes: [36, 31, 26, 22, 18, 15], cue.who.isEmpty ? Ink.yellow : Ink.gold)
+            if !cue.who.isEmpty { c.draw(Text(cue.who).font(mono(cue.who.count > 16 ? 19 : 25, .black)).foregroundStyle(Ink.gold), at: CGPoint(x: x, y: room.minY), anchor: .leading) }
+            fit(c, cue.text, CGRect(x: x, y: room.minY + 24, width: wide, height: room.height - 24), sizes: [36, 31, 26, 22, 18, 15], cue.who.isEmpty ? Ink.gold : Ink.cream)
         }
         let now = studio.playing ? studio.soundNow(at: t, count: 200) : []
         var path = Path()
@@ -325,7 +328,7 @@ struct Big: ButtonStyle {
             let p = CGPoint(x: x + CGFloat(i) / 199 * wide, y: size.height * 0.80 - CGFloat(v) * 95)
             if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
         }
-        c.stroke(path, with: .color(Ink.yellow), lineWidth: 3)
+        c.stroke(path, with: .color(Ink.gold), lineWidth: 3)
         let whole = max(1, Double(studio.show.count) / PhoneVoices.rate)
         track(c, CGRect(x: x, y: size.height - 50, width: wide, height: 40), share: 1, lit: min(1, t / whole))
     }

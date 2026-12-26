@@ -42,7 +42,8 @@ import SwiftUI
         let id = UUID(), words = text.split(whereSeparator: \.isWhitespace)
         do { try saveStereo(clip, as: "read.wav") } catch { trouble = "Could not save it. \(error.localizedDescription)"; return }
         let title = words.prefix(6).joined(separator: " ") + (words.count > 6 ? "…" : "")
-        Shelf.shared.keep(ShelfItem(id: id, kind: .audio, title: title, seconds: Double(clip.left.count) / 48000, made: Date(), cues: cues), sound: .documentsDirectory.appending(path: "read.wav"))
+        let kept = Shelf.shared.keep(ShelfItem(id: id, kind: .audio, title: title, seconds: Double(clip.left.count) / 48000, made: Date(), cues: cues), sound: .documentsDirectory.appending(path: "read.wav"))
+        guard kept else { trouble = Shelf.shared.trouble; return }
         last = id
         print("READ \(pieces.count) pieces, \(Double(clip.left.count) / 48000) s, memory \(memoryMB()) MB")
     }
@@ -60,20 +61,20 @@ struct ReadView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Say it").textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.yellow).accessibilityAddTraits(.isHeader)
+                Text(Make.audio.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 TextField("Words to read", text: $words, prompt: Text("Type or paste what you want to hear").foregroundStyle(Ink.hint), axis: .vertical)
                     .lineLimit(5...12).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Ink.yellow.opacity(typing ? 1 : 0), lineWidth: 2))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
                 Text("Voice").font(.headline)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) { ForEach(Self.voices, id: \.self) { chip($0) } }.padding(.horizontal, 20)
                 }.padding(.horizontal, -20)
                 if reader.working {
                     HStack(spacing: 14) {
-                        ProgressView(value: Double(reader.done), total: Double(max(1, reader.total))).tint(Ink.yellow)
+                        ProgressView(value: Double(reader.done), total: Double(max(1, reader.total))).tint(Ink.gold)
                         Text("\(reader.done) of \(reader.total)").monospacedDigit()
-                        Button("Stop") { reader.cancel() }.font(.headline).foregroundStyle(Ink.yellow).frame(minWidth: 52, minHeight: 52)
+                        Button("Stop") { reader.cancel() }.font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
                     }
                 } else {
                     Button { typing = false; reader.start(words, voice: KokoroVoice(id: Int32(voice))) } label: { Text("Read it").frame(maxWidth: .infinity) }
@@ -84,7 +85,7 @@ struct ReadView: View {
                 if let item = shelf.items.first(where: { $0.id == reader.last }) { ShelfRow(item: item) }
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }
-        .scrollDismissesKeyboard(.interactively).background(Ink.black.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: reader.last) { _, new in new != nil }
     }
 
@@ -94,8 +95,9 @@ struct ReadView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(v.name).font(.headline)
                 Text(v.british ? "British" : "American").font(.footnote)
-            }.foregroundStyle(on ? Ink.black : Ink.gold).padding(.horizontal, 16).frame(minHeight: 56)
-                .background(RoundedRectangle(cornerRadius: 14).fill(on ? Ink.yellow : Ink.panel))
+            }.foregroundStyle(Ink.cream).padding(.horizontal, 16).frame(minHeight: 56)
+                .background(RoundedRectangle(cornerRadius: 14).fill(on ? Ink.velvet : Ink.panel))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(on ? 1 : 0), lineWidth: 2))
         }.buttonStyle(.plain).disabled(reader.working).accessibilityAddTraits(on ? .isSelected : [])
     }
 }

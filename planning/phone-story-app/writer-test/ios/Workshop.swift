@@ -36,16 +36,20 @@ struct Workshop: View {
                     .toolbarBackground(.hidden, for: .navigationBar)
                 }
         }
-        .tint(Ink.yellow).foregroundStyle(Ink.gold).preferredColorScheme(.dark)
+        .tint(Ink.gold).foregroundStyle(Ink.cream).preferredColorScheme(.dark)
         .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio; if !studio.onStage { studio.pause() } }
         .task { await test() }
     }
 
-    /// For tests: "open pictures" opens that page, "read" reads a line aloud into the shelf,
+    /// For tests: "open pictures" opens that page, "read" reads a line aloud into the shelf ("clear" removes those),
     /// and "studio 4_continue" makes that show; see Studio.test. Add "leave" to walk out and back in meanwhile.
     private func test() async {
         let words = CommandLine.arguments
         if let i = words.firstIndex(of: "open"), i + 1 < words.count, let make = Make(rawValue: words[i + 1]) { path = [make] }
+        if words.contains("clear") {
+            for item in shelf.items where item.title.hasPrefix("Good evening. This is the front") { shelf.delete(item.id) }
+            print("CLEARED, \(shelf.items.count) left: \(shelf.items.map(\.title))"); print("TEST_DONE")
+        }
         if words.contains("read") {
             path = [.audio]
             await reader.read("Good evening. This is the front door of the workshop. Dr. Holt has 3 keys, and none of them fit!", voice: .george)
@@ -68,16 +72,16 @@ private struct FrontDoor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("What do you\nwant to make?").textCase(.uppercase).font(mono(min(big, 60), .black)).lineSpacing(-6)
-                    .minimumScaleFactor(0.5).foregroundStyle(Ink.yellow).padding(.top, 8).padding(.bottom, 6)
+                    .minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.top, 8).padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
                 door(.radio)
+                door(.audio)
                 let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-                pair { door(.audio); door(.pictures) }
-                door(.video)
+                pair { door(.pictures); door(.video) }.fixedSize(horizontal: false, vertical: true)
                 ShelfList().padding(.top, 12)
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }
-        .background(Ink.black.ignoresSafeArea())
+        .background(Ink.night.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -105,23 +109,28 @@ private struct Press: ButtonStyle {
     }
 }
 
-/// One choice. Radio drama is the main event, so it gets the solid yellow.
+/// One choice. Radio drama is the main event, what works comes next, and what is not built yet stays quiet.
 private struct Door: View {
     let make: Make, news: String?
+    @Environment(\.dynamicTypeSize) private var type
     private var lead: Bool { make == .radio }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            DoorArt(make: make, ink: lead ? Ink.black : Ink.yellow).frame(height: lead ? 84 : 52).padding(.bottom, lead ? 8 : 4).accessibilityHidden(true)
-            Text(make.name).font(.system(lead ? .title : .title3, design: .monospaced, weight: .black)).minimumScaleFactor(0.7).lineLimit(2)
-                .foregroundStyle(lead ? Ink.black : Ink.yellow)
-            Text(news ?? make.line).font(lead ? .body : .subheadline).fontWeight(news == nil ? .regular : .bold)
-                .foregroundStyle(lead ? Ink.black : Ink.gold).fixedSize(horizontal: false, vertical: true)
-            if !make.built { Text("Not built yet").font(.footnote.weight(.semibold)).foregroundStyle(Ink.yellow).padding(.top, 2) }
+        let row = make == .audio && !type.isAccessibilitySize
+        let plan = row ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: lead ? 12 : 8))
+        plan {
+            DoorArt(make: make, ink: make.built ? Ink.gold : Ink.hint).frame(width: row ? 96 : nil, height: lead ? 84 : 44)
+                .opacity(make.built ? 1 : 0.7).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(make.name).font(.system(lead ? .title : make.built ? .title3 : .headline, design: .monospaced, weight: .black)).lineLimit(2).minimumScaleFactor(0.7)
+                    .foregroundStyle(make.built ? Ink.gold : Ink.hint)
+                Text(make.built ? news ?? make.line : "Not built yet").font(lead ? .body : .subheadline).fontWeight(news == nil ? .regular : .bold)
+                    .foregroundStyle(make.built ? Ink.cream : Ink.hint).fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .multilineTextAlignment(.leading)
-        .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(lead ? Ink.yellow : Ink.panel))
+        .padding(lead ? 16 : 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background { if make.built { RoundedRectangle(cornerRadius: 14).fill(lead ? Ink.velvet : Ink.panel) } else { RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.panel, lineWidth: 2) } }
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
@@ -139,7 +148,7 @@ private struct DoorArt: View {
                 switch make {
                 case .radio: voice(c, CGRect(origin: .zero, size: size), t)
                 case .audio: scope(c, size, t)
-                case .pictures: cast(c, size, ["ghost", "skull", "potion"], t, talking: nil)
+                case .pictures: cast(c, CGSize(width: min(size.width, 150), height: size.height), ["ghost", "skull", "potion"], t, talking: nil)
                 case .video:
                     let half = size.width * 0.46
                     cast(c, CGSize(width: half, height: size.height), ["detective", "butler"], t, talking: Int(t / 2.2) % 2)
@@ -184,7 +193,7 @@ private struct DoorArt: View {
 
 /// Pictures the sprite model drew on an iPhone 16 Pro, 16 by 16.
 @MainActor enum Sprite {
-    static let all = ["detective", "butler", "ghost", "cat", "potion", "key", "radio", "skull"]
+    static let samples = ["detective", "ghost", "potion", "cat"]
     private static var seen: [String: UIImage] = [:]
     static func image(_ name: String) -> UIImage? {
         if let hit = seen[name] { return hit }
@@ -200,14 +209,14 @@ private struct ComingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(make.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.yellow).accessibilityAddTraits(.isHeader)
+                Text(make.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 Text("This one is not built yet.").font(.title3.bold())
                 Text(make == .pictures
-                     ? "You will say what you want, like “a ghost” or “a detective”, and pick from four. These came from the picture model in our test on an iPhone 16 Pro."
-                     : "Your finished shows already keep every line and who says it. The video maker will put the cast on screen and move them in time with the voices.")
+                     ? "You will type what you want, like “a ghost”, and pick from four. Here are some real ones, drawn on an iPhone 16 Pro."
+                     : "It will put your cast on screen and move them in time with their voices.")
                     .font(.body).fixedSize(horizontal: false, vertical: true)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: make == .pictures ? 2 : 4), spacing: 12) {
-                    ForEach(make == .pictures ? Sprite.all : ["detective", "butler", "ghost", "skull"], id: \.self) { name in
+                    ForEach(make == .pictures ? Sprite.samples : ["detective", "butler", "ghost", "skull"], id: \.self) { name in
                         if let art = Sprite.image(name) {
                             Image(uiImage: art).interpolation(.none).resizable().scaledToFit().padding(make == .pictures ? 18 : 8)
                                 .frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 14).fill(Ink.mat)).accessibilityLabel(name)
@@ -215,7 +224,7 @@ private struct ComingView: View {
                     }
                 }
             }.padding(.horizontal, 20).padding(.bottom, 40)
-        }.background(Ink.black.ignoresSafeArea())
+        }.background(Ink.night.ignoresSafeArea())
     }
 }
 
@@ -223,7 +232,7 @@ struct ShelfList: View {
     private let shelf = Shelf.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Your shelf").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.yellow).accessibilityAddTraits(.isHeader)
+            Text("Your shelf").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
             if !shelf.trouble.isEmpty { Text(shelf.trouble).font(.callout).foregroundStyle(Ink.red) }
             if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(.body) }
             ForEach(shelf.items) { ShelfRow(item: $0) }
@@ -240,23 +249,23 @@ struct ShelfRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Button { shelf.toggle(item.id) } label: {
-                Image(systemName: live ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(Ink.black)
-                    .contentTransition(.symbolEffect(.replace)).frame(width: 48, height: 48).background(Circle().fill(Ink.yellow))
+                Image(systemName: live ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(Ink.night)
+                    .contentTransition(.symbolEffect(.replace)).frame(width: 48, height: 48).background(Circle().fill(Ink.gold))
             }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)")
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.headline).lineLimit(2)
-                Text("\(item.kind.name), \(Duration.seconds(item.seconds).formatted(.time(pattern: .minuteSecond)))").font(.subheadline).foregroundStyle(Ink.gold.opacity(0.8))
+                Text("\(item.kind == .audio ? "Read by \(item.cues.first?.who ?? "a voice")" : item.kind.name), \(Duration.seconds(item.seconds).formatted(.time(pattern: .minuteSecond)))").font(.subheadline).foregroundStyle(Ink.cream.opacity(0.8))
                 if shelf.onAir == item.id {
                     TimelineView(.periodic(from: .now, by: 0.2)) { clock in
-                        ProgressView(value: min(1, shelf.share(item.id))).tint(Ink.yellow).accessibilityHidden(true)
+                        ProgressView(value: min(1, shelf.share(item.id))).tint(Ink.gold).accessibilityHidden(true)
                             .onChange(of: clock.date) { shelf.noticeEnd() }
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Menu {
-                if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
+                if shelf.shrinking.contains(item.id) { Text("Getting ready to share") } else if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
-            } label: { Image(systemName: "ellipsis").font(.title3).foregroundStyle(Ink.yellow).frame(width: 44, height: 44).contentShape(Rectangle()) }
+            } label: { Image(systemName: "ellipsis").font(.title3).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("More for \(item.title)")
         }
         .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))

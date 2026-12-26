@@ -235,7 +235,8 @@ enum Reading {
             while rest.count > limit {
                 let room = rest.prefix(limit)
                 // After a comma if there is one in the second half, or else between words.
-                let comma = room.lastIndex { ",;:".contains($0) }.flatMap { room.distance(from: room.startIndex, to: $0) > limit / 2 ? room.index(after: $0) : nil }
+                let comma = room.indices.last { ",;:".contains(room[$0]) && rest[rest.index(after: $0)...].hasPrefix(" ") }   // not the one in 1,250
+                    .flatMap { room.distance(from: room.startIndex, to: $0) > limit / 2 ? room.index(after: $0) : nil }
                 let cut = comma ?? room.lastIndex(of: " ") ?? room.endIndex
                 out.append(rest[..<cut].trimmingCharacters(in: .whitespaces))
                 rest = rest[cut...].trimmingCharacters(in: .whitespaces)

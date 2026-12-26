@@ -267,7 +267,8 @@ actor Bandstand {
 
     /// Puts the finished show on the shelf, in the place it already has if it was there.
     private func keep() {
-        Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues), sound: .documentsDirectory.appending(path: "show.wav"))
+        let kept = Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues), sound: .documentsDirectory.appending(path: "show.wav"))
+        if !kept { failure = Shelf.shared.trouble }
     }
 
     private func fail(_ why: String) { failure = why; writing = false; ended = Date(); stage = .failed; add(.fault, why); hit(); print("SHOW_FAILED \(why)") }
@@ -360,6 +361,7 @@ actor Bandstand {
             // The screen draws one channel at half the rate.
             return (made, Loudness.measure(sound), stride(from: 0, to: sound.left.count, by: 2).map { (sound.left[$0] + sound.right[$0]) / 2 })
         }.value
+        if Task.isCancelled { return nil }
         do {   // the old mix stays whole until the new one is safely saved
             let next = URL.documentsDirectory.appending(path: "next.wav"), file = URL.documentsDirectory.appending(path: "show.wav")
             try saveStereo(made.sound, as: "next.wav")
@@ -416,10 +418,11 @@ actor Bandstand {
         music = style
         Task {
             let why = await mix()
-            if let why { failure = why; music = before; player = try? AVAudioPlayer(contentsOf: URL.documentsDirectory.appending(path: "show.wav")) } else { keep() }
+            if let why { failure = why; music = before; player = try? AVAudioPlayer(contentsOf: URL.documentsDirectory.appending(path: "show.wav"))}
             if at > 0, let spot, cues.indices.contains(spot) { seek(cues[spot].start + min(into, cues[spot].end - cues[spot].start)) }
             mixing = false
             if was, why == nil, onStage { play() }
+            if why == nil { keep() }   // last, so its trouble stays on screen
         }
     }
 
