@@ -99,9 +99,10 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
 
     /// The cast list knows who is a man and who is a woman; the AI sometimes mixes them up.
     static func look(_ text: String, gender: String) -> String {
-        guard let right = ["female": "woman", "male": "man"][gender] else { return text }
-        let fixed = text.replacingOccurrences(of: #"\b(wo)?man\b"#, with: right, options: [.regularExpression, .caseInsensitive])
-        return fixed.range(of: #"\b(wo)?man\b"#, options: .regularExpression) == nil ? "\(right), \(fixed)" : fixed
+        guard let (grown, young) = ["female": ("woman", "girl"), "male": ("man", "boy")][gender] else { return text }
+        var fixed = text
+        for (pattern, right) in [(#"\b(wo)?man\b(?!['’])"#, grown), (#"\b(boy|girl)\b(?!['’])"#, young)] { fixed = fixed.replacingOccurrences(of: pattern, with: right, options: [.regularExpression, .caseInsensitive]) }
+        return fixed.range(of: #"\b(woman|man|boy|girl|child)\b(?!['’])"#, options: .regularExpression) == nil ? "\(grown), \(fixed)" : fixed
     }
 
     /// Reads "LABEL 1: words", and also a label with its words on the line below, which Apple's model likes to write.
@@ -123,9 +124,8 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         guard let rules = try banks.rules("shared")["detail"] else { return words }
         let reply = try await ask(rules, "THEY SAID: \(words)", nil)
         let line = StoryText.unquoted(reply.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "")
-        // An answer about something else, like a refusal, must not replace what they said.
-        func telling(_ text: String) -> Set<String> { Set(text.lowercased().split { !$0.isLetter }.filter { $0.count > 3 }.map { String($0.prefix(4)) }) }
-        guard !line.isEmpty, telling(words).isEmpty || !telling(words).isDisjoint(with: telling(line)) else { throw Banks.Trouble(words: "The AI had nothing to add to that.") }
+        // A refusal must not replace what they said. A picture is never described as "I".
+        guard !line.isEmpty, line.range(of: #"^(I|I['’]m|I['’]d|Sorry|Unfortunately|As an AI)\b"#, options: [.regularExpression, .caseInsensitive]) == nil else { throw Banks.Trouble(words: "The AI had nothing to add to that.") }
         return line
     }
 }

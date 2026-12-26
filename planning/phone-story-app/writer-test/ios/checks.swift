@@ -113,7 +113,7 @@ import Foundation
   ok(bare.cast[0].look == "woman, a" && bare.scenes.count == 4 && bare.scenes[3].picture == "f" && bare.fault != nil, "code fills the looks; no rows is a fault")
   let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall man, red coat\nPLACE 3:\na dark cellar\n\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
   ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[3].object == "a key", "the painter's words land where they belong")
-  ok(WriterRoom.look("gray hair, long coat", gender: "male") == "man, gray hair, long coat" && WriterRoom.look("a pale mist", gender: "") == "a pale mist", "the cast list decides who is a man or a woman")
+  ok(WriterRoom.look("gray hair, long coat", gender: "male") == "man, gray hair, long coat" && WriterRoom.look("a pale mist", gender: "") == "a pale mist" && WriterRoom.look("young boy, red cap", gender: "male") == "young boy, red cap" && WriterRoom.look("old man, a man's coat", gender: "female") == "old woman, a man's coat", "the cast list decides who is a man or a woman")
   // A classic's last scene can run well over a minute; its last lines still need the band.
   let speechy = (0..<(24000 * 150)).map { Float(sin(Double($0) * 0.05)) * 0.2 }
   let lengthy = (0..<15).map { Cue(who: "A", text: "x", sounds: "", start: Double($0) * 10, end: Double($0) * 10 + 9, act: $0 < 5 ? 3 : 4) }
@@ -121,9 +121,9 @@ import Foundation
   func finale(_ band: [Part: Clip]) -> Score.Mix { Score.produce(voices: speechy, cues: lengthy, style: .organ, title: "T", places: ["a room", "a room", "a room", "a room"], band: band) }
   let with = finale([.ending: tone, .open: tone]), without = finale([.open: tone]), end = Int((with.cues.last!.end - 5) * 48000)
   ok((end..<(end + 4800)).contains { abs(with.sound.right[$0] - without.sound.right[$0]) > 1e-4 }, "a long last scene ends with music")
-  let shy = try? await WriterRoom(banks: banks) { _, _, _ in "I'm sorry, I can't help with that." }.detail("a robot in a garden")
-  let sure = try? await WriterRoom(banks: banks) { _, _, _ in "A tin robot among tall flowers." }.detail("robots in a garden")
-  ok(shy == nil && sure == "A tin robot among tall flowers.", "a refusal does not replace their words")
+  let shy = try? await WriterRoom(banks: banks) { _, _, _ in "I can't describe a robot like that." }.detail("a robot in a garden")
+  let sure = try? await WriterRoom(banks: banks) { _, _, _ in "A grey wolf pair under a cold moon." }.detail("two wolves")
+  ok(shy == nil && sure == "A grey wolf pair under a cold moon.", "a refusal does not replace their words")
   if let mine = banks.bank("my_story") {
     var said = ""
     do { _ = try await WriterRoom(banks: banks) { _, _, _ in throw Banks.Trouble(words: "RAW") }.write(mine, .idea("x")) { _ in } } catch { said = error.localizedDescription }

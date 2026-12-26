@@ -387,7 +387,7 @@ enum StoryText {
         tell(.steps([WriteStep(name: "PLAN", lines: 0)] + StoryText.parts.map { WriteStep(name: $0.name.uppercased(), lines: $0.lines, sealed: $0.name == "ending") }))
         tell(.step(0))
         var first = ""
-        do { first = try await reply(planRules, request) } catch { notes.append("plan failed: \(error)") }   // it gets its second try below
+        do { first = try await reply(planRules, request) } catch { try Task.checkCancellation(); notes.append("plan failed: \(error)") }   // it gets its second try below
         var draft = StoryText.parsePlan(first)
         func repair() {
             let added = StoryText.addMissing(&draft, from: idea)
@@ -411,7 +411,7 @@ enum StoryText {
             let partRequest = StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard)
             let mustSpeak = part == 2 ? unheard : part == 3 ? [StoryText.chooser(draft)] : []
             var best: (rows: [ScriptRow], strangers: [String], fault: String?, score: Int) = ([], [], "That was empty. Write the act.", -99)
-            do { best = try await tryPart(part, partRequest, names, mustSpeak) } catch { notes.append("\(title) failed: \(error)") }   // it gets its second try below
+            do { best = try await tryPart(part, partRequest, names, mustSpeak) } catch { try Task.checkCancellation(); notes.append("\(title) failed: \(error)") }   // it gets its second try below
             if let fault = best.fault {
                 notes.append("\(title) redo: \(fault)")
                 tell(.redo(part + 1, fault))
@@ -422,6 +422,7 @@ enum StoryText {
                     let second = try await tryPart(part, again, names, mustSpeak)
                     if !second.rows.isEmpty && (second.fault == nil || best.rows.isEmpty || second.score > best.score) { best = second }
                 } catch {
+                    try Task.checkCancellation()
                     notes.append("\(title) redo failed: \(error)")   // the first try still stands
                 }
                 if let left = best.fault { faults.append("\(title): \(left)") }
