@@ -116,6 +116,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
 
     private func shrinkVoices(_ id: UUID) {
         let from = spoken(id, "wav"), next = folder(id).appending(path: "voices \(UUID()).m4a"), to = spoken(id, "m4a")
+        if FileManager.default.fileExists(atPath: to.path) { try? FileManager.default.removeItem(at: from); return }   // the app was closed between the two
         Task {
             defer { try? FileManager.default.removeItem(at: next) }
             guard let job = AVAssetExportSession(asset: AVURLAsset(url: from), presetName: AVAssetExportPresetAppleM4A) else { return }

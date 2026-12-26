@@ -29,7 +29,7 @@ import SwiftUI
         for piece in pieces {
             let take = await booth.record(piece, voice)
             if Task.isCancelled { return }
-            guard !take.samples.isEmpty else { trouble = "Could not read “\(piece.prefix(40))”. Try other words."; return }
+            guard !take.missed else { trouble = "Could not read “\(piece.prefix(40))”. Try other words."; return }
             let start = Double(sound.count) / PhoneVoices.rate
             sound += take.samples
             cues.append(Cue(who: voice.name, text: piece, sounds: take.sounds, start: start, end: Double(sound.count) / PhoneVoices.rate, act: 0))

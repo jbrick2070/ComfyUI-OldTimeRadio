@@ -23,7 +23,7 @@ enum StoryText {
             guard let colon = clean.firstIndex(of: ":") else { continue }
             let label = clean[..<colon].trimmingCharacters(in: .whitespaces).uppercased()
             let value = clean[clean.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-            let parts = value.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+            let parts = value.trimmingCharacters(in: CharacterSet(charactersIn: "| ")).split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
             switch label {
             case "TITLE": plan.title = value
             case "LOGLINE": plan.logline = value
@@ -31,10 +31,10 @@ enum StoryText {
             case "CLUE", "PROOF": plan.proof = value.filter { !"\"\u{201C}\u{201D}".contains($0) }
             case "ENDING": plan.ending = value
             case "PERSON 1", "PERSON 2", "PERSON 3", "PERSON 4":
-                guard parts.count >= 2, !parts[0].isEmpty else { continue }
+                guard parts.count >= 2, !parts[0].isEmpty, parts[0].range(of: #"^(no one|nobody|none|n/a|not needed)\b"#, options: [.regularExpression, .caseInsensitive]) == nil else { continue }   // "PERSON 3: No one" is an answer, not a name
                 let card = parts.dropFirst(2).filter { !$0.isEmpty }.joined(separator: ", ")
                 plan.cast.append(CastMember(name: parts[0].uppercased(), gender: Casting.gender(name: parts[0], said: parts[1], card: card),
-                                            card: card.isEmpty ? parts[1] : card, look: Casting.bodiless(parts[1]) ? "" : nil))   // a voice is never seen
+                                            card: card.isEmpty ? parts[1] : card, look: Casting.unseen(parts[1]) ? "" : nil))   // a voice is never seen
             case _ where label.hasPrefix("ACT "):
                 let words = label.split(separator: " ")
                 guard words.count > 1, let n = Int(words[1]), (1...3).contains(n), !value.isEmpty else { continue }
