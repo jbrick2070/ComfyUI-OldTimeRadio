@@ -86,6 +86,6 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 
 1. **Jeffrey:** press Release after Apple approves.
 2. Then publish the accessibility draft.
-3. Test on a real iPad, a real iPhone Duo, an Apple silicon Mac and Apple Vision Pro. Apple offers iPhone apps on the last two by default, and that was left on.
+3. Test on a real iPad, a real iPhone Duo and an Apple silicon Mac. Apple offers iPhone apps on the Mac by default, and that was left on. Apple Vision Pro is off: the app was not made for it (Jeffrey, December 26, 2026).
 4. Settled: Mini Pixel Art stays in. Its license is MIT; its training pictures came from another model (Krea). Jeffrey decided on December 26, 2026.
 5. Shakespeare is left out of the store build, because the Folger text is for noncommercial use. A public-domain text could bring it back.
