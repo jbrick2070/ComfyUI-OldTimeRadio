@@ -238,7 +238,7 @@ struct Big: ButtonStyle {
     var quiet = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(Face.text(.headline)).padding(.horizontal, 18).frame(minHeight: 52)
+        configuration.label.font(Face.text(.headline)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 14).frame(minHeight: 52)
             .foregroundStyle(!enabled ? Ink.cream.opacity(0.75) : quiet ? Ink.gold : Ink.night)
             .background(RoundedRectangle(cornerRadius: 14).fill(!enabled ? Ink.velvet.opacity(0.6) : quiet ? Ink.panel : Ink.gold))
             .opacity(configuration.isPressed ? 0.7 : 1)

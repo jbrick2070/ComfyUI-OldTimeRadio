@@ -162,6 +162,10 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     func test() async {
         let extra = Array(CommandLine.arguments.drop { $0 != "studio" }.dropFirst())
         if extra.first == "mine" {   // adds a script bank the way the Add your own page does, performs it, and takes it away again
+            // A test cut short leaves its script behind. Only a script with this test's own nonsense in it is taken away.
+            for home in (try? FileManager.default.contentsOfDirectory(at: OwnBanks.folder, includingPropertiesForKeys: nil)) ?? [] where (try? String(contentsOf: home.appending(path: "stories.json"), encoding: .utf8))?.contains("a purple idea") == true { try? OwnBanks.delete(home.lastPathComponent); print("SWEPT \(home.lastPathComponent)") }
+            Banks.reload()
+            if extra.contains("sweep") { print("TEST_DONE"); return }
             do {
                 let id = try OwnBanks.add(script: OwnBanks.story(title: "The Last Train", author: "", text: "SCENE: A train station at night\nMARA: Is this the last train?\n[SOUND: train whistle]\nFINN: It left an hour ago. You will have to wait for morning.\nMARA: Then I will wait. I have waited longer for less.\n[SOUND: a purple idea]\n[SOUND: soft clunk]\nFINN: Ω Ω Ω\nSCENE: The same platform at dawn\nFINN: Good morning. You kept your word.\nMARA: And here comes the train."))
                 Banks.reload()

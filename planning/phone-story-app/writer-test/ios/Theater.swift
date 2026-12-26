@@ -9,14 +9,14 @@ actor Drawer {
     private var page: CGContext?
     private(set) var took: [Double] = []   // milliseconds for each picture, for tests
     init(_ show: Showing) { projector = Projector(show) }
-    func draw(_ time: Double, _ size: CGSize, captions: Bool, calm: Bool) async -> CGImage? {
+    func draw(_ time: Double, _ size: CGSize, captions: Bool, calm: Bool, lift: Double) async -> CGImage? {
         let w = Int(size.width), h = Int(size.height)
         guard w > 0, h > 0 else { return nil }
         await projector.ready(at: time)
         if page?.width != w || page?.height != h { page = Projector.context(w, h) }
         guard let page else { return nil }
         let began = CACurrentMediaTime()
-        projector.draw(page, size, at: time, captions: captions, calm: calm)
+        projector.draw(page, size, at: time, captions: captions, calm: calm, lift: lift)
         let image = page.makeImage()
         took.append((CACurrentMediaTime() - began) * 1000)
         return image
@@ -74,7 +74,7 @@ actor Drawer {
     func watch() {
         guard playing, let player else { return }
         if rest == nil {
-            if player.isPlaying { last = player.currentTime } else if last > player.duration - 0.6 { rest = (player.duration - AVAudioSession.sharedInstance().outputLatency, CACurrentMediaTime()); last = 0 }   // a far speaker is still talking else { playing = false }
+            if player.isPlaying { last = player.currentTime } else if last > player.duration - 0.6 { rest = (player.duration - AVAudioSession.sharedInstance().outputLatency, CACurrentMediaTime()); last = 0 } else { playing = false }   // less the time a far speaker is still talking
         } else if time >= reel.seconds { rest = (reel.seconds, 0); playing = false }
     }
     func close() { player?.stop(); player = nil; drawer = nil; playing = false; rest = nil }
@@ -88,6 +88,7 @@ struct TheaterView: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.verticalSizeClass) private var tall
     @State private var controls = true
+    @State private var lifted = true   // captions stay up until the buttons have faded
     @State private var kept = false   // the phone is being kept awake for this
 
     init(_ show: Screening) { _show = State(initialValue: show) }
@@ -105,9 +106,10 @@ struct TheaterView: View {
         }
         .foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).statusBarHidden(side).persistentSystemOverlays(side && !controls ? .hidden : .automatic)
         .task { await show.start() }
-        .onAppear { Turning.allow(true) }
+        .onAppear { Turning.allow(true); if CommandLine.arguments.contains("sideways") { Task { try? await Task.sleep(for: .seconds(1.5)); Turning.lie() } } }
         .onDisappear { show.close(); awake(false); Turning.allow(false) }
-        .task(id: "\(side) \(controls) \(show.playing)") {   // sideways, the controls would sit on the captions, so they step aside
+        .task(id: controls) { if !controls { try? await Task.sleep(for: .seconds(0.4)) }; if !Task.isCancelled { lifted = controls } }
+        .task(id: "\(side) \(controls) \(show.playing)") {   // sideways, the controls would sit on the captions, so the captions move up, and the controls soon leave
             guard side, controls, show.playing, !UIAccessibility.isVoiceOverRunning, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             withAnimation(.snappy) { controls = false }
         }
@@ -118,7 +120,7 @@ struct TheaterView: View {
     private func awake(_ on: Bool) { guard on != kept else { return }; kept = on; if on { Awake.begin() } else { Awake.end() } }
     private var stage: some View {
         ZStack {
-            StageView(show: show, captions: captions, calm: calm).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)
+            StageView(show: show, captions: captions, calm: calm, lift: tall == .compact && lifted ? 0.21 : 0).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)
             if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } else if !show.open { ProgressView().tint(Ink.gold) }
         }
     }
@@ -153,14 +155,14 @@ private struct RoutePicker: UIViewRepresentable {
 }
 
 private struct StageView: UIViewRepresentable {
-    let show: Screening, captions: Bool, calm: Bool
+    let show: Screening, captions: Bool, calm: Bool, lift: Double
     func makeUIView(context: Context) -> Canvas { Canvas(show) }
-    func updateUIView(_ v: Canvas, context: Context) { v.captions = captions; v.calm = calm }
+    func updateUIView(_ v: Canvas, context: Context) { v.captions = captions; v.calm = calm; v.lift = lift }
     static func dismantleUIView(_ v: Canvas, coordinator: ()) { v.stop() }
 
     /// Asks for a picture 30 times a second. A slow one is waited for, and the ones it missed are skipped, so the picture never falls behind.
     final class Canvas: UIView {
-        var captions = true, calm = false
+        var captions = true, calm = false, lift = 0.0
         private let show: Screening
         private var link: CADisplayLink?, busy = false, drawn = ""
         init(_ show: Screening) {
@@ -173,12 +175,12 @@ private struct StageView: UIViewRepresentable {
         func beat() {
             show.watch()
             // A little under the sharpest the screen can show: no eye can tell in a moving picture, and it takes a third less work and heat.
-            let scale = min(2.4, window?.screen.scale ?? 2), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
-            let want = "\(time) \(size) \(captions) \(calm)"
+            let scale = min(2.4, window?.screen.scale ?? 2, 1500 / max(1, bounds.width)), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
+            let want = "\(time) \(size) \(captions) \(calm) \(lift)"
             guard !busy, want != drawn, let drawer = show.drawer, size.width > 1 else { return }
             busy = true; drawn = want
-            Task { [captions, calm] in
-                let image = await drawer.draw(time, size, captions: captions, calm: calm)
+            Task { [captions, calm, lift] in
+                let image = await drawer.draw(time, size, captions: captions, calm: calm, lift: lift)
                 CATransaction.begin(); CATransaction.setDisableActions(true); layer.contents = image; CATransaction.commit()
                 busy = false
             }
@@ -192,6 +194,8 @@ private struct StageView: UIViewRepresentable {
 @MainActor final class Turning: NSObject, UIApplicationDelegate {
     static private(set) var free = false
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { Self.free ? .allButUpsideDown : .portrait }
+    /// For tests: as if the phone had been turned.
+    static func lie() { for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print("NOT_TURNED \($0)") } } }
     static func allow(_ on: Bool) {
         free = on
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {

@@ -108,7 +108,7 @@ private struct FrontDoor: View {
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        ScrollView {
+        ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("What do you\nwant to make?").textCase(.uppercase).font(mono(min(big, 60), .black)).lineSpacing(-6)
                     .minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.top, 8).padding(.bottom, 6)
@@ -125,8 +125,9 @@ private struct FrontDoor: View {
                         Image(systemName: "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
                     }.multilineTextAlignment(.leading).padding(14).contentShape(Rectangle())
                 }.buttonStyle(Press())
-                ShelfList().padding(.top, 12)
+                ShelfList().padding(.top, 12).id("shelf")
             }.padding(.horizontal, 20).padding(.bottom, 40)
+        }.onAppear { if CommandLine.arguments.contains("shelf") { page.scrollTo("shelf", anchor: .top) } }   // for tests
         }
         .background(Ink.night.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -291,6 +292,10 @@ struct ShelfRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(Face.text(.headline)).lineLimit(2)
                 Text(about).font(Face.text(.subheadline)).foregroundStyle(Ink.cream.opacity(0.8))
+                if item.kind == .radio {   // under the title, where it always has room for its whole name
+                    Button { shelf.stop(); watching = Screening(item.id) } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).lineLimit(1).fixedSize().foregroundStyle(Ink.gold).padding(.horizontal, 14).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
+                        .buttonStyle(Press()).padding(.top, 4).accessibilityLabel("Watch \(item.title)").fullScreenCover(item: $watching) { TheaterView($0) }
+                }
                 if shelf.onAir == item.id {
                     TimelineView(.periodic(from: .now, by: 0.2)) { clock in
                         ProgressView(value: min(1, shelf.share(item.id))).tint(Ink.gold).accessibilityHidden(true)
@@ -298,10 +303,6 @@ struct ShelfRow: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if item.kind == .radio {
-                Button { shelf.stop(); watching = Screening(item.id) } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).labelStyle(.titleAndIcon).foregroundStyle(Ink.gold).padding(.horizontal, 10).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
-                    .buttonStyle(Press()).accessibilityLabel("Watch \(item.title)").fullScreenCover(item: $watching) { TheaterView($0) }
-            }
             Menu {
                 if shelf.shrinking.contains(item.id) { Text("Getting ready to share") } else if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }

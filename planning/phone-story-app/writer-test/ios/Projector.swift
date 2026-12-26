@@ -62,15 +62,15 @@ final class Projector {
         for i in [n, n + 1] where onScreen.indices.contains(i) { await stage(onScreen[i], looks)?.ready(onScreen[i]) }
     }
 
-    /// Draws one moment into a context whose y goes down.
-    func draw(_ c: CGContext, _ size: CGSize, at time: Double, captions: Bool = true, calm: Bool = false) {
+    /// Draws one moment into a context whose y goes down. Captions over the picture can be lifted, by a share of its height, out of the way of buttons.
+    func draw(_ c: CGContext, _ size: CGSize, at time: Double, captions: Bool = true, calm: Bool = false, lift: Double = 0) {
         c.setFillColor(Tint.night.cg()); c.fill(CGRect(origin: .zero, size: size))
         // A wide frame is all picture. Any other shape has the picture on top, closer in, and the words under it. Nothing that matters is
         // ever in the 200 at either side, so a narrow frame can leave those off and have a bigger picture.
         let full = size.width / size.height > 1.6, w = size.width, high = full ? size.height : min(w * 3 / 4, size.height * 0.66)
         let top = size.height > w * 1.1 ? (size.height - high) * 0.2 : 0
         let stageBox = CGRect(x: 0, y: top, width: w, height: high)
-        let words = full ? CGRect(x: w * 0.1, y: size.height * 0.775, width: w * 0.8, height: size.height * 0.19) : CGRect(x: w * 0.05, y: stageBox.maxY + w * 0.03, width: w * 0.9, height: size.height - stageBox.maxY - w * 0.06)
+        let words = full ? CGRect(x: w * 0.1, y: size.height * (0.775 - lift), width: w * 0.8, height: size.height * 0.19) : CGRect(x: w * 0.05, y: stageBox.maxY + w * 0.03, width: w * 0.9, height: size.height - stageBox.maxY - w * 0.06)
         guard let part = show.reel.part(at: time), onScreen.indices.contains(part.shot) else { return }
         let shot = onScreen[part.shot], into = max(0, time - part.start), length = max(0.01, part.end - part.start), cue = show.cue(at: time)
         let now = Moment(time: time, into: into, share: min(1, into / length), cue: cue, loud: cue?.who.isEmpty == false ? show.loudness(at: time) : 0, calm: calm)
