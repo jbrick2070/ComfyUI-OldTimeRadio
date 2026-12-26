@@ -81,18 +81,19 @@ enum StoryText {
     }
 
     /// Nobody real is put in a made-up story: a character named after someone in the news gets an invented name everywhere.
+    /// A voice with no gender may be a machine, such as a rover, so it keeps its name unless a whole name matches.
     static func renameReal(_ plan: inout StoryPlan, in news: String) -> [String] {
         let titles: Set<String> = ["MR", "MRS", "MS", "DR", "THE", "CAPTAIN", "DETECTIVE", "PROFESSOR", "DOCTOR", "ENGINEER", "PILOT", "NURSE", "SERGEANT", "SISTER", "BROTHER", "MISS", "LADY", "AUNT", "UNCLE", "OLD", "YOUNG", "BIG", "LITTLE"]
         let all = news.split { !$0.isLetter }.map(String.init), low = Set(all), high = Set(all.filter { $0.first!.isUppercase }.map { $0.uppercased() })
         var changed: [String] = []
-        for i in plan.cast.indices where !plan.cast[i].gender.isEmpty {
+        for i in plan.cast.indices {
             let old = plan.cast[i].name, words = old.split { !$0.isLetter }.map(String.init)
-            let real = words.filter { $0.count > 2 && !titles.contains($0) && high.contains($0) && !low.contains($0.lowercased()) }
-            let pool = plan.cast[i].gender == "female" ? ["NORA", "VERA", "IRIS", "OPAL", "TESS"] : ["AMOS", "CYRUS", "OTIS", "SILAS", "WALT"]
-            guard !real.isEmpty, let new = pool.first(where: { name in !high.contains(name) && !plan.cast.contains { $0.name.contains(name) } }) else { continue }
+            let real = words.filter { $0.count > 1 && !titles.contains($0) && high.contains($0) && !low.contains($0.lowercased()) }
+            let pool = plan.cast[i].gender == "female" ? ["NORA", "VERA", "IRIS", "OPAL", "TESS"] : plan.cast[i].gender.isEmpty ? ["ROBIN", "SAGE", "WREN"] : ["AMOS", "CYRUS", "OTIS", "SILAS", "WALT"]
+            guard real.count > (plan.cast[i].gender.isEmpty ? 1 : 0), let new = pool.first(where: { name in !high.contains(name) && !plan.cast.contains { $0.name.contains(name) } }) else { continue }
             let swap = { (text: String) in
                 var out = text
-                for word in [old] + words.filter({ $0.count > 2 && !titles.contains($0) }) {   // only as a name: "the bell" stays a bell
+                for word in [old] + words.filter({ $0.count > 1 && !titles.contains($0) }) {   // only as a name: "the bell" stays a bell
                     out = out.replacingOccurrences(of: "\\b(?=\\p{Lu})(?i:\(NSRegularExpression.escapedPattern(for: word)))\\b", with: new.capitalized, options: .regularExpression)
                 }
                 return out

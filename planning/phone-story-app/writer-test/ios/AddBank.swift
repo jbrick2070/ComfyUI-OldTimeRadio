@@ -79,7 +79,7 @@ struct AddBank: View {
         do {
             switch kind {
             case .ideas:
-                done(try OwnBanks.add(ideas: ideas.split(whereSeparator: \.isNewline).map { clean(String($0)) }.filter { $0.count >= 8 }, name: clean(name))); ideas = ""
+                done(try OwnBanks.add(ideas: ideas.split(whereSeparator: \.isNewline).map { clean(String($0)) }.filter { !$0.isEmpty }, name: clean(name))); ideas = ""
             case .script:
                 var story = try read().get()
                 story.cast = story.cast.map { CastMember(name: $0.name, gender: voices[$0.name] ?? "", card: "") }

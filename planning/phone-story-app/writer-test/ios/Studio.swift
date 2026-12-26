@@ -233,7 +233,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
                     people = header.cast.map { $0.name.uppercased() } + [Script.announcer]
                     cast = KokoroVoice.cast(header.cast)
                     add(.step, title.uppercased())
-                    music = !Bandstand.ready ? .organ : Score.Style(rawValue: header.music) ?? Score.Style.suits(([choice, title, header.logline] + header.scenes.map(\.place)).joined(separator: " "))
+                    music = !Bandstand.ready ? .organ : Score.Style(rawValue: header.music) ?? Score.Style.suits(([title, header.logline] + header.scenes.map(\.place)).joined(separator: " "))
                     // The band starts now, so it is about done when the voices are.
                     let tune = music
                     if tune.seat != nil { add(.booth, "TUNING UP: \(tune.rawValue.uppercased())", who: "THE BAND"); playing = Task { await rehearse(tune) } }

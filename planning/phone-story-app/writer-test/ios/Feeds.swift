@@ -10,7 +10,7 @@ struct Feed: Codable, Sendable { let name: String, url: String; var keep: Bool? 
 struct FeedList: Codable, Sendable { let shapes: [String], feeds: [Feed] }
 
 enum Wire {
-    private static let sad = ["in memoriam", "remembering", "obituary", " dies", "mourns"]   // a real death is not made into a play
+    private static let sad = ["in memoriam", "in memory of", "remembering", "obituary", "tribute to", "death of", " dies", " died", "passed away", "passes away", "mourn"]   // a real death is not made into a play
     static let most = 12, words = 1300   // items to offer, and letters of each for the AI
 
     /// The newest items from every feed that answers, taking turns so no one feed fills the list.
@@ -51,9 +51,11 @@ enum Wire {
     /// The first whole sentence that tells something, or "".
     static func fact(in texts: [String]) -> String {
         for text in texts {
-            var found = ""
+            var found = "", broken = false   // "the U.S." is not the end of a sentence, and what comes after it is not the start of one
             text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { part, _, _, stop in
-                let line = (part ?? "").trimmingCharacters(in: .whitespacesAndNewlines), lower = line.lowercased()
+                let line = (part ?? "").trimmingCharacters(in: .whitespacesAndNewlines), lower = line.lowercased(), inside = broken
+                broken = line.range(of: #"(\b\p{L}|\b(Dr|Mr|Mrs|Ms|St|Jr|Sr|Inc|Co|No|vs|Gen|Lt|Col|Sen|Rep|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec))\.$"#, options: .regularExpression) != nil
+                guard !inside, !broken else { return }
                 guard (50...280).contains(line.count), line.first!.isUppercase || "“\"".contains(line.first!), lower.range(of: #"\b(we|our|you|your|i|just like)\b"#, options: .regularExpression) == nil, ".!".contains(line.last!), !line.contains("…"), !["guest post", "appeared first on", "editor’s note", "advisory", "this entry", "this week", "blog", "written by", "posted this", "this post", "archive submissions", "click "].contains(where: lower.contains) else { return }
                 found = line; stop = true
             }

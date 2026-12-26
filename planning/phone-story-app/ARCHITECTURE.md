@@ -52,7 +52,8 @@ That is every bank Old Time Radio has: `my_story`, `original`, `public_domain`, 
   news bank carries `saved.json`, headlines from United States government sites, for when there is no internet.
 - The story is made up; the news is not. The announcer ends by reading one whole sentence of the item as published, with who
   said it and when. The AI never writes that part. `Script.origin` keeps the headline and link, and the finished show links to it.
-- Nobody real is in the cast. A character named after someone in the news is renamed by code, everywhere. Memorials are left out.
+- The AI is told to invent everyone. A character who still has a name from the news is renamed by code. Obituaries are left out by
+  words in their titles. Both are strong filters, not guarantees.
 - `feeds.json` also holds story shapes, taken from OTR's own decks; one is dealt to each show.
 - To save newer headlines: build `mac/tryout.swift`, then `tryout ../banks bake science`.
 
@@ -86,6 +87,9 @@ Every maker below the script was checked against the new banks on 2026-12-25; no
 Voices read cast and rows. Music reads the hint and places. Pictures read look, picture and object. Video will read all of
 it plus the timings, which stay in the recording's cue list because only the voices know them.
 
+Two things sit beside this path on purpose: Just audio reads a classic's text straight from its bank, with no script, and the play
+writer names Shakespeare and the Folger text itself, so another playwright needs those words moved into the data first.
+
 ## Pictures and video, from the picture tests
 
 The tested team (REPORT.md in the picture lab) fits the script as it stands. It is not wired in yet.
@@ -104,7 +108,8 @@ before the app could be sold.
 
 1. Add a row to `banks.json` naming a source and a writer that exist.
 2. Put its data in `banks/<id>/`: `rules.json` if its writer uses the AI (only what is special about
-   it; the plan's form and how acts are written are in `banks/shared`), and `ideas`, `deck`, `stories`, `plays` or `feeds.json`.
+   it; the plan's form and how acts are written are in `banks/shared`), and `ideas`, `deck`, `stories`, `plays` or `feeds.json`. A feed also
+   needs `saved.json`. Then raise the bank counts in `ios/checks.swift`.
 3. Run the checks. The bank then shows up by itself; no screen or maker changes.
 
 A new kind of source or writer is one new case and one new function.
