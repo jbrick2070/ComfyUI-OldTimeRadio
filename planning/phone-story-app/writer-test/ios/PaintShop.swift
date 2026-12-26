@@ -80,6 +80,7 @@ import SwiftUI
         print("PAINTED \(kept) of \(jobs.count) for '\(item.title)' in \(seconds) s, \(again) painted again, memory \(memoryMB()), peak \(memoryMB(peak: true)) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
         let rooms = shelf.rooms(id)
         await Task.detached { Depth.read(rooms) }.value
+        if kept > 0, shelf.wear(id, look: look.id) { await shelf.makePoster(id) }
         return kept == jobs.count
     }
 }

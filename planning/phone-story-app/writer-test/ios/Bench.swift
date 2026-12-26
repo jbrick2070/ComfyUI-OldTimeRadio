@@ -1,6 +1,7 @@
 // The test bench for small AIs, left out of the store build. A round gives every contender the same finished show, straight from the ledger: its
 // script, cast, cues, voices and pictures. Each one runs alone in a fresh app, so its time and memory are its own, and what it made is kept next
 // to its numbers. The Mac runs it with bench/bench.sh, the phone with "bench <round> <contender>". To add a model, add one Contender.
+import Accelerate
 import AVFoundation
 import CoreML
 import Foundation
@@ -58,7 +59,8 @@ protocol Contender {
 enum Bench {
     static let all: [any Contender] = [LoudMouth(), LipMouth(id: "lipsync-int8", file: "lipsync_student_offline_int8.onnx"), LipMouth(id: "lipsync-fp16", file: "lipsync_student_offline_fp16.onnx"),
                                        PlainBigger(), RealBigger(), FlatRoom(), DeepRoom(), DeepShow(), InkLines(), Draws(id: "mini"), Draws(id: "nano"),
-                                       PlainDirector(), AppleDirector(id: "director-lines"), AppleDirector(id: "director-form"), AppleDirector(id: "director-beats")]
+                                       PlainDirector(), AppleDirector(id: "director-lines"), AppleDirector(id: "director-form"), AppleDirector(id: "director-beats"),
+                                       Living(id: "flames"), Living(id: "smoke_plume_1"), Living(id: "sea_3"), ApplePoster()]
     static func run(_ id: String, _ show: BenchShow) async -> BenchScore {
         var score = BenchScore()
         guard let one = all.first(where: { $0.id == id }) else { score.trouble = "No contender named \(id)."; return score }
@@ -351,5 +353,112 @@ struct AppleDirector: Contender {
         score.run = Date().timeIntervalSince(from) * 1000
         score.marks["answered"] = Double(made.answered) / Double(max(1, made.asked)); score.notes = made.trouble.joined(separator: " ")
         try await DirectorMarks.finish(show, made.sheet, id, &score)
+    }
+}
+
+// MARK: Round "effects": fire, smoke and sea that are never the same twice, for when the ledger says there is one.
+
+struct Living: Contender {
+    static let round = "effects"
+    let id: String
+    var name: String { "DyNCA-S \(id)" }
+    let license = "weights unclear, training code CC BY-NC-SA 4.0", ships = false
+    var files: [String] { ["dynca-s/\(id).json"] }
+    func run(_ show: BenchShow, _ score: inout BenchScore) async throws {
+        let small = try Bench.time(&score.load) { try Cells(show.models.appending(path: files[0])) }, w = 960, h = 540, n = Cells.side
+        for _ in 0..<200 { small.step() }   // it grows out of nothing first
+        var times: [Double] = []
+        let room = show.paintings(.place, most: 1).first.flatMap { Dots($0.image, side: 1024) }, file = show.out.appending(path: id + ".mp4")
+        nonisolated(unsafe) var took: [Double] = []
+        try await Film.write(file, w, h, 120) { _, into, row in
+            var ms = 0.0; Bench.time(&ms) { small.step(); small.step() }; took.append(ms)
+            nonisolated(unsafe) let into = into; let s = small.state
+            // The left half is the effect alone, the right half is laid over the show's own room, where light only adds.
+            DispatchQueue.concurrentPerform(iterations: h) { y in for x in 0..<w {
+                let half = w / 2, a = Double(x % half) / Double(half) * Double(n - 1), b = Double(y) / Double(h) * Double(n - 1), i = min(Int(a), n - 2), j = min(Int(b), n - 2), u = Float(a - Double(i)), t = Float(b - Double(j)), o = y * row + x * 4
+                for c in 0..<3 {
+                    func at(_ i: Int, _ j: Int) -> Float { s[(j * n + i) * 12 + c] }
+                    let v = min(1, max(0, (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - t) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * t + 0.5))
+                    var under: Float = 0
+                    if x >= half, let room { let k = (240 + y) * 1024 + 270 + x - half; under = Float(room.v[k * 4 + 2 - c]) / 255 }
+                    let fade = x < half ? 1 : max(0, Float(y) / Float(h) * 1.6 - 0.6)
+                    into[o + 2 - c] = UInt8(255 * (1 - (1 - v * fade) * (1 - under)))
+                }
+                into[o + 3] = 255
+            } }
+        }
+        times = took.sorted(); score.run = times[times.count / 2]; score.per = "a picture"; score.files = [file.lastPathComponent]
+    }
+}
+/// A tiny network that every dot of a small picture runs for itself, looking only at its neighbors.
+private final class Cells {
+    static let side = 128
+    private struct File: Decodable { struct Layer: Decodable { let scale: Float, center: Float, data_flatten: [Float], shape: [Int] }; let layers: [Layer] }
+    private(set) var state = [Float](repeating: 0, count: side * side * 12)
+    private let first: [Float], second: [Float]
+    init(_ file: URL) throws {
+        let kept = try JSONDecoder().decode(File.self, from: Data(contentsOf: file))
+        func weights(_ l: File.Layer) -> [Float] { let top = (l.data_flatten.max() ?? 0) > 1.5 ? Float(255) : 1; return l.data_flatten.map { ($0 / top - l.center) * l.scale } }
+        first = weights(kept.layers[0]); second = weights(kept.layers[1])
+    }
+    /// What each dot sees: itself, and how things change to the side, downward and all round.
+    private static func see(_ s: [Float], _ n: Int) -> [Float] {
+        var out = [Float](repeating: 0, count: n * n * 48)
+        out.withUnsafeMutableBufferPointer { into in nonisolated(unsafe) let into = into.baseAddress!
+            s.withUnsafeBufferPointer { from in nonisolated(unsafe) let from = from.baseAddress!
+                DispatchQueue.concurrentPerform(iterations: n) { y in for x in 0..<n {
+                    let l = max(0, x - 1), r = min(n - 1, x + 1), up = max(0, y - 1), dn = min(n - 1, y + 1), o = (y * n + x) * 48
+                    for c in 0..<12 {
+                        func at(_ i: Int, _ j: Int) -> Float { from[(j * n + i) * 12 + c] }
+                        let a = at(l, up), b = at(x, up), d = at(r, up), e = at(l, y), m = at(x, y), f = at(r, y), g = at(l, dn), h = at(x, dn), k = at(r, dn)
+                        into[o + c] = m
+                        into[o + 12 + c] = d + 2 * f + k - a - 2 * e - g
+                        into[o + 24 + c] = g + 2 * h + k - a - 2 * b - d
+                        into[o + 36 + c] = a + d + g + k + 2 * (b + e + f + h) - 12 * m
+                    }
+                } }
+            }
+        }
+        return out
+    }
+    func step() {
+        let n = Self.side, m = n / 2, near = Self.see(state, n)
+        var half = [Float](repeating: 0, count: m * m * 12)
+        for y in 0..<m { for x in 0..<m { for c in 0..<12 { half[(y * m + x) * 12 + c] = 0.25 * (state[(2 * y * n + 2 * x) * 12 + c] + state[(2 * y * n + 2 * x + 1) * 12 + c] + state[((2 * y + 1) * n + 2 * x) * 12 + c] + state[((2 * y + 1) * n + 2 * x + 1) * 12 + c]) } } }
+        let far = Self.see(half, m)
+        var input = [Float](repeating: 1, count: n * n * 51)
+        for y in 0..<n { for x in 0..<n {
+            let o = (y * n + x) * 51, p = (y * n + x) * 48
+            let fy = (Float(y) + 0.5) / 2 - 0.5, fx = (Float(x) + 0.5) / 2 - 0.5, j = Int(fy.rounded(.down)), i = Int(fx.rounded(.down)), t = fy - Float(j), u = fx - Float(i)
+            let j0 = max(0, j), j1 = min(m - 1, j + 1), i0 = max(0, i), i1 = min(m - 1, i + 1), a = (j0 * m + i0) * 48, b = (j0 * m + i1) * 48, c = (j1 * m + i0) * 48, d = (j1 * m + i1) * 48
+            for k in 0..<48 { input[o + k] = 0.5 * (near[p + k] + (far[a + k] * (1 - u) + far[b + k] * u) * (1 - t) + (far[c + k] * (1 - u) + far[d + k] * u) * t) }
+            input[o + 48] = 2 * (Float(y) + 0.5) / Float(n) - 1; input[o + 49] = 2 * (Float(x) + 0.5) / Float(n) - 1
+        } }
+        let count = n * n
+        var hidden = [Float](repeating: 1, count: count * 96), wide = [Float](repeating: 1, count: count * 97), change = [Float](repeating: 0, count: count * 12)
+        vDSP_mmul(input, 1, first, 1, &hidden, 1, vDSP_Length(count), 96, 51)
+        var zero: Float = 0; vDSP_vthres(hidden, 1, &zero, &hidden, 1, vDSP_Length(hidden.count))
+        for i in 0..<count { for k in 0..<96 { wide[i * 97 + k] = hidden[i * 96 + k] } }
+        vDSP_mmul(wide, 1, second, 1, &change, 1, vDSP_Length(count), 12, 97)
+        for i in 0..<count where Bool.random() { for c in 0..<12 { state[i * 12 + c] += change[i * 12 + c] } }
+    }
+}
+
+// MARK: Round "poster": the AI picks from what the others made, and writes the line under the title.
+
+struct ApplePoster: Contender {
+    static let round = "poster"
+    let id = "poster", name = "Apple Foundation Model", license = "part of iOS", ships = true, files: [String] = []
+    func run(_ show: BenchShow, _ score: inout BenchScore) async throws {
+        guard let script = show.item.script else { throw PainterTrouble(errorDescription: "This show has no script.") }
+        let sheet = show.sheet, all = Showing(title: show.item.title, script: script, cues: show.item.cues, visuals: sheet, reel: Reel(title: show.item.title, script: script, cues: show.item.cues, sheet: show.item.sheet, visuals: sheet, seconds: show.item.seconds), folder: show.folder)
+        for n in 0..<3 {
+            let from = Date(), plan = try await PosterPlan.ask(script, sheet, again: n > 0)
+            if n == 0 { score.run = Date().timeIntervalSince(from) * 1000 }
+            score.notes += "[\(plan.line) | \(plan.stars.joined(separator: "+")) | scene \(plan.scene + 1) | \(plan.light)] "
+            if let image = Poster.draw(plan, all) { score.files.append(try show.save(image, "poster \(n)")) }
+            if n == 0 { var bare = all; bare.folder = nil; if let image = Poster.draw(plan, bare) { score.files.append(try show.save(image, "poster paper")) } }
+        }
+        score.per = "a poster"
     }
 }

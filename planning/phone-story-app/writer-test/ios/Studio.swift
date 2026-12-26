@@ -375,7 +375,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         let kept = Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues, script: script, sheet: sheet),
                                      sound: .desk.appending(path: "show.wav"), voices: .desk.appending(path: "voices.wav"))
         unkept = kept ? "" : Shelf.shared.trouble
-        if kept { Shelf.shared.direct(shelfID); let id = shelfID; Task { await Shelf.shared.stage(id) }; forget(mine); mine = nil }
+        if kept { Shelf.shared.direct(shelfID); let id = shelfID; Task { await Shelf.shared.stage(id); await Shelf.shared.makePoster(id) }; forget(mine); mine = nil }
     }
 
     private func clearDesk() {

@@ -56,6 +56,7 @@ actor Drawer {
             (show.loud, show.mouths) = await Task.detached { Depth.read(rooms); return (Mouths.read(voices: voices, sound: sound, cues: cues), Lips.read(voices: voices, cues: cues)) }.value
             guard !Task.isCancelled else { return }
             loud = show.loud; mouths = show.mouths; drawer = Drawer(show); open = true; if !away { play() }
+            if Shelf.shared.posterFile(item.id) == nil { let id = item.id; Task { await Shelf.shared.makePoster(id) } }
         } catch { trouble = "That show would not play. \(error.localizedDescription)" }
     }
     private(set) var directing = false   // the AI is reading the show, the first time it is watched

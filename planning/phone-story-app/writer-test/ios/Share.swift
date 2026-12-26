@@ -115,6 +115,7 @@ struct ShareSheet: View {
                 }
                 if let item { Text(item.title).font(Face.text(.title3, bold: true)) }
                 film
+                if item?.script != nil { poster }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Just the parts").font(Face.text(.headline)).padding(.bottom, 4)
                     part("Sound", "waveform", sound, waiting: shelf.shrinking.contains(id))
@@ -130,6 +131,22 @@ struct ShareSheet: View {
         .onChange(of: phase) { if phase == .background { shop.leave() } }
         .onDisappear { shop.stop() }
     }
+    @State private var designing = false
+    private var poster: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Poster").font(Face.text(.headline))
+            HStack(alignment: .top, spacing: 14) {
+                PosterPicture(id: id).frame(width: 128, height: 192).clipShape(RoundedRectangle(cornerRadius: 8)).overlay { if designing { ProgressView().tint(Ink.gold).padding(12).background(Circle().fill(Ink.night.opacity(0.7))) } }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("The AI read the show, picked the cast and wrote the line.").font(Face.text(.callout))
+                    if let item, let file = shelf.posterFile(id).flatMap({ Delivery.copy($0, item.title + " poster") }) { ShareLink(item: file) { Text("Share it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(designing) }
+                    Button { design(true) } label: { Text("Try another").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(designing)
+                }
+            }
+        }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).disabled(shop.working)
+        .onAppear { if shelf.posterFile(id) == nil { design(false) } }
+    }
+    private func design(_ another: Bool) { guard !designing else { return }; designing = true; Task { await shelf.makePoster(id, another: another); designing = false } }
     private func found() { movie = item.flatMap { item in shop.ready(id, shape, captions: captions).flatMap { Delivery.copy($0, item.title) } } }
 
     private var film: some View {
@@ -175,6 +192,18 @@ struct ShareSheet: View {
     private func row(_ name: String, _ icon: String) -> some View {
         HStack(spacing: 12) { Image(systemName: icon).font(Face.text(.title3)).foregroundStyle(Ink.gold).frame(width: 32); Text(name).font(Face.text(.callout, bold: true)); Spacer(); Image(systemName: "square.and.arrow.up").foregroundStyle(Ink.gold) }
             .frame(minHeight: 48).contentShape(Rectangle())
+    }
+}
+
+/// A show's poster, or nothing while there is none.
+struct PosterPicture: View {
+    let id: UUID
+    @State private var image: UIImage?
+    private var file: URL? { Shelf.shared.posterFile(id) }
+    var body: some View {
+        Ink.mat.overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }.clipped()
+            .task(id: "\(Shelf.shared.posters[id] ?? 0)") { guard let file else { return }; image = await UIImage(contentsOfFile: file.path)?.byPreparingThumbnail(ofSize: CGSize(width: 400, height: 600)) }
+            .accessibilityHidden(true)
     }
 }
 

@@ -1,6 +1,7 @@
 // Everything made in the app, kept until it is deleted. Each thing is a folder in Documents/shelf holding
 // item.json and its sound or picture, so any maker can add to it and a later maker can build on what is there.
 import AVFoundation
+import UIKit
 import Observation
 
 struct ShelfItem: Codable, Identifiable, Sendable {
@@ -20,6 +21,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private(set) var trouble = ""
     private(set) var onAir: UUID?          // what the player holds
     private(set) var playing = false
+    private(set) var posters: [UUID: Int] = [:]   // goes up when a poster changes, so whoever shows it looks again
     @ObservationIgnored private var staging: [UUID: Task<Void, Never>] = [:]
     private var player: AVAudioPlayer?
     private var stale = false              // the player holds a recording that has since been replaced
@@ -67,6 +69,20 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     func rooms(_ id: UUID) -> [URL] { Looks.shared.all.flatMap { look in visuals(id, look: look.id).map { Depth.rooms($0, folder(id)) } ?? [] } }
     /// The show's own folder, where the files its pictures name are.
     func home(_ id: UUID) -> URL { folder(id) }
+    private func poster(_ id: UUID) -> URL { folder(id).appending(path: "poster.jpg") }
+    /// The show's poster, if one was made.
+    func posterFile(_ id: UUID) -> URL? { _ = posters[id]; return FileManager.default.fileExists(atPath: poster(id).path) ? poster(id) : nil }
+    /// Designs and draws a poster, or draws the one there was again, in the look the show has now. `another`: a new design.
+    func makePoster(_ id: UUID, another: Bool = false) async {
+        guard let item = items.first(where: { $0.id == id }), let script = item.script, direct(id) != nil, let sheet = visuals(id), let reel = reel(id) else { return }
+        let note = folder(id).appending(path: "poster.json"), kept = another ? nil : (try? Data(contentsOf: note)).flatMap { try? JSONDecoder().decode(PosterPlan.self, from: $0) }
+        var plan = kept ?? PosterPlan(script, sheet)
+        if kept == nil, Pen.why == nil { do { plan = try await PosterPlan.ask(script, sheet, again: another) } catch { print("POSTER_NOT_DESIGNED \(error)") } }
+        let show = Showing(title: item.title, script: script, cues: item.cues, visuals: sheet, reel: reel, folder: folder(id)), chosen = plan, to = poster(id)
+        guard let data = await Task.detached(priority: .userInitiated, operation: { Poster.draw(chosen, show).flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.88) } }).value, !gone.contains(id) else { return }
+        do { try JSONEncoder().encode(plan).write(to: note, options: .atomic); try data.write(to: to, options: .atomic); posters[id, default: 0] += 1 } catch { print("POSTER_NOT_KEPT \(error)") }
+        print("POSTER '\(item.title)' \(plan.line) \(plan.stars)")
+    }
     /// Remembers which look a show is seen in. False when it could not be written.
     @discardableResult func wear(_ id: UUID, look: String) -> Bool {
         guard var sheet = planned(id) else { return false }

@@ -111,6 +111,7 @@ struct Workshop: View {
             }
             print("TEST_DONE")
         }
+        if words.contains("posters") { for item in shelf.items where item.script != nil && shelf.posterFile(item.id) == nil { await shelf.makePoster(item.id) }; print("TEST_DONE") }
         if words.contains("sharefolder") {   // the shared folder, with one of ours standing in for the one a person picks
             let store = ModelStore.shared, place = URL.documentsDirectory.appending(path: "pretend"), pieces = AIModel.nano.pieces
             func settle() async { while store.state(.nano) == .finishing { try? await Task.sleep(for: .milliseconds(20)) } }
@@ -361,6 +362,13 @@ struct ShelfRow: View {
         }
     }
     private var live: Bool { shelf.onAir == item.id && shelf.playing }
+    private func watch() { shelf.stop(); watching = Screening(item.id) }
+    private func playing(_ size: CGFloat) -> some View {
+        Button { shelf.toggle(item.id) } label: {
+            Image(systemName: live ? "pause.fill" : "play.fill").font(.system(size: 20)).foregroundStyle(Ink.night)
+                .contentTransition(.symbolEffect(.replace)).frame(width: size, height: size).background(Circle().fill(Ink.gold))
+        }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)")
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -368,16 +376,18 @@ struct ShelfRow: View {
                 Button { looking = true } label: {
                     AsyncImage(url: file) { $0.resizable().scaledToFill() } placeholder: { Ink.mat }.frame(width: 48, height: 48).background(Ink.mat).clipShape(RoundedRectangle(cornerRadius: 10))
                 }.buttonStyle(Press()).accessibilityLabel("Show \(item.title)").sheet(isPresented: $looking) { PictureSheet(item: item, file: file) }
-            } else { Button { shelf.toggle(item.id) } label: {
-                Image(systemName: live ? "pause.fill" : "play.fill").font(.system(size: 20)).foregroundStyle(Ink.night)
-                    .contentTransition(.symbolEffect(.replace)).frame(width: 48, height: 48).background(Circle().fill(Ink.gold))
-            }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)") }
+            } else if item.kind == .radio, shelf.posterFile(item.id) != nil {
+                Button { watch() } label: { PosterPicture(id: item.id).frame(width: 74, height: 111).clipShape(RoundedRectangle(cornerRadius: 8)) }.buttonStyle(Press()).accessibilityHidden(true)   // the Watch button beside it does the same
+            } else { playing(48) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(Face.text(.headline)).lineLimit(3).minimumScaleFactor(0.6)
                 Text(about).font(Face.text(.subheadline)).foregroundStyle(Ink.cream.opacity(0.8))
                 if item.kind == .radio {   // under the title, where it always has room for its whole name
-                    Button { shelf.stop(); watching = Screening(item.id) } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.horizontal, 14).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
-                        .buttonStyle(Press()).padding(.top, 4).accessibilityLabel("Watch \(item.title)").fullScreenCover(item: $watching) { TheaterView($0) }
+                    HStack(spacing: 10) {
+                        if shelf.posterFile(item.id) != nil { playing(44) }
+                        Button { watch() } label: { Label("Watch", systemImage: "play.tv").font(Face.text(.callout, bold: true)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.horizontal, 14).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 12).fill(Ink.velvet)) }
+                            .buttonStyle(Press()).accessibilityLabel("Watch \(item.title)").fullScreenCover(item: $watching) { TheaterView($0) }
+                    }.padding(.top, 4)
                 }
                 if shelf.onAir == item.id {
                     TimelineView(.periodic(from: .now, by: 0.2)) { clock in

@@ -141,18 +141,18 @@ final class Projector {
     // MARK: Words
 
     enum Side { case left, middle }
-    private static let bold = "HelveticaNeue-Bold", narrow = "HelveticaNeue-CondensedBlack"
+    static let bold = "HelveticaNeue-Bold", narrow = "HelveticaNeue-CondensedBlack"
     private static func line(_ text: String, _ font: String, _ size: Double, _ tint: Tint, _ alpha: Double = 1) -> CTLine {
         CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName(font as CFString, size, nil), NSAttributedString.Key(kCTForegroundColorAttributeName as String): tint.cg(alpha)]))
     }
     static func width(_ text: String, _ font: String, _ size: Double) -> Double { CTLineGetTypographicBounds(line(text, font, size, .cream), nil, nil, nil) }
     /// One line whose letters stand on `y`.
-    private static func put(_ c: CGContext, _ text: String, _ font: String, _ size: Double, _ tint: Tint, x: Double, y: Double, _ side: Side = .middle, alpha: Double = 1) {
+    static func put(_ c: CGContext, _ text: String, _ font: String, _ size: Double, _ tint: Tint, x: Double, y: Double, _ side: Side = .middle, alpha: Double = 1) {
         let line = line(text, font, size, tint, alpha), w = side == .middle ? CTLineGetTypographicBounds(line, nil, nil, nil) : 0
         c.saveGState(); c.textMatrix = CGAffineTransform(scaleX: 1, y: -1); c.textPosition = p(x - w / 2, y); CTLineDraw(line, c); c.restoreGState()
     }
     /// The biggest size up to `size` at which every line fits.
-    private static func fit(_ lines: [String], _ font: String, _ size: Double, in width: Double) -> Double { min(size, (lines.map { size * width / max(1, Self.width($0, font, size)) }.min() ?? size)) }
+    static func fit(_ lines: [String], _ font: String, _ size: Double, in width: Double) -> Double { min(size, (lines.map { size * width / max(1, Self.width($0, font, size)) }.min() ?? size)) }
     private func write(_ c: CGContext, _ caption: Caption, _ box: CGRect, plate: Bool) {
         let size = Self.fit(caption.lines, Self.bold, plate ? box.height * 0.27 : min(box.height * 0.2, box.width * 0.074), in: box.width * 0.94), step = size * 1.24, name = size * 0.62, sound = caption.who.isEmpty
         let tall = step * Double(caption.lines.count) + (sound ? 0 : name * 1.5), top = plate ? box.maxY - tall : box.minY + size * 0.3
