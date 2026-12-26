@@ -22,11 +22,12 @@ struct Workshop: View {
     @State private var easel = Easel()
     @State private var models = false
     @State private var screening: Screening?   // for tests
+    @State private var sharing: ShelfItem?     // for tests
     private let shelf = Shelf.shared
 
     var body: some View {
         NavigationStack(path: $path) {
-            FrontDoor(studio: studio, reader: reader, easel: easel, models: $models)
+            FrontDoor(studio: studio, reader: reader, easel: easel, models: $models, path: $path)
                 .navigationDestination(for: Make.self) { make in
                     Group {
                         switch make {
@@ -40,20 +41,26 @@ struct Workshop: View {
         }
         .tint(Ink.gold).foregroundStyle(Ink.cream).preferredColorScheme(.dark)
         .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio || path.last == .video; if !studio.onStage { studio.pause() } }
+        .onChange(of: Set(shelf.items.map(\.id))) { _, kept in studio.forget(kept) }
         .sheet(isPresented: $models) { ModelsPage() }
         .fullScreenCover(item: $screening) { TheaterView($0) }
+        .sheet(item: $sharing) { ShareSheet(id: $0.id) }
+        .onAppear { Delivery.sweep() }
         .onAppear {
             PaintShop.shared.busy = { [studio, reader, easel] in
                 studio.stage == .making || studio.learning != nil || studio.mixing ? "A show is being made. Painting opens up when it is done." : reader.working ? "The voices are busy reading. Painting opens up when they are done." : easel.working ? "A picture is being drawn. Painting opens up when it is done." : nil
             }
         }
+        #if BENCH
         .task { await test() }
+        #endif
     }
 
+    #if BENCH
     /// For tests: "open pictures" opens that page, "read" reads a line aloud into the shelf ("clear" removes those),
     /// and "studio my_story 4_continue" makes that show; see Studio.test. Add "leave" to walk out and back in meanwhile.
     private func test() async {
-        let words = CommandLine.arguments
+        let words = Trial.words
         if let i = words.firstIndex(of: "open"), i + 1 < words.count, let make = Make(rawValue: words[i + 1]) { path = [make] }
         if words.contains("clear") {
             for item in shelf.items where item.title.hasPrefix("Good evening. This is the front") { shelf.delete(item.id) }
@@ -92,6 +99,23 @@ struct Workshop: View {
             } catch { print("FILM_FAILED \(error)") }
             print("TEST_DONE")
         }
+        if let i = words.firstIndex(of: "share"), i + 1 < words.count, let item = shelf.items.first(where: { $0.title.hasPrefix(words[i + 1]) }) {   // "share Macbeth tall": opens its Share sheet, and makes that movie when a shape is named
+            sharing = item
+            if let shape = Shape.allCases.first(where: { words.contains($0.rawValue) }) {
+                if words.contains("cut") { Task { while MovieShop.shared.share < 0.1 { try? await Task.sleep(for: .milliseconds(20)) }; MovieShop.shared.stop() } }
+                print("MOVIE_FILE \(await MovieShop.shared.make(item.id, shape, captions: true)?.lastPathComponent ?? "none") \(MovieShop.shared.trouble)")
+            }
+            print("TEST_DONE")
+        }
+        if let i = words.firstIndex(of: "bench"), i + 2 < words.count, let item = shelf.items.first(where: { $0.title.hasPrefix(words[i + 2]) }) {   // "bench depth Macbeth": one contender from Bench.swift, with the models copied to Documents/bench/models
+            let id = words[i + 1], home = URL.documentsDirectory.appending(path: "bench"), models = home.appending(path: "models"), folder = shelf.home(item.id)
+            for (name, from) in [("looks.json", Bundle.main.url(forResource: "looks", withExtension: "json")), ("mini", Optional(ModelStore.folder(.mini))), ("nano", Optional(ModelStore.folder(.nano)))] {
+                let link = models.appending(path: name); try? FileManager.default.removeItem(at: link)
+                if let from { try? FileManager.default.createSymbolicLink(at: link, withDestinationURL: from) }
+            }
+            let score = await Task.detached { do { return await Bench.run(id, try BenchShow(folder, models: models, out: home.appending(path: "out/\(id)"))) } catch { var bad = BenchScore(); bad.trouble = "\(error)"; return bad } }.value
+            print("BENCH \(score)"); print("TEST_DONE")
+        }
         if let i = words.firstIndex(of: "fetch"), i + 1 < words.count, let model = AIModel.all.first(where: { $0.id == words[i + 1] }) {   // "fetch nano pause" stops partway once
             path = [.pictures]
             let store = ModelStore.shared
@@ -118,11 +142,13 @@ struct Workshop: View {
         }
         if words.contains("studio") { path = [.radio]; await studio.test() }
     }
+    #endif
 }
 
 private struct FrontDoor: View {
     let studio: Studio, reader: Reader, easel: Easel
     @Binding var models: Bool
+    @Binding var path: [Make]
     private let shelf = Shelf.shared
     @ScaledMetric(relativeTo: .largeTitle) private var big = 43
     @Environment(\.dynamicTypeSize) private var type
@@ -133,6 +159,7 @@ private struct FrontDoor: View {
                 Text("What do you\nwant to make?").textCase(.uppercase).font(mono(min(big, 60), .black)).lineSpacing(-6)
                     .minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.top, 8).padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
+                if let draft = studio.draft, studio.stage != .making { Unfinished(title: draft.script.title, busy: reader.working || easel.working, finish: { studio.finishDraft(); path.append(.radio) }, drop: { studio.dropDraft() }) }
                 door(.radio)
                 door(.audio)
                 let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
@@ -145,9 +172,9 @@ private struct FrontDoor: View {
                         Image(systemName: "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
                     }.multilineTextAlignment(.leading).padding(14).contentShape(Rectangle())
                 }.buttonStyle(Press())
-                ShelfList().padding(.top, 12).id("shelf")
+                ShelfList { path.append(.radio) }.padding(.top, 12).id("shelf")
             }.padding(.horizontal, 20).padding(.bottom, 40)
-        }.onAppear { if CommandLine.arguments.contains("shelf") { page.scrollTo("shelf", anchor: .top) } }   // for tests
+        }.onAppear { if Trial.words.contains("shelf") { page.scrollTo("shelf", anchor: .top) } }   // for tests
         }
         .background(Ink.night.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -166,6 +193,22 @@ private struct FrontDoor: View {
         case .pictures where easel.working: "Drawing: \(easel.done) of 4"
         default: nil
         }
+    }
+}
+
+/// A story that was written but never recorded, because the app was closed in the middle.
+private struct Unfinished: View {
+    let title: String, busy: Bool, finish: () -> Void, drop: () -> Void
+    @State private var asking = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("“\(title)” is written, but the voices never finished.").font(Face.text(.headline))
+            HStack(spacing: 10) {
+                Button(action: finish) { Text("Finish it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(busy)
+                Button { asking = true } label: { Text("Throw away") }.buttonStyle(Big(quiet: true))
+            }
+        }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+        .confirmationDialog("Throw away “\(title)”? This can’t be undone.", isPresented: $asking, titleVisibility: .visible) { Button("Throw away", role: .destructive, action: drop) }
     }
 }
 
@@ -272,23 +315,30 @@ private struct DoorArt: View {
 }
 
 struct ShelfList: View {
+    var added: () -> Void = {}
     private let shelf = Shelf.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Your shelf").font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
             if !shelf.trouble.isEmpty { Text(shelf.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
             if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
-            ForEach(shelf.items) { ShelfRow(item: $0) }
+            ForEach(shelf.items) { ShelfRow(item: $0, added: added) }
         }
     }
 }
 
 struct ShelfRow: View {
     let item: ShelfItem
+    var added: () -> Void = {}   // a script changed from this one is ready to be performed
     private let shelf = Shelf.shared
     @State private var asking = false
     @State private var looking = false
     @State private var watching: Screening?
+    @State private var sharing = false
+    @State private var reading = false
+    @State private var changing: Pages?
+    @State private var file: URL?       // a copy under its own title, to hand to other apps
+    @SceneStorage("bank") private var bankID = ""
     private var about: String {
         let length = Duration.seconds(item.seconds).formatted(.time(pattern: .minuteSecond))
         return switch item.kind {
@@ -324,12 +374,19 @@ struct ShelfRow: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Menu {
-                if shelf.shrinking.contains(item.id) { Text("Getting ready to share") } else if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
+                if item.kind == .radio { Button("Share", systemImage: "square.and.arrow.up") { shelf.stop(); sharing = true } }
+                else if shelf.shrinking.contains(item.id) { Text("Getting ready to share") }
+                else if let file { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
+                if item.script != nil { Button("Read the script", systemImage: "doc.text") { reading = true } }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
             } label: { Image(systemName: "ellipsis").font(.system(size: 20)).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("More for \(item.title)")
         }
         .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+        .task(id: shelf.shrinking.contains(item.id)) { if item.kind != .radio, !shelf.shrinking.contains(item.id) { file = shelf.file(item.id).flatMap { Delivery.copy($0, item.title) } } }
+        .sheet(isPresented: $sharing) { ShareSheet(id: item.id) }
+        .sheet(isPresented: $reading) { if let script = item.script { ScriptSheet(script: script) { pages in Task { try? await Task.sleep(for: .seconds(0.7)); changing = pages } } } }
+        .sheet(item: $changing) { AddBank($0) { bankID = $0; added() } }
         .confirmationDialog("Delete “\(item.title)”? This can’t be undone.", isPresented: $asking, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { withAnimation(.snappy) { shelf.delete(item.id) } }
         }

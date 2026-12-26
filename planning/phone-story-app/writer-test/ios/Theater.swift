@@ -33,8 +33,8 @@ actor Drawer {
     private(set) var trouble = ""
     @ObservationIgnored private(set) var drawer: Drawer?
     private var player: AVAudioPlayer?
+    @ObservationIgnored private let finish = Finish()
     @ObservationIgnored private var rest: (from: Double, since: Double)?   // the quiet after the sound, on a plain clock
-    var ready: Bool { player != nil && drawer != nil }
     private(set) var open = false
 
     init?(_ id: UUID) {
@@ -48,21 +48,23 @@ actor Drawer {
         let voices = Shelf.shared.voices(item.id), cues = item.cues, base = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel, folder: Shelf.shared.home(item.id))
         do {
             // The player opens the file before anything slow, so the smaller copy replacing it cannot take it away.
-            let made = try AVAudioPlayer(contentsOf: sound); made.prepareToPlay(); player = made
+            let made = try AVAudioPlayer(contentsOf: sound); made.delegate = finish; made.prepareToPlay(); player = made
             var show = base
-            show.loud = await Task.detached { Mouths.read(voices: voices, sound: sound, cues: cues) }.value
+            Shelf.shared.hold(item.id); defer { Shelf.shared.letGo(item.id) }
+            (show.loud, show.mouths) = await Task.detached { (Mouths.read(voices: voices, sound: sound, cues: cues), Lips.read(voices: voices, cues: cues)) }.value
             guard !Task.isCancelled else { return }
-            loud = show.loud; drawer = Drawer(show); open = true; play()
+            loud = show.loud; mouths = show.mouths; drawer = Drawer(show); open = true; if !away { play() }
         } catch { trouble = "That show would not play. \(error.localizedDescription)" }
     }
     @ObservationIgnored private var loud: [Float] = []
+    @ObservationIgnored private var mouths: [Mouth] = []
 
     /// Shows the same moment in another look, without touching the sound.
     func wear(_ look: Look) {
         let shelf = Shelf.shared
         guard open, shelf.wear(item.id, look: look.id), let reel = shelf.reel(item.id), let visuals = shelf.visuals(item.id) else { trouble = "That look could not be used."; return }
         self.reel = reel; self.look = Self.worn(item.id); trouble = ""
-        drawer = Drawer(Showing(title: item.title, script: item.script, cues: item.cues, visuals: visuals, reel: reel, folder: shelf.home(item.id), loud: loud)); version += 1
+        drawer = Drawer(Showing(title: item.title, script: item.script, cues: item.cues, visuals: visuals, reel: reel, folder: shelf.home(item.id), loud: loud, mouths: mouths)); version += 1
         if let rest, rest.from > reel.seconds { self.rest = (reel.seconds, rest.since) }   // the credits can be shorter in this one
     }
     /// How many pictures a look needs for this show, and how many of them are still to be painted.
@@ -92,25 +94,25 @@ actor Drawer {
     func play() {
         guard let player else { return }
         if time >= reel.seconds - 0.05 { rest = nil; player.currentTime = 0 }
-        do { try AVAudioSession.sharedInstance().setCategory(.playback); try AVAudioSession.sharedInstance().setActive(true) } catch { trouble = error.localizedDescription; return }
-        if let rest { self.rest = (rest.from, CACurrentMediaTime()); playing = true } else { playing = player.play() }
+        do { try Air.take(self) { [weak self] in self?.pause() } } catch { trouble = error.localizedDescription; return }
+        if let rest { self.rest = (rest.from, CACurrentMediaTime()); playing = true } else { finish.reset(); hushed = 0; playing = player.play() }
         trouble = playing ? "" : "That show would not play."
     }
     func pause() { if let rest { self.rest = (min(reel.seconds, playing ? rest.from + CACurrentMediaTime() - rest.since : rest.from), 0) } else { player?.pause() }; playing = false }
     func seek(_ to: Double) {
         guard let player else { return }
-        if to < player.duration - 0.05 { let was = rest != nil; rest = nil; player.currentTime = max(0, to); if was, playing { playing = player.play() } }
+        if to < player.duration - 0.05 { let was = rest != nil; rest = nil; player.currentTime = max(0, to); if was, playing { finish.reset(); playing = player.play() } }
         else { player.pause(); rest = (min(to, reel.seconds), CACurrentMediaTime()) }
     }
     /// Called with every picture: the sound ran out, or something else on the phone took it.
-    @ObservationIgnored private var last = 0.0
+    @ObservationIgnored private var hushed = 0   // pictures drawn since the sound stopped, for whatever reason
     func watch() {
         guard playing, let player else { return }
         if rest == nil {
-            if player.isPlaying { last = player.currentTime } else if last > player.duration - 0.6 { rest = (player.duration - AVAudioSession.sharedInstance().outputLatency, CACurrentMediaTime()); last = 0 } else { playing = false }   // less the time a far speaker is still talking
+            if player.isPlaying { hushed = 0 } else if finish.done { rest = (player.duration - AVAudioSession.sharedInstance().outputLatency, CACurrentMediaTime()) } else { hushed += 1; if hushed > 15 { playing = false } }   // less the time a far speaker is still talking
         } else if time >= reel.seconds { rest = (reel.seconds, 0); playing = false }
     }
-    func close() { if PaintShop.shared.show == item.id { PaintShop.shared.stop() }; player?.stop(); player = nil; drawer = nil; playing = false; rest = nil }
+    func close() { if PaintShop.shared.show == item.id { PaintShop.shared.stop() }; player?.stop(); player = nil; drawer = nil; playing = false; rest = nil; Air.leave(self) }
 }
 
 struct TheaterView: View {
@@ -122,8 +124,9 @@ struct TheaterView: View {
     @Environment(\.verticalSizeClass) private var tall
     @State private var controls = true
     @State private var lifted = true   // captions stay up until the buttons have faded
+    @State private var sharing = false
     @State private var kept = false   // the phone is being kept awake for this
-    @State private var picking = CommandLine.arguments.contains("looks")   // for tests
+    @State private var picking = Trial.words.contains("looks")   // for tests
 
     init(_ show: Screening) { _show = State(initialValue: show) }
 
@@ -140,7 +143,7 @@ struct TheaterView: View {
         }
         .foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).statusBarHidden(side).persistentSystemOverlays(side && !controls ? .hidden : .automatic)
         .task { await show.start() }
-        .onAppear { Turning.allow(true); if CommandLine.arguments.contains("sideways") { Task { try? await Task.sleep(for: .seconds(1.5)); Turning.lie() } } }
+        .onAppear { Turning.allow(true); if Trial.words.contains("sideways") { Task { try? await Task.sleep(for: .seconds(1.5)); Turning.lie() } } }
         .onDisappear { show.close(); awake(false); Turning.allow(false) }
         .task(id: controls) { if !controls { try? await Task.sleep(for: .seconds(0.4)) }; if !Task.isCancelled { lifted = controls } }
         .task(id: "\(side) \(controls) \(show.playing)") {   // sideways, the controls would sit on the captions, so the captions move up, and the controls soon leave
@@ -149,6 +152,7 @@ struct TheaterView: View {
         }
         .onChange(of: phase) { if phase == .background { show.leave() } else if phase == .active { show.comeBack() } }
         .sheet(isPresented: $picking) { LooksSheet(show: show) }
+        .sheet(isPresented: $sharing) { ShareSheet(id: show.item.id) }
         .onChange(of: show.playing, initial: true) { awake(show.playing) }
     }
 
@@ -165,6 +169,7 @@ struct TheaterView: View {
             Text(show.item.title).font(Face.text(.headline)).lineLimit(1).frame(maxWidth: .infinity)
             RoutePicker().frame(width: 48, height: 48).accessibilityLabel("Play the sound on a speaker or TV")
             Button { picking = true } label: { icon("paintbrush.fill") }.disabled(!show.open).accessibilityLabel("Pick a look")
+            Button { show.pause(); sharing = true } label: { icon("square.and.arrow.up") }.disabled(!show.open).accessibilityLabel("Share")
             Button { captions.toggle() } label: { icon(captions ? "captions.bubble.fill" : "captions.bubble") }.accessibilityLabel("Captions").accessibilityValue(captions ? "On" : "Off")
         }.padding(.horizontal, 10)
     }

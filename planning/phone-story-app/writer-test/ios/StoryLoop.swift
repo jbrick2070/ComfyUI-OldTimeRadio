@@ -380,7 +380,7 @@ enum StoryText {
     func done(_ last: String? = nil) -> LoopResult {
         let all = faults + [last].compactMap { $0 }
         let error = all.isEmpty ? nil : all.joined(separator: " ")
-        return         LoopResult(id: id, run: run, seconds: Date().timeIntervalSince(start), calls: calls,
+        return LoopResult(id: id, run: run, seconds: Date().timeIntervalSince(start), calls: calls,
                    plan: plan, rows: rows, notes: notes, error: error, raw: raw)
     }
     func reply(_ rules: String, _ request: String, lines: Int? = nil) async throws -> String {

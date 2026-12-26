@@ -1,6 +1,9 @@
 // How loud the speaking voice is at every moment, so that a mouth opens on the words and shuts between them.
 import AVFoundation
 
+/// A mouth at one moment, every number 0 to 1.
+struct Mouth: Equatable, Sendable { var open: Float = 0, round: Float = 0, shut: Float = 0 }
+
 enum Mouths {
     /// 30 numbers a second for the whole show, 0 to 1. `voices` is the voices-only recording, where each row starts at its own `take`.
     /// Shows made before that was kept give the finished sound instead, music and all: rougher, but better than a still face.

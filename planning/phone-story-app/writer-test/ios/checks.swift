@@ -404,6 +404,28 @@ import ImageIO
       print("REAL \(item.title): \(zip(sheet.shots, times).map { "\($0.kind.rawValue) \(String(format: "%.0f", $1))" }.joined(separator: ", ")) | shortest \(String(format: "%.1f", times.min()!)) longest \(String(format: "%.1f", times.max()!))")
     }
   }
+  // The one narrow refusal, and nothing beside it.
+  ok(["porn", "A PORNO about bakers", "make a porn movie", "pornographic postcard"].allSatisfy { Refused.why($0) != nil }, "porn is refused")
+  ok(["A butcher kills his wife with a cleaver", "popcorn and acorns", "a sexy vampire nurse", "a damned bloody war", "Two lovers in bed, naked", "Capricorn"].allSatisfy { Refused.why($0) == nil }, "blood, love and rude words are not")
+  if let mine = banks.bank("my_story") { ok((try? banks.material(mine, "a porn star")) == nil && (try? banks.material(mine, "a murder at sea")) != nil, "it is refused at the door too") }
+  // Scripts of one's own: mistakes are said out loud, and what was kept can be opened, changed and kept again.
+  func why(_ text: String) -> String { do { _ = try OwnBanks.story(title: "x", author: "", text: text); return "" } catch { return error.localizedDescription } }
+  ok(why("MARA: Wait. [softly come back tomorrow.\nFINN: Ok.").contains("never closes"), "a [ with no ] is pointed out, not swallowed")
+  ok(why("MARA: Hi.\n" + String(repeating: "[SOUND: rain]\n", count: 200)).contains("200 sounds"), "a flood of sounds is turned down")
+  ok((try? OwnBanks.story(title: "x", author: "", text: "mara: Hello?\nfinn: Hello.\nremember: it is late."))?.scenes[0].rows.map(\.speaker) == ["MARA", "FINN", "FINN"], "small letters still name who speaks")
+  let speechful = "MARA: " + (1...40).map { "This is sentence number \($0) of a long speech." }.joined(separator: " ")
+  for text in ["SCENE: A gate at night\nMARA: Who is there?\n[SOUND: bell]\nFINN: Only me. Open up!\n\nSCENE: The road\nFINN: Goodbye.", speechful] {
+    let first = try? OwnBanks.story(title: "T", author: "", text: text), again = first.flatMap { story in try? OwnBanks.story(title: "T", author: "", text: Script.text(story.scenes.map { ($0.place, $0.rows) })) }
+    ok(first != nil && first?.scenes.map(\.rows) == again?.scenes.map(\.rows) && first?.scenes.map(\.place) == again?.scenes.map(\.place), "a script comes back the way it was written")
+  }
+  for story in (banks.bank("classics").flatMap { try? banks.stories($0) } ?? []) {
+    let copy = try? OwnBanks.story(title: story.title, author: "", text: Script.text(story.scenes.map { ($0.place, $0.rows) }))
+    let words = { (rows: [ScriptRow]?) in (rows ?? []).filter { !$0.speaker.isEmpty }.flatMap { [$0.speaker] + $0.text.split(separator: " ").map(String.init) }.count }
+    if story.scenes.flatMap(\.rows).reduce(0, { $0 + $1.text.split(separator: " ").count }) <= OwnBanks.mostWords { ok(copy?.scenes.count == story.scenes.count && words(copy?.scenes.flatMap(\.rows)) > 0, "\(story.title) opens as a script to change") }
+  }
+  let srt = reel.srt
+  ok(srt.hasPrefix("1\n00:00:0") && srt.contains(" --> ") && srt.contains("ANNOUNCER: ") && srt.components(separatedBy: " --> ").count == reel.captions.count + 1, "captions as a file")
+  if let whole { ok(whole.paper.hasPrefix(whole.title.uppercased()) && whole.paper.contains("SCENE: ") && whole.paper.contains(whole.closing), "the script on paper") }
   if let whole, let data = try? JSONEncoder().encode(whole), let back = try? JSONDecoder().decode(Script.self, from: data) { ok(back.performed.count == whole.performed.count, "a script survives being saved") } else { ok(false, "a script survives being saved") }
   let older = #"[{"who":"A","text":"x","sounds":"","start":0,"end":1,"act":0}]"#
   ok((try? JSONDecoder().decode([Cue].self, from: Data(older.utf8)))?.first?.take == nil && (try? JSONDecoder().decode([Cue].self, from: Data(older.utf8))) != nil, "shows made before this still open")

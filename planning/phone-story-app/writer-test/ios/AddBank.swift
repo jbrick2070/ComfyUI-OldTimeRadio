@@ -2,25 +2,37 @@
 import SwiftUI
 
 struct AddBank: View {
+    let pages: Pages?, replacing: String?   // something already written, opened again, and the bank the new one takes the place of
     let added: (String) -> Void
     private enum Kind: String, CaseIterable { case ideas = "Ideas", news = "News", script = "Script" }
-    @State private var kind = ProcessInfo.processInfo.arguments.contains("script") ? Kind.script : Kind.ideas
-    @SceneStorage("own name") private var name = ""
-    @SceneStorage("own author") private var author = ""
-    @SceneStorage("own ideas") private var ideas = ""
-    @SceneStorage("own address") private var address = ""
-    @SceneStorage("own script") private var script = ""
+    @State private var kind = Trial.words.contains("script") ? Kind.script : Kind.ideas
+    @SceneStorage private var name: String
+    @SceneStorage private var author: String
+    @SceneStorage private var ideas: String
+    @SceneStorage private var address: String
+    @SceneStorage private var script: String
+    @State private var fault = ""        // what keeps the script from being performed, a moment after the last key
+    @State private var picking = false
     @State private var voices: [String: String] = [:]   // who is a man and who is a woman
     @State private var trouble = ""
     @State private var asking: Task<Void, Never>?
     @FocusState private var typing: Bool
     @Environment(\.dismiss) private var dismiss
 
+    /// What is being changed has its own boxes, so it never covers something new that is half written.
+    init(_ pages: Pages? = nil, replacing: String? = nil, added: @escaping (String) -> Void) {
+        self.pages = pages; self.replacing = replacing; self.added = added
+        let own = pages == nil ? "own" : "change"
+        _name = SceneStorage(wrappedValue: "", "\(own) name"); _author = SceneStorage(wrappedValue: "", "\(own) author"); _ideas = SceneStorage(wrappedValue: "", "\(own) ideas")
+        _address = SceneStorage(wrappedValue: "", "\(own) address"); _script = SceneStorage(wrappedValue: "", "\(own) script")
+        if let pages { _kind = State(initialValue: pages.script ? .script : .ideas); _voices = State(initialValue: pages.voices) }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Picker("What to add", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
+                    if pages == nil { Picker("What to add", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented) }
                     switch kind {
                     case .ideas:
                         Text("Your story ideas, one on each line. The AI writes the show from the one you pick.").font(Face.text(.callout))
@@ -35,18 +47,33 @@ struct AddBank: View {
                         box("Title", $name, "The Last Train")
                         box("Written by", $author, "You can leave this empty")
                         box("Script", $script, "SCENE: A train station at night\nMARA: Is this the last train?\n[SOUND: train whistle]\nFINN: It left an hour ago.", lines: 8...20)
-                        if let story = try? read().get() { people(story) }
+                        helpers
+                        count
+                        if let story = try? read().get() { people(story) } else if !fault.isEmpty { Text(fault).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                     }
                     if !trouble.isEmpty { Text(trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
-                    Button { typing = false; add() } label: { Text(asking == nil ? "Add it" : "Asking the website…").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(!ready || asking != nil)
+                    Button { typing = false; add() } label: { Text(asking != nil ? "Asking the website…" : replacing == nil ? "Add it" : "Save it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(!ready || asking != nil)
                     Text("It stays on this iPhone.").font(Face.text(.footnote))
                 }.padding(20)
             }.scrollDismissesKeyboard(.interactively)
-            .background(Ink.night).navigationTitle("Add your own").navigationBarTitleDisplayMode(.inline)
+            .background(Ink.night).navigationTitle(pages == nil ? "Add your own" : kind == .script ? "Change the script" : "Change the ideas").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
         .foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark)
         .onChange(of: [name, author, ideas, address, script, kind.rawValue]) { trouble = "" }
+        .onAppear { if let pages { name = pages.name; author = pages.author; if pages.script { script = pages.text } else { ideas = pages.text } } }
+        .task(id: script) {
+            fault = ""
+            guard kind == .script, !clean(script).isEmpty, (try? await Task.sleep(for: .seconds(0.8))) != nil else { return }
+            if case .failure(let error) = read() { fault = error.localizedDescription }
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText]) { got in
+            guard case .success(let file) = got else { return }
+            let mine = file.startAccessingSecurityScopedResource(); defer { if mine { file.stopAccessingSecurityScopedResource() } }
+            if let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 200_000, let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) {
+                script = text; if clean(name).isEmpty { name = file.deletingPathExtension().lastPathComponent }
+            } else { trouble = "That file could not be read. It should be plain text, and shorter than a book." }
+        }
         .onDisappear { asking?.cancel() }
     }
 
@@ -58,14 +85,31 @@ struct AddBank: View {
         }
     }
 
+    /// Adds the next line in the right form, so nobody has to remember how it is written.
+    private var helpers: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach([("Scene", "SCENE: "), ("Line", "NAME: "), ("Sound", "[SOUND: door]")], id: \.0) { name, line in Button("Add \(name.lowercased())", systemImage: "plus") { script += (script.isEmpty || script.hasSuffix("\n") ? "" : "\n") + line; typing = true } }
+                Button("Open a file", systemImage: "folder") { typing = false; picking = true }
+            }.font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+        }
+    }
+    private var count: some View {
+        let words = script.split(whereSeparator: \.isWhitespace).count
+        return Text("\(words.formatted()) words. A show can have about \(OwnBanks.mostWords.formatted()), in up to \(Script.most) scenes.").font(Face.text(.footnote)).foregroundStyle(words > OwnBanks.mostWords ? Ink.red : Ink.cream)
+    }
+
     private func people(_ story: Story) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("The voices").font(Face.text(.headline))
             ForEach(story.cast, id: \.name) { one in
                 HStack {
-                    Text(one.name.capitalized)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(one.name.capitalized)
+                        if let first = story.scenes.lazy.flatMap(\.rows).first(where: { $0.speaker == one.name }) { Text("“\(first.text)”").font(Face.text(.footnote)).foregroundStyle(Ink.hint).lineLimit(1) }
+                    }
                     Spacer()
-                    Picker(one.name.capitalized, selection: Binding(get: { voices[one.name] ?? one.gender }, set: { voices[one.name] = $0 })) { Text("Any voice").tag(""); Text("Woman").tag("female"); Text("Man").tag("male") }.tint(Ink.gold)
+                    Picker("Voice for \(one.name.capitalized)", selection: Binding(get: { voices[one.name] ?? one.gender }, set: { voices[one.name] = $0 })) { Text("Any voice").tag(""); Text("Woman").tag("female"); Text("Man").tag("male") }.tint(Ink.gold)
                 }.frame(minHeight: 44)
             }
         }
@@ -98,5 +142,8 @@ struct AddBank: View {
             }
         } catch { trouble = error.localizedDescription }
     }
-    private func done(_ id: String) { name = ""; Banks.reload(); added(id); dismiss() }
+    private func done(_ id: String) {
+        if let replacing { try? OwnBanks.delete(replacing) }   // only once the new one is safely kept
+        name = ""; Banks.reload(); added(id); dismiss()
+    }
 }

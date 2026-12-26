@@ -95,8 +95,8 @@ struct Panels: Stage {
                 let box = CGRect(x: -at.x, y: at.y - side, width: side, height: side)   // drawn upside down below, so up is up again
                 let shut = !now.calm && blinking(now.time)
                 c.scaleBy(x: 1, y: -1); c.interpolationQuality = .medium
-                if lit < 1, let image = album.person(picture, mouth: talking ? now.loud : 0, shut: shut, lit: false) { c.draw(image, in: box) }
-                if lit > 0, let image = album.person(picture, mouth: talking ? now.loud : 0, shut: shut, lit: true) { c.setAlpha(lit); c.draw(image, in: box); c.setAlpha(1) }
+                if lit < 1, let image = album.person(picture, mouth: talking ? now.mouth : Mouth(), shut: shut, lit: false) { c.draw(image, in: box) }
+                if lit > 0, let image = album.person(picture, mouth: talking ? now.mouth : Mouth(), shut: shut, lit: true) { c.setAlpha(lit); c.draw(image, in: box); c.setAlpha(1) }
             }
         }
         /// Whoever speaks comes up into the light, and the others go back. Quiet, or a voice from somewhere else, leaves everybody in half light. It is the
@@ -118,7 +118,7 @@ struct Panels: Stage {
             let side = face * 1.7, box = CGRect(x: x - side / 2, y: eyes - side * 0.46, width: side, height: side)
             c.glow(p(box.midX, box.midY), side * 1.05, light, (0.2 + 0.5 * loud) * lit)
             c.fill(Cut.box(box.minX - 14, box.minY - 14, side + 28, side + 28, round: 8), .gold)
-            if let image = album.person(picture, mouth: 0, shut: false, lit: lit > 0.5) { c.at(0, box.maxY, scale: 1, -1) { c.interpolationQuality = .medium; c.draw(image, in: CGRect(x: box.minX, y: 0, width: side, height: side)) } }
+            if let image = album.person(picture, mouth: Mouth(), shut: false, lit: lit > 0.5) { c.at(0, box.maxY, scale: 1, -1) { c.interpolationQuality = .medium; c.draw(image, in: CGRect(x: box.minX, y: 0, width: side, height: side)) } }
         }
     }
 }
@@ -130,7 +130,7 @@ final class Album {
     private static let steps = 12.0   // how many ways a mouth can be open
     init(_ folder: URL?) { self.folder = folder }
 
-    func open(_ picture: Picture) { if picture.kind == .person { _ = person(picture, mouth: 0, shut: false, lit: false); _ = person(picture, mouth: 0, shut: false, lit: true) } else { _ = dots(picture) } }
+    func open(_ picture: Picture) { if picture.kind == .person { _ = person(picture, mouth: Mouth(), shut: false, lit: false); _ = person(picture, mouth: Mouth(), shut: false, lit: true) } else { _ = dots(picture) } }
 
     private func dots(_ picture: Picture) -> Dots? {
         if let hit = plain[picture.file] { return hit }
@@ -149,18 +149,20 @@ final class Album {
         return dots.image
     }
     /// Somebody at this moment: how far the mouth is open, 0 to 1, eyes open or shut, in the light or out of it.
-    func person(_ picture: Picture, mouth: Double, shut: Bool, lit: Bool) -> CGImage? {
-        let open = picture.face == nil ? 0 : Int((min(1, max(0, mouth)) * Self.steps).rounded()), shut = shut && picture.face?.eyes.isEmpty == false
-        let key = "\(picture.file) \(open) \(shut) \(lit)"
+    func person(_ picture: Picture, mouth: Mouth, shut: Bool, lit: Bool) -> CGImage? {
+        func step(_ v: Float, _ count: Double) -> Int { picture.face == nil ? 0 : Int((Double(min(1, max(0, v))) * count).rounded()) }
+        let open = step(mouth.open, Self.steps), round = step(mouth.round, 3), shut = shut && picture.face?.eyes.isEmpty == false
+        let key = "\(picture.file) \(open) \(round) \(shut) \(lit)"
         if let hit = ready[key] { return hit }
         guard var dots = dots(picture) else { return nil }
         if let face = picture.face {
-            if open > 0 { dots.speak(face, Double(open) / Self.steps) }
+            if round > 0 { dots.purse(face, Double(round) / 3) }
+            if open > 0 { dots.speak(face, Double(open) / Self.steps, narrow: Double(round) / 3) }
             if shut { dots.blink(face) }
         }
         if !lit { dots.dim() }
         let image = dots.image
-        if !shut || open == 0 { ready[key] = image }
+        if !shut || open == 0 && round == 0 { ready[key] = image }
         return image
     }
 }
@@ -211,9 +213,23 @@ extension Dots {
         return Double(from[(low * side + x) * 4 + c]) * (1 - k) + Double(from[(high * side + x) * 4 + c]) * k
     }
 
+    /// Rounds the lips, as for O: the mouth and the skin beside it move toward the middle.
+    mutating func purse(_ face: FaceMap, _ much: Double) {
+        let n = Double(side), from = v, left = face.mouth[0] * n, right = face.mouth[3] * n, middle = (left + right) / 2, half = max(2, (right - left) / 2), reach = half * 2.1
+        let line = face.mouth[2] * n, up = (face.mouth[2] - face.y) * n * 0.22, down = max(4, (face.chin - face.mouth[2]) * n * 0.9)
+        for y in within(line - up, line + down) {
+            let v1 = (Double(y) - line) / (Double(y) < line ? up : down), tall = max(0, 1 - v1 * v1)
+            for x in within(middle - reach, middle + reach) {
+                let u = (Double(x) - middle) / reach, w = max(0, 1 - u * u), source = middle + (Double(x) - middle) * (1 + 0.42 * much * w * w * tall * tall)
+                let low = min(max(Int(source), 0), side - 1), high = min(low + 1, side - 1), k = min(1, max(0, source - Double(low))), i = (y * side + x) * 4
+                for c in 0..<4 { v[i + c] = UInt8(Double(from[(y * side + low) * 4 + c]) * (1 - k) + Double(from[(y * side + high) * 4 + c]) * k) }
+            }
+        }
+    }
+
     /// Opens the mouth: everything below the line between the lips moves down, less and less toward the neck and the cheeks, and the gap is dark.
-    mutating func speak(_ face: FaceMap, _ open: Double) {
-        let n = Double(side), from = v, left = face.mouth[0] * n, right = face.mouth[3] * n, middle = (left + right) / 2, half = max(2, (right - left) / 2)
+    mutating func speak(_ face: FaceMap, _ open: Double, narrow: Double = 0) {
+        let n = Double(side), from = v, left = face.mouth[0] * n, right = face.mouth[3] * n, middle = (left + right) / 2, half = max(2, (right - left) / 2 * (1 - 0.3 * narrow))
         let drop = open * min(face.h * 0.085, (right - left) / n * 0.42 + 0.008) * n, reach = max((face.chin - face.mouth[2]) * n * 1.5, drop * 3), wide = half
         let slope = (face.mouth[4] - face.mouth[1]) * n / max(1, right - left), corner = (face.mouth[1] + face.mouth[4]) / 2 * n, sag = face.mouth[2] * n - corner
         for x in within(middle - wide, middle + wide) {

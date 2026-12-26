@@ -10,7 +10,10 @@ struct Showing: Sendable {
     let title: String, script: Script?, cues: [Cue], visuals: VisualSheet, reel: Reel
     var folder: URL? = nil        // the show's own folder, where its paintings are
     var loud: [Float] = []        // how loud the speaking voice is, 30 times a second, 0 to 1
+    var mouths: [Mouth] = []      // real mouth shapes, as often, when there is a model for them
     static let beats = 30.0
+    /// How far the mouth is open and what shape it has. Loudness only knows how far.
+    func mouth(at time: Double) -> Mouth { let i = Int(time * Self.beats); return mouths.indices.contains(i) ? mouths[i] : Mouth(open: Float(loudness(at: time))) }
     func loudness(at time: Double) -> Double { let i = Int(time * Self.beats); return loud.indices.contains(i) ? Double(loud[i]) : 0 }
     /// The row being heard at this moment, or nil in the quiet between them.
     func cue(at time: Double) -> Cue? { cues.last { $0.start <= time }.flatMap { time < $0.end ? $0 : nil } }
@@ -18,7 +21,7 @@ struct Showing: Sendable {
 
 struct Moment: Sendable {
     let time: Double, into: Double, share: Double   // in the show, in the shot, and how far through the shot, 0 to 1
-    let cue: Cue?, loud: Double, calm: Bool         // calm: no flicker, flashes or camera moves
+    let cue: Cue?, loud: Double, mouth: Mouth, calm: Bool         // calm: no flicker, flashes or camera moves
     var speaker: String { cue?.who ?? "" }
 }
 
@@ -77,7 +80,7 @@ final class Projector {
         let words = full ? CGRect(x: w * 0.1, y: size.height * (0.775 - lift), width: w * 0.8, height: size.height * 0.19) : CGRect(x: w * 0.05, y: stageBox.maxY + w * 0.03, width: w * 0.9, height: size.height - stageBox.maxY - w * 0.06)
         guard let part = show.reel.part(at: time), onScreen.indices.contains(part.shot) else { return }
         let shot = onScreen[part.shot], into = max(0, time - part.start), length = max(0.01, part.end - part.start), cue = show.cue(at: time)
-        let now = Moment(time: time, into: into, share: min(1, into / length), cue: cue, loud: cue?.who.isEmpty == false ? show.loudness(at: time) : 0, calm: calm)
+        let now = Moment(time: time, into: into, share: min(1, into / length), cue: cue, loud: cue?.who.isEmpty == false ? show.loudness(at: time) : 0, mouth: cue?.who.isEmpty == false ? show.mouth(at: time) : Mouth(), calm: calm)
         c.saveGState(); c.clip(to: stageBox); c.translateBy(x: stageBox.midX - Self.wide / 2 * high / Self.tall, y: stageBox.minY); c.scaleBy(x: high / Self.tall, y: high / Self.tall)
         c.saveGState(); camera(c, shot, now); picture(c, part.shot, shot, CGSize(width: high * 16 / 9, height: high), now); c.restoreGState()
         if shot.kind == .title { titleCard(c, now) }
@@ -134,11 +137,6 @@ final class Projector {
     }
     /// The biggest size up to `size` at which every line fits.
     private static func fit(_ lines: [String], _ font: String, _ size: Double, in width: Double) -> Double { min(size, (lines.map { size * width / max(1, Self.width($0, font, size)) }.min() ?? size)) }
-    /// Breaks words into lines of about this many letters.
-    static func wrap(_ text: String, _ letters: Int) -> [String] {
-        text.split(whereSeparator: \.isWhitespace).reduce(into: [String]()) { out, word in if let last = out.last, last.count + word.count < letters { out[out.count - 1] += " " + word } else { out.append(String(word)) } }
-    }
-
     private func write(_ c: CGContext, _ caption: Caption, _ box: CGRect, plate: Bool) {
         let size = Self.fit(caption.lines, Self.bold, plate ? box.height * 0.27 : min(box.height * 0.2, box.width * 0.074), in: box.width * 0.94), step = size * 1.24, name = size * 0.62, sound = caption.who.isEmpty
         let tall = step * Double(caption.lines.count) + (sound ? 0 : name * 1.5), top = plate ? box.maxY - tall : box.minY + size * 0.3
@@ -151,7 +149,7 @@ final class Projector {
     }
 
     private func titleCard(_ c: CGContext, _ now: Moment) {
-        let lines = Self.wrap(show.title.uppercased(), max(12, min(20, show.title.count / 2 + 3))), size = Self.fit(lines, Self.narrow, lines.count > 2 ? 104 : 138, in: 1060), step = size * 1.02
+        let lines = Reel.wrap(show.title.uppercased(), max(12, min(20, show.title.count / 2 + 3))), size = Self.fit(lines, Self.narrow, lines.count > 2 ? 104 : 138, in: 1060), step = size * 1.02
         let top = 330 - step * Double(lines.count) / 2, shown = min(1, now.into / 1.2)
         for (i, line) in lines.enumerated() { Self.put(c, line, Self.narrow, size, .lamp, x: 800, y: top + step * Double(i) + size * 0.86, alpha: shown) }
         c.fill(Cut.box(800 - 190 * shown, top + step * Double(lines.count) + 26, 380 * shown, 5, round: 2), .gold, shown)
@@ -161,7 +159,7 @@ final class Projector {
     private func credits(_ c: CGContext, _ into: Double) {
         let shown = min(1, into / 0.6)
         c.setFillColor(Tint.ink.cg(0.5 * shown)); c.fill(CGRect(x: 0, y: 0, width: Self.wide, height: Self.tall))
-        let rows = show.reel.credits.map { ($0.job, Self.wrap($0.name, 46)) }, count = Double(rows.reduce(0) { $0 + $1.1.count })
+        let rows = show.reel.credits.map { ($0.job, Reel.wrap($0.name, 46)) }, count = Double(rows.reduce(0) { $0 + $1.1.count })
         guard count > 0 else { return }
         let step = min(66, 720 / count), size = min(step * 0.72, rows.flatMap(\.1).map { step * 0.72 * 800 / max(800, Self.width($0, Self.bold, step * 0.72)) }.min() ?? 40)
         var y = 450 - step * count / 2 + step * 0.72

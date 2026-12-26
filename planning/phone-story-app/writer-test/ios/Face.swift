@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 enum Face {
-    static let narrow = ProcessInfo.processInfo.arguments.contains("narrow")
+    static let narrow = Trial.words.contains("narrow")
     private static let black = "HelveticaNeue-CondensedBlack", bold = "HelveticaNeue-CondensedBold"   // both come with every iPhone
 
     private static func points(_ style: Font.TextStyle) -> CGFloat {

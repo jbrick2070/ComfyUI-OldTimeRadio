@@ -1,90 +1,13 @@
-// Reads voice_script.json with the voices already on the iPhone, one per character,
-// into Documents/voices.wav. Nothing is downloaded and nothing plays out loud.
+// Writes sound to files the rest of the app can read.
 import AVFoundation
-import FoundationModels
 
-struct VoiceLine: Codable { let speaker: String; let gender: String; let text: String }
+enum PhoneVoices { static let rate = 24_000.0 }   // how many samples a second Kokoro speaks in
 
-enum PhoneVoices {
-    static let rate = 24_000.0
-    @MainActor static var endings: [String: Int] = [:]   // how each line ended, for the log
-
-    /// Natural voices for a language ("en", "es-MX"), best quality first. Leaves out the joke voices and the old robotic ones.
-    static func usable(_ language: String = "en") -> [AVSpeechSynthesisVoice] {
-        AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language.hasPrefix(language) && !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.identifier.contains("eloquence")
-                && !$0.identifier.hasPrefix("com.apple.speech.synthesis.voice") }
-            .sorted { ($0.quality.rawValue, $0.language == "en-US" ? 1 : 0, $1.name) > ($1.quality.rawValue, $1.language == "en-US" ? 1 : 0, $0.name) }
-    }
-
-    /// One voice per speaker, matching gender. Each new speaker gets the least used voice, same gender first.
-    static func cast(_ lines: [VoiceLine], from voices: [AVSpeechSynthesisVoice]) -> [String: AVSpeechSynthesisVoice] {
-        var used: [String: Int] = [:], out: [String: AVSpeechSynthesisVoice] = [:]
-        for line in lines where out[line.speaker] == nil {
-            let wanted: AVSpeechSynthesisVoiceGender = line.gender == "female" ? .female : line.gender == "male" ? .male : .unspecified
-            let same = voices.filter { $0.gender == wanted }
-            guard let pick = (same.isEmpty ? voices : same).enumerated().min(by: {
-                (used[$0.element.identifier, default: 0], $0.offset) < (used[$1.element.identifier, default: 0], $1.offset)
-            })?.element else { continue }
-            used[pick.identifier, default: 0] += 1
-            out[line.speaker] = pick
-        }
-        return out
-    }
-
-    /// Collects one line. Some voices never send the closing empty buffer, so the delegate and a
-    /// time limit can end it too.
-    private final class Take: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
-        private let lock = NSLock()
-        private var done: CheckedContinuation<String, Never>?
-        private var parts: [AVAudioPCMBuffer] = []
-        var heard: [AVAudioPCMBuffer] { lock.withLock { parts } }
-        func wait(_ next: CheckedContinuation<String, Never>) { lock.withLock { done = next } }
-        func add(_ part: AVAudioPCMBuffer) { lock.withLock { parts.append(part) } }
-        func end(_ how: String) { lock.withLock { let d = done; done = nil; return d }?.resume(returning: how) }
-        func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-            // The last sound can arrive just after this, so give the closing buffer a moment.
-            DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { self.end("finished") }
-        }
-        func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) { end("cancelled") }
-    }
-
-    /// One spoken line as mono samples at `rate`; empty if the voice would not speak.
-    @MainActor static func speak(_ text: String, _ voice: AVSpeechSynthesisVoice?, limit: Double = 15) async -> [Float] {
-        let utterance = AVSpeechUtterance(string: text), synth = AVSpeechSynthesizer(), take = Take()
-        utterance.voice = voice
-        synth.delegate = take
-        let clock = Task { try await Task.sleep(for: .seconds(limit)); take.end("timed out") }
-        let how = await withCheckedContinuation { done in
-            take.wait(done)
-            synth.write(utterance) { buffer in
-                if let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 { take.add(pcm) } else { take.end("ended") }
-            }
-        }
-        clock.cancel()
-        let parts = take.heard
-        endings[how, default: 0] += 1
-        if how == "timed out" || how == "cancelled" { print("VOICE_STOPPED \(voice?.name ?? "none") \(how) parts \(parts.count)"); return [] }
-        guard let from = parts.first?.format,
-              let to = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false),
-              let converter = AVAudioConverter(from: from, to: to) else { return [] }
-        guard parts.allSatisfy({ $0.format == from }) else { print("VOICE_FORMAT_CHANGED"); return [] }
-        let frames = parts.reduce(0.0) { $0 + Double($1.frameLength) } * rate / from.sampleRate
-        guard let out = AVAudioPCMBuffer(pcmFormat: to, frameCapacity: AVAudioFrameCount(frames) + 4096) else { return [] }
-        var next = 0
-        let status = converter.convert(to: out, error: nil) { _, state in
-            guard next < parts.count else { state.pointee = .endOfStream; return nil }
-            state.pointee = .haveData
-            next += 1
-            return parts[next - 1]
-        }
-        guard status != .error else { return [] }
-        return Array(UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(out.frameLength)))
-    }
-}
+/// Where a sound is put together before the shelf keeps it. iOS may empty it when the app is closed.
+extension URL { static let desk = URL.temporaryDirectory }
 
 func saveShow(_ show: [Float], as name: String) throws {
-    let out = URL.documentsDirectory.appending(path: name)
+    let out = URL.desk.appending(path: name)
     try? FileManager.default.removeItem(at: out)
     let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: PhoneVoices.rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false]
     let file = try AVAudioFile(forWriting: out, settings: settings)
@@ -96,7 +19,7 @@ func saveShow(_ show: [Float], as name: String) throws {
 
 /// The finished show, in stereo at 48 kHz.
 func saveStereo(_ show: Clip, as name: String) throws {
-    let out = URL.documentsDirectory.appending(path: name)
+    let out = URL.desk.appending(path: name)
     try? FileManager.default.removeItem(at: out)
     let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000.0, AVNumberOfChannelsKey: 2, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false]
     let file = try AVAudioFile(forWriting: out, settings: settings)
@@ -106,67 +29,4 @@ func saveStereo(_ show: Clip, as name: String) throws {
         samples.withUnsafeBufferPointer { buffer.floatChannelData![side].update(from: $0.baseAddress!, count: samples.count) }
     }
     try file.write(from: buffer)
-}
-
-/// Lists the languages this iPhone can write and speak, then writes and reads one short scene in six of them.
-@MainActor func runForeign() async -> String {
-    defer { print("TEST_DONE") }
-    let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
-    print("WRITES \(model.supportedLanguages.map(\.minimalIdentifier).sorted().joined(separator: " "))")
-    let all = Dictionary(grouping: PhoneVoices.usable(""), by: \.language)
-    for (language, voices) in all.sorted(by: { $0.key < $1.key }) {
-        print("SPEAKS \(language): \(voices.map { "\($0.name) \($0.gender == .male ? "m" : $0.gender == .female ? "f" : "?")" }.joined(separator: ", "))")
-    }
-    var log = ""
-    for (code, language) in [("es-ES", "Spanish"), ("fr-FR", "French"), ("de-DE", "German"), ("it-IT", "Italian"), ("pt-BR", "Brazilian Portuguese"), ("ja-JP", "Japanese")] {
-        let start = Date()
-        do {
-            let session = LanguageModelSession(model: model, instructions: "You write radio drama in \(language). Every spoken word is in natural \(language).")
-            let reply = try await session.respond(to: "Two people are on a ship that is running out of air: CAPTAIN, a man, and PILOT, a woman. The captain is hiding that there is only enough air for two. The pilot finds out and takes the controls. Write exactly 4 lines, taking turns, starting with CAPTAIN. Write each line as CAPTAIN: words or PILOT: words. Keep those two labels in English. Write nothing else.", options: GenerationOptions(maximumResponseTokens: 400)).content
-            let wrote = Date().timeIntervalSince(start), voices = PhoneVoices.usable(code)
-            let woman = voices.first { $0.gender == .female } ?? voices.last
-            let man = voices.first { $0.gender == .male } ?? voices.first { $0.identifier != woman?.identifier } ?? woman
-            var show: [Float] = [], turn = 0
-            for line in reply.split(separator: "\n") {
-                guard let colon = line.firstIndex(where: { $0 == ":" || $0 == "\u{FF1A}" }) else { continue }
-                let voice = turn % 2 == 1 ? woman : man   // they take turns, and a label may come back translated
-                turn += 1
-                show += await PhoneVoices.speak(line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces), voice) + [Float](repeating: 0, count: 8400)
-            }
-            guard !show.isEmpty else { print("FOREIGN_FAILED \(language) no lines"); log += "\(language): failed\n"; continue }
-            try saveShow(show, as: "foreign_\(code).wav")
-            let result: [String: String] = ["code": code, "language": language, "text": reply, "man": man?.name ?? "none", "woman": woman?.name ?? "none", "wrote": String(format: "%.1f", wrote), "audio": String(format: "%.1f", Double(show.count) / PhoneVoices.rate)]
-            print("FOREIGN " + String(decoding: try JSONEncoder().encode(result), as: UTF8.self))
-            log += "\(language): done\n"
-        } catch { print("FOREIGN_FAILED \(language) \(error)"); log += "\(language): failed\n" }
-    }
-    return log
-}
-
-@MainActor func runVoices() async -> String {
-    defer { print("TEST_DONE") }
-    var working: [AVSpeechSynthesisVoice] = []
-    for v in PhoneVoices.usable() {
-        let try1 = await PhoneVoices.speak("The controls are mine now.", v, limit: 4)
-        let level = try1.map { abs($0) }.max() ?? 0
-        if level > 0.01 { working.append(v) }
-        print("VOICE \(v.name) | \(v.language) | quality \(v.quality.rawValue) | gender \(v.gender.rawValue) | \(v.identifier) | \(level > 0.01 ? "works" : "no sound")")
-    }
-    guard let url = Bundle.main.url(forResource: "voice_script", withExtension: "json"),
-          let data = try? Data(contentsOf: url),
-          let lines = try? JSONDecoder().decode([VoiceLine].self, from: data), !lines.isEmpty else { print("NO_SCRIPT"); return "No script" }
-    let cast = PhoneVoices.cast(lines, from: working), start = Date()
-    for (who, voice) in cast { print("CAST \(who): \(voice.name) \(voice.language)") }
-    var show: [Float] = [], silent = 0
-    for line in lines {
-        let samples = await PhoneVoices.speak(line.text, cast[line.speaker])
-        if samples.isEmpty { silent += 1; print("SILENT \(line.speaker): \(line.text)") }
-        show += samples + [Float](repeating: 0, count: Int(PhoneVoices.rate * 0.35))
-    }
-    let took = Date().timeIntervalSince(start), length = Double(show.count) / PhoneVoices.rate
-    do {
-        try saveShow(show, as: "voices.wav")
-        print("VOICES_SAVED lines \(lines.count) silent \(silent) audio \(length) s made in \(took) s; endings \(PhoneVoices.endings)")
-    } catch { print("SAVE_FAILED \(error)"); return "Could not save the audio" }
-    return "Read \(lines.count) lines, \(Int(length)) s of audio, made in \(Int(took)) s"
 }

@@ -15,10 +15,13 @@ import SwiftUI
         work = Task { working = false; await read(text, voice: voice, title: title) }
     }
     func cancel() { work?.cancel() }
+    static let mostWords = 2000   // about 13 minutes; the sound is put together in memory
+    static func tooLong(_ text: String) -> Bool { count(text) > mostWords }
+    static func count(_ text: String) -> Int { text.split(whereSeparator: \.isWhitespace).count }
 
     func read(_ text: String, voice: KokoroVoice, title given: String? = nil) async {
         let pieces = Reading.pieces(text)
-        guard !working, !pieces.isEmpty else { return }
+        guard !working, !pieces.isEmpty, !Self.tooLong(text) else { return }
         working = true; done = 0; total = pieces.count; trouble = ""; last = nil
         Shelf.shared.stop()
         Awake.begin()
@@ -27,6 +30,7 @@ import SwiftUI
         guard await booth.open() else { trouble = "The voices did not load. Try again."; return }
         var sound: [Float] = [], cues: [Cue] = []
         for piece in pieces {
+            await Heat.cool()
             let take = await booth.record(piece, voice)
             if Task.isCancelled { return }
             guard !take.missed else { trouble = "Could not read “\(piece.prefix(40))”. Try other words."; return }
@@ -42,7 +46,7 @@ import SwiftUI
         let id = UUID(), words = text.split(whereSeparator: \.isWhitespace)
         do { try saveStereo(clip, as: "read.wav") } catch { trouble = "Could not save it. \(error.localizedDescription)"; return }
         let title = given ?? words.prefix(6).joined(separator: " ") + (words.count > 6 ? "…" : "")
-        let kept = Shelf.shared.keep(ShelfItem(id: id, kind: .audio, title: title, seconds: Double(clip.left.count) / 48000, made: Date(), cues: cues), sound: .documentsDirectory.appending(path: "read.wav"))
+        let kept = Shelf.shared.keep(ShelfItem(id: id, kind: .audio, title: title, seconds: Double(clip.left.count) / 48000, made: Date(), cues: cues), sound: .desk.appending(path: "read.wav"))
         guard kept else { trouble = Shelf.shared.trouble; return }
         last = id
         print("READ \(pieces.count) pieces, \(Double(clip.left.count) / 48000) s, memory \(memoryMB()) MB")
@@ -87,7 +91,8 @@ struct ReadView: View {
                     }
                 } else {
                     Button { typing = false; reader.start(words, voice: KokoroVoice(id: Int32(voice)), title: page?.text == words ? page?.title : nil) } label: { Text("Read it").frame(maxWidth: .infinity) }
-                        .buttonStyle(Big()).disabled(held != nil || Reading.pieces(words).isEmpty)
+                        .buttonStyle(Big()).disabled(held != nil || Reading.pieces(words).isEmpty || Reader.tooLong(words))
+                    if Reader.tooLong(words) { Text("That is \(Reader.count(words).formatted()) words. It can read \(Reader.mostWords.formatted()) at a time.").font(Face.text(.callout)).foregroundStyle(Ink.red) }
                 }
                 if let held { Text(held).font(Face.text(.callout)) }
                 if !reader.trouble.isEmpty { Text(reader.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }

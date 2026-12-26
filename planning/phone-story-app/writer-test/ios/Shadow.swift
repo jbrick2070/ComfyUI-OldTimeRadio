@@ -28,7 +28,7 @@ struct Shadow: Stage {
             return backdrop(2.1, 640, 0.45) + [Thing(shape: shape, light: light)]
         case .wide:
             let spots: [[Double]] = [[], [600], [500, 1100], [350, 800, 1250]], who = shot.seen.filter { troupe[$0] != nil }.prefix(3)
-            return backdrop(1, 800, 0.08) + actors(who.enumerated().map { ($1, spots[who.count][$0], $0 == 0 || who.count == 3 && $0 == 1 && who.count % 2 == 0) }, size: 1.14, light)
+            return backdrop(1, 800, 0.08) + actors(who.enumerated().map { ($1, spots[who.count][$0], $0 == 0) }, size: 1.14, light)
         case .two:
             let who = shot.seen.filter { troupe[$0] != nil }.prefix(2)
             return backdrop(1.45, 800, 0.2) + actors(who.enumerated().map { ($1, $0 == 0 ? 500 : 1100, $0 == 0) }, size: 1.85, light)
@@ -65,7 +65,7 @@ struct Shadow: Stage {
             if talking { c.glow(p(x, floor - 330 * size * figure.height), 300 * size, light, 0.62 + 0.2 * now.loud) }
             let lift = talking && !now.calm ? 0.35 + 0.35 * sin(now.time * 2.1 + phase) * min(1, now.loud * 2 + 0.2) : talking ? 0.4 : 0
             c.at(x, floor, scale: right ? size : -size, size * (1 + 0.004 * breath)) {
-                figure.draw(c, .init(open: talking ? now.loud : 0, lift: lift, sway: now.calm ? 0 : breath * (talking ? 1.4 : 0.6), lit: lit, light: light))
+                figure.draw(c, .init(open: talking ? Double(now.mouth.open) : 0, lift: lift, sway: now.calm ? 0 : breath * (talking ? 1.4 : 0.6), lit: lit, light: light))
             }
         }
     }

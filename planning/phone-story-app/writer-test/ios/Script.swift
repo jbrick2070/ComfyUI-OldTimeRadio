@@ -24,6 +24,21 @@ struct Script: Codable, Sendable {
         for i in cast.indices where cast[i].look == nil { cast[i].look = [cast[i].gender == "female" ? "woman" : cast[i].gender == "male" ? "man" : cast[i].card.isEmpty ? "a person" : "", cast[i].card].filter { !$0.isEmpty }.joined(separator: ", ") }   // never "", which means unseen
         for i in scenes.indices where scenes[i].picture.isEmpty { scenes[i].picture = scenes[i].place }
     }
+    /// Scenes as people write them, which the Add your own page reads back: SCENE: where, NAME: words, [SOUND: what].
+    static func text(_ scenes: [(place: String, rows: [ScriptRow])]) -> String {
+        scenes.map { scene in
+            var lines = ["SCENE: \(scene.place)"], last = ""
+            for row in scene.rows {
+                if row.speaker.isEmpty { lines.append("[SOUND: \(row.text)]") } else if row.speaker == last { lines[lines.count - 1] += " " + row.text } else { lines.append("\(row.speaker): \(row.text)") }
+                last = row.speaker
+            }
+            return lines.joined(separator: "\n")
+        }.joined(separator: "\n\n")
+    }
+    /// The whole show on paper, with its title and what the announcer says.
+    var paper: String {
+        [title.uppercased(), credit, "ANNOUNCER: \(opening)", Self.text(scenes.map { ($0.place, $0.rows) }), "ANNOUNCER: \(closing)"].filter { !$0.isEmpty }.joined(separator: "\n\n") + "\n"
+    }
     /// What is still missing, in words, or nil.
     var fault: String? {
         if title.isEmpty || opening.isEmpty || closing.isEmpty || credit.isEmpty { return "The title, the credit or the announcer’s words are missing." }

@@ -50,7 +50,8 @@ Ort::Env &engine() {
     } catch (const std::exception &e) { fail(error, e.what()); return nil; }
 }
 
-- (nullable NSData *)run:(NSArray<NSString *> *)names data:(NSArray<NSData *> *)data shapes:(NSArray<NSArray<NSNumber *> *> *)shapes error:(NSError **)error {
+- (nullable NSData *)run:(NSArray<NSString *> *)names data:(NSArray<NSData *> *)data shapes:(NSArray<NSArray<NSNumber *> *> *)shapes error:(NSError **)error { return [self run:names data:data shapes:shapes output:nil error:error]; }
+- (nullable NSData *)run:(NSArray<NSString *> *)names data:(NSArray<NSData *> *)data shapes:(NSArray<NSArray<NSNumber *> *> *)shapes output:(nullable NSString *)output error:(NSError **)error {
     try {
         const size_t count = names.count;
         if (data.count != count || shapes.count != count || _session->GetInputCount() != count) throw std::runtime_error("wrong number of inputs");
@@ -69,7 +70,7 @@ Ort::Env &engine() {
             inputNames.push_back(names[i].UTF8String);
         }
         auto outName = _session->GetOutputNameAllocated(0, allocator);
-        const char *outNames[] = {outName.get()};
+        const char *outNames[] = {output ? output.UTF8String : outName.get()};
         auto out = _session->Run(Ort::RunOptions{nullptr}, inputNames.data(), inputs.data(), count, outNames, 1);
         auto info = out[0].GetTensorTypeAndShapeInfo();
         if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) throw std::runtime_error("the output is not 32-bit floats");

@@ -50,15 +50,17 @@ struct Reel: Sendable {
         return "movie " + SHA256.hash(data: Data(all.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() + ".mp4"
     }
 
+    /// Breaks words into lines of about this many letters.
+    static func wrap(_ text: String, _ letters: Int) -> [String] {
+        text.split(whereSeparator: \.isWhitespace).reduce(into: [String]()) { out, word in if let last = out.last, last.count + word.count < letters { out[out.count - 1] += " " + word } else { out.append(String(word)) } }
+    }
+
     /// One row as pages, each up for its share of the letters. A sound is captioned only when the record says it was heard.
     static func pages(_ cue: Cue, letters: Int = Shape.wide.letters) -> [Caption] {
         let heard = cue.effect != nil && cue.effect != Effects.off && cue.effect != Effects.none
         guard cue.end > cue.start, !cue.who.isEmpty || heard else { return [] }
         let text = cue.who.isEmpty ? "[\(cue.text)]" : cue.text
-        var lines: [String] = []
-        for word in text.split(whereSeparator: \.isWhitespace).map(String.init) {
-            if let last = lines.last, last.count + word.count < letters { lines[lines.count - 1] = last + " " + word } else { lines.append(word) }
-        }
+        let lines = wrap(text, letters)
         let pages = stride(from: 0, to: lines.count, by: 2).map { Array(lines[$0..<min($0 + 2, lines.count)]) }
         let all = Double(max(1, lines.reduce(0) { $0 + $1.count })), length = cue.end - cue.start
         var done = 0.0
@@ -67,6 +69,17 @@ struct Reel: Sendable {
             done += Double(page.reduce(0) { $0 + $1.count })
             return Caption(who: cue.who, lines: page, start: from, end: cue.start + length * done / all)
         }
+    }
+
+    /// The captions as a file other apps can read. A name is written whenever someone new speaks.
+    var srt: String {
+        func stamp(_ t: Double) -> String { let ms = Int((max(0, t) * 1000).rounded()); return String(format: "%02d:%02d:%02d,%03d", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000) }
+        var last = ""
+        return captions.enumerated().map { n, one in
+            let named = !one.who.isEmpty && one.who != last
+            last = one.who
+            return "\(n + 1)\n\(stamp(one.start)) --> \(stamp(one.end))\n\(named ? one.who + ": " : "")\(one.lines.joined(separator: "\n"))\n"
+        }.joined(separator: "\n")
     }
 
     /// Who is in it, what played, and where the story came from. `makers` adds the real names of the AI models that worked on it.
@@ -92,9 +105,9 @@ struct Reel: Sendable {
 
 enum Delivery {
     /// The name people see in Files and in a message. The kept file has a name of its own, from `Reel.movie`.
-    static func name(_ title: String) -> String {
+    static func name(_ title: String, _ kind: String = "mp4") -> String {
         let clean = title.map { $0.isLetter || $0.isNumber || " -'’,!&".contains($0) ? $0 : " " }
         let words = String(clean).split(separator: " ").joined(separator: " ").prefix(60).trimmingCharacters(in: .whitespaces)
-        return (words.isEmpty ? "My show" : words) + ".mp4"
+        return (words.isEmpty ? "My show" : words) + ".\(kind)"
     }
 }

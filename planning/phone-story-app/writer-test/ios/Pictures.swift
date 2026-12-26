@@ -17,13 +17,15 @@ import SwiftUI
 
     func start(_ words: String, with model: AIModel) {
         guard !working else { return }
-        work = Task { await draw(words, with: model) }
+        working = true   // at once, so a second tap finds it busy
+        work = Task { working = false; await draw(words, with: model) }
     }
     func cancel() { stopping = true; work?.cancel() }
 
     func draw(_ words: String, with model: AIModel, seed: UInt64 = .random(in: 0..<1_000_000)) async {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !working, !words.isEmpty, ModelStore.shared.state(model) == .ready else { return }
+        if let why = Refused.why(words) { trouble = why; return }
         working = true; stopping = false; ModelStore.shared.drawing = model.id; pictures = [nil, nil, nil, nil]; kept = []; trouble = ""; self.words = words; self.model = model; began = .now; seconds = 0
         Shelf.shared.stop()
         Awake.begin()
@@ -85,7 +87,7 @@ struct PicturesView: View {
         Task {
             defer { helping = false }
             let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
-            guard case .available = model.availability else { helpless = "Apple Intelligence is not ready on this iPhone."; return }
+            if let why = Pen.why { helpless = why; return }
             do {
                 let more = try await WriterRoom(banks: .shared) { rules, request, _ in try await LanguageModelSession(model: model, instructions: rules).respond(to: request).content }.detail(asked)
                 if words == asked { words = more; before = (asked, more) }
@@ -107,7 +109,7 @@ struct PicturesView: View {
                 HStack {
                     Button(helping ? "Adding detail…" : "Add detail", systemImage: "wand.and.stars") { help() }.disabled(helping || easel.working || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if let before, before.after == words { Spacer(); Button("Undo") { words = before.words; self.before = nil } }
-                }.onAppear { if ProcessInfo.processInfo.arguments.contains("detail") { words = "a robot in a garden"; help() } }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44)
+                }.onAppear { if Trial.words.contains("detail") { words = "a robot in a garden"; help() } }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44)
                 if !helpless.isEmpty { Text(helpless).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                 if !casting.isEmpty {
                     Text("From your shows").font(Face.text(.headline))
@@ -172,6 +174,7 @@ struct PicturesView: View {
 /// A kept picture, full size.
 struct PictureSheet: View {
     let item: ShelfItem, file: URL
+    @State private var copy: URL?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(spacing: 18) {
@@ -181,9 +184,10 @@ struct PictureSheet: View {
             if let model = item.model { Text("Drawn by \(model)").font(Face.text(.callout)) }
             Spacer()
             HStack(spacing: 12) {
-                ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
+                ShareLink(item: copy ?? file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
                 Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(Big())
             }
         }.padding(20).frame(maxWidth: .infinity).foregroundStyle(Ink.cream).background(Ink.night.ignoresSafeArea()).preferredColorScheme(.dark)
+        .onAppear { copy = Delivery.copy(file, item.title) }
     }
 }

@@ -35,6 +35,13 @@ struct Play: Codable, Sendable {
 
 struct StoryIdea: Codable, Sendable { let id: String; let idea: String }
 
+/// The one thing this app will not make. Everything else is up to whoever holds the phone.
+enum Refused {
+    static func why(_ asked: String) -> String? {
+        asked.range(of: #"\bporn(o|os|s|y|ography|ographic|star|stars)?\b"#, options: [.regularExpression, .caseInsensitive]) == nil ? nil : "Porn is the one thing this app won’t make. Try another idea."
+    }
+}
+
 struct Banks: Sendable {
     struct Trouble: LocalizedError { let words: String; var errorDescription: String? { words } }
     private struct Deck: Codable { let who: [String], does: [String], what: [String], `where`: [String] }
@@ -130,7 +137,10 @@ struct Banks: Sendable {
     /// The material behind a choice: an offer's id, or the words someone typed. `run` picks a play's passage; nil is luck.
     func material(_ bank: Bank, _ choice: String, run: Int? = nil) throws -> Material {
         switch bank.source {
-        case .typed: return .idea(try (read("\(bank.id)/ideas.json") as [StoryIdea]).first { $0.id == choice }?.idea ?? choice)
+        case .typed:
+            let idea = try (read("\(bank.id)/ideas.json") as [StoryIdea]).first { $0.id == choice }?.idea ?? choice
+            if let why = Refused.why(idea) { throw Trouble(words: why) }
+            return .idea(idea)
         case .dealt:
             let card = choice.split(separator: "|")
             guard card.count == 4 else { throw Trouble(words: "That card is not in the deck.") }

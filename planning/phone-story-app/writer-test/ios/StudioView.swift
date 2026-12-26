@@ -19,8 +19,13 @@ struct StudioView: View {
     @SceneStorage("bank") private var bankID = ""
     @State private var offers: [Offer] = []
     @State private var library = Banks.shared
-    @State private var adding = ProcessInfo.processInfo.arguments.contains("addbank")
+    @State private var adding = Trial.words.contains("addbank")
     @State private var deleting = false
+    @State private var changing: Change?
+    @State private var reading = false
+    @State private var sharing = false
+    @State private var before = ""        // what was in the box before a sample took its place
+    struct Change: Identifiable { let id = UUID(); let pages: Pages, replacing: String? }
     @State private var watching: Screening?
     @State private var news = News.none
     @State private var settling = false   // the list just changed, so a tap may have been meant for the old one
@@ -54,7 +59,8 @@ struct StudioView: View {
         .onChange(of: bankID, initial: true) { deal() }
         .task(id: bankID) { await catchUp() }
         .sheet(isPresented: $adding) { AddBank { library = Banks.shared; bankID = $0; show(page) } }
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("open"), let asked = banks.first(where: { ProcessInfo.processInfo.arguments.contains($0.id) }) { bankID = asked.id; show(page) } }   // "open radio classics", for tests
+        .sheet(item: $changing) { AddBank($0.pages, replacing: $0.replacing) { library = Banks.shared; bankID = $0; show(page) } }
+        .onAppear { if Trial.words.contains("open"), let asked = banks.first(where: { Trial.words.contains($0.id) }) { bankID = asked.id; show(page) } }   // "open radio classics", for tests
         .sensoryFeedback(.selection, trigger: bankID)
         }
     }
@@ -86,7 +92,7 @@ struct StudioView: View {
     }
     private func heading(_ bank: Bank) -> String {
         switch bank.source {
-        case .typed: "Or tap an idea to start"
+        case .typed: "Or start from one of these"
         case .dealt: "Tap a card to start"
         case .feed: news == .asking ? "Getting today’s headlines" : news == .saved ? "No news came in. These were saved earlier." : "Tap a headline to start"
         default: "Tap one to start"
@@ -95,13 +101,21 @@ struct StudioView: View {
 
     /// What the chosen bank has. How it looks depends only on the kind of source, so a new bank needs nothing here.
     @ViewBuilder private func choices(_ bank: Bank) -> some View {
+        let stuck = held ?? (bank.writer.usesAI ? Pen.why : nil)
+        if held == nil, let stuck { Text(stuck).font(Face.text(.callout)).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Ink.velvet)) }
         if bank.source == .typed {
             TextField("Story idea", text: $idea, prompt: Text(bank.prompt).foregroundStyle(Ink.hint), axis: .vertical)
                 .lineLimit(3...6).font(Face.text(.body)).focused($typing).padding(14)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
+            HStack {
+                Text(Refused.why(idea) ?? "Say who is in it and what goes wrong. NAMES in capitals are kept.").font(Face.text(.footnote)).foregroundStyle(Refused.why(idea) == nil ? Ink.cream : Ink.red)
+                Spacer()
+                if !before.isEmpty { Button("Undo") { idea = before; before = "" }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 44) }
+                else if !idea.isEmpty { Button("Clear") { before = idea; idea = "" }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 44) }
+            }
             Button { typing = false; studio.start(bank, idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
-                .buttonStyle(Big()).disabled(held != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
+                .buttonStyle(Big()).disabled(stuck != nil || Refused.why(idea) != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
         }
         HStack {
             Text(heading(bank)).font(Face.text(.headline))
@@ -110,17 +124,18 @@ struct StudioView: View {
             if bank.source == .feed, news == .asking { ProgressView().tint(Ink.gold).accessibilityHidden(true) }
         }
         ForEach(offers) { offer in
-            Button { studio.start(bank, offer.id) } label: {
+            Button { if bank.source == .typed { typing = false; if idea != offer.title { before = idea }; idea = offer.title } else { studio.start(bank, offer.id) } } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(offer.title).font(Face.text(offer.line.isEmpty ? .callout : .headline))
                         if !offer.line.isEmpty { Text(offer.line).font(Face.text(.subheadline)) }
                     }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                    Image(systemName: bank.source == .typed ? "arrow.up.left" : "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
                 }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(held != nil).allowsHitTesting(!settling)
+            }.buttonStyle(.plain).disabled(stuck != nil).allowsHitTesting(!settling)
         }
         if library.isOwn(bank) {
+            if let pages = OwnBanks.pages(bank) { Button("Change \(bank.name)", systemImage: "pencil") { changing = Change(pages: pages, replacing: bank.id) }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44) }
             Button("Delete \(bank.name)", systemImage: "trash", role: .destructive) { deleting = true }.font(Face.text(.headline)).foregroundStyle(Ink.red).frame(minHeight: 44)
                 .confirmationDialog("Delete \(bank.name)? Shows you made from it stay on your shelf.", isPresented: $deleting, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { try? OwnBanks.delete(bank.id); Banks.reload(); library = Banks.shared; bankID = "" }
@@ -194,6 +209,12 @@ struct StudioView: View {
             if let origin = studio.script?.origin, let link = URL(string: origin.link) {
                 Link(destination: link) { Label("The real news, from \(origin.outlet)", systemImage: "arrow.up.right.square").font(Face.text(.callout)).multilineTextAlignment(.leading) }.foregroundStyle(Ink.gold).padding(.horizontal, 20).frame(minHeight: 44)
             }
+            HStack(spacing: 24) {
+                if studio.script != nil { Button("Script", systemImage: "doc.text") { reading = true } }
+                Button("Share", systemImage: "square.and.arrow.up") { studio.pause(); sharing = true }.disabled(studio.mixing || studio.learning != nil || !studio.unkept.isEmpty)
+            }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .sheet(isPresented: $sharing) { ShareSheet(id: studio.shelfID) }
+            .sheet(isPresented: $reading) { if let script = studio.script { ScriptSheet(script: script) { pages in studio.home(); Task { try? await Task.sleep(for: .seconds(0.7)); changing = Change(pages: pages, replacing: nil) } } } }
             ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(Face.text(.callout)).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
         if studio.stage == .ready || studio.stage == .failed {
@@ -208,7 +229,8 @@ struct StudioView: View {
             }.buttonStyle(Big(quiet: make == .video)).disabled(studio.mixing)
             if make != .video { watch.layoutPriority(1) }   // Play takes whatever room is left
         }
-        Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true)).disabled(studio.mixing).layoutPriority(1)
+        if studio.stage == .failed { Button { studio.again() } label: { Text("Try again").frame(maxWidth: .infinity) }.buttonStyle(Big()) }
+        Button { studio.home() } label: { Text("New show") }.buttonStyle(Big(quiet: true)).disabled(studio.mixing).layoutPriority(1)
     }
 }
 

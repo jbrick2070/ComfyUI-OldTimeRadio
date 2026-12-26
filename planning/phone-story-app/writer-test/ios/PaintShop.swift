@@ -22,7 +22,7 @@ import SwiftUI
     /// Whether anything can be painted now, in words when it cannot.
     func hold(_ look: Look) -> String? {
         if let why = busy() { return why }
-        if ProcessInfo.processInfo.thermalState == .critical { return "The iPhone is too hot to paint. Let it cool for a few minutes." }
+        if Heat.critical { return "The iPhone is too hot to paint. Let it cool for a few minutes." }
         ModelStore.shared.measure()
         return ModelStore.shared.free < 60_000_000 ? "There is no room left on this iPhone for the pictures." : nil
     }
@@ -116,7 +116,7 @@ struct LooksSheet: View {
             else if painting { progress }
             else if left > 0, let model = needs.first { ModelCard(model: model) }
             else if left > 0 {
-                Button { Task { await show.paint(look) } } label: { Text(left == show.pictures(look) ? "Paint \(left) pictures" : "Paint the last \(left)").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(shop.working || shop.busy() != nil)
+                Button { Task { await show.paint(look); if show.look == look.id, show.unpainted(look) == 0 { dismiss() } } } label: { Text(left == show.pictures(look) ? "Paint \(left) pictures" : "Paint the last \(left)").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(shop.working || shop.busy() != nil)
                 Text(shop.busy() ?? "It happens on this iPhone, with no internet. The show waits while it paints.").font(Face.text(.footnote))
             } else if !chosen { Button { show.wear(look); dismiss() } label: { Text("Use this look").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(shop.working) }
             if !look.steps.isEmpty, !painting, !shop.trouble.isEmpty, shop.troubled == show.item.id, shop.look == look.id { Text(shop.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }

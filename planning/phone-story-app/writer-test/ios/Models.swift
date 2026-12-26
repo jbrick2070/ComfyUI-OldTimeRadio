@@ -217,7 +217,11 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
         try disk.createDirectory(at: home.deletingLastPathComponent(), withIntermediateDirectories: true)
         var tries = 0
         while size(home) < file.bytes {
-            do { try await more(file, address.appending(path: file.path), part, moved) } catch let error as URLError where [.networkConnectionLost, .timedOut].contains(error.code) && tries < 5 {
+            let before = size(home)
+            do {
+                try await more(file, address.appending(path: file.path), part, moved)
+                if size(home) <= before { tries += 1; if tries > 2 { try? disk.removeItem(at: part); throw Wrong(errorDescription: "The download site sent something else. Some Wi-Fi asks you to sign in on a web page first.") } }
+            } catch let error as URLError where [.networkConnectionLost, .timedOut].contains(error.code) && tries < 5 {
                 tries += 1   // such as when the app was in the background for a while
                 try await Task.sleep(for: .seconds(2))
             }

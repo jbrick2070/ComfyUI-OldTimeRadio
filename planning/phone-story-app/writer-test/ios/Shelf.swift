@@ -24,6 +24,10 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private var gone: Set<UUID> = []
     private(set) var shrinking: Set<UUID> = []   // sharing waits for these, since the full file is about to go
     private var version: [UUID: Int] = [:]   // so a slow shrink never replaces newer sound
+    private var readers: [UUID: Int] = [:]   // who is reading a show's sound files, so a smaller copy does not take them away meanwhile
+    func hold(_ id: UUID) { readers[id, default: 0] += 1 }
+    func letGo(_ id: UUID) { readers[id, default: 1] -= 1 }
+    private func quiet(_ id: UUID) async { while readers[id, default: 0] > 0 { try? await Task.sleep(for: .seconds(1)) } }
 
     private init() {
         let folders = (try? FileManager.default.contentsOfDirectory(at: Self.root, includingPropertiesForKeys: nil)) ?? []
@@ -92,7 +96,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         return sheet
     }
     /// The whole show laid out in time: shots, captions and credits, for the screen and for a movie.
-    func reel(_ id: UUID) -> Reel? {
+    func reel(_ id: UUID, _ shape: Shape = .wide) -> Reel? {
         guard let item = items.first(where: { $0.id == id }), direct(id) != nil, let plan = visuals(id) else { return nil }
         var makers = [Credit(job: "Voices by", name: AIModel.voices.name)]
         if let script = item.script {
@@ -100,7 +104,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             if let music = item.sheet?.music, Score.Style(rawValue: music)?.seat != nil { makers.append(Credit(job: "Music by", name: AIModel.band.credit)) }
         }
         for model in AIModel.pictures where plan.pictures.contains(where: { $0.maker == model.id && !$0.file.isEmpty }) { makers.append(Credit(job: "Pictures by", name: model.credit)) }
-        return Reel(title: item.title, script: item.script, cues: item.cues, sheet: item.sheet, visuals: plan, seconds: item.seconds, makers: makers)
+        return Reel(title: item.title, script: item.script, cues: item.cues, sheet: item.sheet, visuals: plan, seconds: item.seconds, makers: makers, shape: shape)
     }
     private func picture(_ id: UUID) -> URL { folder(id).appending(path: "picture.png") }
     /// The sound to play or the picture to show. The full sound is newer whenever it is there.
@@ -160,6 +164,8 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             do {
                 try await job.export(to: next, as: .m4a)
                 guard version[id] == mine else { return }
+                await quiet(id)
+                guard version[id] == mine else { return }
                 _ = try FileManager.default.replaceItemAt(small(id), withItemAt: next)
                 try FileManager.default.removeItem(at: from)
                 print("SHELF shrunk to \((try? small(id).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1) bytes")
@@ -175,6 +181,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             guard let job = AVAssetExportSession(asset: AVURLAsset(url: from), presetName: AVAssetExportPresetAppleM4A) else { return }
             do {
                 try await job.export(to: next, as: .m4a)
+                await quiet(id)
                 guard FileManager.default.fileExists(atPath: from.path), !FileManager.default.fileExists(atPath: to.path) else { return }
                 try FileManager.default.moveItem(at: next, to: to)
                 try FileManager.default.removeItem(at: from)
@@ -186,25 +193,26 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     func delete(_ id: UUID) {
         if onAir == id { stop() }
         do { try FileManager.default.removeItem(at: folder(id)) } catch { trouble = "Could not delete that. \(error.localizedDescription)"; return }
+        try? FileManager.default.removeItem(at: MovieShop.folder(id))
         version[id, default: 0] += 1; gone.insert(id); shrinking.remove(id)
         items.removeAll { $0.id == id }
     }
 
     func toggle(_ id: UUID) {
         if onAir == id, let player, playing || !stale {
-            if playing { player.pause(); playing = false } else { playing = player.play() }
+            if playing { pause() } else { do { try Air.take(self) { [weak self] in self?.pause() }; playing = player.play() } catch { trouble = "That would not play. \(error.localizedDescription)" } }
             return
         }
         stop()
         guard let file = file(id) else { return }
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback)
-            try AVAudioSession.sharedInstance().setActive(true)
+            try Air.take(self) { [weak self] in self?.pause() }
             let made = try AVAudioPlayer(contentsOf: file)
             player = made; onAir = id; playing = made.play(); trouble = playing ? "" : "That would not play."
         } catch { trouble = "That would not play. \(error.localizedDescription)" }
     }
-    func stop() { player?.stop(); player = nil; onAir = nil; playing = false; stale = false }
+    private func pause() { player?.pause(); playing = false }
+    func stop() { player?.stop(); player = nil; onAir = nil; playing = false; stale = false; Air.leave(self) }
     func noticeEnd() { if playing, let player, !player.isPlaying { playing = false } }
     /// How far through its sound this item is, 0 to 1.
     func share(_ id: UUID) -> Double { onAir == id ? (player.map { $0.currentTime / max($0.duration, 0.1) } ?? 0) : 0 }

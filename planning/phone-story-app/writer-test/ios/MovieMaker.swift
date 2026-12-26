@@ -60,6 +60,7 @@ enum MovieMaker {
                         projector.draw(c, CGSize(width: w, height: h), at: time, captions: captions); c.flush()
                         guard bench.pages.append(page, withPresentationTime: CMTime(value: CMTimeValue(n), timescale: CMTimeScale(Reel.rate))) else { throw bench.writer.error ?? Trouble(words: "The next picture could not be written.") }
                     }
+                    if n % 15 == 0 { while ProcessInfo.processInfo.thermalState == .critical { try await Task.sleep(for: .seconds(2)) } }   // a phone this hot is about to close apps
                     if n % 15 == 0 { progress(Double(n) / Double(max(1, frames))) }
                 }
                 bench.seen.markAsFinished()

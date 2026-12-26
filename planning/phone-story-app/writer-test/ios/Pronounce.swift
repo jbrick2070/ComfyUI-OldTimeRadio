@@ -226,11 +226,6 @@ struct Pronounce {
 
 /// Cuts long writing into pieces short enough for Kokoro to say in one breath.
 enum Reading {
-    static func sentences(_ text: String) -> [String] {
-        var out: [String] = []
-        text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, _, _ in out.append((sentence ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) }
-        return out.filter { $0.contains(where: \.isLetter) }
-    }
     static func pieces(_ text: String, limit: Int = 220) -> [String] {
         var out: [String] = []
         text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, _, _ in

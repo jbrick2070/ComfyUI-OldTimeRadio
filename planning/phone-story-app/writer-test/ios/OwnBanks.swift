@@ -2,11 +2,20 @@
 // bank.json, its row, and the data its source reads. They hold only data, and a broken one is left out by itself.
 import Foundation
 
+/// Something already written, opened again to be changed.
+struct Pages: Identifiable, Sendable {
+    let id = UUID(); let name: String, author: String, text: String, voices: [String: String], script: Bool
+    init(name: String, author: String, text: String, voices: [String: String], script: Bool) { self.name = name; self.author = author; self.text = text; self.voices = voices; self.script = script }
+    /// A finished show as a script of one's own. The announcer's lines between scenes come along.
+    init(_ made: Script) { self.init(name: made.title, author: "", text: Script.text(made.scenes.map { ($0.place, $0.rows) }), voices: Dictionary(made.cast.map { ($0.name, $0.gender) }) { a, _ in a }, script: true) }
+}
+
 enum OwnBanks {
     static let folder = URL.documentsDirectory.appending(path: "banks")
 
     static func add(ideas: [String], name: String, in folder: URL = folder) throws -> String {
         guard !ideas.isEmpty else { throw Banks.Trouble(words: "Add at least one idea.") }
+        if let why = ideas.lazy.compactMap(Refused.why).first { throw Banks.Trouble(words: why) }
         return try save(name, line: "Your own ideas.", icon: "lightbulb", source: "typed", writer: "drama", rules: "my_story", prompt: "Who is in it, and what goes wrong?", credit: "An original story from your idea, written by AI.",
                         ["ideas": JSONEncoder().encode(ideas.enumerated().map { StoryIdea(id: "\($0.offset + 1)", idea: $0.element) })], folder)
     }
@@ -21,6 +30,15 @@ enum OwnBanks {
     static func add(script: Story, in folder: URL = folder) throws -> String {
         try save(script.title, line: "A script you wrote.", icon: "scroll", source: "library", writer: "verbatim", rules: nil, prompt: "", credit: script.author.isEmpty ? "Your own script, word for word." : "Written by \(script.author), word for word.",
                  ["stories": JSONEncoder().encode([script])], folder)
+    }
+
+    /// What someone wrote, back in the shape they can change: a script, or one idea on each line. nil for the news.
+    @MainActor static func pages(_ bank: Bank) -> Pages? {
+        switch bank.source {
+        case .library: return (try? Banks.shared.stories(bank))?.first.map { story in Pages(name: story.title, author: story.author, text: Script.text(story.scenes.map { ($0.place, $0.rows) }), voices: Dictionary(story.cast.map { ($0.name, $0.gender) }) { a, _ in a }, script: true) }
+        case .typed: return (try? Banks.shared.offers(bank)).map { Pages(name: bank.name, author: "", text: $0.map(\.title).joined(separator: "\n"), voices: [:], script: false) }
+        default: return nil
+        }
     }
 
     static func delete(_ id: String, in folder: URL = folder) throws { try FileManager.default.removeItem(at: folder.appending(path: id)) }
@@ -45,6 +63,7 @@ enum OwnBanks {
         return url.absoluteString
     }
 
+    static let mostSounds = 80    // each one takes about a second of the show
     static let mostWords = 1200   // about eight minutes; longer shows need more memory than some iPhones have
 
     /// "GUARD 1", "Mara (softly)": who a label names, or nil when it is not a name.
@@ -53,6 +72,10 @@ enum OwnBanks {
         guard (1...4).contains(parts.count), parts[0].first!.isUppercase, parts.allSatisfy({ $0.first!.isUppercase || $0.first!.isNumber }) else { return nil }
         let name = parts.joined(separator: " ")
         return name.count <= 30 ? name : nil
+    }
+    /// "finn: Hello". One small word and a colon at the start of a line is somebody speaking, not the last speech going on.
+    private static func casual(_ line: String) -> String? {
+        line.range(of: #"^\p{Ll}[\p{L}'’-]{1,19}:\s"#, options: .regularExpression).map { String(line[$0].prefix { $0 != ":" }).capitalized }
     }
     private static let headers: Set<String> = ["TITLE", "BY", "WRITTEN BY", "CAST", "CHARACTERS"]   // about the script, so nobody says them
     private static let notNames: Set<String> = ["Remember", "Listen", "Note", "Warning", "Look", "Wait", "Stop", "Yes", "No", "But", "And", "So", "Please", "Question", "Answer", "Well", "Then", "Now", "First", "Second", "Finally", "Promise me"]
@@ -73,7 +96,7 @@ enum OwnBanks {
     /// Reads a script: NAME: words, [SOUND: what], and SCENE: where. A line with no name goes on with the one before.
     static func story(title: String, author: String, text: String) throws -> Story {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !isMark($0) }
-        func label(_ line: String) -> String? { line.firstIndex(of: ":").flatMap { speaker(line[..<$0]) } }
+        func label(_ line: String) -> String? { line.firstIndex(of: ":").flatMap { speaker(line[..<$0]) } ?? casual(line) }
         let titled = lines.contains { label($0)?.uppercased() == "TITLE" }
         var scenes: [(place: String, rows: [ScriptRow])] = [], names: [String] = [], who = ""   // who: the last one named in this scene
         var listing = false, listed: Set<String> = []   // inside a list of who is in it, which ends at the first scene or when someone on it speaks
@@ -83,6 +106,7 @@ enum OwnBanks {
             listing = false
             if names.isEmpty, ["CAST", "CHARACTERS"].contains(raw.uppercased().trimmingCharacters(in: CharacterSet(charactersIn: ": "))) { listing = lines[n...].contains { heading($0) != nil }; continue }
             if let about = label(raw), about.hasPrefix("NOTE") || names.isEmpty && (headers.contains(about.uppercased()) || titled && about.uppercased() == "AUTHOR") { continue }
+            if let open = raw.lastIndex(of: "["), !raw[open...].contains("]") { throw Banks.Trouble(words: "“\(raw[open...].prefix(40))” starts with [ but never closes it. Add a ] after the sound.") }
             if scenes.isEmpty { scenes.append(("", [])) }
             let at = scenes.count - 1
             func sound(_ text: String) {
@@ -118,6 +142,8 @@ enum OwnBanks {
         guard scenes.count <= Script.most else { throw Banks.Trouble(words: "A show can have four scenes. This has \(scenes.count).") }
         if let n = scenes.firstIndex(where: { !$0.rows.contains { !$0.speaker.isEmpty } }) { throw Banks.Trouble(words: "Nobody speaks in scene \(n + 1).") }
         guard count <= mostWords else { throw Banks.Trouble(words: "This is \(count) words. A show can have \(mostWords).") }
+        let noises = scenes.flatMap(\.rows).filter(\.speaker.isEmpty).count
+        guard noises <= mostSounds else { throw Banks.Trouble(words: "This has \(noises) sounds. A show can have \(mostSounds).") }
         return Story(id: "mine", title: title, author: author, year: "", logline: "", music: "", cast: names.map { CastMember(name: $0, gender: Casting.gender(name: $0), card: "") },
                      scenes: scenes.map { scene in
                          let place = scene.place.isEmpty ? "A quiet room" : scene.place
