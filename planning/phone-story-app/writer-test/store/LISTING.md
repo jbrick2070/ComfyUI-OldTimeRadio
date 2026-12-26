@@ -1,6 +1,6 @@
 # The App Store page, draft of December 26, 2026
 
-Nothing here is submitted. Lines marked **Jeffrey** need his answer first.
+Entered in App Store Connect on December 26, 2026, not yet submitted. Lines marked **Jeffrey** need his answer first.
 
 ## Words
 
@@ -48,7 +48,7 @@ Nothing here is submitted. Lines marked **Jeffrey** need his answer first.
 
 ## Age rating
 
-Adults only, 18+, is the owner's choice. In the questionnaire: user-made content yes, AI-made content yes, unrestricted web no, messaging no, ads no, gambling no. Violence, language and fear: frequent, because the app does not filter stories. The one word it refuses is "porn".
+Adults only, 18+, is the owner's choice. In the questionnaire: user-generated content no (Apple means sharing it widely inside the app, which this app cannot do), unrestricted web no, messaging no, ads no, gambling no. Violence, language and fear: frequent, because the app does not filter stories. The one word it refuses is "porn".
 
 ## Privacy
 
@@ -74,9 +74,9 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 
 ## Still to do before it can be sent
 
-1. **Jeffrey:** registering `com.jbrick2070.storyster` at Apple. The store build already uses it. It can never change after the first release.
-2. A phone number for the review contact, which Jeffrey types in App Store Connect himself, as for MouthLife.
-3. **Jeffrey:** a store signing profile and an app record at Apple. Both change the account, so nobody makes them without his word.
+1. Done: `com.jbrick2070.storyster` is registered, the app record exists and build 1.0 (1) is uploaded.
+2. Pictures: put the ten files on the version page.
+3. **Jeffrey:** two statements in his name, content rights and the privacy answers.
 4. Settled: Mini Pixel Art stays in. Its license is MIT; its training pictures came from another model (Krea). Jeffrey decided on December 26, 2026.
 5. A run on a real iPad.
 6. Shakespeare is left out of the store build, because the Folger text is for noncommercial use. A public-domain text could bring it back.
