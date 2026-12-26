@@ -73,7 +73,7 @@ import Foundation
   // The whole loop with a pretend writer that always runs far too long
   let planText = "TITLE: T\nLOGLINE: L\nPERSON 1: ROSE | female | a\nPERSON 2: HOLT | male | b\nCLUE: \u{201C}a wet glove\u{201D}\nACT 1 EVENT: a\nACT 1 LAST MOMENT: b\nACT 2 EVENT: d\nACT 2 LAST MOMENT: e\nACT 3 EVENT: g\nENDING: Holt gives himself up"
   var asked: [String] = []
-  let show = await writeStory(id: "t", idea: "ROSE meets HOLT.", run: 1) { _, request, lines in
+  let show = await writeStory(id: "t", idea: "ROSE meets HOLT.", run: 1, planRules: "plan", actRules: "act") { _, request, lines in
     asked.append(request)
     if lines == nil { return planText }
     let topics = ["harbor boats", "kitchen knives", "garden roses", "winter coats", "silver coins", "broken clocks", "yellow paint"]
@@ -81,8 +81,40 @@ import Foundation
   }
   ok(show.calls == 5 && show.error == nil && show.rows.count == 39, "five calls, 12+12+8+7 lines: \(show.calls) \(show.rows.count) \(show.error ?? "")")
   ok(asked[4].contains("HOLT speaks the final line") && !asked[1].contains("THE SECRET") && asked[1].contains("a wet glove"), "the ending has its own call")
-  // Replays saved phone replies: checks <file with a JSON list of {"name", "text"}>
-  if CommandLine.arguments.count > 1, let data = FileManager.default.contents(atPath: CommandLine.arguments[1]),
+  ok(StoryText.cleanAct("ROSE: It is mine now\nROSE: Take it", ["ROSE"]).rows.map(\.text) == ["It is mine now. Take it"], "two lines joined keep their stop")
+  // The banks: every row has to load, and everything offered has to lead to material its writer can use.
+  let banks = Banks(URL(filePath: CommandLine.arguments[1]))
+  ok(banks.faults.isEmpty && banks.all.count == 4, "all four banks load \(banks.faults)")
+  for bank in banks.all {
+    let offers = (try? banks.offers(bank)) ?? []
+    ok(!offers.isEmpty && offers.allSatisfy { (try? banks.material(bank, $0.id)) != nil }, "\(bank.name) offers \(offers.count)")
+    ok(!bank.credit.isEmpty && bank.makes.isSubset(of: ["radio", "video", "audio"]), "\(bank.name) has a credit")
+  }
+  if let library = banks.bank("classics"), let stories = try? banks.stories(library) {
+    for story in stories {
+      let made = try? await WriterRoom(banks: banks) { _, _, _ in throw Banks.Trouble(words: "a classic must not use the AI") }.write(library, .story(story)) { _ in }
+      let whole = made.map { made in story.scenes.indices.allSatisfy { n in made.script.scenes[n].rows.filter { $0.speaker != Script.announcer } == story.scenes[n].rows && (story.scenes[n].bridge.isEmpty || made.script.scenes[n].rows.first?.text == story.scenes[n].bridge) } } ?? false
+      ok(whole && Score.Style(rawValue: story.music) != nil, "\(story.title): \(story.scenes.count) scenes, word for word")
+    }
+  }
+  if let plays = banks.bank("shakespeare") {
+    for offer in (try? banks.offers(plays)) ?? [] {
+      guard case .play(let play, _)? = try? banks.material(plays, offer.id) else { ok(false, offer.title); continue }
+      var whole = Score.Style(rawValue: play.music) != nil
+      for run in play.runs.indices {
+        let made = try? await WriterRoom(banks: banks) { _, _, _ in throw Banks.Trouble(words: "a play must not use the AI") }.write(plays, .play(play, run: run)) { _ in }
+        let words = play.speeches[play.runs[run][0]...play.runs[run][1]].flatMap(\.lines)
+        whole = whole && made?.script.scenes[0].rows.map(\.text) == words && made!.script.cast.count > 1
+      }
+      ok(whole, "\(offer.title), \(play.where): \(play.runs.count) passages, word for word")
+    }
+  }
+  var bare = StoryText.header(q); bare.complete()
+  ok(bare.cast[0].look == "woman, a" && bare.scenes.count == 4 && bare.scenes[3].picture == "f" && bare.fault != nil, "code fills the looks; no rows is a fault")
+  let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall woman, red coat\nPLACE 3: a dark cellar\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
+  ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[3].object == "a key", "the painter's words land where they belong")
+  // Replays saved phone replies: checks <banks folder> <file with a JSON list of {"name", "text"}>
+  if CommandLine.arguments.count > 2, let data = FileManager.default.contents(atPath: CommandLine.arguments[2]),
      let saved = try? JSONDecoder().decode([[String: String]].self, from: data) {
     let real = saved.filter { !$0["name"]!.hasSuffix("reply 0") }
     let stuck = real.filter { r in StoryText.beforeStutter(StoryText.enough(r["text"]! + "\n", limit: 12) ?? r["text"]!) != nil }.map { $0["name"]! }

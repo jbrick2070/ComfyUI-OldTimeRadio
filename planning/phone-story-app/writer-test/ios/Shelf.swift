@@ -7,6 +7,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     let id: UUID, kind: Make, title: String, seconds: Double, made: Date
     var cues: [Cue]   // who says what and when, for makers that add pictures
     var model: String? = nil   // the AI that drew it
+    var script: Script? = nil  // what it was made from: the people, places and words. Older shows have none.
 }
 
 @MainActor @Observable final class Shelf {

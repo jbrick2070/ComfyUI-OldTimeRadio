@@ -7,7 +7,7 @@ enum Make: String, Codable, CaseIterable, Hashable, Sendable {
     var name: String { switch self { case .radio: "Radio drama"; case .pictures: "Pictures"; case .audio: "Just audio"; case .video: "Radio with video" } }
     var line: String {
         switch self {
-        case .radio: "Written, voiced and scored for you."
+        case .radio: "Your idea, a classic, or Shakespeare."
         case .pictures: "People, places and props."
         case .audio: "Your words, out loud."
         case .video: "The same show, with the cast on screen."
@@ -46,7 +46,7 @@ struct Workshop: View {
     }
 
     /// For tests: "open pictures" opens that page, "read" reads a line aloud into the shelf ("clear" removes those),
-    /// and "studio 4_continue" makes that show; see Studio.test. Add "leave" to walk out and back in meanwhile.
+    /// and "studio my_story 4_continue" makes that show; see Studio.test. Add "leave" to walk out and back in meanwhile.
     private func test() async {
         let words = CommandLine.arguments
         if let i = words.firstIndex(of: "open"), i + 1 < words.count, let make = Make(rawValue: words[i + 1]) { path = [make] }

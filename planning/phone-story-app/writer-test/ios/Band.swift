@@ -35,8 +35,10 @@ struct Band: Sendable {
 
     let book: Book, style: Int, tune: Score.Player
 
-    /// Everything the band has to play. The lengths are fixed, so it can start before the script is finished.
-    static let parts: [(part: Part, seconds: Double)] = [(.open, 8.6)] + (1...3).flatMap { [(.start($0), 11.6), (.turn($0), Part.run + 2.4)] } + [(.ending, 26), (.close, 10.2)]
+    /// Everything the band has to play for a show of one to four scenes. The lengths are fixed, so it can start before the script is finished.
+    static func parts(scenes: Int) -> [(part: Part, seconds: Double)] {
+        [(.open, 8.6)] + (1...min(3, max(1, scenes))).flatMap { [(.start($0), 11.6), (.turn($0), Part.run + 2.4)] } + (scenes > 3 ? [(.ending, 26)] : []) + [(.close, 10.2)]
+    }
 
     /// Plays one part. A take that came out silent or broken is played again with other luck.
     func play(_ part: Part, seconds: Double, seed: UInt64, on engine: Magenta, progress: @escaping (Double) -> Void) throws -> Clip {

@@ -1,4 +1,5 @@
 // The picture maker: your words, four pictures, and the one you like goes on the shelf.
+import FoundationModels
 import SwiftUI
 
 @MainActor @Observable final class Easel {
@@ -64,7 +65,34 @@ struct PicturesView: View {
     @SceneStorage("painter") private var painter = AIModel.mini.id
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var helping = false
+    @State private var helpless = ""
+    @State private var before: (words: String, after: String)?
     private let store = ModelStore.shared
+
+    /// The people and places of the last few shows, in the words their writers gave a painter.
+    private var casting: [(id: String, title: String, show: String, line: String)] {
+        Shelf.shared.items.filter { $0.script != nil }.prefix(4).flatMap { item in
+            let script = item.script!, places = script.scenes.reduce(into: [Script.Scene]()) { all, scene in if !all.contains(where: { $0.picture == scene.picture }) { all.append(scene) } }
+            return script.cast.filter { !($0.look ?? "").isEmpty }.map { (id: "\(item.id) \($0.name)", title: $0.name.capitalized, show: item.title, line: $0.look!) }
+                + places.enumerated().map { (id: "\(item.id) place \($0.offset)", title: $0.element.place, show: item.title, line: $0.element.picture) }
+        }
+    }
+
+    private func help() {
+        typing = false; helping = true; helpless = ""
+        let asked = words
+        Task {
+            defer { helping = false }
+            let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+            guard case .available = model.availability else { helpless = "Apple Intelligence is not ready on this iPhone."; return }
+            do {
+                let more = try await WriterRoom(banks: .shared) { rules, request, _ in try await LanguageModelSession(model: model, instructions: rules).respond(to: request).content }.detail(asked)
+                if words == asked { words = more; before = (asked, more) }
+                print("DETAIL '\(asked)' became '\(more)'")
+            } catch { helpless = "Could not add detail. \(error.localizedDescription)" }
+        }
+    }
     private var model: AIModel { AIModel.pictures.first { $0.id == painter } ?? .mini }
     private var ready: Bool { store.state(model) == .ready }
 
@@ -76,6 +104,24 @@ struct PicturesView: View {
                     .lineLimit(2...4).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
+                HStack {
+                    Button(helping ? "Adding detail…" : "Add detail", systemImage: "wand.and.stars") { help() }.disabled(helping || easel.working || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if let before, before.after == words { Spacer(); Button("Undo") { words = before.words; self.before = nil } }
+                }.onAppear { if ProcessInfo.processInfo.arguments.contains("detail") { words = "a robot in a garden"; help() } }.font(.headline).foregroundStyle(Ink.gold).frame(minHeight: 44)
+                if !helpless.isEmpty { Text(helpless).font(.callout).foregroundStyle(Ink.red) }
+                if !casting.isEmpty {
+                    Text("From your shows").font(.headline)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(casting, id: \.id) { one in
+                                Button { typing = false; words = one.line } label: {
+                                    VStack(alignment: .leading, spacing: 2) { Text(one.title).font(.headline); Text(one.show).font(.footnote) }.lineLimit(1).foregroundStyle(Ink.cream)
+                                        .padding(.horizontal, 16).frame(minHeight: 56).background(RoundedRectangle(cornerRadius: 14).fill(words == one.line ? Ink.velvet : Ink.panel))
+                                }.buttonStyle(.plain).disabled(easel.working)
+                            }
+                        }.padding(.horizontal, 20)
+                    }.padding(.horizontal, -20)
+                }
                 if easel.working {
                     HStack(spacing: 14) {
                         TimelineView(.periodic(from: .now, by: 1)) { clock in

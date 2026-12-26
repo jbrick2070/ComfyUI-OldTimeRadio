@@ -2,14 +2,12 @@
 // The order comes from OTR's my_story lane; see planning/phone-story-app/STORY_LOOP.md.
 import Foundation
 
-struct CastMember: Codable { let name: String; let gender: String; let card: String }
 struct ActPlan: Codable { var place = ""; var change = ""; var end = "" }
 struct StoryPlan: Codable {
     var title = "", logline = "", secret = "", proof = "", ending = ""
     var cast: [CastMember] = []
     var acts: [ActPlan] = []
 }
-struct ScriptRow: Codable, Equatable { let speaker: String; let text: String }   // speaker "" is a sound cue
 struct LoopResult: Codable {
     let id: String; let run: Int; let seconds: Double; let calls: Int
     let plan: StoryPlan?; let rows: [ScriptRow]; let notes: [String]; let error: String?
@@ -17,43 +15,6 @@ struct LoopResult: Codable {
 }
 
 enum StoryText {
-    static let planRules = """
-    You are a radio dramatist. Turn the listener's idea into the plan for a short radio drama in three acts.
-    Keep their people, their names, and what they said happens. Everything they left open is yours to decide.
-    Every line is a fact about this story. Add no one they did not ask for.
-    Reply with exactly these labels, one per line, and nothing else:
-    TITLE: a short title
-    LOGLINE: one sentence that does not give away the ending
-    PERSON 1: name | male, female or voice | who they are and what they want
-    PERSON 2: name | male, female or voice | who they are and what they want
-    PERSON 3: the same form, if the idea has a third person or a voice
-    SECRET: what one person is hiding, and from whom
-    CLUE: the small object or fact that later gives the secret away, named briefly without quotation marks
-    ACT 1 PLACE: where it happens
-    ACT 1 EVENT: the one thing that happens
-    ACT 1 LAST MOMENT: what someone does or learns as it ends
-    ACT 2 PLACE: where it happens
-    ACT 2 EVENT: the one thing that happens
-    ACT 2 LAST MOMENT: what someone does or learns as it ends
-    ACT 3 PLACE: where it happens
-    ACT 3 EVENT: how the secret comes out
-    ENDING: who makes the final choice and exactly what they do
-    """
-
-    static let actRules = """
-    You write one act of a radio drama as spoken dialogue.
-    Write every line as NAME: words. Use only the cast names you are given.
-    Only what is spoken out loud. No narration, no stage directions, nothing in parentheses.
-    A sound the listener must hear goes on its own line as [SOUND: what it is]. Use one or two.
-    Everything the audience needs must be carried in what people say.
-    Every line tells the listener something new: a fact, a decision, a refusal or a question.
-    Each line is one or two whole sentences, 8 to 20 words, the way people really talk.
-    Never begin a line by repeating the other person's last word.
-    No riddles, no slogans, no dashes. Even a frightened person speaks in whole sentences.
-    Each person sounds different. Something happens that changes what they want.
-    Continue from what has happened and do not repeat it.
-    """
-
     /// Voices need "female", "male" or "" for a character with neither.
     static func gender(_ text: String) -> String {
         let words = text.lowercased().split { !$0.isLetter }
@@ -222,6 +183,12 @@ enum StoryText {
         return plan.cast[0].name
     }
 
+    /// The show as far as the plan knows it. The ending happens where act 3 did.
+    static func header(_ plan: StoryPlan) -> Script {
+        Script(title: plan.title, logline: plan.logline, opening: "Tonight's story: \(plan.title). \(plan.logline)", closing: "You have been listening to \(plan.title). Good night.",
+               cast: plan.cast, scenes: parts.map { Script.Scene(place: plan.acts[$0.act].place) })
+    }
+
     static let stutterFault = "The act got stuck repeating itself."
 
     /// How many lines mostly reuse the words of the few lines before them.
@@ -330,7 +297,7 @@ enum StoryText {
             }
             if words.isEmpty { continue }
             if let previous = rows.last, previous.speaker == name {
-                rows[rows.count - 1] = ScriptRow(speaker: name, text: previous.text + " " + words)
+                rows[rows.count - 1] = ScriptRow(speaker: name, text: previous.text + (previous.text.last!.isLetter && words.first!.isUppercase ? ". " : " ") + words)
             } else { rows.append(ScriptRow(speaker: name, text: words)) }
         }
         return (rows, strangers)
@@ -381,12 +348,9 @@ enum StoryText {
     }
 }
 
-/// Runs one story. `ask` sends rules and a request to whatever model the phone has.
-/// What the loop is doing, for a screen to show. `kept` rows are final.
-enum StoryEvent { case step(Int, String), planned(StoryPlan), redo(String, String), kept(Int, [ScriptRow]) }
-
-@MainActor func writeStory(id: String, idea: String, run: Int, tell: (StoryEvent) -> Void = { _ in },
-                           ask: (_ rules: String, _ request: String, _ lines: Int?) async throws -> String) async -> LoopResult {
+/// Runs one story. `ask` sends rules and a request to whatever model the phone has; the rules come from the bank.
+@MainActor func writeStory(id: String, idea: String, run: Int, planRules: String, actRules: String, label: String = "THE LISTENER'S IDEA",
+                           tell: (StoryEvent) -> Void = { _ in }, ask: Ask) async -> LoopResult {
     let start = Date()
     var calls = 0, notes: [String] = [], rows: [ScriptRow] = [], raw: [String] = []
     var faults: [String] = []   // still wrong after the redo, so the story is not finished work
@@ -406,7 +370,7 @@ enum StoryEvent { case step(Int, String), planned(StoryPlan), redo(String, Strin
     /// One try at one part: stopped in time, cleaned, and without lines already used.
     func tryPart(_ part: Int, _ request: String, _ names: [String], _ mustSpeak: [String]) async throws -> (rows: [ScriptRow], strangers: [String], fault: String?, score: Int) {
         let (_, _, limit, least) = StoryText.parts[part]
-        let text = try await reply(StoryText.actRules, request, lines: limit)
+        let text = try await reply(actRules, request, lines: limit)
         let short = StoryText.enough(text + "\n", limit: limit) ?? text
         let good = StoryText.beforeStutter(short)
         let (all, strangers) = StoryText.cleanAct(good ?? short, names)
@@ -419,9 +383,10 @@ enum StoryEvent { case step(Int, String), planned(StoryPlan), redo(String, Strin
         return (act, strangers, fault, spoken.count - 2 * StoryText.echoes(act) - (silent ? 10 : 0) - (good != nil ? 5 : 0))
     }
     do {
-        let request = "THE LISTENER'S IDEA: \(idea)\nPlan it now."
-        tell(.step(0, "plan"))
-        var draft = StoryText.parsePlan(try await reply(StoryText.planRules, request))
+        let request = "\(label): \(idea)\nPlan it now."
+        tell(.steps([WriteStep(name: "PLAN", lines: 0)] + StoryText.parts.map { WriteStep(name: $0.name.uppercased(), lines: $0.lines, sealed: $0.name == "ending") }))
+        tell(.step(0))
+        var draft = StoryText.parsePlan(try await reply(planRules, request))
         func repair() {
             let added = StoryText.addMissing(&draft, from: idea)
             if !added.isEmpty { notes.append("plan forgot \(added.joined(separator: ", ")), put back") }
@@ -429,24 +394,24 @@ enum StoryEvent { case step(Int, String), planned(StoryPlan), redo(String, Strin
         repair()
         if let fault = StoryText.planFault(draft) {
             notes.append("plan redo: \(fault)")
-            tell(.redo("plan", fault))
-            draft = StoryText.parsePlan(try await reply(StoryText.planRules, request + "\nYour last plan had a fault: \(fault)"))
+            tell(.redo(0, fault))
+            draft = StoryText.parsePlan(try await reply(planRules, request + "\nYour last plan had a fault: \(fault)"))
             repair()
             if let still = StoryText.planFault(draft) { plan = draft; return done("plan: \(still)") }
         }
         plan = draft
-        tell(.planned(draft))
+        tell(.opened(StoryText.header(draft)))
         let names = draft.cast.map(\.name)
         for part in StoryText.parts.indices {
             let title = StoryText.parts[part].name
-            tell(.step(part + 1, title))
+            tell(.step(part + 1))
             let unheard = names.filter { name in !rows.contains { $0.speaker == name } }
             let partRequest = StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard)
             let mustSpeak = part == 2 ? unheard : part == 3 ? [StoryText.chooser(draft)] : []
             var best = try await tryPart(part, partRequest, names, mustSpeak)
             if let fault = best.fault {
                 notes.append("\(title) redo: \(fault)")
-                tell(.redo(title, fault))
+                tell(.redo(part + 1, fault))
                 let again = fault == StoryText.stutterFault
                     ? StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard, calm: true)   // same words in, same stutter out
                     : partRequest + "\nYour last try had a fault: \(fault)"

@@ -1,0 +1,528 @@
+[
+ {
+  "id": "speckled_band",
+  "text": "sources/speckled_band.txt",
+  "title": "The Speckled Band",
+  "author": "Arthur Conan Doyle",
+  "year": "1892",
+  "logline": "A frightened young woman asks Sherlock Holmes how her sister died in a locked bedroom, and why she now hears the same low whistle at night.",
+  "music": "Mystery strings",
+  "cast": [
+   {
+    "name": "HOLMES",
+    "gender": "male",
+    "card": "A detective who wants to learn how a woman died in a locked room.",
+    "look": "lean man, sharp quick eyes, dark hair, long dark coat, hat pulled low"
+   },
+   {
+    "name": "WATSON",
+    "gender": "male",
+    "card": "Holmes's loyal friend and partner, who tells the story and shares the danger.",
+    "look": "sturdy man, neat mustache, brown tweed suit, revolver in his coat pocket"
+   },
+   {
+    "name": "HELEN",
+    "gender": "female",
+    "card": "Helen Stoner, who fears she will die the way her sister did.",
+    "look": "woman of thirty, brown hair streaked with early gray, tired frightened face, black dress and veil"
+   }
+  ],
+  "scenes": [
+   {
+    "place": "Baker Street sitting room",
+    "picture": "A Victorian sitting room in early morning, a bright coal fire, two armchairs, gray light at the window",
+    "object": "a burned match stump beside a matchbox",
+    "bridge": "Helen Stoner has come to Sherlock Holmes at dawn, shaking with fear. She lives with her violent stepfather, Dr. Roylott, and two years ago her twin sister Julia was about to be married.",
+    "from": "“The windows of the three rooms open out upon the lawn. That fatal night",
+    "to": "her consciousness. Such was the dreadful end of my beloved sister.”",
+    "speakers": [
+     "HELEN",
+     "HOLMES"
+    ]
+   },
+   {
+    "place": "The bedroom at Stoke Moran",
+    "picture": "A small old bedroom with oak-paneled walls, a narrow white bed, and a bell rope hanging beside the pillow",
+    "object": "a bell rope with its tassel on a pillow",
+    "bridge": "Building work has forced Helen to sleep in her dead sister's room, and there she has heard the whistle again. While Dr. Roylott is away, Holmes and Watson go to his house to search that room and his own next door.",
+    "from": "“Where does that bell communicate with?” he asked at last pointing to a",
+    "to": "Miss Stoner, and with your permission we shall walk out upon the lawn.”",
+    "speakers": [
+     "HOLMES",
+     "HELEN",
+     "WATSON"
+    ]
+   },
+   {
+    "place": "The dark bedroom, past three in the morning",
+    "picture": "A dark bedroom at night, shutters closed, a faint gleam from a small opening high up",
+    "object": "a dark lantern throwing one narrow beam",
+    "bridge": "That night Helen hides in another room. Holmes and Watson sit in her place in the dark, with a cane and a revolver, waiting for whatever comes.",
+    "from": "Suddenly there was the momentary gleam of a light up in the direction of",
+    "to": "it at arm’s length, threw it into the iron safe, which he closed upon it.",
+    "speakers": [
+     "HOLMES",
+     "WATSON"
+    ]
+   },
+   {
+    "place": "The train back to London",
+    "picture": "An empty Victorian railway compartment with worn seats, green spring fields bright beyond the window",
+    "object": "a small saucer of milk on an iron safe",
+    "bridge": "Dr. Roylott was killed by his own snake, a swamp adder, wound around his head like a speckled band. On the train the next day, Holmes explains how he worked it out.",
+    "from": "“I had,” said he, “come to an entirely erroneous conclusion which shows, my",
+    "to": "I cannot say that it is likely to weigh very heavily upon my conscience.”",
+    "speakers": [
+     "HOLMES",
+     "WATSON"
+    ]
+   }
+  ],
+  "teller": "WATSON"
+ },
+ {
+  "id": "time_machine",
+  "text": "sources/time_machine__arrival.txt",
+  "title": "The Time Traveller Returns",
+  "author": "H. G. Wells",
+  "year": "1895",
+  "logline": "Dinner guests are waiting for a host who is strangely late, and who once told them he could travel through time.",
+  "music": "Space theremin",
+  "cast": [
+   {
+    "name": "GUEST",
+    "gender": "male",
+    "card": "A regular dinner guest who tells the story and wants the truth.",
+    "look": "man in his thirties, dark evening suit, white collar, watchful face"
+   },
+   {
+    "name": "TRAVELLER",
+    "gender": "male",
+    "card": "The Time Traveller, the late host, who has an amazing story to tell.",
+    "look": "haggard pale man, wild graying hair, half-healed cut on his chin, dusty torn coat stained green"
+   },
+   {
+    "name": "DOCTOR",
+    "gender": "male",
+    "card": "The Medical Man, a practical guest who is worried about his host.",
+    "look": "middle-aged man, trimmed gray beard, black evening suit, watch in his hand"
+   },
+   {
+    "name": "EDITOR",
+    "gender": "male",
+    "card": "A joking newspaper editor who does not believe a word of it.",
+    "look": "cheerful young man, slicked hair, smart evening suit, amused smile"
+   }
+  ],
+  "scenes": [
+   {
+    "place": "The drawing room in Richmond",
+    "picture": "A Victorian drawing room at evening, a glowing fireplace, soft lamps, a half-open door to a dark corridor",
+    "object": "a handwritten note beside a pocket watch",
+    "bridge": "",
+    "from": "So I don’t think any of us said very much about time travelling in the",
+    "to": "Man, who saw him next. And the whole tableful turned towards the door.",
+    "speakers": [
+     "GUEST",
+     "DOCTOR",
+     "EDITOR"
+    ]
+   },
+   {
+    "place": "The dinner table",
+    "picture": "A candlelit Victorian dinner table set for guests, wine glasses shining, one chair pulled back and empty",
+    "object": "an empty champagne glass held out for more",
+    "bridge": "The host, the Time Traveller, has come home at last. His guests stare at the state he is in.",
+    "from": "He was in an amazing plight. His coat was dusty and dirty, and smeared with",
+    "to": "but a pair of tattered, blood-stained socks. Then the door closed upon him.",
+    "speakers": [
+     "TRAVELLER",
+     "DOCTOR",
+     "GUEST"
+    ]
+   },
+   {
+    "place": "The dinner table, then the smoking room",
+    "picture": "A bright Victorian dinner table, a plate of mutton, white candles, a door open to a dark smoking room",
+    "object": "a fork stuck in a slice of mutton",
+    "bridge": "While he washes and dresses, his guests laugh at the idea of a time machine. Then he comes back to the table in clean evening clothes.",
+    "from": "“I say,” said the Editor hilariously, “these chaps here say you have been",
+    "to": "a time we ceased to do that, and looked only at the Time Traveller’s face.",
+    "speakers": [
+     "EDITOR",
+     "TRAVELLER",
+     "GUEST"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "jekyll_hyde",
+  "text": "sources/jekyll_hyde.txt",
+  "title": "The Last Night of Dr. Jekyll",
+  "author": "Robert Louis Stevenson",
+  "year": "1886",
+  "logline": "A terrified butler begs his master's lawyer to come and listen to the voice behind a locked door.",
+  "music": "Theater organ",
+  "cast": [
+   {
+    "name": "NARRATOR",
+    "gender": "male",
+    "card": "Tells the story from outside it and takes no part.",
+    "look": ""
+   },
+   {
+    "name": "UTTERSON",
+    "gender": "male",
+    "card": "Dr. Jekyll's lawyer and friend, who wants a sensible answer.",
+    "look": "older man, stern lined face, gray hair, heavy black greatcoat and tall hat"
+   },
+   {
+    "name": "POOLE",
+    "gender": "male",
+    "card": "Dr. Jekyll's butler for twenty years, who fears his master was murdered.",
+    "look": "elderly man, pale frightened face, black butler's coat, red pocket handkerchief"
+   },
+   {
+    "name": "HYDE",
+    "gender": "male",
+    "card": "The voice behind the locked door, who wants to be left alone.",
+    "look": "small, bent, pale man in clothes far too large for him"
+   }
+  ],
+  "scenes": [
+   {
+    "place": "Mr. Utterson's fireside",
+    "picture": "A Victorian lawyer's study at night, a warm fire, dark bookshelves, two leather chairs",
+    "object": "a full glass of wine, untouched",
+    "bridge": "",
+    "from": "Mr. Utterson was sitting by his fireside one evening after dinner, when he",
+    "to": "no less, that the wine was still untasted when he set it down to follow.",
+    "speakers": [
+     "UTTERSON",
+     "POOLE",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "Outside the cabinet door",
+    "picture": "A dim laboratory stairway crowded with crates and bottles, leading up to a red cloth-covered door",
+    "object": "one candle burning on a stair",
+    "bridge": "Poole leads Mr. Utterson through the windy streets to Dr. Jekyll's house, where the servants huddle in fear. The doctor has shut himself in his private room, which they call the cabinet, above the laboratory.",
+    "from": "“Now, sir,” said he, “you come as gently as you can. I want you to hear,",
+    "to": "to stay? That won’t hold water; it doesn’t commend itself to reason.”",
+    "speakers": [
+     "POOLE",
+     "UTTERSON",
+     "HYDE",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The laboratory, ten minutes later",
+    "picture": "A shadowy old laboratory theater at night, bare tables, packing straw, one candle, stairs up to a red door",
+    "object": "an axe lying in packing straw",
+    "bridge": "Poole has seen the stranger in the room, a small masked figure, and he swears it was Edward Hyde, a man tied to an earlier murder. Now the two men wait with an axe and a poker, listening to footsteps.",
+    "from": "“So it will walk all day, sir,” whispered Poole; “ay, and the better part",
+    "to": "his account; and it only remains for us to find the body of your master.”",
+    "speakers": [
+     "POOLE",
+     "UTTERSON",
+     "HYDE",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "Inside the cabinet",
+    "picture": "A quiet lamplit room with a good fire, a kettle, tea things, chemicals, and a tidy desk",
+    "object": "a large sealed envelope on a desk",
+    "bridge": "Hyde lies dead by his own hand, but the two men can find no trace of Dr. Jekyll anywhere in the building. They go back to search the room.",
+    "from": "Next they turned to the business table. On the desk, among the neat array",
+    "to": "to read the two narratives in which this mystery was now to be explained.",
+    "speakers": [
+     "UTTERSON",
+     "POOLE",
+     "NARRATOR"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "treasure_island",
+  "text": "sources/treasure_island_barrel.txt",
+  "title": "What I Heard in the Apple Barrel",
+  "author": "Robert Louis Stevenson",
+  "year": "1883",
+  "logline": "Hidden inside an apple barrel on a treasure ship, young Jim Hawkins overhears the ship's friendly cook, Long John Silver.",
+  "music": "Adventure brass",
+  "cast": [
+   {
+    "name": "JIM",
+    "gender": "male",
+    "card": "A boy hidden in the barrel, who tells the story and must stay silent.",
+    "look": "boy, wind-tangled brown hair, wide frightened eyes, plain linen shirt and short sailor's jacket"
+   },
+   {
+    "name": "SILVER",
+    "gender": "male",
+    "card": "Long John Silver, ship's cook and secret pirate, who wants the treasure.",
+    "look": "fifty-year-old man, one wooden leg, broad weathered smiling face, faded blue sailor's coat"
+   },
+   {
+    "name": "DICK",
+    "gender": "male",
+    "card": "The youngest sailor aboard, honest until Silver flatters him.",
+    "look": "very young sailor, smooth eager face, striped shirt, knotted neckerchief"
+   },
+   {
+    "name": "ISRAEL",
+    "gender": "male",
+    "card": "Israel Hands, the coxswain, a pirate tired of waiting.",
+    "look": "rough older sailor, stubbled jaw full of chewing tobacco, stained shirt, dark cap"
+   }
+  ],
+  "scenes": [
+   {
+    "place": "Inside the apple barrel",
+    "picture": "The deck of an old sailing ship at dusk, a big apple barrel beside the mast, calm sea",
+    "object": "a few apples in a dark barrel",
+    "bridge": "",
+    "from": "“No, not I,” said Silver. “Flint was cap’n; I was quartermaster, along of",
+    "to": "through the barrel. Meantime, he ran on, little supposing he was overheard.",
+    "speakers": [
+     "SILVER",
+     "DICK",
+     "JIM"
+    ]
+   },
+   {
+    "place": "The deck beside the barrel",
+    "picture": "A wooden ship's deck at nightfall, coiled ropes, a lantern swinging, dark water beyond the rail",
+    "object": "two gold coins on a wooden deck",
+    "bridge": "Silver has been boasting to a young sailor about his days with the pirate Captain Flint. Now he offers him a share in that life.",
+    "from": "“Here it is about gentlemen of fortune. They lives rough, and they risk",
+    "to": "giving a little whistle, a third man strolled up and sat down by the party.",
+    "speakers": [
+     "SILVER",
+     "DICK",
+     "JIM"
+    ]
+   },
+   {
+    "place": "The same deck, darker now",
+    "picture": "A dark ship's deck under heavy sails, a glowing lantern on a crate, faint stars above",
+    "object": "a rolled treasure map tied with cord",
+    "bridge": "The young sailor, Dick, has shaken hands and joined the pirates. The third man is Israel Hands, the coxswain, and he is tired of waiting.",
+    "from": "“Dick’s square,” said Silver. “Oh, I know’d Dick was square,” returned the",
+    "to": "you! I know you. You’ll have your mouthful of rum tomorrow, and go hang.”",
+    "speakers": [
+     "SILVER",
+     "ISRAEL",
+     "DICK",
+     "JIM"
+    ]
+   },
+   {
+    "place": "The deck as the moon rises",
+    "picture": "A sailing ship's deck in bright moonlight, silver sails above, the dark shape of land far off",
+    "object": "a tin cup of rum",
+    "bridge": "Silver means to let the captain and his friends find the treasure and load it aboard before he strikes. Now Dick asks what will happen to them after that.",
+    "from": "“But,” asked Dick, “when we do lay ’em athwart, what are we to do with ’em,",
+    "to": "and almost at the same time the voice of the lookout shouted, “Land ho!”",
+    "speakers": [
+     "DICK",
+     "SILVER",
+     "ISRAEL",
+     "JIM"
+    ]
+   }
+  ],
+  "teller": "JIM"
+ },
+ {
+  "id": "red_chief",
+  "text": "red_chief.txt",
+  "title": "The Ransom of Red Chief",
+  "author": "O. Henry",
+  "year": "1910",
+  "logline": "Two crooks kidnap the son of a leading citizen in a sleepy Alabama town and hide him in a cave, sure of an easy ransom.",
+  "music": "Big band",
+  "cast": [
+   {
+    "name": "SAM",
+    "gender": "male",
+    "card": "A smooth-talking kidnapper who tells the story and wants the ransom.",
+    "look": "lean man, thin mustache, dusty brown suit, battered hat, pipe in hand"
+   },
+   {
+    "name": "BILL",
+    "gender": "male",
+    "card": "Sam's partner, a tough man who is losing his nerve.",
+    "look": "strong fat man, rosy scratched face covered in sticking plaster, rolled-up trousers, suspenders"
+   },
+   {
+    "name": "RED CHIEF",
+    "gender": "male",
+    "card": "The kidnapped boy, who wants to play and never go home.",
+    "look": "ten-year-old boy, bright red hair with two tail feathers, thick freckles, blanket around his shoulders"
+   },
+   {
+    "name": "DORSET",
+    "gender": "male",
+    "card": "The boy's father, a tight-fisted man with an offer of his own.",
+    "look": "stern older man, gray side-whiskers, dark vest, watch chain"
+   }
+  ],
+  "scenes": [
+   {
+    "place": "The cave in the cedars",
+    "picture": "A rocky cave mouth among dark cedar trees at night, a campfire, a boiling coffee pot",
+    "object": "two long tail feathers beside a coffee pot",
+    "bridge": "",
+    "from": "About two miles from Summit was a little mountain, covered with a dense",
+    "to": "right!” says he. “That’ll be fine. I never had such fun in all my life.”",
+    "speakers": [
+     "SAM",
+     "BILL",
+     "RED CHIEF"
+    ]
+   },
+   {
+    "place": "The cave at daybreak",
+    "picture": "A cave at sunrise, rumpled quilts on the ground, thin smoke from a dying campfire, pink sky outside",
+    "object": "a sharp kitchen knife on a quilt",
+    "bridge": "The boy calls himself Red Chief, and he has sentenced Bill to be scalped at daybreak and Sam to be burned at the stake.",
+    "from": "We went to bed about eleven o’clock. We spread down some wide blankets and",
+    "to": "cook breakfast, while I go up on the top of this mountain and reconnoitre.”",
+    "speakers": [
+     "SAM",
+     "BILL",
+     "RED CHIEF"
+    ]
+   },
+   {
+    "place": "The clearing by the cave",
+    "picture": "A small grassy clearing in front of a cave, mossy bank, cedar bushes, afternoon sun",
+    "object": "a red handkerchief on a mossy bank",
+    "bridge": "Sam goes to mail a letter asking the boy's father for fifteen hundred dollars, and leaves Bill to be the horse in the boy's new game. When he returns, the cave is empty.",
+    "from": "In about half an hour I heard the bushes rustle, and Bill wabbled out into",
+    "to": "Why?” “Then you might turn around,” says I, “and have a took behind you.”",
+    "speakers": [
+     "BILL",
+     "SAM"
+    ]
+   },
+   {
+    "place": "Mr. Dorset's front door",
+    "picture": "The front porch of a respectable small-town house at midnight, one lamp glowing beside the door",
+    "object": "a folded letter beside a lantern",
+    "bridge": "Red Chief had followed Bill all the way back. That night an answer comes from the boy's father, Ebenezer Dorset, and Sam reads it aloud by lantern light.",
+    "from": "I received your letter to-day by post, in regard to the ransom you ask for",
+    "to": "was a good mile and a half out of Summit before I could catch up with him.",
+    "speakers": [
+     "DORSET",
+     "SAM",
+     "BILL"
+    ]
+   }
+  ],
+  "teller": "SAM"
+ },
+ {
+  "id": "pigs_is_pigs",
+  "text": "sources/pigs_is_pigs.txt",
+  "title": "Pigs Is Pigs",
+  "author": "Ellis Parker Butler",
+  "year": "1905",
+  "logline": "A stubborn express agent and an angry customer fight over five cents and two guinea pigs.",
+  "music": "Big band",
+  "cast": [
+   {
+    "name": "NARRATOR",
+    "gender": "male",
+    "card": "Tells the story from outside it and takes no part.",
+    "look": ""
+   },
+   {
+    "name": "FLANNERY",
+    "gender": "male",
+    "card": "The Westcote express agent, who always follows the rule book.",
+    "look": "sturdy middle-aged man, red mustache, rolled shirtsleeves, dark vest, agent's cap"
+   },
+   {
+    "name": "MOREHOUSE",
+    "gender": "male",
+    "card": "An angry customer who will pay fifty cents and no more.",
+    "look": "red-faced man, stiff collar, dark suit, round hat, rate book in his fist"
+   },
+   {
+    "name": "MORGAN",
+    "gender": "male",
+    "card": "Head of the Tariff Department, who wants the paperwork right.",
+    "look": "neat man, parted hair, spectacles, gray office suit"
+   },
+   {
+    "name": "PRESIDENT",
+    "gender": "male",
+    "card": "The express company president, who treats it all lightly.",
+    "look": "stout older man, white whiskers, fine black suit, gold watch chain"
+   }
+  ],
+  "scenes": [
+   {
+    "place": "The Westcote express office",
+    "picture": "A small-town express office around 1905, a long wooden counter, stacked parcels, a brass scale",
+    "object": "two spotted guinea pigs in a slatted soap box",
+    "bridge": "",
+    "from": "Mike Flannery, the Westcote agent of the Interurban Express Company, leaned",
+    "to": "I will have the law on you!” He turned and stalked out, slamming the door.",
+    "speakers": [
+     "FLANNERY",
+     "MOREHOUSE",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The back of the express office",
+    "picture": "The back room of an express office, a large wooden crate, straw and cabbage leaves on the floor",
+    "object": "a large box full of guinea pigs eating",
+    "bridge": "Mr. Morehouse writes angry letters to the express company, and one department passes him to the next. At last the Tariff Department asks Flannery what condition the guinea pigs are in.",
+    "from": "When Mike Flannery received the letter he scratched his head. “Give prisint",
+    "to": "con-sign-y refuses to pay for wan dang kebbage leaf an' be hanged to me!”",
+    "speakers": [
+     "FLANNERY",
+     "MORGAN",
+     "MOREHOUSE",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The president's office",
+    "picture": "A grand old company office, a wide polished desk, tall windows, a telegraph blank and neat piles of paper",
+    "object": "a thick file of papers tied with string",
+    "bridge": "Mr. Morehouse will not pay for the cabbages either, and the two guinea pigs are now eight. Mr. Morgan takes the question to the top.",
+    "from": "Mr. Morgan, the head of the Tariff Department, consulted the president of",
+    "to": "the president, decidedly, to Morgan. “The twenty-five cent rate applies.”",
+    "speakers": [
+     "PRESIDENT",
+     "MORGAN",
+     "FLANNERY",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "Westcote station",
+    "picture": "A small railroad station with a cattle car on the siding and an express wagon at a door",
+    "object": "a coal scoop beside a bushel basket",
+    "bridge": "By now there are more than four thousand guinea pigs, and Mr. Morehouse has moved away without a forwarding address. The company orders Flannery to send them all to the main office in Franklin.",
+    "from": "When Flannery received the telegram he set to work. The six boys he had",
+    "to": "not so bad as ut might be. What if thim dago pigs had been elephants!”",
+    "speakers": [
+     "FLANNERY",
+     "NARRATOR"
+    ]
+   }
+  ],
+  "hold": "A repeated ethnic slur, spoken out loud. Jeffrey decides."
+ }
+]

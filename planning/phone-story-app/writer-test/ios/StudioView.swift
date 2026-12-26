@@ -16,6 +16,9 @@ struct StudioView: View {
     let drawing: Bool   // the picture AI has the phone, so the band waits
     let held: String?   // why it has to wait, when something else needs the phone
     @SceneStorage("idea") private var idea = ""
+    @SceneStorage("bank") private var bankID = ""
+    @State private var offers: [Offer] = []
+    @Environment(\.dynamicTypeSize) private var type
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -31,27 +34,51 @@ struct StudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(Make.radio.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                Text("Your iPhone writes it and performs it in two to three minutes. Nothing leaves the phone.").font(.body)
-                TextField("Story idea", text: $idea, prompt: Text("Who is in it, and what goes wrong?").foregroundStyle(Ink.hint), axis: .vertical)
-                    .lineLimit(3...6).font(.body).focused($typing).padding(14)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
-                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
-                Button { typing = false; studio.start(idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
-                    .buttonStyle(Big()).disabled(held != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
-                if let held { Text(held).font(.callout) }
-                Text("Or tap an idea to start").font(.headline).padding(.top, 10)
-                ForEach(Studio.ideas, id: \.id) { item in
-                    Button { studio.start(item.idea) } label: {
-                        HStack(spacing: 12) {
-                            Text(item.idea).font(.callout).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                            Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
-                        }
-                            .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
-                    }.buttonStyle(.plain).disabled(held != nil)
+                Text("Where does the story come from?").font(.title3.bold())
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                    ForEach(banks) { bank in BankTile(bank: bank, chosen: bank.id == self.bank?.id) { typing = false; bankID = bank.id } }
                 }
-                ModelCredits(models: [.writer, .voices, .band]).padding(.top, 10)
+                if let held { Text(held).font(.callout) }
+                if let bank { choices(bank) }
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }.scrollDismissesKeyboard(.interactively)
+        .onChange(of: bankID, initial: true) { deal() }
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("open"), let asked = banks.first(where: { ProcessInfo.processInfo.arguments.contains($0.id) }) { bankID = asked.id } }   // "open radio classics", for tests
+        .sensoryFeedback(.selection, trigger: bankID)
+    }
+
+    private var banks: [Bank] { Banks.shared.all.filter { $0.makes.contains(Make.radio.rawValue) } }
+    private var bank: Bank? { banks.first { $0.id == bankID } ?? banks.first }
+    private func deal() { offers = bank.flatMap { try? Banks.shared.offers($0) } ?? [] }
+
+    /// What the chosen bank has. How it looks depends only on the kind of source, so a new bank needs nothing here.
+    @ViewBuilder private func choices(_ bank: Bank) -> some View {
+        if bank.source == .typed {
+            TextField("Story idea", text: $idea, prompt: Text(bank.prompt).foregroundStyle(Ink.hint), axis: .vertical)
+                .lineLimit(3...6).font(.body).focused($typing).padding(14)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
+            Button { typing = false; studio.start(bank, idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
+                .buttonStyle(Big()).disabled(held != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
+        }
+        HStack {
+            Text(bank.source == .typed ? "Or tap an idea to start" : bank.source == .dealt ? "Tap a card to start" : "Tap one to start").font(.headline)
+            Spacer()
+            if bank.source == .dealt { Button("Deal again", systemImage: "shuffle") { withAnimation(calm ? nil : .snappy) { deal() } }.font(.headline).foregroundStyle(Ink.gold).frame(minHeight: 44) }
+        }
+        ForEach(offers) { offer in
+            Button { studio.start(bank, offer.id) } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(offer.title).font(offer.line.isEmpty ? .callout : .headline)
+                        if !offer.line.isEmpty { Text(offer.line).font(.subheadline) }
+                    }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(held != nil)
+        }
+        Text(bank.credit).font(.footnote)
+        ModelCredits(models: bank.writer.usesAI ? [.writer, .voices, .band] : [.voices, .band]).padding(.top, 10)
     }
 
     private var stage: some View {
@@ -124,6 +151,24 @@ struct StudioView: View {
     }
 }
 
+/// One place stories come from.
+private struct BankTile: View {
+    let bank: Bank, chosen: Bool, pick: () -> Void
+    var body: some View {
+        Button(action: pick) {
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: bank.icon).font(.title2).foregroundStyle(Ink.gold).frame(height: 28).accessibilityHidden(true)
+                Text(bank.name).font(.headline)
+                Text(bank.line).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading).padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(chosen ? Ink.velvet : Ink.panel))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(chosen ? 1 : 0), lineWidth: 2))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
 struct Big: ButtonStyle {
     var quiet = false
     @Environment(\.isEnabled) private var enabled
@@ -183,15 +228,15 @@ struct Big: ButtonStyle {
         let written = studio.stage == .making ? takeover : 1
         if written < 0.5 {
             // One block per writing step, so the bar says what is being written.
-            let gap: CGFloat = 5, each = (wide - gap * 4) / 5
-            for n in 0..<5 {
+            let count = max(1, studio.steps.count), gap: CGFloat = 5, each = (wide - gap * CGFloat(count - 1)) / CGFloat(count)
+            for n in studio.steps.indices {
                 let r = CGRect(x: x + CGFloat(n) * (each + gap), y: y, width: each, height: 15)
-                let share = min(1, max(0, studio.writeShare * 5 - Double(n)))
+                let share = min(1, max(0, studio.writeShare * Double(count) - Double(n)))
                 let active = studio.writing && studio.step == n
                 c.fill(Path(r), with: .color(Ink.gold.opacity(0.16)))
                 c.fill(Path(CGRect(x: r.minX, y: r.minY, width: r.width * share, height: r.height)), with: .color(Ink.gold))
                 if active { c.stroke(Path(r.insetBy(dx: -2, dy: -2)), with: .color(Ink.cream), lineWidth: 1.5) }
-                c.draw(Text(share >= 1 ? "\(Studio.stepNames[n])✓" : Studio.stepNames[n]).font(mono(12, .bold)).foregroundStyle(active || share >= 1 ? Ink.cream : Ink.cream.opacity(0.6)), at: CGPoint(x: r.midX, y: y + 28))
+                c.draw(Text(share >= 1 ? "\(studio.steps[n].name)✓" : studio.steps[n].name).font(mono(12, .bold)).foregroundStyle(active || share >= 1 ? Ink.cream : Ink.cream.opacity(0.6)), at: CGPoint(x: r.midX, y: y + 28))
             }
             y += 48
         } else if studio.stage != .failed {
@@ -273,7 +318,7 @@ struct Big: ButtonStyle {
         let who = studio.onMic.isEmpty ? "VOICE BOOTH" : studio.onMic
         let name = open < 0.5 ? 16.0 : who.count > 16 ? 21 : 28
         c.draw(Text(who).font(mono(name, .black)).foregroundStyle(Ink.gold), at: CGPoint(x: box.minX, y: box.minY + 18 + 6 * open), anchor: .leading)
-        let take = studio.onMic.isEmpty ? "WAITING FOR ACT 1" : open < 0.5 ? "TAKE \(studio.takes + 1)" : "TAKE \(min(studio.takes + 1, studio.linesKnown)), VOICE: \(studio.micVoice.uppercased())"
+        let take = studio.onMic.isEmpty ? "WAITING FOR THE FIRST LINE" : open < 0.5 ? "TAKE \(studio.takes + 1)" : "TAKE \(min(studio.takes + 1, studio.linesKnown)), VOICE: \(studio.micVoice.uppercased())"
         if open < 0.5 { c.draw(Text(take).font(mono(13, .bold)).foregroundStyle(Ink.cream), at: CGPoint(x: box.maxX, y: box.minY + 18), anchor: .trailing) }
         else { c.draw(Text(take).font(mono(14, .bold)).foregroundStyle(Ink.cream), at: CGPoint(x: box.minX, y: box.minY + 50), anchor: .leading) }
         let wave = 58 + 42 * open

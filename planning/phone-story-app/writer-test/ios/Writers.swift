@@ -1,0 +1,113 @@
+// The writers. Each takes a source's material, says up front what its steps are, and hands over scenes as they are finished,
+// so voices can start while the rest is still being written. The finished Script is put together from those same scenes.
+import Foundation
+
+struct WriteStep: Sendable { let name: String, lines: Int; var sealed = false }   // lines: the most it may add; 0 for planning. sealed: hidden while people watch
+enum StoryEvent { case steps([WriteStep]), step(Int), opened(Script), redo(Int, String), kept(Int, [ScriptRow]) }   // `opened` has everything but the rows; `kept` rows are final
+
+/// Sends rules and a request to the phone's own AI. `lines` is where a reply may be cut short; nil lets it finish.
+typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) async throws -> String
+
+@MainActor struct WriterRoom {
+    let banks: Banks, ask: Ask
+
+    /// Writes a whole script, or throws saying why not. `flag` is what is not perfect about it.
+    func write(_ bank: Bank, _ material: Material, tell: (StoryEvent) -> Void) async throws -> (script: Script, flag: String) {
+        var script = Script(), kept: Set<Int> = []
+        let hear: (StoryEvent) -> Void = { event in
+            switch event {
+            case .opened(let header): script = header; script.bank = bank.id; script.credit = bank.credit; tell(.opened(script)); return
+            case .kept(let n, let rows): if script.scenes.indices.contains(n), kept.insert(n).inserted { script.scenes[n].rows = rows }
+            default: break
+            }
+            tell(event)
+        }
+        let flag: String
+        switch (bank.writer, material) {
+        case (.drama, .idea(let idea)): flag = try await drama(idea, rules: banks.rules(bank.id), tell: hear)
+        case (.verbatim, .story(let story)): flag = ""; perform(story, tell: hear)
+        case (.verbatim, .play(let play, let run)): flag = ""; perform(play, run: run, tell: hear)
+        default: throw Banks.Trouble(words: "\(bank.name) gives its writer something it cannot use.")
+        }
+        if let fault = script.fault { throw Banks.Trouble(words: "The script is not whole. \(flag.isEmpty ? fault : flag)") }
+        return (script, flag)
+    }
+
+    // MARK: An original story
+
+    private func drama(_ idea: String, rules: [String: String], tell: (StoryEvent) -> Void) async throws -> String {
+        guard let plan = rules["plan"], let act = rules["act"] else { throw Banks.Trouble(words: "This bank has no plan or act rules.") }
+        let result = await writeStory(id: "show", idea: idea, run: 1, planRules: plan, actRules: act, label: rules["idea"] ?? "THE IDEA", tell: tell, ask: ask)
+        return result.error ?? ""
+    }
+
+    // MARK: Famous words as their author wrote them, with no AI at all. Computers cut them to length beforehand, see banks/make_library.py
+
+    private func perform(_ story: Story, tell: (StoryEvent) -> Void) {
+        tell(.steps(story.scenes.indices.map { n in WriteStep(name: "SCENE \(n + 1)", lines: story.scenes[n].rows.count + 1) }))
+        tell(.opened(Script(title: story.title, logline: story.logline, opening: "Tonight, \(story.title), by \(story.author). \(story.logline)",
+                            closing: "You have been listening to \(story.title), by \(story.author), shortened for radio in the author's own words. Good night.",
+                            music: story.music, cast: story.cast, scenes: story.scenes.map { Script.Scene(place: $0.place, picture: $0.picture, object: $0.object) })))
+        for (n, scene) in story.scenes.enumerated() {
+            tell(.step(n))
+            tell(.kept(n, (scene.bridge.isEmpty ? [] : [ScriptRow(speaker: Script.announcer, text: scene.bridge)]) + scene.rows))
+        }
+    }
+
+    private func perform(_ play: Play, run: Int, tell: (StoryEvent) -> Void) {
+        let span = play.runs[run], speeches = play.speeches[span[0]...span[1]], heard = Set(speeches.map(\.who))
+        let rows = speeches.flatMap { speech in speech.lines.map { ScriptRow(speaker: speech.who, text: $0) } }
+        tell(.steps([WriteStep(name: "THE TEXT", lines: rows.count)]))
+        tell(.step(0))
+        tell(.opened(Script(title: play.title, logline: play.announce, opening: "Tonight, \(play.title), by William Shakespeare. \(play.announce)",
+                            closing: "That was part of \(play.title), \(play.where), by William Shakespeare. The text is from the Folger Shakespeare. Good night.",
+                            music: play.music, cast: play.cast.filter { heard.contains($0.name) }, scenes: [Script.Scene(place: play.place, picture: play.picture, object: play.object)])))
+        tell(.kept(0, rows))
+    }
+
+    // MARK: What a camera would see
+
+    /// Asks once how the people and places look, for the picture makers. What the writer already gave stays, and code fills what the AI leaves out.
+    func paint(_ script: Script) async -> Script {
+        var out = script
+        await paint(&out)
+        out.complete()
+        return out
+    }
+
+    private func paint(_ out: inout Script) async {
+        let script = out
+        let people = script.cast.indices.filter { script.cast[$0].look == nil }, places = script.scenes.indices.filter { n in script.scenes[n].picture.isEmpty && !script.scenes[..<n].contains { $0.place == script.scenes[n].place } }
+        guard !(people.isEmpty && places.isEmpty), let rules = try? banks.rules("shared")["looks"] else { return }
+        var request = "THE STORY: \(script.logline)\n", labels: [String] = []
+        for i in people { request += "PERSON \(i + 1): \(script.cast[i].gender), \(script.cast[i].card)\n"; labels.append("LOOK \(i + 1):") }
+        for i in places { request += "SCENE \(i + 1): \(script.scenes[i].place)\n"; labels += ["PLACE \(i + 1):", "OBJECT \(i + 1):"] }
+        guard let reply = try? await ask(rules, request + "Reply with these labels:\n" + labels.joined(separator: "\n"), nil) else { return }
+        for (label, text) in Self.labeled(reply) {
+            guard let space = label.lastIndex(of: " "), let n = Int(label[label.index(after: space)...]).map({ $0 - 1 }) else { continue }
+            switch label[..<space] {
+            case "LOOK" where people.contains(n): out.cast[n].look = text
+            case "PLACE" where places.contains(n): for i in out.scenes.indices where out.scenes[i].place == out.scenes[n].place { out.scenes[i].picture = text }
+            case "OBJECT" where places.contains(n): for i in out.scenes.indices where out.scenes[i].place == out.scenes[n].place { out.scenes[i].object = text }
+            default: continue
+            }
+        }
+    }
+
+    static func labeled(_ reply: String) -> [(String, String)] {
+        reply.split(whereSeparator: \.isNewline).compactMap { line in
+            let clean = line.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -#\t"))
+            guard let colon = clean.firstIndex(of: ":") else { return nil }
+            let text = clean[clean.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            return text.isEmpty ? nil : (clean[..<colon].trimmingCharacters(in: .whitespaces).uppercased(), text)
+        }
+    }
+
+    /// Turns a few words into something a picture AI can work with.
+    func detail(_ words: String) async throws -> String {
+        guard let rules = try banks.rules("shared")["detail"] else { return words }
+        let reply = try await ask(rules, "THEY SAID: \(words)", nil)
+        let line = StoryText.unquoted(reply.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "")
+        return line.isEmpty ? words : line
+    }
+}

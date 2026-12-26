@@ -1,0 +1,538 @@
+[
+ {
+  "id": "monkeys_paw",
+  "text": "sources/monkeys_paw.txt",
+  "title": "The Monkey's Paw",
+  "author": "W. W. Jacobs",
+  "year": "1902",
+  "logline": "An old soldier has left the White family a dried monkey's paw, said to grant three wishes, and begged them to throw it away.",
+  "music": "Mystery strings",
+  "cast": [
+   {
+    "name": "MR. WHITE",
+    "gender": "male",
+    "card": "Herbert's old father, content but curious, who keeps the paw against a friend's warning",
+    "look": "old man, thin gray beard, worn house coat, stooped shoulders"
+   },
+   {
+    "name": "MRS. WHITE",
+    "gender": "female",
+    "card": "His wife, a loving mother who will do anything to have her son back",
+    "look": "white-haired old woman, plain dark dress, apron, knitting in her lap"
+   },
+   {
+    "name": "HERBERT",
+    "gender": "male",
+    "card": "Their joking grown son, who laughs at the paw and suggests the first wish",
+    "look": "young man, neat dark hair, plain work clothes, teasing grin"
+   },
+   {
+    "name": "VISITOR",
+    "gender": "male",
+    "card": "A nervous man from Herbert's employers, sent with news he hates to give",
+    "look": "well-dressed man, glossy new silk hat, dark coat, uneasy face"
+   },
+   {
+    "name": "NARRATOR",
+    "gender": "male",
+    "card": "Tells what is seen and heard in the house, plainly and quietly",
+    "look": ""
+   }
+  ],
+  "scenes": [
+   {
+    "place": "The parlor of Laburnam Villa",
+    "picture": "A small Victorian parlor at night, blinds drawn, bright fire, chessboard and old piano",
+    "object": "a small dried monkey's paw on a table",
+    "bridge": "",
+    "from": "“If the tale about the monkey’s paw is not more truthful",
+    "to": "wardrobe watching you as you pocket your ill-gotten gains.”",
+    "speakers": [
+     "HERBERT",
+     "MR. WHITE",
+     "MRS. WHITE"
+    ]
+   },
+   {
+    "place": "The Whites' dining table",
+    "picture": "A plain Victorian dining room in winter sunlight, table laid, window facing a garden gate",
+    "object": "a glossy black silk hat",
+    "bridge": "The next morning Herbert laughs at the paw and goes off to work. His mother and father sit down to dinner without him.",
+    "from": "“Herbert will have some more of his funny remarks, I expect,",
+    "to": "sightless man, and dropped, a senseless heap, to the floor.",
+    "speakers": [
+     "MRS. WHITE",
+     "MR. WHITE",
+     "VISITOR",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The Whites' bedroom, night",
+    "picture": "A dark Victorian bedroom, one low candle, rumpled bed, cold moonlit window",
+    "object": "a candle burning low in a china candlestick",
+    "bridge": "Herbert is dead, and his parents have buried him two miles away. About a week later, the old man wakes in the night and finds himself alone in bed.",
+    "from": "It was about a week after that the old man, waking suddenly",
+    "to": "door behind him. A third knock sounded through the house.",
+    "speakers": [
+     "MRS. WHITE",
+     "MR. WHITE",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The dark stairs and front door",
+    "picture": "A dark narrow staircase going down to a bolted front door, faint street light through glass",
+    "object": "a heavy iron bolt on a front door",
+    "bridge": "The old man has wished his dead son alive again. Now something is knocking at the front door, and he has run back to the bedroom.",
+    "from": "“_What’s that?_” cried the old woman, starting up. “A rat,”",
+    "to": "flickering opposite shone on a quiet and deserted road.",
+    "speakers": [
+     "MRS. WHITE",
+     "MR. WHITE",
+     "NARRATOR"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "cask_amontillado",
+  "text": "sources/cask_amontillado.txt",
+  "title": "The Cask of Amontillado",
+  "author": "Edgar Allan Poe",
+  "year": "1846",
+  "logline": "On a wild carnival night in Italy, a man with a secret grudge invites his friend home to taste a rare wine.",
+  "music": "Theater organ",
+  "cast": [
+   {
+    "name": "MONTRESOR",
+    "gender": "male",
+    "card": "Tells his own story; a smiling nobleman who wants revenge without being caught",
+    "look": "pale nobleman, black silk mask, long dark cloak, thin smile"
+   },
+   {
+    "name": "FORTUNATO",
+    "gender": "male",
+    "card": "A proud wine expert, drunk and coughing, who wants to taste the Amontillado",
+    "look": "flushed man, tight striped jester's costume, pointed cap with bells"
+   }
+  ],
+  "scenes": [
+   {
+    "place": "A street at carnival",
+    "picture": "An old Italian street at dusk, lanterns, streamers and masks hung on walls",
+    "object": "a black silk mask",
+    "bridge": "",
+    "from": "The thousand injuries of Fortunato I had borne as I best",
+    "to": "about my person, I suffered him to hurry me to my palazzo.",
+    "speakers": [
+     "MONTRESOR",
+     "FORTUNATO"
+    ]
+   },
+   {
+    "place": "The Montresor vaults",
+    "picture": "Long stone catacombs, white mineral crust on walls, stacked bones and wine casks, torchlight",
+    "object": "a mason's trowel in torchlight",
+    "bridge": "Montresor's servants are all out for the night. Each man takes a torch, and they go down a long, winding stair into the family's burial vaults.",
+    "from": "The gait of my friend was unsteady, and the bells upon his",
+    "to": "the tool beneath the cloak and again offering him my arm.",
+    "speakers": [
+     "MONTRESOR",
+     "FORTUNATO"
+    ]
+   },
+   {
+    "place": "The deepest crypt",
+    "picture": "A small stone crypt lined with bones, a narrow black recess in the granite wall",
+    "object": "a short iron chain and an open padlock",
+    "bridge": "They go lower still, to a crypt where the torches barely burn. At its far end, among the bones, is a narrow gap in the wall.",
+    "from": "\"Proceed,\" I said; \"herein is the Amontillado. As for Luchesi--\"",
+    "to": "interruption the fifth, the sixth, and the seventh tier.",
+    "speakers": [
+     "MONTRESOR",
+     "FORTUNATO"
+    ]
+   },
+   {
+    "place": "The wall in the crypt",
+    "picture": "A nearly finished rough stone wall in a dark crypt, one gap left, torch glow",
+    "object": "a single rough stone beside wet mortar",
+    "bridge": "Fortunato is chained inside the gap, and Montresor is closing it with stone. The wall is now as high as his chest.",
+    "from": "A succession of loud and shrill screams, bursting suddenly",
+    "to": "century no mortal has disturbed them. _In pace requiescat!_",
+    "speakers": [
+     "MONTRESOR",
+     "FORTUNATO"
+    ]
+   }
+  ],
+  "teller": "MONTRESOR"
+ },
+ {
+  "id": "open_window",
+  "text": "sources/open_window.txt",
+  "title": "The Open Window",
+  "author": "Saki",
+  "year": "1914",
+  "logline": "A nervous man, sent to the country for his health, pays a call on a stranger and hears why one window is always left open.",
+  "music": "Quiet piano",
+  "cast": [
+   {
+    "name": "VERA",
+    "gender": "female",
+    "card": "Mrs. Sappleton's niece, fifteen, very calm, who wants to amuse herself with the visitor",
+    "look": "girl of fifteen, neat hair with ribbon, pale dress, calm steady gaze"
+   },
+   {
+    "name": "FRAMTON",
+    "gender": "male",
+    "card": "Mr. Nuttel, a nervous visitor who wants rest and no excitement",
+    "look": "thin anxious man, neat suit, hat and walking stick in hand"
+   },
+   {
+    "name": "MRS. SAPPLETON",
+    "gender": "female",
+    "card": "Vera's cheerful aunt, who is watching for her husband and brothers to come home",
+    "look": "brisk middle-aged lady, pinned-up hair, country tea dress"
+   },
+   {
+    "name": "MR. SAPPLETON",
+    "gender": "male",
+    "card": "Her husband, back from shooting, who wonders who just ran out",
+    "look": "muddy sportsman, white waterproof coat over his shoulder, gun under arm"
+   },
+   {
+    "name": "NARRATOR",
+    "gender": "male",
+    "card": "Tells the story with a dry, straight face",
+    "look": ""
+   }
+  ],
+  "scenes": [
+   {
+    "place": "Mrs. Sappleton's sitting room",
+    "picture": "An English country sitting room, soft afternoon light, tall French window open on a lawn",
+    "object": "a letter of introduction",
+    "bridge": "",
+    "from": "“My aunt will be down presently, Mr. Nuttel,” said a very",
+    "to": "this restful country spot tragedies seemed out of place.",
+    "speakers": [
+     "VERA",
+     "FRAMTON",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "Beside the open window",
+    "picture": "A wide open French window, October lawn and misty moor beyond, light fading",
+    "object": "a tall French window standing open",
+    "bridge": "Vera has just told Mr. Nuttel that her aunt suffered a great tragedy three years ago. Now she points to the window.",
+    "from": "“You may wonder why we keep that window wide open on an",
+    "to": "mess over my poor carpets. So like you men-folk, isn’t it?”",
+    "speakers": [
+     "VERA",
+     "FRAMTON",
+     "MRS. SAPPLETON",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The sitting room at dusk",
+    "picture": "The same sitting room at dusk, tea table laid, open window, dark lawn outside",
+    "object": "a white waterproof coat splashed with mud",
+    "bridge": "Vera says three men went out by that window and were lost in a bog. Yet her aunt has just come in, chatting happily about their return.",
+    "from": "She rattled on cheerfully about the shooting and the scarcity",
+    "to": "their nerve.” Romance at short notice was her speciality.",
+    "speakers": [
+     "MRS. SAPPLETON",
+     "FRAMTON",
+     "MR. SAPPLETON",
+     "VERA",
+     "NARRATOR"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "christmas_carol_marley",
+  "text": "sources/christmas_carol_marley.txt",
+  "title": "A Christmas Carol: Marley's Ghost",
+  "author": "Charles Dickens",
+  "year": "1843",
+  "logline": "On Christmas Eve a miser who hates Christmas goes home alone, seven years to the night since his partner died.",
+  "music": "Theater organ",
+  "cast": [
+   {
+    "name": "SCROOGE",
+    "gender": "male",
+    "card": "A hard, lonely old miser who wants to be left alone",
+    "look": "old man, frosty white hair, pointed nose, thin blue lips, wiry chin"
+   },
+   {
+    "name": "NEPHEW",
+    "gender": "male",
+    "card": "Scrooge's cheerful nephew, who wants his uncle to come to Christmas dinner",
+    "look": "handsome young man, ruddy cheeks, bright eyes, winter coat"
+   },
+   {
+    "name": "MARLEY",
+    "gender": "male",
+    "card": "Ghost of Scrooge's dead partner, who wants to save him",
+    "look": "see-through ghost, pigtail, waistcoat, boots, cloth round jaw, chain of cash-boxes"
+   },
+   {
+    "name": "NARRATOR",
+    "gender": "male",
+    "card": "Tells the tale warmly, with a sly sense of humor",
+    "look": ""
+   }
+  ],
+  "scenes": [
+   {
+    "place": "Scrooge's counting-house",
+    "picture": "A dim old London office, high desks, tiny coal fire, thick fog at the window",
+    "object": "a very small coal fire in a grate",
+    "bridge": "",
+    "from": "\"A merry Christmas, uncle! God save you!\" cried a cheerful",
+    "to": "nephew left the room without an angry word, notwithstanding.",
+    "speakers": [
+     "NEPHEW",
+     "SCROOGE"
+    ]
+   },
+   {
+    "place": "Scrooge's rooms at night",
+    "picture": "A gloomy old sitting room, low fire, Dutch tiles round the hearth, heavy locked door",
+    "object": "an old servants' bell swinging on its own",
+    "bridge": "That night, in his gloomy rooms, Scrooge has locked himself in twice over. Every bell in the house has just rung by itself, and something is dragging a chain below.",
+    "from": "The cellar-door flew open with a booming sound, and then",
+    "to": "more of gravy than of grave about you, whatever you are!\"",
+    "speakers": [
+     "SCROOGE",
+     "MARLEY",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "Before the fire",
+    "picture": "An old tiled fireplace with a dying flame, two armchairs, deep shadows on the wall",
+    "object": "a heavy chain of padlocks, keys and cash-boxes",
+    "bridge": "The ghost of Jacob Marley sits across the fire, and Scrooge tries to joke him away. The ghost gives a frightful cry, and Scrooge falls to his knees.",
+    "from": "\"Mercy!\" he said. \"Dreadful apparition, why do you trouble",
+    "to": "drop of water in the comprehensive ocean of my business!\"",
+    "speakers": [
+     "SCROOGE",
+     "MARLEY"
+    ]
+   },
+   {
+    "place": "The open window",
+    "picture": "A tall old window open on a bleak foggy London night, pale mist drifting past",
+    "object": "a double-locked door with its bolts undisturbed",
+    "bridge": "Marley wears a chain he made in life by caring only for money, and says that Scrooge's own is longer. Now his time is running out.",
+    "from": "\"Hear me!\" cried the Ghost. \"My time is nearly gone.\" \"I",
+    "to": "bed, without undressing, and fell asleep upon the instant.",
+    "speakers": [
+     "MARLEY",
+     "SCROOGE",
+     "NARRATOR"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "alice_tea_party",
+  "text": "sources/alice_tea_party.txt",
+  "title": "A Mad Tea-Party",
+  "author": "Lewis Carroll",
+  "year": "1865",
+  "logline": "In Wonderland, Alice sits down uninvited at a tea table where the talk makes less sense the longer she stays.",
+  "music": "Big band",
+  "cast": [
+   {
+    "name": "ALICE",
+    "gender": "female",
+    "card": "A curious, polite little girl who wants sensible answers",
+    "look": "little girl, long untrimmed hair, simple dress and pinafore"
+   },
+   {
+    "name": "HATTER",
+    "gender": "male",
+    "card": "A rude, mournful tea drinker who asks riddles and has quarreled with Time",
+    "look": "odd little man, tall hat, bow tie, holding a pocket watch"
+   },
+   {
+    "name": "MARCH HARE",
+    "gender": "male",
+    "card": "The Hatter's contrary friend, who corrects everyone and changes the subject",
+    "look": "upright brown hare, long ears, rumpled jacket, holding a teacup"
+   },
+   {
+    "name": "DORMOUSE",
+    "gender": "male",
+    "card": "A very sleepy guest who is made to tell a story",
+    "look": "small plump dormouse, half asleep, eyes closed, slumped on the table"
+   },
+   {
+    "name": "NARRATOR",
+    "gender": "female",
+    "card": "Tells the story brightly, as if to a child",
+    "look": ""
+   }
+  ],
+  "scenes": [
+   {
+    "place": "Under the tree",
+    "picture": "A long tea table under a tree before a small house, far too many cups, empty armchairs",
+    "object": "a teapot among many cups",
+    "bridge": "",
+    "from": "There was a table set out under a tree in front of the house,",
+    "to": "remember about ravens and writing-desks, which wasn’t much.",
+    "speakers": [
+     "ALICE",
+     "HATTER",
+     "MARCH HARE",
+     "DORMOUSE",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The Hatter's place at the table",
+    "picture": "A cluttered tea table corner, dirty cups, crumbs, a teapot, sunlight stopped at six o'clock",
+    "object": "a silver tea spoon beside a full cup",
+    "bridge": "The Hatter has asked Alice why a raven is like a writing-desk. She has been thinking hard, and he has been fretting over his watch, which tells the day but not the hour.",
+    "from": "“Have you guessed the riddle yet?” the Hatter said, turning",
+    "to": "tea-time, and we’ve no time to wash the things between whiles.”",
+    "speakers": [
+     "ALICE",
+     "HATTER",
+     "MARCH HARE",
+     "DORMOUSE"
+    ]
+   },
+   {
+    "place": "The Dormouse's story",
+    "picture": "A tea table seen down its length, used cups at one end, clean cups at the other",
+    "object": "a jar of dark treacle with a spoon",
+    "bridge": "It is always six o'clock here, always time for tea, and there is never time to wash up. So the party keeps moving round the table to clean places.",
+    "from": "“Suppose we change the subject,” the March Hare interrupted,",
+    "to": "said the Dormouse, without considering at all this time.",
+    "speakers": [
+     "ALICE",
+     "HATTER",
+     "MARCH HARE",
+     "DORMOUSE"
+    ]
+   },
+   {
+    "place": "Leaving the table",
+    "picture": "The untidy tea table under the tree, a path leading away into a green wood",
+    "object": "a milk jug tipped over on a plate",
+    "bridge": "The Dormouse is telling of three sisters who live in a treacle well and are learning to draw treacle.",
+    "from": "“I want a clean cup,” interrupted the Hatter: “let’s all",
+    "to": "“It’s the stupidest tea-party I ever was at in all my life!”",
+    "speakers": [
+     "ALICE",
+     "HATTER",
+     "MARCH HARE",
+     "DORMOUSE",
+     "NARRATOR"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "canterville_ghost",
+  "text": "sources/canterville_ghost.txt",
+  "title": "The Canterville Ghost",
+  "author": "Oscar Wilde",
+  "year": "1887",
+  "logline": "An American family buys an old English house with a ghost in it, and the ghost has never met anyone so hard to frighten.",
+  "music": "Theater organ",
+  "cast": [
+   {
+    "name": "MR. OTIS",
+    "gender": "male",
+    "card": "The practical American Minister, who wants a quiet night's sleep",
+    "look": "middle-aged American gentleman, dressing gown, slippers, small bottle in hand"
+   },
+   {
+    "name": "GHOST",
+    "gender": "male",
+    "card": "Sir Simon, proud, lonely and sleepless for three hundred years, who longs for rest",
+    "look": "terrible old man, glowing red eyes, long matted gray hair, ragged antique clothes, rusty chains"
+   },
+   {
+    "name": "VIRGINIA",
+    "gender": "female",
+    "card": "Mr. Otis's kind, honest daughter, fifteen, who pities the ghost",
+    "look": "slender girl, golden hair, large blue eyes, riding habit"
+   },
+   {
+    "name": "DUKE",
+    "gender": "male",
+    "card": "Cecil, Virginia's loving young husband, who wants to know her secret",
+    "look": "handsome young man, curly hair, well-cut country suit"
+   },
+   {
+    "name": "NARRATOR",
+    "gender": "male",
+    "card": "Tells the story with a light, amused voice",
+    "look": ""
+   }
+  ],
+  "scenes": [
+   {
+    "place": "The corridor at one in the morning",
+    "picture": "A long oak-paneled corridor in an old English house, moonlight, marble table, great staircase",
+    "object": "a small bottle of oil on a marble table",
+    "bridge": "",
+    "from": "Some time after, Mr. Otis was awakened by a curious noise",
+    "to": "through the wainscoting, and the house became quite quiet.",
+    "speakers": [
+     "MR. OTIS",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The Tapestry Chamber",
+    "picture": "A faded room hung with green tapestry, tall window, yellow autumn trees outside",
+    "object": "a paint box with its reds missing",
+    "bridge": "For weeks the ghost has tried to scare the family, and the young twins have beaten him every time. One autumn day Mr. Otis's daughter, Virginia, finds him sitting sadly by a window.",
+    "from": "\"I am so sorry for you,\" she said, \"but my brothers are",
+    "to": "Ghost,\" she murmured; \"have you no place where you can sleep?\"",
+    "speakers": [
+     "VIRGINIA",
+     "GHOST"
+    ]
+   },
+   {
+    "place": "By the chamber window",
+    "picture": "Evening light through an old window, green tapestry in shadow, dark pinewoods far off",
+    "object": "a white flower on a dark windowsill",
+    "bridge": "The ghost has told Virginia that he has not slept for three hundred years. She kneels beside him and asks if he has no place where he can sleep.",
+    "from": "\"Far away beyond the pine-woods,\" he answered, in a low,",
+    "to": "closed behind them, and the Tapestry Chamber was empty.",
+    "speakers": [
+     "GHOST",
+     "VIRGINIA",
+     "NARRATOR"
+    ]
+   },
+   {
+    "place": "The lonely churchyard",
+    "picture": "A quiet country churchyard by pinewoods, one new gravestone, ruined abbey, late afternoon sun",
+    "object": "roses lying on a grave",
+    "bridge": "At midnight Virginia came back with a box of jewels from the ghost, who was dead and forgiven at last. Now she is grown up, and about to marry the young Duke of Cheshire.",
+    "from": "For Virginia received the coronet, which is the reward of",
+    "to": "tell our children some day, won't you?\" Virginia blushed.",
+    "speakers": [
+     "DUKE",
+     "VIRGINIA",
+     "NARRATOR"
+    ]
+   }
+  ]
+ }
+]

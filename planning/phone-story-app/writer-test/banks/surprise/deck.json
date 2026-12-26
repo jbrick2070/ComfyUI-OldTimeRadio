@@ -1,0 +1,52 @@
+{
+ "who": [
+  "a bell-founder's apprentice",
+  "a court stenographer",
+  "a piano tuner who works by ear alone",
+  "a switchboard operator",
+  "a canal dredger",
+  "a milliner with a single wealthy client",
+  "a rural postman on a bicycle",
+  "an insurance assessor of small disasters",
+  "a lamplighter behind on his round",
+  "a seed merchant's bookkeeper",
+  "a ferrywoman who never learned to swim",
+  "an understudy who has never gone on"
+ ],
+ "does": [
+  "conceals",
+  "inherits",
+  "returns",
+  "misdelivers",
+  "barters",
+  "unearths"
+ ],
+ "what": [
+  "a ledger with one page razored out",
+  "a wedding ring found inside a fish",
+  "a wax cylinder recording of a stranger's voice",
+  "a pawn ticket for an item never named",
+  "a lifeboat oar carved with two sets of initials",
+  "a jar of honey from hives nobody keeps",
+  "an unclaimed prize medal",
+  "a theater costume with real bloodstains of beet dye",
+  "a map fold-worn along one impossible road",
+  "a clock that keeps somebody else's time",
+  "a bundle of letters tied with surveyor's twine",
+  "a christening gown posted with no note"
+ ],
+ "where": [
+  "a canal lock keeper's stone cottage",
+  "the back room of a shuttered auction house",
+  "a tidal causeway that drowns twice a day",
+  "a rooming house above a printing shop",
+  "a branch-line railway halt in fog",
+  "a glassblower's workshop after hours",
+  "a river ferry frozen mid-crossing",
+  "an observatory dome with a cracked shutter",
+  "a lighthouse supply boat at anchor",
+  "a market square the morning after a fair",
+  "a telephone exchange on the night shift",
+  "an orchard bothy during harvest"
+ ]
+}

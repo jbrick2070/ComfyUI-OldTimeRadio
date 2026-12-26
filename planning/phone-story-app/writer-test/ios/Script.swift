@@ -1,0 +1,32 @@
+// The one record every show is built around. A writer fills it in; voices, music, pictures and, later, video read it
+// and nothing further upstream. Same job as Old Time Radio's ledger, see planning/phone-story-app/ARCHITECTURE.md.
+import Foundation
+
+struct CastMember: Codable, Sendable, Equatable { let name: String; let gender: String; let card: String; var look: String? = nil }   // look: what a camera would see; "" for a voice that is never seen
+struct ScriptRow: Codable, Equatable, Sendable { let speaker: String; let text: String }   // speaker "" is a sound cue
+
+struct Script: Codable, Sendable {
+    struct Scene: Codable, Sendable { var place = "", picture = "", object = "", rows: [ScriptRow] = [] }   // picture: the empty place in a painter's words; object: one thing to show close up
+    static let announcer = "ANNOUNCER", most = 4   // the music has room for four scenes
+
+    var version = 1
+    var bank = "", title = "", logline = "", credit = ""
+    var opening = "", closing = ""   // what the announcer says
+    var music = ""                   // a Score.Style by name, or "" to choose from the words
+    var cast: [CastMember] = [], scenes: [Scene] = []
+
+    /// Fills what the writer left out, so no maker ever meets a hole.
+    mutating func complete() {
+        for i in cast.indices where cast[i].look == nil { cast[i].look = [cast[i].gender == "female" ? "woman" : cast[i].gender == "male" ? "man" : "", cast[i].card].filter { !$0.isEmpty }.joined(separator: ", ") }
+        for i in scenes.indices where scenes[i].picture.isEmpty { scenes[i].picture = scenes[i].place }
+    }
+    /// What is still missing, in words, or nil.
+    var fault: String? {
+        if title.isEmpty || opening.isEmpty || closing.isEmpty || credit.isEmpty { return "The title, the credit or the announcer’s words are missing." }
+        if !(1...Self.most).contains(scenes.count) { return "It has \(scenes.count) scenes." }
+        if let n = scenes.firstIndex(where: { !$0.rows.contains { !$0.speaker.isEmpty } }) { return "Scene \(n + 1) has no words." }
+        let known = Set(cast.map(\.name) + [Self.announcer, ""])
+        if let row = scenes.flatMap(\.rows).first(where: { !known.contains($0.speaker) }) { return "\(row.speaker) is not in the cast." }
+        return nil
+    }
+}

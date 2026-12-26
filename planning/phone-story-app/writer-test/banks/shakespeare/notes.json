@@ -1,0 +1,232 @@
+{
+ "folger-macbeth:act1-scene3-witches": {
+  "stars": [
+   "MACBETH",
+   "FIRST WITCH"
+  ],
+  "place": "A heath in a storm",
+  "picture": "a bare Scottish heath, black clouds, lightning, dead grass bent by wind",
+  "object": "a small bone charm on wet stone",
+  "music": "Theater organ",
+  "announce": "Three witches wait on a heath for Macbeth, and greet him with a title no one living should give him."
+ },
+ "folger-tempest:act1-scene2-prospero-miranda": {
+  "stars": [
+   "PROSPERO",
+   "MIRANDA"
+  ],
+  "place": "A cave by the sea on an island",
+  "picture": "the mouth of a sea cave, wild water beyond, old books and driftwood",
+  "object": "an open book of magic",
+  "music": "Mystery strings",
+  "announce": "After the storm, Prospero tells his daughter Miranda how the two of them came to the island."
+ },
+ "folger-tempest:act3-scene1-miranda-ferdinand": {
+  "stars": [
+   "MIRANDA",
+   "FERDINAND"
+  ],
+  "place": "An island shore",
+  "picture": "a sunlit island clearing above the sea, a great pile of cut logs",
+  "object": "a heavy log on rope",
+  "music": "Quiet piano",
+  "announce": "Ferdinand, a prince, has been set to hauling logs. Miranda comes to help him, and her father is watching."
+ },
+ "folger-midsummer:act3-scene1-bottom-titania": {
+  "stars": [
+   "BOTTOM",
+   "TITANIA"
+  ],
+  "place": "A moonlit forest",
+  "picture": "a moonlit forest glade, wildflowers, mist between huge old oaks",
+  "object": "a flower glowing purple in moonlight",
+  "music": "Big band",
+  "announce": "In the forest, a spirit has given Bottom the weaver the head of a donkey. The fairy queen wakes, and falls in love with him."
+ },
+ "folger-midsummer:act3-scene2-lovers-quarrel": {
+  "stars": [
+   "HELENA",
+   "LYSANDER"
+  ],
+  "place": "A forest at night",
+  "picture": "a dark tangled forest at night, a silver moon, torn ribbons on thorns",
+  "object": "a torn silk ribbon on a thorn",
+  "music": "Big band",
+  "announce": "A magic flower has made the wrong men love the wrong woman, and nobody in the forest believes a word they hear."
+ },
+ "folger-twelfth-night:act1-scene5-viola-olivia": {
+  "stars": [
+   "VIOLA",
+   "OLIVIA"
+  ],
+  "place": "A great house, a quiet room",
+  "picture": "an elegant dim room, a tall window, black mourning cloth over a mirror",
+  "object": "a black lace veil on a chair",
+  "music": "Quiet piano",
+  "announce": "Viola, dressed as a young man, carries another man's love to the Lady Olivia. It is going too well."
+ },
+ "folger-twelfth-night:act2-scene5-malvolio-letter": {
+  "stars": [
+   "MALVOLIO",
+   "TOBY"
+  ],
+  "place": "A garden",
+  "picture": "a formal garden, a tall clipped hedge, a gravel path, bright morning",
+  "object": "a sealed letter lying on gravel",
+  "music": "Big band",
+  "announce": "Malvolio the steward finds a letter in the garden. Three people behind the hedge know exactly who wrote it."
+ },
+ "folger-much-ado:act2-scene3-benedick-overhears": {
+  "stars": [
+   "BENEDICK",
+   "CLAUDIO"
+  ],
+  "place": "An orchard garden",
+  "picture": "an orchard at evening, a leafy arbor, lanterns in the branches",
+  "object": "an apple on a stone bench",
+  "music": "Big band",
+  "announce": "Benedick has sworn never to love. He hides in the orchard, and his friends know he is listening."
+ },
+ "folger-much-ado:act3-scene1-beatrice-overhears": {
+  "stars": [
+   "HERO",
+   "URSULA"
+  ],
+  "place": "A garden",
+  "picture": "a garden bower thick with honeysuckle, warm afternoon light",
+  "object": "honeysuckle blossoms on an old gate",
+  "music": "Quiet piano",
+  "announce": "Hero and Ursula walk in the garden and talk about Beatrice, loudly, because Beatrice is hiding close by."
+ },
+ "folger-as-you-like-it:act3-scene2-rosalind-orlando": {
+  "stars": [
+   "ROSALIND",
+   "ORLANDO"
+  ],
+  "place": "The Forest of Arden",
+  "picture": "a bright green forest, love poems pinned to the trunks of trees",
+  "object": "a poem pinned to rough bark",
+  "music": "Quiet piano",
+  "announce": "Orlando hangs love poems on the trees for Rosalind. Rosalind, dressed as a boy, offers to cure him of her."
+ },
+ "folger-hamlet:act1-scene1-platform-watch": {
+  "stars": [
+   "HORATIO",
+   "MARCELLUS"
+  ],
+  "place": "A castle wall at midnight",
+  "picture": "a high castle wall at midnight, freezing mist, a single torch",
+  "object": "a burning torch in an iron ring",
+  "music": "Mystery strings",
+  "announce": "Midnight on the castle wall at Elsinore. For two nights the guards have seen something walk, and tonight they have brought Horatio."
+ },
+ "folger-lear:act1-scene1-love-test": {
+  "stars": [
+   "LEAR",
+   "CORDELIA"
+  ],
+  "place": "A castle throne room",
+  "picture": "a cold stone throne room, tall banners, a map spread on a table",
+  "object": "a gold crown resting on a map",
+  "music": "Theater organ",
+  "announce": "King Lear is dividing his kingdom among his three daughters. First, each must say how much she loves him."
+ },
+ "folger-romeo-juliet:act2-scene2-balcony": {
+  "stars": [
+   "ROMEO",
+   "JULIET"
+  ],
+  "place": "A garden at night",
+  "picture": "a walled garden at night, a stone balcony, moonlight on orchard trees",
+  "object": "a white rose on a stone rail",
+  "music": "Quiet piano",
+  "announce": "Romeo has climbed the wall into his enemy's garden. Above him, Juliet thinks she is alone."
+ },
+ "folger-comedy-errors:act3-scene1-locked-door": {
+  "stars": [
+   "ANTIPHOLUS OF EPHESUS",
+   "DROMIO OF SYRACUSE"
+  ],
+  "place": "A street outside a locked door",
+  "picture": "a sunny old street, a big bolted wooden door, a dinner table glimpsed above",
+  "object": "a heavy iron door knocker",
+  "music": "Big band",
+  "announce": "Antipholus comes home to dinner and finds his own door locked. A voice inside says he is already at the table."
+ },
+ "people": {
+  "FIRST WITCH": ["female", "gaunt old woman, wild gray hair, torn black rags"],
+  "SECOND WITCH": ["female", "hunched old woman, long white hair, muddy green cloak"],
+  "THIRD WITCH": ["female", "thin pale woman, matted dark hair, gray shroud"],
+  "MACBETH": ["male", "weathered soldier in his forties, dark beard, battle-worn leather and steel"],
+  "BANQUO": ["male", "calm soldier in his forties, brown beard, blue cloak over armor"],
+  "ROSS": ["male", "young nobleman, neat red hair, fur-trimmed cloak"],
+  "ANGUS": ["male", "older nobleman, gray beard, plain wool cloak"],
+  "MIRANDA": ["female", "young woman, long sun-bleached hair, simple white linen dress"],
+  "PROSPERO": ["male", "stern man of sixty, long white beard, deep purple robe"],
+  "ARIEL": ["", "slender glowing spirit, silver hair, robes like blowing mist"],
+  "CALIBAN": ["male", "stooped wild man, tangled hair, scaly skin, ragged cloth"],
+  "FERDINAND": ["male", "handsome young prince, dark curls, torn velvet jacket"],
+  "BOTTOM": ["male", "stout weaver with a donkey's head, rough brown tunic"],
+  "QUINCE": ["male", "fussy carpenter in his fifties, spectacles, sawdust apron"],
+  "SNOUT": ["male", "thin tinker, soot-smudged face, patched coat"],
+  "STARVELING": ["male", "very thin old tailor, gray cap, measuring tape"],
+  "ROBIN": ["male", "mischievous sprite, leaves in wild hair, green tunic"],
+  "FLUTE": ["male", "lanky young man, first beard, bellows-mender's apron"],
+  "TITANIA": ["female", "fairy queen, long silver hair, gown of petals, crown of flowers"],
+  "PEASEBLOSSOM": ["female", "tiny fairy, pink petals in her hair"],
+  "COBWEB": ["", "tiny fairy, gray gossamer clothes"],
+  "MOTE": ["", "tiny fairy, golden dust on pale wings"],
+  "MUSTARDSEED": ["male", "tiny fairy, bright yellow tunic"],
+  "OBERON": ["male", "fairy king, tall, black hair, crown of thorns, dark green robe"],
+  "DEMETRIUS": ["male", "proud young man, short blond hair, blue doublet"],
+  "HERMIA": ["female", "small fierce young woman, dark hair, red gown"],
+  "LYSANDER": ["male", "romantic young man, long brown hair, green doublet"],
+  "HELENA": ["female", "tall young woman, fair hair, pale blue gown"],
+  "MARIA": ["female", "quick-eyed maid in her thirties, auburn hair, white cap"],
+  "FOOL": ["male", "lean jester of forty, motley coat, tired smile"],
+  "OLIVIA": ["female", "beautiful young countess, dark hair, black mourning gown"],
+  "MALVOLIO": ["male", "stiff steward of fifty, thin mustache, black suit, gold chain"],
+  "TOBY": ["male", "big red-faced knight, untidy gray beard, wine-stained jacket"],
+  "VIOLA": ["female", "young woman dressed as a page, short brown hair, blue jacket"],
+  "FABIAN": ["male", "grinning young servant, sandy hair, brown vest"],
+  "ANDREW": ["male", "tall foolish knight, stringy blond hair, yellow satin"],
+  "BENEDICK": ["male", "witty soldier in his thirties, trimmed beard, open red jacket"],
+  "BOY": ["male", "servant boy of twelve, plain gray tunic"],
+  "PRINCE": ["male", "smiling prince of forty, dark beard, gold-braided coat"],
+  "CLAUDIO": ["male", "earnest young lord, fair hair, white doublet"],
+  "BALTHASAR": ["male", "man of forty, dark curls, brown velvet coat"],
+  "LEONATO": ["male", "kindly governor of sixty, white hair, long furred robe"],
+  "BEATRICE": ["female", "sharp-eyed woman of thirty, chestnut hair, green gown"],
+  "HERO": ["female", "gentle young woman, golden braids, cream gown"],
+  "MARGARET": ["female", "cheerful maid, black curls, striped dress"],
+  "URSULA": ["female", "sensible woman of fifty, gray hair under a lace cap"],
+  "ORLANDO": ["male", "strong young man, untidy brown hair, forest leathers"],
+  "CORIN": ["male", "old shepherd, white beard, sheepskin coat"],
+  "TOUCHSTONE": ["male", "court jester, sly face, patched bright coat"],
+  "ROSALIND": ["female", "tall young woman dressed as a boy, short hair, hunting jacket"],
+  "CELIA": ["female", "young noblewoman in a country dress, sunburned nose, dark braid"],
+  "JAQUES": ["male", "gloomy gentleman of fifty, long gray hair, black cloak"],
+  "BARNARDO": ["male", "castle guard of thirty, black beard, helmet and spear"],
+  "FRANCISCO": ["male", "shivering young guard, fair stubble, heavy cloak"],
+  "HORATIO": ["male", "scholar of thirty, thoughtful face, dark plain coat"],
+  "MARCELLUS": ["male", "older guard, scarred cheek, steel breastplate"],
+  "KENT": ["male", "blunt earl of fifty, iron-gray hair, plain dark coat"],
+  "GLOUCESTER": ["male", "stout old earl, white beard, rich brown robe"],
+  "EDMUND": ["male", "handsome young man, black hair, watchful eyes, black leather"],
+  "LEAR": ["male", "king of eighty, long white hair and beard, gold crown, red robe"],
+  "GONERIL": ["female", "cold woman of forty, black hair pinned high, dark gold gown"],
+  "CORDELIA": ["female", "honest young woman, loose fair hair, plain white gown"],
+  "REGAN": ["female", "elegant woman of thirty-five, red hair, emerald gown"],
+  "BURGUNDY": ["male", "smooth duke, oiled dark hair, wine-red velvet"],
+  "FRANCE": ["male", "noble young king, brown hair, blue robe with gold lilies"],
+  "ROMEO": ["male", "ardent youth, dark hair, velvet cloak thrown over one shoulder"],
+  "JULIET": ["female", "young woman, long dark hair, long white gown and shawl"],
+  "NURSE": ["female", "plump old nurse, white cap, broad kind face"],
+  "ANTIPHOLUS OF EPHESUS": ["male", "angry merchant of thirty-five, black beard, fine blue robe"],
+  "DROMIO OF EPHESUS": ["male", "round-faced servant, messy brown hair, blue cap"],
+  "DROMIO OF SYRACUSE": ["male", "round-faced servant, messy brown hair, red cap"],
+  "LUCE": ["female", "large kitchen maid, rolled sleeves, flour on her cheeks"],
+  "ADRIANA": ["female", "proud wife of thirty, braided dark hair, gold earrings"],
+  "ANGELO": ["male", "goldsmith of fifty, bald, leather apron, gold chain"]
+ }
+}

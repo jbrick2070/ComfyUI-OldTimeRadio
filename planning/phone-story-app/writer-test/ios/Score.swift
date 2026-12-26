@@ -111,12 +111,12 @@ enum Score {
                 dip[i] = g
             }
         }
-        // Each act's place, from its sting to just past the next one. The ending stays where act 3 was.
+        // Each scene's place, from its sting to just past the next one. Two scenes in the same place are one stretch of sound.
         var rooms: [String] = [], air = Dice(title + " rooms"), scenes: [(name: String, from: Double, to: Double)] = []
         for act in 1...4 {
-            guard let (first, end) = acts[act], places.indices.contains(min(act, 3) - 1) else { continue }
-            let name = Rooms.name(for: places[min(act, 3) - 1]), from = (stings.first { $0.0 == act }?.1 ?? first) + 0.8
-            if let before = scenes.last, before.name == name, act == 4 { scenes[scenes.count - 1].to = end + 1.4 } else { scenes.append((name, from, end + 1.4)) }
+            guard let (first, end) = acts[act], places.indices.contains(act - 1) else { continue }
+            let name = Rooms.name(for: places[act - 1]), from = (stings.first { $0.0 == act }?.1 ?? first) + 0.8
+            if let before = scenes.last, act > 1, before.name == name, places[act - 1] == places[act - 2] { scenes[scenes.count - 1].to = end + 1.4 } else { scenes.append((name, from, end + 1.4)) }
         }
         var sides = [out, out]   // a place sounds a little different to each ear, which is what makes it feel wide
         for scene in scenes {

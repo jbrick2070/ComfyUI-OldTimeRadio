@@ -1,12 +1,11 @@
 // Opens the front door (Workshop.swift). Launched with "prompts", it runs the shared story prompts on Apple's on-device model, twice each, and
 // saves the replies to Documents/results.json. Launched with "loop", it writes each
-// idea in ideas.json through StoryLoop.swift instead. Launched with "voices", it reads
+// idea of the My story bank through StoryLoop.swift instead. Launched with "voices", it reads
 // voice_script.json aloud into Documents/voices.wav. A test tool, not the product.
 import SwiftUI
 import FoundationModels
 
 struct StoryPrompt: Codable { let id: String; let text: String }
-struct StoryIdea: Codable { let id: String; let idea: String }
 struct StoryResult: Codable {
     let id: String; let run: Int; let seconds: Double
     let firstTextSeconds: Double?; let text: String; let error: String?
@@ -84,9 +83,8 @@ struct ContentView: View {
     }
 
     @MainActor private func runLoop(_ model: SystemLanguageModel) async {
-        guard let url = Bundle.main.url(forResource: "ideas", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let ideas = try? JSONDecoder().decode([StoryIdea].self, from: data) else {
+        guard let bank = Banks.shared.bank("my_story"), let ideas = try? Banks.shared.offers(bank).map({ StoryIdea(id: $0.id, idea: $0.title) }),
+              let rules = try? Banks.shared.rules(bank.id), let plan = rules["plan"], let act = rules["act"] else {
             print("NO_IDEAS"); print("TEST_DONE"); return
         }
         let options = GenerationOptions(maximumResponseTokens: 600)
@@ -95,7 +93,7 @@ struct ContentView: View {
         let chosen = extra.isEmpty ? ideas : ideas.filter { $0.id == extra[0] }
         let runs = extra.count > 1 ? Int(extra[1]) ?? 1 : 1
         for (idea, run) in chosen.flatMap({ idea in (1...max(runs, 1)).map { (idea, $0) } }) {
-            let result = await writeStory(id: idea.id, idea: idea.idea, run: run) { rules, request, lines in
+            let result = await writeStory(id: idea.id, idea: idea.idea, run: run, planRules: plan, actRules: act) { rules, request, lines in
                 var text = ""
                 for try await part in LanguageModelSession(model: model, instructions: rules).streamResponse(to: request, options: options) {
                     text = part.content

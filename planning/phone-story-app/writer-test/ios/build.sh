@@ -33,8 +33,10 @@ if [ -n "${KOKORO:-}" ]; then
   fi
   xcrun --sdk iphoneos metal -std=metal3.1 -mios-version-min=26.0 Glass.metal -o "$APP/default.metallib"
 fi
-xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift StoryLoop.swift Voices.swift Pronounce.swift ${EXTRA[@]+"${EXTRA[@]}"} -o "$APP/WriterTest"
-cp ../prompts.json ../ideas.json ../voice_script.json "$APP/"
+xcrun --sdk iphoneos swiftc -parse-as-library -O -target arm64-apple-ios26.0 -sdk "$SDK" App.swift Script.swift Banks.swift Writers.swift StoryLoop.swift Voices.swift Pronounce.swift ${EXTRA[@]+"${EXTRA[@]}"} -o "$APP/WriterTest"
+cp ../prompts.json ../voice_script.json "$APP/"
+# The source banks: only what the phone reads, not the notes they are made from.
+(cd .. && for f in banks/banks.json banks/*/{ideas,rules,deck,stories,plays}.json; do [ -f "$f" ] && mkdir -p "$OLDPWD/$APP/$(dirname "$f")" && cp "$f" "$OLDPWD/$APP/$f"; done; true)
 cat > "$APP/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

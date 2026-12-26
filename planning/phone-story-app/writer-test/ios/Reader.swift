@@ -9,14 +9,14 @@ import SwiftUI
     private(set) var trouble = ""
     private var work: Task<Void, Never>?
 
-    func start(_ text: String, voice: KokoroVoice) {
+    func start(_ text: String, voice: KokoroVoice, title: String? = nil) {
         guard !working else { return }
         working = true   // at once, so a second tap finds it busy
-        work = Task { working = false; await read(text, voice: voice) }
+        work = Task { working = false; await read(text, voice: voice, title: title) }
     }
     func cancel() { work?.cancel() }
 
-    func read(_ text: String, voice: KokoroVoice) async {
+    func read(_ text: String, voice: KokoroVoice, title given: String? = nil) async {
         let pieces = Reading.pieces(text)
         guard !working, !pieces.isEmpty else { return }
         working = true; done = 0; total = pieces.count; trouble = ""; last = nil
@@ -41,7 +41,7 @@ import SwiftUI
         if Task.isCancelled { return }
         let id = UUID(), words = text.split(whereSeparator: \.isWhitespace)
         do { try saveStereo(clip, as: "read.wav") } catch { trouble = "Could not save it. \(error.localizedDescription)"; return }
-        let title = words.prefix(6).joined(separator: " ") + (words.count > 6 ? "…" : "")
+        let title = given ?? words.prefix(6).joined(separator: " ") + (words.count > 6 ? "…" : "")
         let kept = Shelf.shared.keep(ShelfItem(id: id, kind: .audio, title: title, seconds: Double(clip.left.count) / 48000, made: Date(), cues: cues), sound: .documentsDirectory.appending(path: "read.wav"))
         guard kept else { trouble = Shelf.shared.trouble; return }
         last = id
@@ -54,8 +54,10 @@ struct ReadView: View {
     let held: String?   // why it has to wait, when something else needs the phone
     @SceneStorage("words") private var words = ""
     @SceneStorage("voice") private var voice = 26
+    @State private var page: (title: String, text: String)?   // the classic in the box, until its words are changed
     @FocusState private var typing: Bool
     private let shelf = Shelf.shared
+    private let shelves = Banks.shared.all.filter { $0.makes.contains(Make.audio.rawValue) && $0.source == .library }.compactMap { bank in (try? Banks.shared.stories(bank)).map { (bank: bank, stories: $0) } }
     private static let voices: [KokoroVoice] = [26, 3, 14, 21, 16, 2, 27, 9].map { KokoroVoice(id: $0) }
 
     var body: some View {
@@ -66,6 +68,13 @@ struct ReadView: View {
                     .lineLimit(5...12).focused($typing).padding(14)
                     .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
+                ForEach(shelves, id: \.bank.id) { shelf in
+                    Menu {
+                        ForEach(shelf.stories, id: \.id) { story in
+                            Menu(story.title) { ForEach(story.scenes.indices, id: \.self) { n in Button("Part \(n + 1): \(story.scenes[n].place)") { page = ("\(story.title), part \(n + 1), by \(story.author)", story.scenes[n].text); words = story.scenes[n].text } } }
+                        }
+                    } label: { Label("Or read one of the \(shelf.bank.name.lowercased())", systemImage: shelf.bank.icon).font(.headline).foregroundStyle(Ink.gold).frame(minHeight: 44) }.disabled(reader.working)
+                }
                 Text("Voice").font(.headline)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) { ForEach(Self.voices, id: \.self) { chip($0) } }.padding(.horizontal, 20)
@@ -77,7 +86,7 @@ struct ReadView: View {
                         Button("Stop") { reader.cancel() }.font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
                     }
                 } else {
-                    Button { typing = false; reader.start(words, voice: KokoroVoice(id: Int32(voice))) } label: { Text("Read it").frame(maxWidth: .infinity) }
+                    Button { typing = false; reader.start(words, voice: KokoroVoice(id: Int32(voice)), title: page?.text == words ? page?.title : nil) } label: { Text("Read it").frame(maxWidth: .infinity) }
                         .buttonStyle(Big()).disabled(held != nil || Reading.pieces(words).isEmpty)
                 }
                 if let held { Text(held).font(.callout) }
