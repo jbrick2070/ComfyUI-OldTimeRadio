@@ -21,7 +21,7 @@ enum Fold: Equatable {
         if whole.height < 500 { return .turned }
         if w >= 800, w > h { return .spread(left: (w * 0.62).rounded()) }
         if w >= 600, h >= w { return .tower }
-        return whole.width >= 420 && whole.height < whole.width * 1.6 ? .pocket : .phone
+        return whole.width >= 420 && whole.width < 500 && whole.height < 750 ? .pocket : .phone   // no other iPhone is this short for its width, and a small iPad window keeps the picture
     }
 
     /// The row being said or heard at this moment, or the last one before it.

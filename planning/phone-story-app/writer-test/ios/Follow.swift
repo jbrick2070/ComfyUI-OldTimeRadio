@@ -7,7 +7,8 @@ struct ScriptRoll: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.dynamicTypeSize) private var type
     @State private var now: Int?
-    @State private var held = false   // someone is reading ahead, so the page stays where they put it
+    @State private var held = false     // someone is reading ahead, so the page stays where they put it
+    @State private var resting = false  // and their finger is off it
 
     var body: some View {
         let rows = show.lines
@@ -15,15 +16,15 @@ struct ScriptRoll: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) { ForEach(rows.indices, id: \.self) { n in line(rows[n], on: n == now).id(n) } }.padding(.horizontal, 16).padding(.vertical, 20)
             }
-            .onScrollPhaseChange { _, phase in if phase == .interacting { held = true } }
-            .onChange(of: now) { if !held, let now { withAnimation(calm ? nil : .snappy) { page.scrollTo(now, anchor: type.isAccessibilitySize ? .top : .center) } } }
-            .task(id: held) {   // back to the show a few seconds after the last touch
-                guard held, (try? await Task.sleep(for: .seconds(6))) != nil else { return }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { held = true; resting = false } else if phase == .idle { resting = true } }
+            .onChange(of: now) { if !held, !UIAccessibility.isVoiceOverRunning, let now { withAnimation(calm ? nil : .snappy) { page.scrollTo(now, anchor: type.isAccessibilitySize ? .top : .center) } } }
+            .task(id: held && resting) {   // back to the show a few seconds after the last touch
+                guard held, resting, (try? await Task.sleep(for: .seconds(6))) != nil else { return }
                 held = false
                 if let now { withAnimation(calm ? nil : .snappy) { page.scrollTo(now, anchor: type.isAccessibilitySize ? .top : .center) } }
             }
         }
-        .task { let starts = rows.map(\.start); while !Task.isCancelled { let at = Fold.row(starts, at: show.time); if at != now { now = at }; try? await Task.sleep(for: .milliseconds(200)) } }
+        .task { let starts = rows.map(\.start); while !Task.isCancelled { let at = Fold.row(starts, at: show.seen); if at != now { now = at }; try? await Task.sleep(for: .milliseconds(200)) } }
         .accessibilityLabel("Script")
     }
 
@@ -47,18 +48,19 @@ struct PocketPage: View {
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-            let rows = show.lines, now = Fold.row(rows.map(\.start), at: show.time).map { rows[$0] }
+            let rows = show.lines, now = Fold.row(rows.map(\.start), at: show.seen).map { rows[$0] }
             VStack(spacing: 14) {
                 if !type.isAccessibilitySize { PosterPicture(id: show.item.id).aspectRatio(2 / 3, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14)).shadow(color: .black.opacity(0.5), radius: 14, y: 6).layoutPriority(1) }
                 VStack(alignment: .leading, spacing: 10) {
                     Text(show.item.title).font(Face.head(.title3)).foregroundStyle(Ink.gold).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     if let now {
                         if !now.who.isEmpty { Text(now.who).textCase(.uppercase).font(Face.text(.footnote, bold: true)).foregroundStyle(Ink.hint) }
-                        ScrollView { Text(now.who.isEmpty ? "[\(now.text)]" : now.text).font(Face.text(.title3, bold: true)).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
+                        ScrollView { Text(now.who.isEmpty ? "[\(now.text)]" : now.text).font(Face.text(.title3, bold: true)).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize).id(now.start)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).frame(height: type.isAccessibilitySize ? nil : 168, alignment: .top)
             }.padding(.horizontal, 22).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .task { while !Task.isCancelled { show.watch(); try? await Task.sleep(for: .milliseconds(33)) } }   // the picture does this elsewhere: it notices that the sound has ended
     }
 }
 

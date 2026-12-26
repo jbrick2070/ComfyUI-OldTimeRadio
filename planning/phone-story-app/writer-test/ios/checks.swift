@@ -452,6 +452,7 @@ import ImageIO
   ok(held(780, 402) == .turned && held(678, 440) == .turned, "a phone on its side is all picture")
   ok(Fold.plan(CGSize(width: 382, height: 660), whole: CGSize(width: 466, height: 678)) == .pocket && Fold.plan(CGSize(width: 594, height: 440), whole: CGSize(width: 678, height: 466)) == .turned, "a closed Duo is a pocket radio, and all picture on its side")
   ok(held(951, 640) == .spread(left: 590) && held(669, 910) == .tower && held(1032, 1330) == .tower && held(1376, 990) == .spread(left: 853), "a big flat screen has the script too")
+  ok([(500.0, 500.0), (700, 600), (599, 700), (320, 1000)].allSatisfy { held($0.0, $0.1) == .phone } && held(700, 480) == .turned, "a small iPad window keeps the picture")
   ok(held(669, 910, CGRect(x: 0, y: 445, width: 669, height: 20)) == .laptop(top: 445, gap: 20), "standing half open: the picture stays above the fold")
   ok(held(951, 640, CGRect(x: 465, y: 0, width: 20, height: 640)) == .book(left: 465, gap: 20), "half open like a book: one side each")
   ok(held(669, 910, CGRect(x: 0, y: 40, width: 669, height: 20)) == .tower, "a fold at the edge leaves no room, so the page stays whole")

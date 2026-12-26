@@ -162,7 +162,7 @@ struct TheaterView: View {
         switch plan {
         case .phone:   // captions are part of the picture and cannot grow, so very large text gets the script as well
             if type.isAccessibilitySize { VStack(spacing: 0) { bar(); stage.aspectRatio(16 / 9, contentMode: .fit); ScriptRoll(show: show); foot } } else { VStack(spacing: 0) { bar(); stage; foot } }
-        case .pocket: VStack(spacing: 0) { bar(small: true); if pocket { PocketPage(show: show); trouble } else { stage }; foot }
+        case .pocket: VStack(spacing: 0) { bar(small: true); if pocket { ZStack { PocketPage(show: show).opacity(show.open ? 1 : 0.25); waiting } } else { stage }; foot }
         case .laptop(let top, let gap):
             VStack(spacing: 0) {
                 stage.frame(height: top)
@@ -192,13 +192,16 @@ struct TheaterView: View {
             }
         }
     }
-    @ViewBuilder private var trouble: some View { if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } }
+    /// What went wrong, or that the show is still being opened.
+    @ViewBuilder private var waiting: some View {
+        if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } else if !show.open { VStack(spacing: 14) { ProgressView().tint(Ink.gold); if show.directing { Text("The AI is reading the show to choose its light and camera.").font(Face.text(.callout)).multilineTextAlignment(.center) } }.padding(24) }
+    }
 
     private func awake(_ on: Bool) { guard on != kept else { return }; kept = on; if on { Awake.begin() } else { Awake.end() } }
     private var stage: some View {
         ZStack {
             StageView(show: show, captions: captions, calm: calm, lift: side && lifted ? 0.21 : 0).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)
-            if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } else if !show.open { VStack(spacing: 14) { ProgressView().tint(Ink.gold); if show.directing { Text("The AI is reading the show to choose its light and camera.").font(Face.text(.callout)).multilineTextAlignment(.center) } }.padding(24) }
+            waiting
         }
     }
     private func bar(small: Bool = false) -> some View {
