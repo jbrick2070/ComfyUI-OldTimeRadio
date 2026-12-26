@@ -447,6 +447,15 @@ import ImageIO
   func finale(_ band: [Part: Clip]) -> Score.Mix { Score.produce(voices: speechy, cues: lengthy, style: .organ, title: "T", places: ["a room", "a room", "a room", "a room"], band: band) }
   let with = finale([.ending: tone, .open: tone]), without = finale([.open: tone]), end = Int((with.cues.last!.end - 5) * 48000)
   ok((end..<(end + 4800)).contains { abs(with.sound.right[$0] - without.sound.right[$0]) > 1e-4 }, "a long last scene ends with music")
+  func held(_ w: Double, _ h: Double, _ crease: CGRect? = nil) -> Fold { Fold.plan(CGSize(width: w, height: h), crease: crease) }
+  ok(held(402, 780) == .phone && held(375, 647) == .phone && held(440, 860) == .phone, "phones keep the page they had")
+  ok(held(780, 402) == .turned && held(678, 440) == .turned, "a phone on its side is all picture")
+  ok(Fold.plan(CGSize(width: 382, height: 660), whole: CGSize(width: 466, height: 678)) == .pocket && Fold.plan(CGSize(width: 594, height: 440), whole: CGSize(width: 678, height: 466)) == .turned, "a closed Duo is a pocket radio, and all picture on its side")
+  ok(held(951, 640) == .spread(left: 590) && held(669, 910) == .tower && held(1032, 1330) == .tower && held(1376, 990) == .spread(left: 853), "a big flat screen has the script too")
+  ok(held(669, 910, CGRect(x: 0, y: 445, width: 669, height: 20)) == .laptop(top: 445, gap: 20), "standing half open: the picture stays above the fold")
+  ok(held(951, 640, CGRect(x: 465, y: 0, width: 20, height: 640)) == .book(left: 465, gap: 20), "half open like a book: one side each")
+  ok(held(669, 910, CGRect(x: 0, y: 40, width: 669, height: 20)) == .tower, "a fold at the edge leaves no room, so the page stays whole")
+  ok(Fold.row([0, 2, 5], at: 1.9) == 0 && Fold.row([0, 2, 5], at: 2) == 1 && Fold.row([1], at: 0) == nil && Fold.row([0, 2, 5], at: 99) == 2, "the script follows the show")
   let shy = try? await WriterRoom(banks: banks) { _, _, _ in "I can't describe a robot like that." }.detail("a robot in a garden")
   let sure = try? await WriterRoom(banks: banks) { _, _, _ in "A grey wolf pair under a cold moon." }.detail("two wolves")
   ok(shy == nil && sure == "A grey wolf pair under a cold moon.", "a refusal does not replace their words")

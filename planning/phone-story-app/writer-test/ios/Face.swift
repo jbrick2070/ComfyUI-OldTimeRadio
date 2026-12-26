@@ -19,6 +19,8 @@ enum Face {
         guard narrow else { return strong ? Font.system(style).bold() : .system(style) }
         return strong || style == .headline ? .custom(bold, size: points(style) * 1.14, relativeTo: style) : .custom("HelveticaNeue", size: points(style), relativeTo: style)
     }
+    /// Minutes and seconds beside a slider.
+    static var clock: Font { narrow ? .custom(bold, size: 16, relativeTo: .footnote) : .system(.footnote, design: .monospaced, weight: .bold) }
     /// The work log and the drawn stages, at a size the drawing works out itself.
     static func log(_ size: CGFloat, _ weight: Font.Weight) -> Font {
         narrow ? .custom(weight == .black || weight == .heavy ? black : bold, fixedSize: size * 1.15) : .system(size: size, weight: weight, design: .monospaced)

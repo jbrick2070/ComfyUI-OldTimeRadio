@@ -193,26 +193,23 @@ struct StudioView: View {
                     Slider(value: Binding(get: { studio.playTime }, set: { studio.seek($0) }), in: 0...max(1, studio.length)).tint(Ink.gold)
                         .accessibilityLabel("Place in the show").accessibilityValue(clock(studio.playTime))
                     Text(clock(studio.length))
-                }.font(mono(14, .bold)).padding(.horizontal, 20).frame(minHeight: 44)
+                }.font(Face.clock).dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.horizontal, 20).frame(minHeight: 44)
             }
-            HStack(spacing: 10) {
+            Row(spacing: 10) {
                 Text("Music").font(Face.text(.headline)).lineLimit(1).minimumScaleFactor(0.6)
                 Picker("Music", selection: Binding(get: { studio.learning ?? studio.music }, set: { studio.change(to: $0) })) {
                     ForEach(studio.styles, id: \.self) { Text($0.rawValue) }
                 }.pickerStyle(.menu).tint(Ink.gold).fixedSize().disabled(studio.mixing || drawing)
-                Spacer()
+                Spacer(minLength: 0).frame(maxHeight: 1)
                 if studio.learning != nil {
                     Text("\(Int(studio.bandShare * 100))%").font(Face.text(.callout)).monospacedDigit().accessibilityLabel("Making the new music, \(Int(studio.bandShare * 100)) percent")
                     ProgressView(value: studio.bandShare).tint(Ink.gold).frame(width: 60).accessibilityHidden(true)
                 }
-            }.padding(.horizontal, 20).frame(minHeight: 44).dynamicTypeSize(...DynamicTypeSize.accessibility1)   // one row, so any larger and it is wider than the phone
+            }.padding(.horizontal, 20).frame(minHeight: 44).dynamicTypeSize(...DynamicTypeSize.accessibility3)   // twice the usual size and more; any larger and the name of the music is wider than the phone
             if let origin = studio.script?.origin, let link = URL(string: origin.link) {
                 Link(destination: link) { Label("The real news, from \(origin.outlet)", systemImage: "arrow.up.right.square").font(Face.text(.callout)).multilineTextAlignment(.leading) }.foregroundStyle(Ink.gold).padding(.horizontal, 20).frame(minHeight: 44)
             }
-            HStack(spacing: 24) {
-                if studio.script != nil { Button("Script", systemImage: "doc.text") { reading = true } }
-                Button("Share", systemImage: "square.and.arrow.up") { studio.pause(); sharing = true }.disabled(studio.mixing || studio.learning != nil || !studio.unkept.isEmpty)
-            }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            ViewThatFits(in: .horizontal) { HStack(spacing: 24) { extras }; VStack(spacing: 8) { extras }}.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .sheet(isPresented: $sharing) { ShareSheet(id: studio.shelfID) }
             .sheet(isPresented: $reading) { if let script = studio.script { ScriptSheet(script: script) { pages in studio.home(); Task { try? await Task.sleep(for: .seconds(0.7)); changing = Change(pages: pages, replacing: nil) } } } }
             ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(Face.text(.callout)).foregroundStyle(Ink.red).padding(.horizontal, 16) }
@@ -220,6 +217,10 @@ struct StudioView: View {
         if studio.stage == .ready || studio.stage == .failed {
             ViewThatFits(in: .horizontal) { HStack(spacing: 12) { choices }; VStack(spacing: 10) { choices } }.padding(.horizontal, 16).padding(.vertical, 10)   // very large text stacks them
         }
+    }
+    @ViewBuilder private var extras: some View {
+        if studio.script != nil { Button("Script", systemImage: "doc.text") { reading = true } }
+        Button("Share", systemImage: "square.and.arrow.up") { studio.pause(); sharing = true }.disabled(studio.mixing || studio.learning != nil || !studio.unkept.isEmpty)
     }
     @ViewBuilder private var choices: some View {
         if studio.stage == .ready {

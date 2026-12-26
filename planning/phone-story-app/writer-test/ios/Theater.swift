@@ -26,6 +26,8 @@ actor Drawer {
 /// One show being watched. The sound is the clock; after it ends, a plain clock runs on until the credits are over.
 @MainActor @Observable final class Screening: Identifiable {
     let item: ShelfItem
+    /// What is said and heard, in order: every line, and the sounds that were really played.
+    @ObservationIgnored private(set) lazy var lines: [Cue] = item.cues.filter { $0.end > $0.start && (!$0.who.isEmpty || $0.effect != nil && $0.effect != Effects.off && $0.effect != Effects.none) }
     private(set) var reel: Reel
     private(set) var look = "shadow"      // the look it is seen in now
     private(set) var version = 0          // goes up when the picture changes while the time does not
@@ -122,10 +124,12 @@ actor Drawer {
 struct TheaterView: View {
     @State private var show: Screening
     @AppStorage("captions") private var captions = true
+    @Environment(\.dynamicTypeSize) private var type
+    @AppStorage("pocket") private var pocket = true   // a closed Duo shows the poster and the words, not the picture
+    @State private var side = false   // a phone on its side
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var calm
-    @Environment(\.verticalSizeClass) private var tall
     @State private var controls = true
     @State private var lifted = true   // captions stay up until the buttons have faded
     @State private var sharing = false
@@ -135,16 +139,10 @@ struct TheaterView: View {
     init(_ show: Screening) { _show = State(initialValue: show) }
 
     var body: some View {
-        let side = tall == .compact
-        ZStack {
-            Ink.night.ignoresSafeArea()
-            if side { stage.aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea().onTapGesture { withAnimation(.snappy) { controls.toggle() } } }
-            VStack(spacing: 0) {
-                if !side || controls { bar }
-                if side { Spacer(minLength: 0) } else { stage }
-                if !side || controls { foot }
-            }.background { if side && controls { LinearGradient(colors: [Ink.night.opacity(0.85), .clear, Ink.night.opacity(0.9)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) } }
-        }
+        GeometryReader { space in
+            let plan = Fold.plan(space.size, whole: CGSize(width: space.size.width + space.safeAreaInsets.leading + space.safeAreaInsets.trailing, height: space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom), crease: crease(space))
+            pages(plan).frame(width: space.size.width, height: space.size.height).onChange(of: plan == .turned, initial: true) { side = $1 }
+        }.background(Ink.night.ignoresSafeArea())
         .foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).statusBarHidden(side).persistentSystemOverlays(side && !controls ? .hidden : .automatic)
         .task { await show.start() }
         .onAppear { Turning.allow(true); if Trial.words.contains("sideways") { Task { try? await Task.sleep(for: .seconds(1.5)); Turning.lie() } } }
@@ -160,35 +158,72 @@ struct TheaterView: View {
         .onChange(of: show.playing, initial: true) { awake(show.playing) }
     }
 
+    @ViewBuilder private func pages(_ plan: Fold) -> some View {
+        switch plan {
+        case .phone:   // captions are part of the picture and cannot grow, so very large text gets the script as well
+            if type.isAccessibilitySize { VStack(spacing: 0) { bar(); stage.aspectRatio(16 / 9, contentMode: .fit); ScriptRoll(show: show); foot } } else { VStack(spacing: 0) { bar(); stage; foot } }
+        case .pocket: VStack(spacing: 0) { bar(small: true); if pocket { PocketPage(show: show); trouble } else { stage }; foot }
+        case .laptop(let top, let gap):
+            VStack(spacing: 0) {
+                stage.frame(height: top)
+                Color.clear.frame(height: gap)
+                VStack(spacing: 0) { bar(); ScriptRoll(show: show); foot }.frame(maxWidth: 900).frame(maxHeight: .infinity)
+            }
+        case .book(let left, let gap):
+            HStack(spacing: 0) {
+                VStack(spacing: 0) { bar(); stage; foot }.frame(width: left)
+                Color.clear.frame(width: gap)
+                ScriptRoll(show: show).frame(maxWidth: .infinity)
+            }
+        case .spread(let left):
+            HStack(spacing: 0) {
+                VStack(spacing: 0) { bar(); stage; foot }.frame(width: left)
+                ScriptRoll(show: show).frame(maxWidth: .infinity).background(Ink.panel.opacity(0.35).ignoresSafeArea())
+            }
+        case .tower: VStack(spacing: 0) { bar(); stage.aspectRatio(16 / 9, contentMode: .fit); foot; ScriptRoll(show: show) }
+        case .turned:
+            ZStack {
+                stage.aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea().onTapGesture { withAnimation(.snappy) { controls.toggle() } }
+                VStack(spacing: 0) {
+                    if controls { bar() }
+                    Spacer(minLength: 0)
+                    if controls { foot }
+                }.background { if controls { LinearGradient(colors: [Ink.night.opacity(0.85), .clear, Ink.night.opacity(0.9)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) } }
+            }
+        }
+    }
+    @ViewBuilder private var trouble: some View { if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } }
+
     private func awake(_ on: Bool) { guard on != kept else { return }; kept = on; if on { Awake.begin() } else { Awake.end() } }
     private var stage: some View {
         ZStack {
-            StageView(show: show, captions: captions, calm: calm, lift: tall == .compact && lifted ? 0.21 : 0).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)
+            StageView(show: show, captions: captions, calm: calm, lift: side && lifted ? 0.21 : 0).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)
             if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } else if !show.open { VStack(spacing: 14) { ProgressView().tint(Ink.gold); if show.directing { Text("The AI is reading the show to choose its light and camera.").font(Face.text(.callout)).multilineTextAlignment(.center) } }.padding(24) }
         }
     }
-    private var bar: some View {
+    private func bar(small: Bool = false) -> some View {
         HStack(spacing: 4) {
-            Button { dismiss() } label: { icon("xmark") }.accessibilityLabel("Close")
-            Text(show.item.title).font(Face.text(.headline)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            Button { dismiss() } label: { icon("xmark") }.accessibilityLabel("Close").accessibilityShowsLargeContentViewer { Label("Close", systemImage: "xmark") }
+            if small && pocket { Spacer(minLength: 0) } else { Text(show.item.title).font(Face.text(.headline)).dynamicTypeSize(...DynamicTypeSize.accessibility1).lineLimit(2).minimumScaleFactor(0.5).multilineTextAlignment(.center).frame(maxWidth: .infinity) }
+            if small { Button { pocket.toggle() } label: { icon(pocket ? "play.rectangle" : "radio") }.accessibilityLabel(pocket ? "Show the picture" : "Show the poster and the words").accessibilityShowsLargeContentViewer { Label(pocket ? "Picture" : "Poster", systemImage: pocket ? "play.rectangle" : "radio") } }
             RoutePicker().frame(width: 48, height: 48).accessibilityLabel("Play the sound on a speaker or TV")
-            Button { picking = true } label: { icon("paintbrush.fill") }.disabled(!show.open).accessibilityLabel("Pick a look")
-            Button { show.pause(); sharing = true } label: { icon("square.and.arrow.up") }.disabled(!show.open).accessibilityLabel("Share")
-            Button { captions.toggle() } label: { icon(captions ? "captions.bubble.fill" : "captions.bubble") }.accessibilityLabel("Captions").accessibilityValue(captions ? "On" : "Off")
+            Button { picking = true } label: { icon("paintbrush.fill") }.disabled(!show.open).accessibilityLabel("Pick a look").accessibilityShowsLargeContentViewer { Label("Look", systemImage: "paintbrush.fill") }
+            Button { show.pause(); sharing = true } label: { icon("square.and.arrow.up") }.disabled(!show.open).accessibilityLabel("Share").accessibilityShowsLargeContentViewer { Label("Share", systemImage: "square.and.arrow.up") }
+            Button { captions.toggle() } label: { icon(captions ? "captions.bubble.fill" : "captions.bubble") }.accessibilityLabel("Captions").accessibilityValue(captions ? "On" : "Off").accessibilityShowsLargeContentViewer { Label(captions ? "Captions on" : "Captions off", systemImage: "captions.bubble") }
         }.padding(.horizontal, 10)
     }
-    private func icon(_ name: String) -> some View { Image(systemName: name).font(Face.text(.title3, bold: true)).foregroundStyle(Ink.gold).frame(width: 48, height: 48).contentShape(Rectangle()) }
+    private func icon(_ name: String) -> some View { Image(systemName: name).font(Face.text(.title3, bold: true)).foregroundStyle(Ink.gold).frame(width: 48, height: 48).contentShape(Rectangle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
     private func clock(_ t: Double) -> String { String(format: "%d:%02d", Int(t) / 60, Int(t) % 60) }
     private var foot: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { _ in
             HStack(spacing: 12) {
                 Button { show.playing ? show.pause() : show.play() } label: {
-                    Image(systemName: show.playing ? "pause.fill" : "play.fill").font(Face.text(.title2)).foregroundStyle(Ink.night).contentTransition(.symbolEffect(.replace)).frame(width: 56, height: 56).background(Circle().fill(Ink.gold))
+                    Image(systemName: show.playing ? "pause.fill" : "play.fill").font(Face.text(.title2)).dynamicTypeSize(...DynamicTypeSize.xxxLarge).foregroundStyle(Ink.night).contentTransition(.symbolEffect(.replace)).frame(width: 56, height: 56).background(Circle().fill(Ink.gold))
                 }.buttonStyle(.plain).disabled(!show.open).accessibilityLabel(show.playing ? "Pause" : "Play")
                 Text(clock(show.time))
                 Slider(value: Binding(get: { show.time }, set: { show.seek($0) }), in: 0...max(1, show.reel.seconds)).accessibilityLabel("Place in the show").accessibilityValue(clock(show.time))
                 Text(clock(show.reel.seconds))
-            }.font(mono(14, .bold)).padding(.horizontal, 20).padding(.vertical, 12)
+            }.font(Face.clock).dynamicTypeSize(...DynamicTypeSize.accessibility2).padding(.horizontal, 20).padding(.vertical, 12)
         }
     }
 }
@@ -220,7 +255,7 @@ private struct StageView: UIViewRepresentable {
         func beat() {
             show.watch()
             // A little under the sharpest the screen can show: no eye can tell in a moving picture, and it takes a third less work and heat.
-            let scale = min(2.4, window?.screen.scale ?? 2, 1500 / max(1, bounds.width)), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
+            let scale = min(2.4, max(1, traitCollection.displayScale), 1500 / max(1, bounds.width)), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
             let want = "\(time) \(size) \(captions) \(calm) \(lift) \(show.version)"
             guard !busy, want != drawn, let drawer = show.drawer, size.width > 1 else { return }
             busy = true; drawn = want

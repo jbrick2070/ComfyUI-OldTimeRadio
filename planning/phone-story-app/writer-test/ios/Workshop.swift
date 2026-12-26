@@ -185,7 +185,7 @@ private struct FrontDoor: View {
         ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(wide > 640 && !type.isAccessibilitySize ? "What do you want to make?" : "What do you\nwant to make?").textCase(.uppercase).font(mono(min(big, 60), .black)).lineSpacing(-6)
-                    .minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.top, 8).padding(.bottom, 6)
+                    .lineLimit(type.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.top, 8).padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
                 if studio.stage != .making { ForEach(studio.drafts) { draft in Unfinished(title: draft.script.title, busy: reader.working || easel.working || studio.mixing, finish: { studio.finishDraft(draft); path.append(.radio) }, drop: { studio.dropDraft(draft) }) } }
                 let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12)), across = wide > 640 && !type.isAccessibilitySize
