@@ -77,6 +77,6 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 1. **Jeffrey:** registering `com.jbrick2070.storyster` at Apple. The store build already uses it. It can never change after the first release.
 2. A phone number for the review contact, which Jeffrey types in App Store Connect himself, as for MouthLife.
 3. **Jeffrey:** a store signing profile and an app record at Apple. Both change the account, so nobody makes them without his word.
-4. **Jeffrey:** Mini Pixel Art's training pictures came from another model (Krea). Its own license is MIT; decide whether that is clear enough to sell.
+4. Settled: Mini Pixel Art stays in. Its license is MIT; its training pictures came from another model (Krea). Jeffrey decided on December 26, 2026.
 5. A run on a real iPad.
 6. Shakespeare is left out of the store build, because the Folger text is for noncommercial use. A public-domain text could bring it back.
