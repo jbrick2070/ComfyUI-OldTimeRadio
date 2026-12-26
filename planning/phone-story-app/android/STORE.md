@@ -1,6 +1,6 @@
 # The Google Play page, draft of December 26, 2026
 
-Nothing here is on Google Play yet.
+Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). The words, icon, feature graphic and six phone pictures are saved there as a draft. Nothing is sent for review or public.
 
 ## Words
 
@@ -56,5 +56,5 @@ Nothing here is on Google Play yet.
 ## Testers
 
 Google's page says a personal account made after November 13, 2023 "must run a closed test for their app": 12 testers, 14 days in a row.
-It does not say whether a second app is let off. MouthLife passed on this account; Play Console shows the answer once Storyster exists there.
-If it asks for testers: add the Google Group testers-community@googlegroups.com to the closed test, then give Testers Community the join link.
+Play Console asks this of Storyster too, although MouthLife passed on this account. Then Jeffrey applies for production and answers questions about the test.
+Add the Google Group testers-community@googlegroups.com to the closed test, then give Testers Community the join link.
