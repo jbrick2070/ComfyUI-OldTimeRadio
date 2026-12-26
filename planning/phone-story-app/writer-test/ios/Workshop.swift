@@ -7,7 +7,7 @@ enum Make: String, Codable, CaseIterable, Hashable, Sendable {
     var name: String { switch self { case .radio: "Radio drama"; case .pictures: "Pictures"; case .audio: "Just audio"; case .video: "Radio with video" } }
     var line: String {
         switch self {
-        case .radio: "Your idea, a classic, or Shakespeare."
+        case .radio: "Your idea, today’s news, or a classic."
         case .pictures: "People, places and props."
         case .audio: "Your words, out loud."
         case .video: "The same show, with the cast on screen."

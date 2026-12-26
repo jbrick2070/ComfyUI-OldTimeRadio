@@ -116,7 +116,7 @@ struct Banks: Sendable {
         switch bank.source {
         case .typed: return try (read("\(bank.id)/ideas.json") as [StoryIdea]).map { Offer(id: $0.id, title: $0.idea, line: "") }
         case .library: return try stories(bank).map { Offer(id: $0.id, title: $0.title, line: $0.own == true ? $0.author : "\($0.author), \($0.year). \($0.logline)") }
-        case .feed: return try news(bank).map { Offer(id: $0.link, title: $0.title, line: [$0.outlet.prefix(1).uppercased() + $0.outlet.dropFirst(), $0.date].filter { !$0.isEmpty }.joined(separator: ", ")) }
+        case .feed: return try news(bank).map { Offer(id: $0.key, title: $0.title, line: [$0.outlet.prefix(1).uppercased() + $0.outlet.dropFirst(), $0.date].filter { !$0.isEmpty }.joined(separator: ", ")) }
         case .plays: return try (read("\(bank.id)/plays.json") as [Play]).map { Offer(id: $0.id, title: $0.title, line: "\($0.where). \($0.announce)") }
         case .dealt:
             let deck: Deck = try read("\(bank.id)/deck.json"), hands = [deck.who, deck.does, deck.what, deck.where].map { $0.shuffled() }
@@ -139,7 +139,7 @@ struct Banks: Sendable {
             guard let story = try stories(bank).first(where: { $0.id == choice }) else { throw Trouble(words: "That story is not on this phone.") }
             return .story(story)
         case .feed:   // the list may have been replaced by newer news since it was shown
-            guard let item = try (news(bank) + (read("\(bank.id)/saved.json") as [News])).first(where: { $0.link == choice }) else { throw Trouble(words: "That headline is gone. Pick another.") }
+            guard let item = try (news(bank) + (read("\(bank.id)/saved.json") as [News])).first(where: { $0.key == choice || $0.link == choice }) else { throw Trouble(words: "That headline is gone. Pick another.") }
             return .news(item, shape: (try read("\(bank.id)/feeds.json") as FeedList).shapes.randomElement() ?? "")
         case .plays:
             guard let play = try (read("\(bank.id)/plays.json") as [Play]).first(where: { $0.id == choice }) else { throw Trouble(words: "That scene is not on this phone.") }

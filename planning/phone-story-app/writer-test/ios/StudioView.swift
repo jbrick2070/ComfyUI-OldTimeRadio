@@ -22,6 +22,7 @@ struct StudioView: View {
     @State private var adding = ProcessInfo.processInfo.arguments.contains("addbank")
     @State private var deleting = false
     @State private var news = News.none
+    @State private var settling = false   // the list just changed, so a tap may have been meant for the old one
     private enum News { case none, asking, today, saved }
     @Environment(\.dynamicTypeSize) private var type
     @FocusState private var typing: Bool
@@ -36,23 +37,32 @@ struct StudioView: View {
     }
 
     private var home: some View {
-        ScrollView {
+        ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(Make.radio.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 Text("Where does the story come from?").font(.title3.bold())
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
-                    ForEach(banks) { bank in BankTile(bank: bank, chosen: bank.id == self.bank?.id) { typing = false; bankID = bank.id } }
+                    ForEach(banks) { bank in BankTile(bank: bank, chosen: bank.id == self.bank?.id) { typing = false; bankID = bank.id; show(page) } }
                     Tile(icon: "plus", name: "Add your own", line: "Your ideas, a website’s news, or a script.", chosen: false) { typing = false; adding = true }
                 }
                 if let held { Text(held).font(.callout) }
+                Color.clear.frame(height: 0).id("choices").accessibilityHidden(true)
                 if let bank { choices(bank) }
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }.scrollDismissesKeyboard(.interactively)
         .onChange(of: bankID, initial: true) { deal() }
         .task(id: bankID) { await catchUp() }
-        .sheet(isPresented: $adding) { AddBank { library = Banks.shared; bankID = $0 } }
-        .onAppear { if ProcessInfo.processInfo.arguments.contains("open"), let asked = banks.first(where: { ProcessInfo.processInfo.arguments.contains($0.id) }) { bankID = asked.id } }   // "open radio classics", for tests
+        .sheet(isPresented: $adding) { AddBank { library = Banks.shared; bankID = $0; show(page) } }
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("open"), let asked = banks.first(where: { ProcessInfo.processInfo.arguments.contains($0.id) }) { bankID = asked.id; show(page) } }   // "open radio classics", for tests
         .sensoryFeedback(.selection, trigger: bankID)
+        }
+    }
+    /// Brings what the chosen bank has into sight, with the tiles still showing above it.
+    private func show(_ page: ScrollViewProxy) {
+        Task {
+            try? await Task.sleep(for: .seconds(0.1))   // the new list has to be on the page first
+            withAnimation(calm ? nil : .snappy) { page.scrollTo("choices", anchor: UnitPoint(x: 0, y: 0.35)) }
+        }
     }
 
     private var banks: [Bank] { library.all.filter { $0.makes.contains(Make.radio.rawValue) } }
@@ -64,8 +74,14 @@ struct StudioView: View {
         news = .asking
         let came = await library.refresh(bank)
         guard !Task.isCancelled else { return }
-        if came { withAnimation(calm ? nil : .snappy) { deal() } }
         news = came ? .today : .saved
+        let old = offers.map(\.id)
+        guard came else { return }
+        withAnimation(calm ? nil : .snappy) { deal() }
+        guard offers.map(\.id) != old else { return }
+        settling = true
+        try? await Task.sleep(for: .seconds(0.7))
+        settling = false
     }
     private func heading(_ bank: Bank) -> String {
         switch bank.source {
@@ -101,7 +117,7 @@ struct StudioView: View {
                     }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
                 }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(held != nil)
+            }.buttonStyle(.plain).disabled(held != nil).allowsHitTesting(!settling)
         }
         if library.isOwn(bank) {
             Button("Delete \(bank.name)", systemImage: "trash", role: .destructive) { deleting = true }.font(.headline).foregroundStyle(Ink.red).frame(minHeight: 44)

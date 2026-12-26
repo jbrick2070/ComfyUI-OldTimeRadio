@@ -5,7 +5,7 @@
     {"id": "surprise", "name": "Surprise me", "line": "Pick a card. The AI invents the rest.", "icon": "dice", "source": "dealt", "writer": "drama", "makes": ["radio", "video"], "prompt": "", "credit": "An original story, written by AI."},
     {"id": "classics", "name": "Classics", "line": "Famous stories, cut for radio.", "icon": "book.closed", "source": "library", "writer": "verbatim", "makes": ["radio", "video", "audio"], "prompt": "", "credit": "The author's own words from the public-domain text at Project Gutenberg, shortened for radio."},
     {"id": "shakespeare", "name": "Shakespeare", "line": "The real lines, word for word.", "icon": "theatermasks", "source": "plays", "writer": "verbatim", "makes": ["radio", "video"], "prompt": "", "credit": "Text from the Folger Shakespeare, folger.edu, CC BY-NC 3.0. For noncommercial use."},
-    {"id": "science", "name": "Science news", "line": "Today's science, one step further.", "icon": "atom", "source": "feed", "writer": "drama", "makes": ["radio", "video"], "prompt": "", "credit": "A made-up story, written by AI from a real headline. The announcer reads the real news at the end."},
+    {"id": "science", "name": "Science news", "line": "Today’s science, one step further.", "icon": "atom", "source": "feed", "writer": "drama", "makes": ["radio", "video"], "prompt": "", "credit": "A made-up story, written by AI from a real headline. The announcer reads the real news at the end."},
     {"id": "film_radio", "name": "Film and radio history", "line": "Mysteries from the archives.", "icon": "film", "source": "feed", "writer": "drama", "makes": ["radio", "video"], "prompt": "", "credit": "A made-up story, written by AI from real archive news. The announcer reads the real news at the end."}
   ]
 }

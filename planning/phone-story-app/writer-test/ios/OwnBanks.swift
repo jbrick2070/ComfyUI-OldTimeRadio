@@ -47,31 +47,60 @@ enum OwnBanks {
 
     static let mostWords = 1200   // about eight minutes; longer shows need more memory than some iPhones have
 
+    /// "GUARD 1", "Mara (softly)": who a label names, or nil when it is not a name.
+    private static func speaker(_ label: Substring) -> String? {
+        let parts = label.replacingOccurrences(of: #"\s*\([^)]*\)"#, with: "", options: .regularExpression).split(separator: " ")
+        guard (1...4).contains(parts.count), parts[0].first!.isUppercase, parts.allSatisfy({ $0.first!.isUppercase || $0.first!.isNumber }) else { return nil }
+        let name = parts.joined(separator: " ")
+        return name.count <= 30 ? name : nil
+    }
+    private static let notNames: Set<String> = ["REMEMBER", "LISTEN", "NOTE", "WARNING", "LOOK", "WAIT", "STOP", "YES", "NO", "BUT", "AND", "SO", "PLEASE", "QUESTION", "ANSWER"]
+
+    /// The place a scene heading gives ("" when it gives none), or nil when the line is not a heading.
+    private static func heading(_ line: String) -> String? {
+        for (rule, options) in [(#"^SCENE\b[^:]{0,6}:\s*"#, String.CompareOptions([.regularExpression, .caseInsensitive])), (#"^SCENE(\s+(\d+|[A-Z]+))?\s*([.—–-]\s*|$)"#, .regularExpression)] {
+            if let sign = line.range(of: rule, options: options) { return String(line[sign.upperBound...]) }
+        }
+        return line.range(of: #"^(INT|EXT)[./]"#, options: .regularExpression) != nil ? line : nil
+    }
+
     /// Reads a script: NAME: words, [SOUND: what], and SCENE: where. A line with no name goes on with the one before.
     static func story(title: String, author: String, text: String) throws -> Story {
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.range(of: #"^ACT\s+(\d+|[A-Z]+)\W*$"#, options: .regularExpression) == nil }
+        // When names are in capitals, "Remember: never go back." is speech, not somebody called Remember.
+        let capitals = Set(lines.compactMap { line in line.firstIndex(of: ":").flatMap { speaker(line[..<$0].drop { "[] ".contains($0) }) } }.filter { $0 == $0.uppercased() && !["SCENE", "SOUND"].contains($0) })
         var scenes: [(place: String, rows: [ScriptRow])] = [], names: [String] = []
-        for raw in text.split(whereSeparator: \.isNewline) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { continue }
-            if let sign = line.range(of: #"^SCENE\b[^:]{0,6}:"#, options: [.regularExpression, .caseInsensitive]) {
-                scenes.append((line[sign.upperBound...].trimmingCharacters(in: .whitespaces), [])); continue
-            }
+        for raw in lines {
+            if let place = heading(raw) { scenes.append((place, [])); continue }
             if scenes.isEmpty { scenes.append(("", [])) }
             let at = scenes.count - 1
-            if line.hasPrefix("[") {
-                let cue = line.trimmingCharacters(in: CharacterSet(charactersIn: "[] ")).replacingOccurrences(of: #"^SOUND\s*:?\s*"#, with: "", options: [.regularExpression, .caseInsensitive])
+            func sound(_ text: String) {
+                let cue = text.replacingOccurrences(of: #"^SOUND\s*:?\s*"#, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespaces)
                 if !cue.isEmpty { scenes[at].rows.append(ScriptRow(speaker: "", text: cue)) }
-                continue
             }
-            var who = scenes[at].rows.last?.speaker ?? "", words = line
-            if let colon = line.firstIndex(of: ":") {
-                let label = line[..<colon], parts = label.split(separator: " ")
-                if (1...3).contains(parts.count), label.count <= 30, parts.allSatisfy({ $0.first!.isUppercase }) { who = parts.joined(separator: " ").uppercased(); words = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces) }
+            var line = raw
+            if line.uppercased().hasPrefix("SOUND:") { sound(line); continue }
+            while line.hasPrefix("[") {
+                let inside = line.dropFirst().prefix { $0 != "]" }, rest = String(line.dropFirst(inside.count + 2)).trimmingCharacters(in: .whitespaces)
+                if rest.isEmpty || inside.uppercased().hasPrefix("SOUND") { sound(String(inside)) }   // "[softly] MARA: words" is only how to say it
+                line = rest
+            }
+            if line.isEmpty { continue }
+            var who = scenes[at].rows.last { !$0.speaker.isEmpty }?.speaker ?? ""
+            if let colon = line.firstIndex(of: ":"), let label = speaker(line[..<colon]), capitals.isEmpty ? !notNames.contains(label.uppercased()) : capitals.contains(label.uppercased()) {
+                who = label.uppercased(); line = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+                if who != Script.announcer, !names.contains(who) { names.append(who) }
+                if line.isEmpty { scenes[at].rows.append(ScriptRow(speaker: who, text: "")); continue }   // the words are on the next line
             }
             guard !who.isEmpty else { throw Banks.Trouble(words: "Who says “\(line.prefix(40))”? Start the line with a name and a colon.") }
-            if words.isEmpty { scenes[at].rows.append(ScriptRow(speaker: who, text: "")); continue }   // the words may be on the next line
-            if who != Script.announcer, !names.contains(who) { names.append(who) }
-            for piece in Reading.pieces(words) { scenes[at].rows.append(ScriptRow(speaker: who, text: piece)) }
+            while !line.isEmpty {   // a sound can come in the middle of a speech
+                let open = line.firstIndex(of: "[") ?? line.endIndex
+                let words = line[..<open].replacingOccurrences(of: #"^\s*\([^)]*\)\s*"#, with: "", options: .regularExpression)
+                for piece in Reading.pieces(words) { scenes[at].rows.append(ScriptRow(speaker: who, text: piece)) }
+                let inside = line[open...].dropFirst().prefix { $0 != "]" }
+                if inside.uppercased().hasPrefix("SOUND") { sound(String(inside)) }
+                line = String(line[open...].dropFirst(inside.count + 2))
+            }
         }
         for n in scenes.indices { scenes[n].rows.removeAll { !$0.speaker.isEmpty && $0.text.isEmpty } }
         let count = scenes.flatMap(\.rows).filter { !$0.speaker.isEmpty }.reduce(0) { $0 + $1.text.split(separator: " ").count }

@@ -2,7 +2,9 @@
 import Foundation
 
 /// One real news item. `text` is as published; `fact` is one whole sentence of it, for the announcer.
-struct News: Codable, Sendable, Equatable { let title: String, text: String, fact: String, outlet: String, date: String, link: String }
+struct News: Codable, Sendable, Equatable { let title: String, text: String, fact: String, outlet: String, date: String, link: String
+    var key: String { link + " " + title }   // some feeds give every item the same link
+}
 
 struct Feed: Codable, Sendable { let name: String, url: String; var keep: Bool? = nil, skip: [String]? = nil }   // keep: free to save inside the app. skip: titles with these words are left out
 struct FeedList: Codable, Sendable { let shapes: [String], feeds: [Feed] }
@@ -20,7 +22,7 @@ enum Wire {
             return got
         }
         var out: [News] = []
-        for turn in 0..<(lists.map(\.count).max() ?? 0) { for list in lists where turn < list.count && !out.contains(where: { $0.link == list[turn].link }) { out.append(list[turn]) } }
+        for turn in 0..<(lists.map(\.count).max() ?? 0) { for list in lists where turn < list.count && !out.contains(where: { $0.key == list[turn].key }) { out.append(list[turn]) } }
         return Array(out.prefix(most))
     }
 
@@ -35,6 +37,7 @@ enum Wire {
     static func read(_ data: Data, _ feed: Feed) -> [News] {
         let reader = Reader(), parser = XMLParser(data: data)
         parser.delegate = reader; parser.parse()
+        var seen = Set<String>()
         return reader.items.compactMap { item in
             let title = plain(item["title"] ?? ""), link = (item["link"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let summary = plain(item["description"] ?? item["summary"] ?? ""), page = item["encoded"] ?? item["content"] ?? item["description"] ?? item["summary"] ?? ""
@@ -42,7 +45,7 @@ enum Wire {
             guard !title.isEmpty, link.hasPrefix("https://") || link.hasPrefix("http://"), body.count >= 80, !((feed.skip ?? []) + sad).contains(where: { title.localizedCaseInsensitiveContains($0) }) else { return nil }
             return News(title: title, text: cut(body, to: words), fact: fact(in: [summary] + (parts.isEmpty ? [body] : parts)), outlet: feed.name,
                         date: day(item["pubDate"] ?? item["published"] ?? item["updated"] ?? item["date"] ?? ""), link: link)
-        }
+        }.filter { seen.insert($0.key).inserted }
     }
 
     /// The first whole sentence that tells something, or "".
@@ -51,7 +54,7 @@ enum Wire {
             var found = ""
             text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { part, _, _, stop in
                 let line = (part ?? "").trimmingCharacters(in: .whitespacesAndNewlines), lower = line.lowercased()
-                guard (50...280).contains(line.count), line.first!.isUppercase || "“\"".contains(line.first!), lower.range(of: #"\b(we|our|you|your|i|just like)\b"#, options: .regularExpression) == nil, ".!".contains(line.last!), !line.contains("…"), !["guest post", "editor’s note", "advisory", "this entry", "this week", "blog", "written by", "posted this", "this post", "archive submissions", "click "].contains(where: lower.contains) else { return }
+                guard (50...280).contains(line.count), line.first!.isUppercase || "“\"".contains(line.first!), lower.range(of: #"\b(we|our|you|your|i|just like)\b"#, options: .regularExpression) == nil, ".!".contains(line.last!), !line.contains("…"), !["guest post", "appeared first on", "editor’s note", "advisory", "this entry", "this week", "blog", "written by", "posted this", "this post", "archive submissions", "click "].contains(where: lower.contains) else { return }
                 found = line; stop = true
             }
             if !found.isEmpty { return found }
