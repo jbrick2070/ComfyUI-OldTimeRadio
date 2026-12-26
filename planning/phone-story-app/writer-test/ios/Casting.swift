@@ -44,19 +44,23 @@ enum Casting {
         func which(_ word: String, _ hers: Set<String>, _ his: Set<String>) -> String? { hers.contains(word) ? "female" : his.contains(word) ? "male" : nil }
         let told = Set(words(said).compactMap { which($0, women, men) })
         if told.count == 1 { return told.first! }   // "male or female" says nothing
-        if unseen(said) || !machines.isDisjoint(with: words(said)) { return "" }   // a probe called Lucy is no woman
+        if unseen(said) || words(said).last.map(machines.contains) == true { return "" }   // a probe called Lucy is no woman; a computer programmer may be
         let called = words(name)
         if let title = called.first.flatMap({ which($0, womanly, manly) }) { return title }
         if called.first != "the", let known = called.lazy.compactMap({ which($0, herNames, hisNames) }).first { return known }
         if let title = called.lazy.compactMap({ which($0, womanly, manly) }).first { return title }
         // "a retired waitress" is about them; whoever comes after "mourns his" or "searches for" is somebody else.
         let own = words(card).prefix(5).prefix { !["her", "his", "their", "my", "whose", "for", "of", "to", "with", "who", "that", "and", "wants"].contains($0) }
-        return own.lazy.compactMap { which($0, womanly.union(["woman", "girl"]), manly.union(["man", "boy"])) }.first ?? ""
+        for (i, word) in own.enumerated() {
+            if let grown = which(word, ["woman", "girl"], ["man", "boy"]), i == 0 || own[i - 1] != "the" { return grown }   // "hunts the man who did it"
+            if let role = which(word, womanly, manly) { return role }
+        }
+        return ""
     }
 
     /// Whether the writer meant a voice nobody can see.
     static func unseen(_ said: String) -> Bool {   // "female, soft voice" is somebody
         let slot = Set(words(said))
-        return slot.isDisjoint(with: women.union(men)) && !slot.isDisjoint(with: ["voice", "unseen", "genderless", "bodiless", "disembodied"])
+        return !slot.isDisjoint(with: ["unseen", "genderless", "bodiless", "disembodied"]) || !slot.isDisjoint(with: ["voice", "force"]) && slot.isDisjoint(with: women.union(men))
     }
 }

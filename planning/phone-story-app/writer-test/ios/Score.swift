@@ -301,8 +301,8 @@ enum Effects {
         ("whistle", ["whistle"]), ("shot", ["gun", "gunshot", "gunfire", "shot", "bang", "blast", "explosion"]), ("crash", ["crash", "thud", "slam", "bump", "smash", "fall", "falls", "drop"]), ("creak", ["creak", "groan", "hinge", "screech", "scrape", "squeak"]),
         ("steps", ["footstep", "steps", "walk", "stairs"]), ("clock", ["clock", "tick"]),
         ("foghorn", ["foghorn", "horn", "ship"]), ("siren", ["siren", "alarm"]), ("engine", ["engine", "car", "truck", "motor", "train", "boat", "whir"]),
-        ("heart", ["heart", "heartbeat", "pulse"]), ("static", ["static", "radio", "crackle", "buzz", "hum"]), ("sizzle", ["sizzle", "sizzling", "fry", "steam", "hiss", "leak"]),
-        ("rustle", ["rustle", "paper", "page", "fabric", "leaves", "shuffle"]), ("water", ["splash", "drip", "water", "pour", "bubble", "gurgle"]), ("metal", ["metal", "metallic", "clank", "clang", "clatter", "rattle", "dishes", "chain"]), ("beep", ["beep", "blip", "bleep"]), ("click", ["click", "switch", "lock", "key", "snap", "latch"]), ("door", ["door"]),
+        ("heart", ["heart", "heartbeat", "pulse"]), ("beep", ["beep", "blip", "bleep"]), ("static", ["static", "radio", "crackle", "buzz", "hum"]), ("sizzle", ["sizzle", "sizzling", "fry", "steam", "hiss", "leak"]),
+        ("rustle", ["rustle", "paper", "page", "fabric", "leaves", "shuffle"]), ("water", ["splash", "drip", "water", "pour", "bubble", "gurgle"]), ("metal", ["metal", "metallic", "clank", "clang", "clatter", "rattle", "dishes", "chain"]), ("click", ["click", "switch", "lock", "key", "snap", "latch"]), ("door", ["door"]),
         ("thump", ["clunk", "thunk", "thump"]), ("rustle", ["slide", "slid", "drag"])]   // the vaguest words come last
 
     /// "Rings" and "knocking" count, but "card" is not a car.

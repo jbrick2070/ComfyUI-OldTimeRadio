@@ -23,7 +23,7 @@ enum StoryText {
             guard let colon = clean.firstIndex(of: ":") else { continue }
             let label = clean[..<colon].trimmingCharacters(in: .whitespaces).uppercased()
             let value = clean[clean.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-            let parts = value.trimmingCharacters(in: CharacterSet(charactersIn: "| ")).split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+            let parts = value.drop { "| ".contains($0) }.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
             switch label {
             case "TITLE": plan.title = value
             case "LOGLINE": plan.logline = value
