@@ -13,7 +13,7 @@ func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .system(siz
 
 struct StudioView: View {
     let studio: Studio
-    let held: Bool   // something else is using the voices
+    let held: String?   // why it has to wait, when something else needs the phone
     @SceneStorage("idea") private var idea = ""
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -36,8 +36,8 @@ struct StudioView: View {
                     .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
                 Button { typing = false; studio.start(idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
-                    .buttonStyle(Big()).disabled(held || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
-                if held { Text("The voices are busy reading. This opens up when they are done.").font(.callout) }
+                    .buttonStyle(Big()).disabled(held != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
+                if let held { Text(held).font(.callout) }
                 Text("Or tap an idea to start").font(.headline).padding(.top, 10)
                 ForEach(Studio.ideas, id: \.id) { item in
                     Button { studio.start(item.idea) } label: {
@@ -46,8 +46,9 @@ struct StudioView: View {
                             Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
                         }
                             .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
-                    }.buttonStyle(.plain).disabled(held)
+                    }.buttonStyle(.plain).disabled(held != nil)
                 }
+                ModelCredits(models: [.writer, .voices, .band]).padding(.top, 10)
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }.scrollDismissesKeyboard(.interactively)
     }

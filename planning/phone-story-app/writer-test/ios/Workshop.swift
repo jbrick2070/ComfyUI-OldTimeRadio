@@ -8,29 +8,32 @@ enum Make: String, Codable, CaseIterable, Hashable, Sendable {
     var line: String {
         switch self {
         case .radio: "Written, voiced and scored for you."
-        case .pictures: "Characters and props."
+        case .pictures: "People, places and props."
         case .audio: "Your words, out loud."
         case .video: "The same show, with the cast on screen."
         }
     }
-    var built: Bool { self == .radio || self == .audio }
+    var built: Bool { self != .video }
 }
 
 struct Workshop: View {
     @State private var path: [Make] = []
     @State private var studio = Studio()
     @State private var reader = Reader()
+    @State private var easel = Easel()
+    @State private var models = false
     private let shelf = Shelf.shared
 
     var body: some View {
         NavigationStack(path: $path) {
-            FrontDoor(studio: studio, reader: reader)
+            FrontDoor(studio: studio, reader: reader, easel: easel, models: $models)
                 .navigationDestination(for: Make.self) { make in
                     Group {
                         switch make {
-                        case .radio: StudioView(studio: studio, held: reader.working)
-                        case .audio: ReadView(reader: reader, held: studio.stage == .making)
-                        case .pictures, .video: ComingView(make: make)
+                        case .radio: StudioView(studio: studio, held: easel.working ? "A picture is being drawn. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
+                        case .audio: ReadView(reader: reader, held: easel.working ? "A picture is being drawn. This opens up when it is done." : studio.stage == .making ? "Your show is using the voices. This opens up when it is done." : nil)
+                        case .pictures: PicturesView(easel: easel, held: studio.stage == .making ? "Your show needs the whole phone. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
+                        case .video: ComingView()
                         }
                     }
                     .toolbarBackground(.hidden, for: .navigationBar)
@@ -38,6 +41,7 @@ struct Workshop: View {
         }
         .tint(Ink.gold).foregroundStyle(Ink.cream).preferredColorScheme(.dark)
         .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio; if !studio.onStage { studio.pause() } }
+        .sheet(isPresented: $models) { ModelsPage() }
         .task { await test() }
     }
 
@@ -49,6 +53,22 @@ struct Workshop: View {
         if words.contains("clear") {
             for item in shelf.items where item.title.hasPrefix("Good evening. This is the front") { shelf.delete(item.id) }
             print("CLEARED, \(shelf.items.count) left: \(shelf.items.map(\.title))"); print("TEST_DONE")
+        }
+        if words.contains("models") { models = true }
+        if let i = words.firstIndex(of: "fetch"), i + 1 < words.count, let model = AIModel.all.first(where: { $0.id == words[i + 1] }) {   // "fetch nano pause" stops partway once
+            path = [.pictures]
+            let store = ModelStore.shared
+            store.download(model)
+            if words.contains("pause") { while store.share(model) < 0.1, store.state(model) == .loading { try? await Task.sleep(for: .milliseconds(50)) }; store.pause(model); try? await Task.sleep(for: .seconds(2)); print("PAUSED at \(store.share(model)), \(store.state(model))"); store.download(model) }
+            while store.state(model) == .loading || store.state(model) == .finishing { try? await Task.sleep(for: .milliseconds(100)) }
+            print("FETCHED \(model.id) \(store.state(model)) \(store.trouble[model.id] ?? "") free \(store.free)"); print("TEST_DONE")
+        }
+        if let i = words.firstIndex(of: "draw"), i + 2 < words.count, let model = AIModel.pictures.first(where: { $0.id == words[i + 1] }) {   // the same drawing each time
+            path = [.pictures]
+            await easel.draw(words[i + 2], with: model, seed: 11)
+            for (n, art) in easel.pictures.enumerated() { try? art?.pngData()?.write(to: .documentsDirectory.appending(path: "drawn_\(model.id)_\(n).png")) }
+            if words.contains("keep") { easel.keep(0); print("KEPT \(easel.picked ?? -1), \(shelf.items.count) on the shelf") }
+            print("PEAK \(memoryMB(peak: true)) MB"); print("TEST_DONE")
         }
         if words.contains("read") {
             path = [.audio]
@@ -63,7 +83,8 @@ struct Workshop: View {
 }
 
 private struct FrontDoor: View {
-    let studio: Studio, reader: Reader
+    let studio: Studio, reader: Reader, easel: Easel
+    @Binding var models: Bool
     private let shelf = Shelf.shared
     @ScaledMetric(relativeTo: .largeTitle) private var big = 43
     @Environment(\.dynamicTypeSize) private var type
@@ -78,6 +99,14 @@ private struct FrontDoor: View {
                 door(.audio)
                 let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 pair { door(.pictures); door(.video) }.fixedSize(horizontal: false, vertical: true)
+                Button { models = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "cpu").font(.title2).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) { Text("The AI inside").font(.headline); Text("See which models do the work, and add more.").font(.subheadline) }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.callout.bold()).foregroundStyle(Ink.gold).accessibilityHidden(true)
+                    }.multilineTextAlignment(.leading).padding(14).contentShape(Rectangle())
+                }.buttonStyle(Press())
                 ShelfList().padding(.top, 12)
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }
@@ -95,6 +124,7 @@ private struct FrontDoor: View {
         case .radio where studio.stage == .making: "Making it now: \(Int(studio.writeShare * 30 + studio.voiceShare * 70))%"
         case .radio where studio.stage == .ready: "\(studio.title) is ready"
         case .audio where reader.working: "Reading: \(reader.done) of \(reader.total)"
+        case .pictures where easel.working: "Drawing: \(easel.done) of 4"
         default: nil
         }
     }
@@ -191,9 +221,8 @@ private struct DoorArt: View {
     }
 }
 
-/// Pictures the sprite model drew on an iPhone 16 Pro, 16 by 16.
+/// Pictures Mini Pixel Art drew on an iPhone 16 Pro, 16 by 16.
 @MainActor enum Sprite {
-    static let samples = ["detective", "ghost", "potion", "cat"]
     private static var seen: [String: UIImage] = [:]
     static func image(_ name: String) -> UIImage? {
         if let hit = seen[name] { return hit }
@@ -203,26 +232,17 @@ private struct DoorArt: View {
     }
 }
 
-/// An honest page for a maker that has a plan but no engine yet.
+/// An honest page for the maker that has a plan but is not built yet.
 private struct ComingView: View {
-    let make: Make
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(make.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                Text(Make.video.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 Text("This one is not built yet.").font(.title3.bold())
-                Text(make == .pictures
-                     ? "You will type what you want, like “a ghost”, and pick from four. Here are some real ones, drawn on an iPhone 16 Pro."
-                     : "It will put your cast on screen and move them in time with their voices.")
-                    .font(.body).fixedSize(horizontal: false, vertical: true)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: make == .pictures ? 2 : 4), spacing: 12) {
-                    ForEach(make == .pictures ? Sprite.samples : ["detective", "butler", "ghost", "skull"], id: \.self) { name in
-                        if let art = Sprite.image(name) {
-                            Image(uiImage: art).interpolation(.none).resizable().scaledToFit().padding(make == .pictures ? 18 : 8)
-                                .frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 14).fill(Ink.mat)).accessibilityLabel(name)
-                        }
-                    }
-                }
+                Text("We have not found an AI that makes good video on a phone. So this page will bring drawn pictures to life: the cast moves with their voices while the picture slowly drifts and zooms.").font(.body)
+                Text("These will draw for it").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                ForEach(AIModel.pictures) { ModelCard(model: $0) }
+                RoomLeft()
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }.background(Ink.night.ignoresSafeArea())
     }
@@ -244,17 +264,30 @@ struct ShelfRow: View {
     let item: ShelfItem
     private let shelf = Shelf.shared
     @State private var asking = false
+    @State private var looking = false
+    private var about: String {
+        let length = Duration.seconds(item.seconds).formatted(.time(pattern: .minuteSecond))
+        return switch item.kind {
+        case .pictures: "Drawn by \(item.model ?? "AI")"
+        case .audio: "Read by \(item.cues.first?.who ?? "a voice"), \(length)"
+        default: "\(item.kind.name), \(length)"
+        }
+    }
     private var live: Bool { shelf.onAir == item.id && shelf.playing }
 
     var body: some View {
         HStack(spacing: 12) {
-            Button { shelf.toggle(item.id) } label: {
+            if item.kind == .pictures, let file = shelf.file(item.id) {
+                Button { looking = true } label: {
+                    AsyncImage(url: file) { $0.resizable().scaledToFill() } placeholder: { Ink.mat }.frame(width: 48, height: 48).background(Ink.mat).clipShape(RoundedRectangle(cornerRadius: 10))
+                }.buttonStyle(Press()).accessibilityLabel("Show \(item.title)").sheet(isPresented: $looking) { PictureSheet(item: item, file: file) }
+            } else { Button { shelf.toggle(item.id) } label: {
                 Image(systemName: live ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(Ink.night)
                     .contentTransition(.symbolEffect(.replace)).frame(width: 48, height: 48).background(Circle().fill(Ink.gold))
-            }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)")
+            }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)") }
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.headline).lineLimit(2)
-                Text("\(item.kind == .audio ? "Read by \(item.cues.first?.who ?? "a voice")" : item.kind.name), \(Duration.seconds(item.seconds).formatted(.time(pattern: .minuteSecond)))").font(.subheadline).foregroundStyle(Ink.cream.opacity(0.8))
+                Text(about).font(.subheadline).foregroundStyle(Ink.cream.opacity(0.8))
                 if shelf.onAir == item.id {
                     TimelineView(.periodic(from: .now, by: 0.2)) { clock in
                         ProgressView(value: min(1, shelf.share(item.id))).tint(Ink.gold).accessibilityHidden(true)

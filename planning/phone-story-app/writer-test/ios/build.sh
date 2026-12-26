@@ -18,7 +18,13 @@ if [ -n "${KOKORO:-}" ]; then
   mkdir -p "$APP/Frameworks" "$APP/kokoro"
   cp -R "$F/SherpaOnnxC.framework" "$APP/Frameworks/"
   cp "$KOKORO"/files/{model.half.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
-  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift Shelf.swift Reader.swift Workshop.swift)
+  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift Shelf.swift Reader.swift Models.swift ModelViews.swift Painter.swift Pictures.swift Workshop.swift
+    -import-objc-header Onnx.h build/Onnx.o -F "$ORT" -framework onnxruntime -framework CoreML -lc++ -lsqlite3 -lz)
+  # The picture engine: ONNX Runtime, linked in, and the smallest picture model. $ORT holds onnxruntime.framework, $MINI the model.
+  : "${ORT:?set ORT}" "${MINI:?set MINI}"
+  xcrun --sdk iphoneos clang++ -std=c++20 -fobjc-arc -O2 -target arm64-apple-ios26.0 -isysroot "$SDK" -I "$ORT/onnxruntime.framework/Headers" -c Onnx.mm -o build/Onnx.o
+  mkdir -p "$APP/models/mini"
+  cp "$MINI"/m-p1/model.onnx "$MINI"/{vocab.json,palette.bin,LICENSE,NOTICE} "$APP/models/mini/"
   cp -R ../art "$APP/"
   # The AI band is added when $MUSIC names a folder holding its three models, codebooks, start.bin and band.bin.
   if [ -n "${MUSIC:-}" ]; then

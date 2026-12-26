@@ -51,7 +51,7 @@ import SwiftUI
 
 struct ReadView: View {
     let reader: Reader
-    let held: Bool   // a show is being made, and it needs the voices
+    let held: String?   // why it has to wait, when something else needs the phone
     @SceneStorage("words") private var words = ""
     @SceneStorage("voice") private var voice = 26
     @FocusState private var typing: Bool
@@ -78,11 +78,12 @@ struct ReadView: View {
                     }
                 } else {
                     Button { typing = false; reader.start(words, voice: KokoroVoice(id: Int32(voice))) } label: { Text("Read it").frame(maxWidth: .infinity) }
-                        .buttonStyle(Big()).disabled(held || Reading.pieces(words).isEmpty)
+                        .buttonStyle(Big()).disabled(held != nil || Reading.pieces(words).isEmpty)
                 }
-                if held { Text("Your show is using the voices. This opens up when it is done.").font(.callout) }
+                if let held { Text(held).font(.callout) }
                 if !reader.trouble.isEmpty { Text(reader.trouble).font(.callout).foregroundStyle(Ink.red) }
                 if let item = shelf.items.first(where: { $0.id == reader.last }) { ShelfRow(item: item) }
+                ModelCredits(models: [.voices]).padding(.top, 10)
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())

@@ -1,11 +1,12 @@
 // Everything made in the app, kept until it is deleted. Each thing is a folder in Documents/shelf holding
-// item.json and its sound, so any maker can add to it and a later maker can build on what is there.
+// item.json and its sound or picture, so any maker can add to it and a later maker can build on what is there.
 import AVFoundation
 import Observation
 
 struct ShelfItem: Codable, Identifiable, Sendable {
     let id: UUID, kind: Make, title: String, seconds: Double, made: Date
     var cues: [Cue]   // who says what and when, for makers that add pictures
+    var model: String? = nil   // the AI that drew it
 }
 
 @MainActor @Observable final class Shelf {
@@ -32,8 +33,9 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private func folder(_ id: UUID) -> URL { Self.root.appending(path: id.uuidString) }
     private func full(_ id: UUID) -> URL { folder(id).appending(path: "sound.wav") }
     private func small(_ id: UUID) -> URL { folder(id).appending(path: "sound.m4a") }
-    /// The sound to play or share. The full one is newer whenever it is there.
-    func file(_ id: UUID) -> URL? { [full(id), small(id)].first { FileManager.default.fileExists(atPath: $0.path) } }
+    private func picture(_ id: UUID) -> URL { folder(id).appending(path: "picture.png") }
+    /// The sound to play or the picture to show. The full sound is newer whenever it is there.
+    func file(_ id: UUID) -> URL? { [full(id), small(id), picture(id)].first { FileManager.default.fileExists(atPath: $0.path) } }
 
     /// Puts a finished sound on the shelf. The same id again replaces it, as when a show gets new music.
     /// False when it could not be kept; `trouble` says why. Something deleted meanwhile stays deleted.
@@ -57,6 +59,21 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         if let at = items.firstIndex(where: { $0.id == item.id }) { items[at] = item } else { items.insert(item, at: 0) }
         print("SHELF kept \(item.kind.rawValue) '\(item.title)' \(item.seconds) s, \(items.count) on the shelf")
         shrink(item.id)
+        return true
+    }
+
+    /// Puts a picture on the shelf. False when it could not be kept.
+    func keep(_ item: ShelfItem, picture data: Data) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: folder(item.id), withIntermediateDirectories: true)
+            try data.write(to: picture(item.id), options: .atomic)
+            try JSONEncoder().encode(item).write(to: folder(item.id).appending(path: "item.json"), options: .atomic)
+        } catch {
+            try? FileManager.default.removeItem(at: folder(item.id))
+            trouble = "Could not keep \(item.title). \(error.localizedDescription)"
+            return false
+        }
+        trouble = ""; items.insert(item, at: 0)
         return true
     }
 

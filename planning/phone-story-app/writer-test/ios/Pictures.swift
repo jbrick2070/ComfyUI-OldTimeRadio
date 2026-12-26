@@ -1,0 +1,142 @@
+// The picture maker: your words, four pictures, and the one you like goes on the shelf.
+import SwiftUI
+
+@MainActor @Observable final class Easel {
+    private(set) var working = false
+    private(set) var pictures: [UIImage?] = []
+    private(set) var trouble = ""
+    private(set) var words = ""
+    private(set) var model = AIModel.mini
+    private(set) var picked: Int?
+    private(set) var began = Date.now
+    private(set) var seconds = 0.0       // how long the four took
+    private var work: Task<Void, Never>?
+    var done: Int { pictures.count { $0 != nil } }
+
+    func start(_ words: String, with model: AIModel) {
+        guard !working else { return }
+        work = Task { await draw(words, with: model) }
+    }
+    func cancel() { work?.cancel() }
+
+    func draw(_ words: String, with model: AIModel, seed: UInt64 = .random(in: 0..<1_000_000)) async {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !working, !words.isEmpty, ModelStore.shared.state(model) == .ready else { return }
+        working = true; pictures = [nil, nil, nil, nil]; picked = nil; trouble = ""; self.words = words; self.model = model; began = .now; seconds = 0
+        Shelf.shared.stop()
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { working = false; UIApplication.shared.isIdleTimerDisabled = false }
+        let folder = ModelStore.folder(model)
+        let painter: any Painter = switch model.id { case "nano": NanoPainter(folder: folder); case "nitro": NitroPainter(folder: folder); default: MiniPainter(folder: folder) }
+        let (landings, tell) = AsyncStream.makeStream(of: (Int, CGImage).self)
+        let job = Task.detached(priority: .userInitiated) { defer { tell.finish() }; try painter.draw(words, seed: seed) { tell.yield(($0, $1)) } }
+        await withTaskCancellationHandler {
+            for await (n, picture) in landings { pictures[n] = UIImage(cgImage: picture) }
+        } onCancel: { job.cancel() }
+        do { try await job.value } catch { trouble = "The drawing stopped. \(error.localizedDescription)" }
+        seconds = Date.now.timeIntervalSince(began)
+        if Task.isCancelled || !trouble.isEmpty { pictures = done == 0 ? [] : pictures }
+        print("DREW \(done) with \(model.id) in \(seconds) s, memory \(memoryMB()) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
+    }
+
+    /// Puts one on the shelf.
+    func keep(_ n: Int) {
+        guard picked != n, pictures.indices.contains(n), let picture = pictures[n]?.cgImage, let file = Self.png(picture) else { return }
+        if Shelf.shared.keep(ShelfItem(id: UUID(), kind: .pictures, title: words, seconds: 0, made: .now, cues: [], model: model.name), picture: file) { picked = n } else { trouble = Shelf.shared.trouble }
+    }
+
+    /// Sprites grow to 512 dots with their hard edges, so they stay sharp wherever they are shared.
+    private static func png(_ picture: CGImage) -> Data? {
+        guard picture.width < 512 else { return UIImage(cgImage: picture).pngData() }
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: format).pngData {
+            $0.cgContext.interpolationQuality = .none
+            UIImage(cgImage: picture).draw(in: CGRect(x: 0, y: 0, width: 512, height: 512))
+        }
+    }
+}
+
+struct PicturesView: View {
+    let easel: Easel
+    let held: String?
+    @SceneStorage("picture") private var words = ""
+    @SceneStorage("painter") private var painter = AIModel.mini.id
+    @FocusState private var typing: Bool
+    @Environment(\.accessibilityReduceMotion) private var calm
+    private let store = ModelStore.shared
+    private var model: AIModel { AIModel.pictures.first { $0.id == painter } ?? .mini }
+    private var ready: Bool { store.state(model) == .ready }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(Make.pictures.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
+                TextField("What to draw", text: $words, prompt: Text("A stormy lighthouse").foregroundStyle(Ink.hint), axis: .vertical)
+                    .lineLimit(2...4).focused($typing).padding(14)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
+                if easel.working {
+                    HStack(spacing: 14) {
+                        TimelineView(.periodic(from: .now, by: 1)) { clock in
+                            Text(easel.done == 0 ? "\(easel.model.name) is drawing, \(Int(clock.date.timeIntervalSince(easel.began))) s" : "\(easel.model.name): \(easel.done) of 4").monospacedDigit()
+                        }
+                        Spacer()
+                        Button("Stop") { easel.cancel() }.font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
+                    }
+                } else {
+                    Button { typing = false; easel.start(words, with: model) } label: { Text(ready ? "Draw four" : "\(model.name) needs its download").frame(maxWidth: .infinity) }
+                        .buttonStyle(Big()).disabled(!ready || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if easel.working, easel.model.id == "nitro", easel.done == 0 { Text("Its first drawing takes about a minute while the iPhone gets it ready.").font(.callout) }
+                if let held { Text(held).font(.callout) }
+                if !easel.trouble.isEmpty { Text(easel.trouble).font(.callout).foregroundStyle(Ink.red) }
+                if !easel.pictures.isEmpty { results }
+                Text("Who draws it?").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                ForEach(AIModel.pictures) { one in ModelCard(model: one, chosen: one.id == painter) { painter = one.id } }
+                RoomLeft()
+            }.padding(.horizontal, 20).padding(.bottom, 40)
+        }
+        .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
+        .sensoryFeedback(.success, trigger: easel.picked) { _, new in new != nil }
+    }
+
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
+                ForEach(easel.pictures.indices, id: \.self) { n in
+                    Button { easel.keep(n) } label: {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 14).fill(Ink.mat)
+                            if let art = easel.pictures[n] {
+                                Image(uiImage: art).interpolation(art.size.width < 100 ? .none : .high).resizable().scaledToFit().padding(art.size.width < 100 ? 18 : 0).transition(.opacity)
+                            } else if easel.working { ProgressView().tint(Ink.gold) }
+                        }
+                        .aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(easel.picked == n ? 1 : 0), lineWidth: 4))
+                        .overlay(alignment: .bottomTrailing) { if easel.picked == n { Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Ink.night, Ink.gold).padding(8) } }
+                    }.buttonStyle(.plain).disabled(easel.pictures[n] == nil).accessibilityLabel("Picture \(n + 1) of \(easel.words)").accessibilityAddTraits(easel.picked == n ? .isSelected : [])
+                }
+            }.animation(calm ? nil : .easeOut(duration: 0.3), value: easel.done)
+            if easel.done > 0 { Text(easel.picked == nil ? "Tap the one you like. It goes on your shelf." : "Kept on your shelf.").font(.callout) }
+        }
+    }
+}
+
+/// A kept picture, full size.
+struct PictureSheet: View {
+    let item: ShelfItem, file: URL
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            if let art = UIImage(contentsOfFile: file.path) { Image(uiImage: art).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14)).accessibilityLabel(item.title) }
+            Text(item.title).font(.title3.bold()).multilineTextAlignment(.center)
+            if let model = item.model { Text("Drawn by \(model)").font(.callout) }
+            Spacer()
+            HStack(spacing: 12) {
+                ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
+                Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(Big())
+            }
+        }.padding(20).frame(maxWidth: .infinity).foregroundStyle(Ink.cream).background(Ink.night.ignoresSafeArea()).preferredColorScheme(.dark)
+    }
+}
