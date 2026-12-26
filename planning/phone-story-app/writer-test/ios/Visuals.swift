@@ -110,7 +110,7 @@ enum Director {
     /// and "a pair of glasses" is glasses.
     static func mentions(_ words: String, _ object: String) -> Bool {
         let stops: Set<String> = ["on", "in", "of", "with", "beside", "at", "by", "under", "near", "from", "over", "behind", "inside", "throwing", "holding", "burning", "lying", "that", "which", "against", "for", "to"]
-        let done: Set<String> = ["written", "covered", "filled", "shaped", "wrapped", "tied", "marked", "stained", "carved", "engraved", "etched", "hidden", "tucked", "hanging", "sitting", "resting", "made"]
+        let done: Set<String> = ["written", "covered", "filled", "shaped", "wrapped", "tied", "marked", "stained", "carved", "engraved", "etched", "hidden", "tucked", "hanging", "sitting", "resting", "made", "sealed", "framed", "pinned", "addressed", "folded", "locked", "painted", "soaked", "stuffed"]
         let vague: Set<String> = ["pair", "piece", "set", "bunch", "pile", "stack", "bit"]
         let name = object.lowercased().split { ",.;(".contains($0) }.first ?? "", all = name.split { !$0.isLetter }.map(String.init)
         func noun(_ words: ArraySlice<String>) -> String {
@@ -120,11 +120,12 @@ enum Director {
         }
         let thing = noun(all[...])
         guard thing.count > 2 else { return false }
-        func one(_ word: String) -> String {
-            if word.count > 4, ["xes", "ches", "shes", "sses"].contains(where: word.hasSuffix) { return String(word.dropLast(2)) }
-            return word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss") ? String(word.dropLast()) : word
+        func forms(_ word: String) -> Set<String> {   // the word, and what it could be one of
+            guard word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") else { return [word] }
+            return ["xes", "ches", "shes", "sses"].contains(where: word.hasSuffix) ? [word, String(word.dropLast()), String(word.dropLast(2))] : [word, String(word.dropLast())]
         }
-        return words.lowercased().split { !$0.isLetter }.contains { one(String($0)) == one(thing) }
+        let names = forms(thing)
+        return words.lowercased().split { !$0.isLetter }.contains { !forms(String($0)).isDisjoint(with: names) }
     }
 
     /// From the place, its picture and its sounds, not from what people say about the weather.
