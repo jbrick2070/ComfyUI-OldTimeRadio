@@ -1,0 +1,267 @@
+// The front door: what do you want to make? Every maker is one case of Make and one route from here,
+// and whatever it finishes goes on the Shelf.
+import SwiftUI
+
+enum Make: String, Codable, CaseIterable, Hashable, Sendable {
+    case radio, pictures, audio, video
+    var name: String { switch self { case .radio: "Radio drama"; case .pictures: "Pictures"; case .audio: "Just audio"; case .video: "Radio with video" } }
+    var line: String {
+        switch self {
+        case .radio: "Written, voiced and scored for you."
+        case .pictures: "Characters and props."
+        case .audio: "Your words, out loud."
+        case .video: "The same show, with the cast on screen."
+        }
+    }
+    var built: Bool { self == .radio || self == .audio }
+}
+
+struct Workshop: View {
+    @State private var path: [Make] = []
+    @State private var studio = Studio()
+    @State private var reader = Reader()
+    private let shelf = Shelf.shared
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            FrontDoor(studio: studio, reader: reader)
+                .navigationDestination(for: Make.self) { make in
+                    Group {
+                        switch make {
+                        case .radio: StudioView(studio: studio, held: reader.working)
+                        case .audio: ReadView(reader: reader, held: studio.stage == .making)
+                        case .pictures, .video: ComingView(make: make)
+                        }
+                    }
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                }
+        }
+        .tint(Ink.yellow).foregroundStyle(Ink.gold).preferredColorScheme(.dark)
+        .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio; if !studio.onStage { studio.pause() } }
+        .task { await test() }
+    }
+
+    /// For tests: "open pictures" opens that page, "read" reads a line aloud into the shelf,
+    /// and "studio 4_continue" makes that show; see Studio.test. Add "leave" to walk out and back in meanwhile.
+    private func test() async {
+        let words = CommandLine.arguments
+        if let i = words.firstIndex(of: "open"), i + 1 < words.count, let make = Make(rawValue: words[i + 1]) { path = [make] }
+        if words.contains("read") {
+            path = [.audio]
+            await reader.read("Good evening. This is the front door of the workshop. Dr. Holt has 3 keys, and none of them fit!", voice: .george)
+            print("TEST_DONE")
+        }
+        if words.contains("leave") {   // goes back to the front door for a while in the middle of the show
+            Task { try? await Task.sleep(for: .seconds(30)); path = []; try? await Task.sleep(for: .seconds(12)); path = [.radio] }
+        }
+        if words.contains("studio") { path = [.radio]; await studio.test() }
+    }
+}
+
+private struct FrontDoor: View {
+    let studio: Studio, reader: Reader
+    private let shelf = Shelf.shared
+    @ScaledMetric(relativeTo: .largeTitle) private var big = 43
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("What do you\nwant to make?").textCase(.uppercase).font(mono(min(big, 60), .black)).lineSpacing(-6)
+                    .minimumScaleFactor(0.5).foregroundStyle(Ink.yellow).padding(.top, 8).padding(.bottom, 6)
+                    .accessibilityAddTraits(.isHeader)
+                door(.radio)
+                let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                pair { door(.audio); door(.pictures) }
+                door(.video)
+                ShelfList().padding(.top, 12)
+            }.padding(.horizontal, 20).padding(.bottom, 40)
+        }
+        .background(Ink.black.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func door(_ make: Make) -> some View {
+        NavigationLink(value: make) { Door(make: make, news: news(make)) }.buttonStyle(Press())
+    }
+
+    /// What a maker is up to while you are out here.
+    private func news(_ make: Make) -> String? {
+        switch make {
+        case .radio where studio.stage == .making: "Making it now: \(Int(studio.writeShare * 30 + studio.voiceShare * 70))%"
+        case .radio where studio.stage == .ready: "\(studio.title) is ready"
+        case .audio where reader.working: "Reading: \(reader.done) of \(reader.total)"
+        default: nil
+        }
+    }
+}
+
+private struct Press: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var calm
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed && !calm ? 0.97 : 1).opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.snappy(duration: 0.18), value: configuration.isPressed)
+            .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, down in down }
+    }
+}
+
+/// One choice. Radio drama is the main event, so it gets the solid yellow.
+private struct Door: View {
+    let make: Make, news: String?
+    private var lead: Bool { make == .radio }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            DoorArt(make: make, ink: lead ? Ink.black : Ink.yellow).frame(height: lead ? 84 : 52).padding(.bottom, lead ? 8 : 4).accessibilityHidden(true)
+            Text(make.name).font(.system(lead ? .title : .title3, design: .monospaced, weight: .black)).minimumScaleFactor(0.7).lineLimit(2)
+                .foregroundStyle(lead ? Ink.black : Ink.yellow)
+            Text(news ?? make.line).font(lead ? .body : .subheadline).fontWeight(news == nil ? .regular : .bold)
+                .foregroundStyle(lead ? Ink.black : Ink.gold).fixedSize(horizontal: false, vertical: true)
+            if !make.built { Text("Not built yet").font(.footnote.weight(.semibold)).foregroundStyle(Ink.yellow).padding(.top, 2) }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(lead ? Ink.yellow : Ink.panel))
+        .contentShape(RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small moving picture of what each maker makes.
+private struct DoorArt: View {
+    let make: Make, ink: Color
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 24, paused: calm)) { clock in
+            let t = calm ? 1.3 : clock.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            Canvas { c, size in
+                switch make {
+                case .radio: voice(c, CGRect(origin: .zero, size: size), t)
+                case .audio: scope(c, size, t)
+                case .pictures: cast(c, size, ["ghost", "skull", "potion"], t, talking: nil)
+                case .video:
+                    let half = size.width * 0.46
+                    cast(c, CGSize(width: half, height: size.height), ["detective", "butler"], t, talking: Int(t / 2.2) % 2)
+                    voice(c, CGRect(x: half + 14, y: size.height * 0.2, width: size.width - half - 14, height: size.height * 0.6), t)
+                }
+            }
+        }
+    }
+
+    /// Bars that swell and rest the way talk does.
+    private func voice(_ c: GraphicsContext, _ box: CGRect, _ t: Double) {
+        var bars = Path()
+        let count = Int(box.width / 7)
+        for i in 0..<count {
+            let x = Double(i), talk = max(0.06, sin(x * 0.21 - t * 1.7) * 0.6 + sin(x * 0.083 + t * 0.9) * 0.4)
+            let h = box.height * min(1, talk * (0.55 + 0.45 * abs(sin(x * 1.9 + t * 6))))
+            bars.addRoundedRect(in: CGRect(x: box.minX + CGFloat(i) * 7, y: box.midY - h / 2, width: 4, height: max(4, h)), cornerSize: CGSize(width: 2, height: 2))
+        }
+        c.fill(bars, with: .color(ink))
+    }
+
+    private func scope(_ c: GraphicsContext, _ size: CGSize, _ t: Double) {
+        var line = Path()
+        for i in 0...80 {
+            let u = Double(i) / 80, y = sin(u * 19 - t * 5) * sin(u * .pi) * (0.55 + 0.4 * sin(t * 1.3 + u * 4))
+            let p = CGPoint(x: u * size.width, y: size.height * (0.5 - 0.46 * y))
+            if i == 0 { line.move(to: p) } else { line.addLine(to: p) }
+        }
+        c.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+    }
+
+    private func cast(_ c: GraphicsContext, _ size: CGSize, _ names: [String], _ t: Double, talking: Int?) {
+        let side = min(size.height * 0.92, size.width / CGFloat(names.count) - 4)
+        for (i, name) in names.enumerated() {
+            guard let art = Sprite.image(name) else { continue }
+            let up = talking == nil ? abs(sin(t * 1.6 + Double(i) * 1.1)) * 0.5 : talking == i ? abs(sin(t * 7)) : 0
+            let box = CGRect(x: CGFloat(i) * (size.width / CGFloat(names.count)), y: size.height - side - CGFloat(up) * size.height * 0.08, width: side, height: side)
+            c.draw(Image(uiImage: art).interpolation(.none), in: box)
+        }
+    }
+}
+
+/// Pictures the sprite model drew on an iPhone 16 Pro, 16 by 16.
+@MainActor enum Sprite {
+    static let all = ["detective", "butler", "ghost", "cat", "potion", "key", "radio", "skull"]
+    private static var seen: [String: UIImage] = [:]
+    static func image(_ name: String) -> UIImage? {
+        if let hit = seen[name] { return hit }
+        let made = UIImage(contentsOfFile: Bundle.main.bundleURL.appending(path: "art/\(name).png").path)
+        seen[name] = made
+        return made
+    }
+}
+
+/// An honest page for a maker that has a plan but no engine yet.
+private struct ComingView: View {
+    let make: Make
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(make.name).textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.yellow).accessibilityAddTraits(.isHeader)
+                Text("This one is not built yet.").font(.title3.bold())
+                Text(make == .pictures
+                     ? "You will say what you want, like “a ghost” or “a detective”, and pick from four. These came from the picture model in our test on an iPhone 16 Pro."
+                     : "Your finished shows already keep every line and who says it. The video maker will put the cast on screen and move them in time with the voices.")
+                    .font(.body).fixedSize(horizontal: false, vertical: true)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: make == .pictures ? 2 : 4), spacing: 12) {
+                    ForEach(make == .pictures ? Sprite.all : ["detective", "butler", "ghost", "skull"], id: \.self) { name in
+                        if let art = Sprite.image(name) {
+                            Image(uiImage: art).interpolation(.none).resizable().scaledToFit().padding(make == .pictures ? 18 : 8)
+                                .frame(maxWidth: .infinity).background(RoundedRectangle(cornerRadius: 14).fill(Ink.mat)).accessibilityLabel(name)
+                        }
+                    }
+                }
+            }.padding(.horizontal, 20).padding(.bottom, 40)
+        }.background(Ink.black.ignoresSafeArea())
+    }
+}
+
+struct ShelfList: View {
+    private let shelf = Shelf.shared
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Your shelf").font(.system(.title2, design: .monospaced, weight: .black)).foregroundStyle(Ink.yellow).accessibilityAddTraits(.isHeader)
+            if !shelf.trouble.isEmpty { Text(shelf.trouble).font(.callout).foregroundStyle(Ink.red) }
+            if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(.body) }
+            ForEach(shelf.items) { ShelfRow(item: $0) }
+        }
+    }
+}
+
+struct ShelfRow: View {
+    let item: ShelfItem
+    private let shelf = Shelf.shared
+    @State private var asking = false
+    private var live: Bool { shelf.onAir == item.id && shelf.playing }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button { shelf.toggle(item.id) } label: {
+                Image(systemName: live ? "pause.fill" : "play.fill").font(.title3).foregroundStyle(Ink.black)
+                    .contentTransition(.symbolEffect(.replace)).frame(width: 48, height: 48).background(Circle().fill(Ink.yellow))
+            }.buttonStyle(Press()).accessibilityLabel(live ? "Pause \(item.title)" : "Play \(item.title)")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title).font(.headline).lineLimit(2)
+                Text("\(item.kind.name), \(Duration.seconds(item.seconds).formatted(.time(pattern: .minuteSecond)))").font(.subheadline).foregroundStyle(Ink.gold.opacity(0.8))
+                if shelf.onAir == item.id {
+                    TimelineView(.periodic(from: .now, by: 0.2)) { clock in
+                        ProgressView(value: min(1, shelf.share(item.id))).tint(Ink.yellow).accessibilityHidden(true)
+                            .onChange(of: clock.date) { shelf.noticeEnd() }
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Menu {
+                if let file = shelf.file(item.id) { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
+                Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
+            } label: { Image(systemName: "ellipsis").font(.title3).foregroundStyle(Ink.yellow).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                .accessibilityLabel("More for \(item.title)")
+        }
+        .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+        .confirmationDialog("Delete “\(item.title)”? This can’t be undone.", isPresented: $asking, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { withAnimation(.snappy) { shelf.delete(item.id) } }
+        }
+    }
+}

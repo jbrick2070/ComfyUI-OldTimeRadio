@@ -1,6 +1,10 @@
 import Foundation
 @MainActor @main struct Checks { static func main() async {
   func ok(_ b: Bool, _ n: String) { print(b ? "ok  " : "FAIL", n) }
+  let long = Reading.pieces("Hello there. " + String(repeating: "One two three, ", count: 40) + "end! \n\nBye")
+  ok(long.first == "Hello there." && long.last == "Bye" && long.allSatisfy { $0.count <= 220 } && long.joined(separator: " ").split(separator: " ").count == 124, "long writing cut into \(long.count) pieces, no word lost")
+  ok(Reading.pieces(String(repeating: "x", count: 500)).count == 3 && Reading.pieces(" ... ").isEmpty, "one endless word, and nothing to say")
+  ok(Reading.pieces("Ask Dr. Holt. Then Mrs. Vane left.") == ["Ask Dr. Holt.", "Then Mrs. Vane left."], "titles do not end a sentence")
   let idea = "Captain IVES hides it. The engineer SOTO finds out. The young pilot WREN does not know."
   ok(StoryText.namesIn(idea) == ["IVES","SOTO","WREN"], "names in idea")
   ok(StoryText.namesIn("THE VOICE is heard. MARA waits.") == ["VOICE","MARA"], "the voice")

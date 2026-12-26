@@ -102,6 +102,9 @@ actor Bandstand {
     private var nextID = 0
     private var silent = 0
     private let booth = Booth()
+    private var starting = false
+    private var shelfID = UUID()           // one place on the shelf per show, whatever its music
+    var onStage = true                     // false while another page is open, so nothing starts playing behind it
 
     /// Share of the writing that is done: five steps, moved along by lines as they arrive.
     var writeShare: Double { writing ? min(1, (Double(step) + stepPart) / 5) : stage == .home ? 0 : 1 }
@@ -128,12 +131,39 @@ actor Bandstand {
 
     func home() { guard !mixing else { return }; stopBand(); stop(); stage = .home; log = []; played = [:]; show = []; voices = [] }
 
-    func start(_ idea: String) { if stage != .making { work = Task { await make(idea) } } }
+    func start(_ idea: String) {
+        guard stage != .making, !starting else { return }
+        starting = true
+        work = Task { await make(idea) }
+    }
+
+    /// For tests: "studio 4_continue" starts that idea by itself, "play" also plays it,
+    /// and "stop 5" presses Stop after 5 seconds.
+    static let ideas: [StoryIdea] = Bundle.main.url(forResource: "ideas", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
+        .flatMap { try? JSONDecoder().decode([StoryIdea].self, from: $0) } ?? []
+    func test() async {
+        let extra = Array(CommandLine.arguments.drop { $0 != "studio" }.dropFirst())
+        guard let id = extra.first, let chosen = Self.ideas.first(where: { $0.id == id }) else { return }
+        if let i = extra.firstIndex(of: "stop"), i + 1 < extra.count, let wait = Double(extra[i + 1]) {
+            start(chosen.idea)
+            try? await Task.sleep(for: .seconds(wait))
+            cancel()
+            let pressed = Date()
+            while stage == .making { try? await Task.sleep(for: .milliseconds(50)) }
+            print("STOPPED in \(Date().timeIntervalSince(pressed)) s, now \(stage)"); print("TEST_DONE")
+            return
+        }
+        await make(chosen.idea)
+        if let style = Score.Style.allCases.first(where: { extra.contains($0.rawValue) }) { change(to: style); while mixing || learning != nil { try? await Task.sleep(for: .milliseconds(50)) } }
+        if extra.contains("play"), stage == .ready { play() }
+        print("TEST_DONE")
+    }
     func cancel() { stopping = true; work?.cancel() }
 
     func make(_ idea: String) async {
+        starting = false
         guard stage != .making else { return }
-        stopping = false
+        stopping = false; shelfID = UUID()
         stop(); stopBand(); played = [:]; bandShare = 0; stoodIn = false
         log = []; title = ""; failure = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
         onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; places = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
@@ -231,7 +261,13 @@ actor Bandstand {
         add(.step, "SHOW READY")
         hit()
         stage = .ready
+        keep()
         print("SHOW_READY \(title): \(takes) takes, \(silent) silent, \(audioSeconds) s of voices, show \(Double(show.count) / PhoneVoices.rate) s, made in \(ended.timeIntervalSince(began)) s, voice work \(workSeconds) s, memory \(memory) MB, heat \(heat), flagged '\(flagged)'")
+    }
+
+    /// Puts the finished show on the shelf, in the place it already has if it was there.
+    private func keep() {
+        Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues), sound: .documentsDirectory.appending(path: "show.wav"))
     }
 
     private func fail(_ why: String) { failure = why; writing = false; ended = Date(); stage = .failed; add(.fault, why); hit(); print("SHOW_FAILED \(why)") }
@@ -380,14 +416,15 @@ actor Bandstand {
         music = style
         Task {
             let why = await mix()
-            if let why { failure = why; music = before; player = try? AVAudioPlayer(contentsOf: URL.documentsDirectory.appending(path: "show.wav")) }
+            if let why { failure = why; music = before; player = try? AVAudioPlayer(contentsOf: URL.documentsDirectory.appending(path: "show.wav")) } else { keep() }
             if at > 0, let spot, cues.indices.contains(spot) { seek(cues[spot].start + min(into, cues[spot].end - cues[spot].start)) }
             mixing = false
-            if was, why == nil { play() }
+            if was, why == nil, onStage { play() }
         }
     }
 
     func play() {
+        Shelf.shared.stop()
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback)
             try AVAudioSession.sharedInstance().setActive(true)

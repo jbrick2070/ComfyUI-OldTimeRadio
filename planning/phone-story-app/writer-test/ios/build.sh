@@ -18,7 +18,8 @@ if [ -n "${KOKORO:-}" ]; then
   mkdir -p "$APP/Frameworks" "$APP/kokoro"
   cp -R "$F/SherpaOnnxC.framework" "$APP/Frameworks/"
   cp "$KOKORO"/files/{model.half.onnx,voices.bin,tokens.txt,lexicon-us-en.txt,lexicon-gb-en.txt,LICENSE} "$APP/kokoro/"
-  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift)
+  EXTRA=(-F "$F" -framework SherpaOnnxC -Xlinker -rpath -Xlinker @executable_path/Frameworks Kokoro.swift Magenta.swift Band.swift Sound.swift Score.swift Loudness.swift Rooms.swift Studio.swift StudioView.swift Shelf.swift Reader.swift Workshop.swift)
+  cp -R ../art "$APP/"
   # The AI band is added when $MUSIC names a folder holding its three models, codebooks, start.bin and band.bin.
   if [ -n "${MUSIC:-}" ]; then
     mkdir -p "$APP/music"

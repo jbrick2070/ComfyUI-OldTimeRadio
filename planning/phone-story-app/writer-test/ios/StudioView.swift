@@ -2,76 +2,52 @@
 // Black and yellow, one giant live line that shrinks away as new ones land, after LogBlaster.
 import SwiftUI
 
-private enum Ink {
+enum Ink {
     static let black = Color(red: 0.02, green: 0.02, blue: 0.016), yellow = Color(red: 1, green: 0.84, blue: 0.04)
     static let gold = Color(red: 1, green: 0.976, blue: 0.77), red = Color(red: 1, green: 0.36, blue: 0.3)
+    static let panel = Color(red: 0.105, green: 0.1, blue: 0.075), hint = Color(white: 0.67)
+    static let mat = Color(red: 0.30, green: 0.27, blue: 0.19)   // behind sprites, so dark ones show
     static let sealed = Color(red: 0.42, green: 0.35, blue: 0)
 }
-private func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .system(size: size, weight: weight, design: .monospaced) }
+func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .system(size: size, weight: weight, design: .monospaced) }
 
 struct StudioView: View {
-    @State private var studio = Studio()
-    @State private var idea = ""
+    let studio: Studio
+    let held: Bool   // something else is using the voices
+    @SceneStorage("idea") private var idea = ""
     @FocusState private var typing: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
-
-    private var ideas: [StoryIdea] {
-        Bundle.main.url(forResource: "ideas", withExtension: "json").flatMap { try? Data(contentsOf: $0) }
-            .flatMap { try? JSONDecoder().decode([StoryIdea].self, from: $0) } ?? []
-    }
 
     var body: some View {
         ZStack {
             Ink.black.ignoresSafeArea()
             if studio.stage == .home { home } else { stage }
         }
-        .foregroundStyle(Ink.gold)
-        .preferredColorScheme(.dark)
         .statusBarHidden(studio.stage != .home)
-        .task {
-            // For tests: "studio 4_continue" starts that idea by itself, "play" also plays it,
-            // and "stop 5" presses Stop after 5 seconds.
-            let extra = Array(CommandLine.arguments.drop { $0 != "studio" }.dropFirst())
-            guard let id = extra.first, let chosen = ideas.first(where: { $0.id == id }) else { return }
-            if let i = extra.firstIndex(of: "stop"), i + 1 < extra.count, let wait = Double(extra[i + 1]) {
-                studio.start(chosen.idea)
-                try? await Task.sleep(for: .seconds(wait))
-                studio.cancel()
-                let pressed = Date()
-                while studio.stage == .making { try? await Task.sleep(for: .milliseconds(50)) }
-                print("STOPPED in \(Date().timeIntervalSince(pressed)) s, now \(studio.stage)"); print("TEST_DONE")
-                return
-            }
-            await studio.make(chosen.idea)
-            if let style = Score.Style.allCases.first(where: { extra.contains($0.rawValue) }) { studio.change(to: style); while studio.mixing || studio.learning != nil { try? await Task.sleep(for: .milliseconds(50)) } }
-            if extra.contains("play"), studio.stage == .ready { studio.play() }
-            print("TEST_DONE")
-        }
     }
 
     private var home: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("MAKE\nA SHOW").font(mono(58, .black)).lineSpacing(-8).foregroundStyle(Ink.yellow).padding(.top, 28)
+                Text("Make a show").textCase(.uppercase).font(.system(.largeTitle, design: .monospaced, weight: .black)).foregroundStyle(Ink.yellow).accessibilityAddTraits(.isHeader)
                 Text("Your iPhone writes it and performs it in two to three minutes. Nothing leaves the phone.").font(.body)
-                TextField("Story idea", text: $idea, prompt: Text("Who is in it, and what goes wrong?").foregroundStyle(Color(white: 0.67)), axis: .vertical)
+                TextField("Story idea", text: $idea, prompt: Text("Who is in it, and what goes wrong?").foregroundStyle(Ink.hint), axis: .vertical)
                     .lineLimit(3...6).font(.body).focused($typing).padding(14)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.08)))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Ink.yellow.opacity(typing ? 1 : 0.4), lineWidth: 2))
-                Button { typing = false; start(idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
-                    .buttonStyle(Big()).disabled(idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Ink.yellow.opacity(typing ? 1 : 0), lineWidth: 2))
+                Button { typing = false; studio.start(idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
+                    .buttonStyle(Big()).disabled(held || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
+                if held { Text("The voices are busy reading. This opens up when they are done.").font(.callout) }
                 Text("Or start with one of these").font(.headline).padding(.top, 10)
-                ForEach(ideas, id: \.id) { item in
-                    Button { start(item.idea) } label: {
+                ForEach(Studio.ideas, id: \.id) { item in
+                    Button { studio.start(item.idea) } label: {
                         Text(item.idea).font(.callout).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14).background(RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.06)))
-                    }.buttonStyle(.plain)
+                            .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+                    }.buttonStyle(.plain).disabled(held)
                 }
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }.scrollDismissesKeyboard(.interactively)
     }
-
-    private func start(_ text: String) { studio.start(text) }
 
     private var stage: some View {
         VStack(spacing: 0) {
@@ -143,14 +119,14 @@ struct StudioView: View {
     }
 }
 
-private struct Big: ButtonStyle {
+struct Big: ButtonStyle {
     var quiet = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).padding(.horizontal, 18).frame(minHeight: 52)
-            .foregroundStyle(quiet ? Ink.yellow : Ink.black)
-            .background(RoundedRectangle(cornerRadius: 10).fill(quiet ? Color.white.opacity(0.08) : Ink.yellow))
-            .opacity(enabled ? (configuration.isPressed ? 0.7 : 1) : 0.55)
+            .foregroundStyle(!enabled ? Ink.hint : quiet ? Ink.yellow : Ink.black)
+            .background(RoundedRectangle(cornerRadius: 14).fill(quiet || !enabled ? Ink.panel : Ink.yellow))
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 

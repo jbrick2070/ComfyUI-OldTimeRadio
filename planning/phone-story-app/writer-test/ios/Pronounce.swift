@@ -223,3 +223,25 @@ struct Pronounce {
         return out.trimmingCharacters(in: .whitespaces)
     }
 }
+
+/// Cuts long writing into pieces short enough for Kokoro to say in one breath.
+enum Reading {
+    static func pieces(_ text: String, limit: Int = 220) -> [String] {
+        var out: [String] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, _, _ in
+            var rest = (sentence ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            // "Dr." is not the end of a sentence.
+            if let last = out.last?.split(separator: " ").last, ["Dr.", "Mr.", "Mrs.", "Ms.", "St."].contains(String(last)) { rest = out.removeLast() + " " + rest }
+            while rest.count > limit {
+                let room = rest.prefix(limit)
+                // After a comma if there is one in the second half, or else between words.
+                let comma = room.lastIndex { ",;:".contains($0) }.flatMap { room.distance(from: room.startIndex, to: $0) > limit / 2 ? room.index(after: $0) : nil }
+                let cut = comma ?? room.lastIndex(of: " ") ?? room.endIndex
+                out.append(rest[..<cut].trimmingCharacters(in: .whitespaces))
+                rest = rest[cut...].trimmingCharacters(in: .whitespaces)
+            }
+            if rest.contains(where: { $0.isLetter || $0.isNumber }) { out.append(rest) }
+        }
+        return out
+    }
+}
