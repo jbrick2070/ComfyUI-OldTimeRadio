@@ -216,7 +216,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
                 case .steps(let all): steps = all
                 case .step(let n):
                     step = n; stepPart = 0; liveID = -1
-                    add(.step, !bank.writer.usesAI ? "WORD FOR WORD" : planning ? "PLANNING THE STORY" : hiding ? "WRITING THE \(steps[n].name). SEALED." : "WRITING \(steps[n].name)")
+                    if bank.writer.usesAI || n == 0 { add(.step, !bank.writer.usesAI ? "WORD FOR WORD" : planning ? "PLANNING THE STORY" : hiding ? "WRITING THE \(steps[n].name). SEALED." : "WRITING \(steps[n].name)") }
                     hit()
                 case .opened(let header):
                     script = header; title = header.title
@@ -266,7 +266,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         if !good { add(.fault, "THE BAND DID NOT SHOW. USING THE ORGAN."); music = .organ; stoodIn = true }
         ended = Date()
         guard takes > silent else { return fail("Kokoro could not read the script.") }
-        script = await painting.value
+        script = await withTaskCancellationHandler { await painting.value } onCancel: { painting.cancel() }
         if Task.isCancelled { return home() }
         onMic = ""; micText = ""
         add(.step, "SCORING THE SHOW")

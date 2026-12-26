@@ -386,7 +386,9 @@ enum StoryText {
         let request = "\(label): \(idea)\nPlan it now."
         tell(.steps([WriteStep(name: "PLAN", lines: 0)] + StoryText.parts.map { WriteStep(name: $0.name.uppercased(), lines: $0.lines, sealed: $0.name == "ending") }))
         tell(.step(0))
-        var draft = StoryText.parsePlan(try await reply(planRules, request))
+        var first = ""
+        do { first = try await reply(planRules, request) } catch { notes.append("plan failed: \(error)") }   // it gets its second try below
+        var draft = StoryText.parsePlan(first)
         func repair() {
             let added = StoryText.addMissing(&draft, from: idea)
             if !added.isEmpty { notes.append("plan forgot \(added.joined(separator: ", ")), put back") }
@@ -408,7 +410,8 @@ enum StoryText {
             let unheard = names.filter { name in !rows.contains { $0.speaker == name } }
             let partRequest = StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard)
             let mustSpeak = part == 2 ? unheard : part == 3 ? [StoryText.chooser(draft)] : []
-            var best = try await tryPart(part, partRequest, names, mustSpeak)
+            var best: (rows: [ScriptRow], strangers: [String], fault: String?, score: Int) = ([], [], "That was empty. Write the act.", -99)
+            do { best = try await tryPart(part, partRequest, names, mustSpeak) } catch { notes.append("\(title) failed: \(error)") }   // it gets its second try below
             if let fault = best.fault {
                 notes.append("\(title) redo: \(fault)")
                 tell(.redo(part + 1, fault))

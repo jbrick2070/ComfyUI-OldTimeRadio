@@ -143,7 +143,13 @@ enum Score {
             lay(.start(act), from: begin, until: max(from + 2, min(begin + 11.6, turn + 3)), rise: 0.02, fall: 3)
             if turn > from { lay(.turn(act), from: turn, until: to + 2.4, rise: 3, fall: 0.5) }
         }
-        if let (from, to) = acts[4] { lay(.ending, from: from - Part.lead, until: to + 1.5, rise: 0.02, fall: 1.8) }   // a very long ending finishes without music, before the sign-off
+        if let (from, to) = acts[4] {
+            let begin = from - Part.lead, late = to + 1.5 - Part.finale
+            if late > begin {   // a long last scene: the first tune comes back to open it, and the ending is saved for its last lines
+                lay(.start(1), from: begin, until: min(begin + 11.6, late + 3), rise: 0.02, fall: 3)
+                lay(.ending, from: late, until: to + 1.5, rise: 3, fall: 1.8)
+            } else { lay(.ending, from: begin, until: to + 1.5, rise: 0.02, fall: 1.8) }
+        }
         lay(.close, from: last - 1.2, until: last + 8.4, rise: 0.02, fall: 2.5)
         return Mix(sound: Loudness.set(show), cues: placed, effects: effects.map(\.0), unknown: unknown, rooms: rooms)
     }

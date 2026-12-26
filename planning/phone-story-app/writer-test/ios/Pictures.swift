@@ -132,7 +132,7 @@ struct PicturesView: View {
                     }
                 } else {
                     Button { typing = false; easel.start(words, with: model) } label: { Text(ready ? "Draw four" : "\(model.name) needs its download").frame(maxWidth: .infinity) }
-                        .buttonStyle(Big()).disabled(!ready || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .buttonStyle(Big()).disabled(!ready || helping || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 if easel.working, easel.model.id == "nitro", easel.done == 0 { Text("Its first drawing takes about a minute while the iPhone gets it ready.").font(.callout) }
                 if let held { Text(held).font(.callout) }

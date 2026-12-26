@@ -11,6 +11,7 @@ enum Part: Hashable, Sendable {
     case open, start(Int), turn(Int), ending, close
     static let run = 7.0        // how long a turn plays before the act's last word
     static let hit = 0.15       // and how soon after it the scare chord lands
+    static let finale = 26.0    // how long the ending is
     static let lead = 3.2       // from the start of a piece to the first word it plays under
 }
 
@@ -37,7 +38,7 @@ struct Band: Sendable {
 
     /// Everything the band has to play for a show of one to four scenes. The lengths are fixed, so it can start before the script is finished.
     static func parts(scenes: Int) -> [(part: Part, seconds: Double)] {
-        [(.open, 8.6)] + (1...min(3, max(1, scenes))).flatMap { [(.start($0), 11.6), (.turn($0), Part.run + 2.4)] } + (scenes > 3 ? [(.ending, 26)] : []) + [(.close, 10.2)]
+        [(.open, 8.6)] + (1...min(3, max(1, scenes))).flatMap { [(.start($0), 11.6), (.turn($0), Part.run + 2.4)] } + (scenes > 3 ? [(.ending, Part.finale)] : []) + [(.close, 10.2)]
     }
 
     /// Plays one part. A take that came out silent or broken is played again with other luck.

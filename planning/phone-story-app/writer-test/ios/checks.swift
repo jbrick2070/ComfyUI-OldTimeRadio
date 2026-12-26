@@ -114,6 +114,21 @@ import Foundation
   let painted = await WriterRoom(banks: banks) { _, _, _ in "LOOK 1: tall man, red coat\nPLACE 3:\na dark cellar\n\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(StoryText.header(q))
   ok(painted.cast[0].look == "tall woman, red coat" && painted.cast[1].look == "man, b" && painted.scenes[3].picture == "a dark cellar" && painted.scenes[3].object == "a key", "the painter's words land where they belong")
   ok(WriterRoom.look("gray hair, long coat", gender: "male") == "man, gray hair, long coat" && WriterRoom.look("a pale mist", gender: "") == "a pale mist", "the cast list decides who is a man or a woman")
+  // A classic's last scene can run well over a minute; its last lines still need the band.
+  let speechy = (0..<(24000 * 150)).map { Float(sin(Double($0) * 0.05)) * 0.2 }
+  let lengthy = (0..<15).map { Cue(who: "A", text: "x", sounds: "", start: Double($0) * 10, end: Double($0) * 10 + 9, act: $0 < 5 ? 3 : 4) }
+  let tone = Clip(left: (0..<(48000 * 26)).map { Float(sin(Double($0) * 0.02)) * 0.2 }, right: [Float](repeating: 0.1, count: 48000 * 26))
+  func finale(_ band: [Part: Clip]) -> Score.Mix { Score.produce(voices: speechy, cues: lengthy, style: .organ, title: "T", places: ["a room", "a room", "a room", "a room"], band: band) }
+  let with = finale([.ending: tone, .open: tone]), without = finale([.open: tone]), end = Int((with.cues.last!.end - 5) * 48000)
+  ok((end..<(end + 4800)).contains { abs(with.sound.right[$0] - without.sound.right[$0]) > 1e-4 }, "a long last scene ends with music")
+  let shy = try? await WriterRoom(banks: banks) { _, _, _ in "I'm sorry, I can't help with that." }.detail("a robot in a garden")
+  let sure = try? await WriterRoom(banks: banks) { _, _, _ in "A tin robot among tall flowers." }.detail("robots in a garden")
+  ok(shy == nil && sure == "A tin robot among tall flowers.", "a refusal does not replace their words")
+  if let mine = banks.bank("my_story") {
+    var said = ""
+    do { _ = try await WriterRoom(banks: banks) { _, _, _ in throw Banks.Trouble(words: "RAW") }.write(mine, .idea("x")) { _ in } } catch { said = error.localizedDescription }
+    ok(said.contains("Try again") && !said.contains("RAW"), "a writer that gives up says so plainly")
+  }
   // Replays saved phone replies: checks <banks folder> <file with a JSON list of {"name", "text"}>
   if CommandLine.arguments.count > 2, let data = FileManager.default.contents(atPath: CommandLine.arguments[2]),
      let saved = try? JSONDecoder().decode([[String: String]].self, from: data) {

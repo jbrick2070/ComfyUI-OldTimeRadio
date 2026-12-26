@@ -29,7 +29,10 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         case (.verbatim, .play(let play, let run)): flag = ""; perform(play, run: run, tell: hear)
         default: throw Banks.Trouble(words: "\(bank.name) gives its writer something it cannot use.")
         }
-        if let fault = script.fault { throw Banks.Trouble(words: "The script is not whole. \(flag.isEmpty ? fault : flag)") }
+        if let fault = script.fault {
+            print("SCRIPT_FAULT \(fault) \(flag)")
+            throw Banks.Trouble(words: "It could not finish this one. Try again, or change a few words.")
+        }
         return (script, flag)
     }
 
@@ -108,9 +111,9 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
             let clean = line.replacingOccurrences(of: "*", with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -#\t"))
             guard !clean.isEmpty else { continue }
             if let label = clean.range(of: #"^(LOOK|PLACE|OBJECT) \d+\s*:"#, options: [.regularExpression, .caseInsensitive]) {
-                let name = clean[label].dropLast().trimmingCharacters(in: .whitespaces).uppercased(), text = clean[label.upperBound...].trimmingCharacters(in: .whitespaces)
+                let name = clean[label].dropLast().trimmingCharacters(in: .whitespaces).uppercased(), text = clean[label.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: " ."))
                 if text.isEmpty { waiting = name } else { out.append((name, text)); waiting = nil }
-            } else if let name = waiting { out.append((name, clean)); waiting = nil }
+            } else if let name = waiting { out.append((name, clean.trimmingCharacters(in: CharacterSet(charactersIn: " .")))); waiting = nil }
         }
         return out
     }
@@ -120,6 +123,9 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         guard let rules = try banks.rules("shared")["detail"] else { return words }
         let reply = try await ask(rules, "THEY SAID: \(words)", nil)
         let line = StoryText.unquoted(reply.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "")
-        return line.isEmpty ? words : line
+        // An answer about something else, like a refusal, must not replace what they said.
+        func telling(_ text: String) -> Set<String> { Set(text.lowercased().split { !$0.isLetter }.filter { $0.count > 3 }.map { String($0.prefix(4)) }) }
+        guard !line.isEmpty, telling(words).isEmpty || !telling(words).isDisjoint(with: telling(line)) else { throw Banks.Trouble(words: "The AI had nothing to add to that.") }
+        return line
     }
 }
