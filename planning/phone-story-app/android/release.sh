@@ -1,0 +1,30 @@
+#!/bin/bash
+# Makes the file Google Play wants. Run it yourself: it asks for your upload key's password, and nobody else should type that.
+#   ./release.sh [path to the upload key]      The first time, it makes the key.
+set -euo pipefail
+cd "$(dirname "$0")"
+export JAVA_HOME="${JAVA_HOME_21:-$HOME/Library/Java/JavaVirtualMachines/jbr-21.0.11/Contents/Home}"
+key="${1:-$HOME/Documents/secrets/storyster-upload.jks}"
+[ -z "$(git status --porcelain .)" ] || { echo "Commit first, so the version mark in the app is true."; exit 1; }
+./gradlew -q :app:testDebugUnitTest :app:bundleRelease
+bundle=app/build/outputs/bundle/release/app-release.aab
+grep -qiE "shakespeare|folger" <(unzip -l "$bundle") && { echo "The Shakespeare text may not be sold. Stop."; exit 1; }
+python3 - "$bundle" <<'P'
+import struct, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    size = sum(i.compress_size for i in z.infolist() if i.filename.startswith("base/"))
+    for name in z.namelist():
+        if not name.endswith(".so"): continue
+        b = z.read(name); start = struct.unpack_from("<Q", b, 32)[0]; each, count = struct.unpack_from("<HH", b, 54)
+        if min(struct.unpack_from("<Q", b, start + i * each + 48)[0] for i in range(count) if struct.unpack_from("<I", b, start + i * each)[0] == 1) < 16384: sys.exit(name + " does not fit 16 KB pages.")
+print(f"About {size / 1e6:.0f} MB to download.")
+if size > 200e6: sys.exit("Google Play takes 200 MB at most.")
+P
+if [ ! -f "$key" ]; then
+    echo "There is no upload key yet. Making one at $key. Keep a copy off this Mac."
+    mkdir -p "$(dirname "$key")"
+    "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -alias upload -dname "CN=Storyster" -keyalg RSA -keysize 4096 -validity 10000
+fi
+out="app/build/storyster-$(tr ' ' '-' < VERSION).aab"
+"$JAVA_HOME/bin/jarsigner" -keystore "$key" -signedjar "$out" "$bundle" upload
+"$JAVA_HOME/bin/jarsigner" -verify "$out" | grep -q "jar verified" && echo "Ready to upload: $PWD/$out"

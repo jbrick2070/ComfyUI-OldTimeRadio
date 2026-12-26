@@ -77,7 +77,7 @@ class Shadow(private val script: Script, private val reel: Reel, private val spr
         val side = 300 * size
         val floor = if (size < 1.5) 716.0 else if (size < 2.3) 740.0 else 800.0
         val phase = (order[name] ?: 0) * 1.7
-        val paint = Paint()   // no smoothing: every dot stays square
+        val paint = Paint().apply { isFilterBitmap = false }   // no smoothing: every dot stays square
         return Layer { c, now ->
             val talking = now.speaker == name
             val hop = if (now.calm) 0.0 else if (talking) now.loud * 0.07 * side else sin(now.time * 1.6 + phase) * 0.008 * side
