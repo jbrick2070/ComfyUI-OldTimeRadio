@@ -1,6 +1,6 @@
 # Visuals plan: the open architecture first (2026-12-25)
 
-Status: steps 1 to 3 are built and tested on the iPhone 16 Pro. Shadow theater plays on the Watch screen; see STAGE_PLAN.md. Step 4 is next. Nothing is
+Status: steps 1 to 4 are built and tested on the iPhone 16 Pro: Shadow theater (STAGE_PLAN.md) and Painted panels (PAINT_PLAN.md). Steps 5 and 6 are not started. Nothing is
 downloaded without asking Jeffrey first.
 
 ## The question, answered

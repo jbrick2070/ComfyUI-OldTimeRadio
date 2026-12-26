@@ -50,12 +50,42 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     /// The voices by themselves, for mouths that move and for new music. Each cue's `take` says where its row starts.
     func voices(_ id: UUID) -> URL? { ["wav", "m4a"].map { spoken(id, $0) }.first { FileManager.default.fileExists(atPath: $0.path) } }
     private func plan(_ id: UUID) -> URL { folder(id).appending(path: "visuals.json") }
-    /// What this show looks like: its shots, and the pictures they need.
-    func visuals(_ id: UUID) -> VisualSheet? { try? JSONDecoder().decode(VisualSheet.self, from: Data(contentsOf: plan(id))) }
+    /// The plan as it is kept: the shots, the pictures they need, and which look was chosen. Finished pictures are kept apart from it, for each look.
+    private func planned(_ id: UUID) -> VisualSheet? { try? JSONDecoder().decode(VisualSheet.self, from: Data(contentsOf: plan(id))) }
+    /// What this show looks like in its own look, or in another: its shots, and the pictures they need with whichever are done.
+    func visuals(_ id: UUID, look: String? = nil) -> VisualSheet? {
+        planned(id).map { sheet in let name = look ?? sheet.look; return sheet.with(art(id, name), look: name) { FileManager.default.fileExists(atPath: folder(id).appending(path: $0).path) } }
+    }
+    private func art(_ id: UUID, _ look: String) -> [Picture] { look.isEmpty ? [] : (try? JSONDecoder().decode([Picture].self, from: Data(contentsOf: folder(id).appending(path: "art/\(look)/pictures.json")))) ?? [] }
+    /// The show's own folder, where the files its pictures name are.
+    func home(_ id: UUID) -> URL { folder(id) }
+    /// Remembers which look a show is seen in. False when it could not be written.
+    @discardableResult func wear(_ id: UUID, look: String) -> Bool {
+        guard var sheet = planned(id) else { return false }
+        sheet.look = look
+        do { try JSONEncoder().encode(sheet).write(to: plan(id), options: .atomic); return true } catch { print("LOOK_NOT_KEPT \(error)"); return false }
+    }
+    /// Keeps one finished picture: first its file, then the list that names it, so a full phone or a crash leaves everything before it whole.
+    /// Says what went wrong, or nil.
+    func keepArt(_ id: UUID, look: String, _ picture: Picture, _ image: CGImage) async -> String? {
+        let place = "art/\(look)", file = "\(place)/\(UUID().uuidString).png", to = folder(id).appending(path: file), list = folder(id).appending(path: "\(place)/pictures.json")
+        guard let data = await Task.detached(priority: .userInitiated, operation: { PaintRoom.png(image) }).value else { return "A picture could not be kept." }
+        guard !gone.contains(id), items.contains(where: { $0.id == id }) else { return "That show was deleted." }
+        do {
+            try FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: to, options: .atomic)
+            var all = art(id, look), one = picture; one.file = file
+            let old = all.filter { $0.id == one.id }.map(\.file)
+            all.removeAll { $0.id == one.id }; all.append(one)
+            try JSONEncoder().encode(all).write(to: list, options: .atomic)
+            for name in old { try? FileManager.default.removeItem(at: folder(id).appending(path: name)) }
+            return nil
+        } catch { try? FileManager.default.removeItem(at: to); return "A picture could not be kept. \(error.localizedDescription)" }
+    }
     /// Plans the shots of a finished show, once. New music moves the rows but never changes them, so the plan and its pictures stay.
     @discardableResult func direct(_ id: UUID) -> VisualSheet? {
         guard let item = items.first(where: { $0.id == id }), item.kind == .radio else { return nil }
-        if let old = visuals(id), old.version == VisualSheet.now || !old.look.isEmpty, old.hole(item.script, item.cues, has: { _ in true }) == nil { return old }   // a lost file is redrawn, not replanned
+        if let old = planned(id), old.version == VisualSheet.now || !old.look.isEmpty, old.hole(item.script, item.cues, has: { _ in true }) == nil { return old }   // a lost file is redrawn, not replanned
         let sheet = Director.sheet(item.script, item.cues)
         do { try JSONEncoder().encode(sheet).write(to: plan(id), options: .atomic) } catch { print("VISUALS_NOT_KEPT \(error)") }   // it can always be planned again
         print("SHOTS '\(item.title)' \(sheet.fault.isEmpty ? "whole" : "FAULT: \(sheet.fault)"): \(sheet.shots.count) shots, \(sheet.pictures.count) pictures to make")
@@ -63,7 +93,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     }
     /// The whole show laid out in time: shots, captions and credits, for the screen and for a movie.
     func reel(_ id: UUID) -> Reel? {
-        guard let item = items.first(where: { $0.id == id }), let plan = direct(id) else { return nil }
+        guard let item = items.first(where: { $0.id == id }), direct(id) != nil, let plan = visuals(id) else { return nil }
         var makers = [Credit(job: "Voices by", name: AIModel.voices.name)]
         if let script = item.script {
             if Banks.shared.bank(script.bank)?.writer.usesAI == true { makers.insert(Credit(job: "Written by", name: AIModel.writer.name), at: 0) }

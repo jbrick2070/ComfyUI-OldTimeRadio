@@ -18,19 +18,39 @@ struct NanoPainter: Painter {
     static func prompt(_ words: String) -> String { "\(words), 1940s pulp art style, deep purple and gold light" }
 
     func draw(_ words: String, seed: UInt64, landed: @escaping @Sendable (Int, CGImage) -> Void) throws {
-        let ids = try ClipWords(file: folder.appending(path: "tokenizer.json")).ids(Self.prompt(words))
-        let meaning = try autoreleasepool { try open("text_encoder").run(["input_ids"], data: [raw(ids)], shapes: [[1, 77]]) }
-        let picture = try open("unet"), pixels = try open("decoder")
+        let meaning = try read([Self.prompt(words)])[0], picture = try open("unet"), pixels = try open("decoder")
         for n in 0..<4 {
             if Task.isCancelled { return }
-            try autoreleasepool {
-                // The two numbers come from the model's own manifest.
-                let noise = Noise.gaussian(4 * 64 * 64, seed: seed &+ UInt64(n))
-                let guess = floats(try picture.run(["sample", "timestep", "encoder_hidden_states"], data: [raw(noise), raw([Float(999)]), meaning], shapes: [[1, 4, 64, 64], [1], [1, 77, 768]]))
-                let clean = zip(noise, guess).map { 14.642590522766113 * $0 - 14.579278945922852 * $1 }
-                let v = floats(try pixels.run(["latent"], data: [raw(clean)], shapes: [[1, 4, 64, 64]]))
-                landed(n, try photo(v))
+            landed(n, try one(meaning, seed &+ UInt64(n), picture, pixels))
+        }
+    }
+
+    /// One picture for each of these, with the model opened once for all of them. `landed` gets the picture and which try it is, counting from 1,
+    /// and answers whether it will do. If not, it is painted again from other noise. `go` is asked before every picture.
+    func paint(_ jobs: [(words: String, seed: UInt64)], tries: Int, go: () -> Bool, landed: (Int, CGImage, UInt64, Int) throws -> Bool) throws {
+        guard !jobs.isEmpty, go() else { return }
+        let meanings = try read(jobs.map(\.words)), picture = try open("unet"), pixels = try open("decoder")
+        for (n, job) in jobs.enumerated() {
+            for turn in 1...max(1, tries) {
+                guard go() else { return }
+                let seed = job.seed &+ UInt64(turn - 1) &* 7919
+                if try autoreleasepool(invoking: { try landed(n, one(meanings[n], seed, picture, pixels), seed, turn) }) { break }
             }
+        }
+    }
+
+    /// What each of these means, as numbers. The reader is closed again before the painter opens.
+    private func read(_ words: [String]) throws -> [Data] {
+        let clip = try ClipWords(file: folder.appending(path: "tokenizer.json"))
+        return try autoreleasepool { let reader = try open("text_encoder"); return try words.map { try reader.run(["input_ids"], data: [raw(clip.ids($0))], shapes: [[1, 77]]) } }
+    }
+    private func one(_ meaning: Data, _ seed: UInt64, _ picture: Onnx, _ pixels: Onnx) throws -> CGImage {
+        try autoreleasepool {
+            // The two numbers come from the model's own manifest.
+            let noise = Noise.gaussian(4 * 64 * 64, seed: seed)
+            let guess = floats(try picture.run(["sample", "timestep", "encoder_hidden_states"], data: [raw(noise), raw([Float(999)]), meaning], shapes: [[1, 4, 64, 64], [1], [1, 77, 768]]))
+            let clean = zip(noise, guess).map { 14.642590522766113 * $0 - 14.579278945922852 * $1 }
+            return try photo(floats(try pixels.run(["latent"], data: [raw(clean)], shapes: [[1, 4, 64, 64]])))
         }
     }
     private func open(_ name: String) throws -> Onnx { try Onnx(path: folder.appending(path: name + ".onnx").path) }

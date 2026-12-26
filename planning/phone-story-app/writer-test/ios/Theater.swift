@@ -25,7 +25,10 @@ actor Drawer {
 
 /// One show being watched. The sound is the clock; after it ends, a plain clock runs on until the credits are over.
 @MainActor @Observable final class Screening: Identifiable {
-    let item: ShelfItem, reel: Reel
+    let item: ShelfItem
+    private(set) var reel: Reel
+    private(set) var look = "shadow"      // the look it is seen in now
+    private(set) var version = 0          // goes up when the picture changes while the time does not
     private(set) var playing = false
     private(set) var trouble = ""
     @ObservationIgnored private(set) var drawer: Drawer?
@@ -36,20 +39,50 @@ actor Drawer {
 
     init?(_ id: UUID) {
         guard let item = Shelf.shared.items.first(where: { $0.id == id }), let reel = Shelf.shared.reel(id) else { return nil }
-        self.item = item; self.reel = reel
+        self.item = item; self.reel = reel; look = Self.worn(id)
     }
+    /// The look kept with a show, or Shadow theater when that one is not in the app.
+    private static func worn(_ id: UUID) -> String { Shelf.shared.visuals(id).flatMap { Looks.shared.look($0.look)?.id } ?? "shadow" }
     func start() async {
         guard !open, let sound = Shelf.shared.file(item.id), let look = Shelf.shared.visuals(item.id) else { if !open { trouble = "That show could not be opened." }; return }
-        let voices = Shelf.shared.voices(item.id), cues = item.cues, base = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel)
+        let voices = Shelf.shared.voices(item.id), cues = item.cues, base = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel, folder: Shelf.shared.home(item.id))
         do {
             // The player opens the file before anything slow, so the smaller copy replacing it cannot take it away.
             let made = try AVAudioPlayer(contentsOf: sound); made.prepareToPlay(); player = made
             var show = base
             show.loud = await Task.detached { Mouths.read(voices: voices, sound: sound, cues: cues) }.value
             guard !Task.isCancelled else { return }
-            drawer = Drawer(show); open = true; play()
+            loud = show.loud; drawer = Drawer(show); open = true; play()
         } catch { trouble = "That show would not play. \(error.localizedDescription)" }
     }
+    @ObservationIgnored private var loud: [Float] = []
+
+    /// Shows the same moment in another look, without touching the sound.
+    func wear(_ look: Look) {
+        let shelf = Shelf.shared
+        guard open, shelf.wear(item.id, look: look.id), let reel = shelf.reel(item.id), let visuals = shelf.visuals(item.id) else { trouble = "That look could not be used."; return }
+        self.reel = reel; self.look = Self.worn(item.id); trouble = ""
+        drawer = Drawer(Showing(title: item.title, script: item.script, cues: item.cues, visuals: visuals, reel: reel, folder: shelf.home(item.id), loud: loud)); version += 1
+        if let rest, rest.from > reel.seconds { self.rest = (reel.seconds, rest.since) }   // the credits can be shorter in this one
+    }
+    /// How many pictures a look needs for this show, and how many of them are still to be painted.
+    func pictures(_ look: Look) -> Int { Shelf.shared.visuals(item.id, look: look.id).map { PaintRoom.jobs($0, item.script, look, all: true).count } ?? 0 }
+    func unpainted(_ look: Look) -> Int { Shelf.shared.visuals(item.id, look: look.id).map { PaintRoom.jobs($0, item.script, look).count } ?? 0 }
+    /// Paints what a look needs, then puts it on. The show waits, and goes on from the same second.
+    func paint(_ look: Look) async {
+        let was = playing
+        pause(); cutShort = false
+        while player != nil {
+            if await PaintShop.shared.paint(item.id, look) { if player != nil { wear(look); if was { play() } }; return }
+            guard cutShort else { return }
+            cutShort = false   // stopped only because the app was left, so it goes on when the app is back
+            while away, player != nil { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+    }
+    @ObservationIgnored private var away = false
+    @ObservationIgnored private var cutShort = false
+    func leave() { away = true; pause(); if PaintShop.shared.show == item.id { cutShort = true; PaintShop.shared.stop() } }
+    func comeBack() { away = false }
     var time: Double {
         if let rest { return min(reel.seconds, playing ? rest.from + CACurrentMediaTime() - rest.since : rest.from) }
         return player?.currentTime ?? 0
@@ -77,7 +110,7 @@ actor Drawer {
             if player.isPlaying { last = player.currentTime } else if last > player.duration - 0.6 { rest = (player.duration - AVAudioSession.sharedInstance().outputLatency, CACurrentMediaTime()); last = 0 } else { playing = false }   // less the time a far speaker is still talking
         } else if time >= reel.seconds { rest = (reel.seconds, 0); playing = false }
     }
-    func close() { player?.stop(); player = nil; drawer = nil; playing = false; rest = nil }
+    func close() { if PaintShop.shared.show == item.id { PaintShop.shared.stop() }; player?.stop(); player = nil; drawer = nil; playing = false; rest = nil }
 }
 
 struct TheaterView: View {
@@ -90,6 +123,7 @@ struct TheaterView: View {
     @State private var controls = true
     @State private var lifted = true   // captions stay up until the buttons have faded
     @State private var kept = false   // the phone is being kept awake for this
+    @State private var picking = CommandLine.arguments.contains("looks")   // for tests
 
     init(_ show: Screening) { _show = State(initialValue: show) }
 
@@ -113,7 +147,8 @@ struct TheaterView: View {
             guard side, controls, show.playing, !UIAccessibility.isVoiceOverRunning, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             withAnimation(.snappy) { controls = false }
         }
-        .onChange(of: phase) { if phase == .background { show.pause() } }
+        .onChange(of: phase) { if phase == .background { show.leave() } else if phase == .active { show.comeBack() } }
+        .sheet(isPresented: $picking) { LooksSheet(show: show) }
         .onChange(of: show.playing, initial: true) { awake(show.playing) }
     }
 
@@ -129,6 +164,7 @@ struct TheaterView: View {
             Button { dismiss() } label: { icon("xmark") }.accessibilityLabel("Close")
             Text(show.item.title).font(Face.text(.headline)).lineLimit(1).frame(maxWidth: .infinity)
             RoutePicker().frame(width: 48, height: 48).accessibilityLabel("Play the sound on a speaker or TV")
+            Button { picking = true } label: { icon("paintbrush.fill") }.disabled(!show.open).accessibilityLabel("Pick a look")
             Button { captions.toggle() } label: { icon(captions ? "captions.bubble.fill" : "captions.bubble") }.accessibilityLabel("Captions").accessibilityValue(captions ? "On" : "Off")
         }.padding(.horizontal, 10)
     }
@@ -176,11 +212,12 @@ private struct StageView: UIViewRepresentable {
             show.watch()
             // A little under the sharpest the screen can show: no eye can tell in a moving picture, and it takes a third less work and heat.
             let scale = min(2.4, window?.screen.scale ?? 2, 1500 / max(1, bounds.width)), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
-            let want = "\(time) \(size) \(captions) \(calm) \(lift)"
+            let want = "\(time) \(size) \(captions) \(calm) \(lift) \(show.version)"
             guard !busy, want != drawn, let drawer = show.drawer, size.width > 1 else { return }
             busy = true; drawn = want
             Task { [captions, calm, lift] in
                 let image = await drawer.draw(time, size, captions: captions, calm: calm, lift: lift)
+                guard drawer === show.drawer else { busy = false; return }   // it has another look by now
                 CATransaction.begin(); CATransaction.setDisableActions(true); layer.contents = image; CATransaction.commit()
                 busy = false
             }

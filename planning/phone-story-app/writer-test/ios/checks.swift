@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 @MainActor @main struct Checks { static func main() async {
   func ok(_ b: Bool, _ n: String) { print(b ? "ok  " : "FAIL", n) }
   let long = Reading.pieces("Hello there. " + String(repeating: "One two three, ", count: 40) + "end! \n\nBye")
@@ -314,7 +316,7 @@ import Foundation
   ok(Delivery.name("Who? Me/You: \"Now\"") == "Who Me You Now.mp4" && Delivery.name("???") == "My show.mp4" && Delivery.name("The Monkey's Paw") == "The Monkey's Paw.mp4", "a file name any app will take")
   // The looks: a row that names a part the app does not have is left out by name, and works as soon as the part is there.
   let rows = (try? Data(contentsOf: banks.folder.deletingLastPathComponent().appending(path: "looks.json"))) ?? Data(), today = Looks(rows)
-  ok(today.all.map(\.id) == ["shadow"] && today.faults.count == 2 && today.faults.allSatisfy { $0.contains("stage") }, "Shadow theater works, and the other two say what they wait for \(today.faults)")
+  ok(today.all.map(\.id) == ["shadow", "painted"] && today.faults.count == 1 && today.faults.allSatisfy { $0.contains("stage") }, "Shadow theater and Painted panels work, and the other says what it waits for \(today.faults)")
   // Shadow theater: people from their words, places, things, and mouths that follow the voice.
   func figure(_ look: String, _ gender: String, _ name: String = "SAM") -> Figure { Figure(name: name, look: look, gender: gender) }
   let elder = figure("old man, thin gray beard, worn house coat, stooped shoulders", "male")
@@ -342,6 +344,52 @@ import Foundation
   let still = #"{"slot":"a","maker":"paint"}"#
   ok(look(still + #",{"slot":"back","maker":"film","from":["a"]}"#).isEmpty, "a clip made from a still plugs in")
   ok(look(#"{"slot":"back","maker":"film"}"#).first?.contains("needs a still") == true && look(#"{"slot":"back","maker":"film","from":["a"]},"# + still).first?.contains("not made yet") == true && look(still).first?.contains("nothing makes") == true && look(#"{"slot":"back","maker":"sora"}"#).first?.contains("not in the app") == true, "each way a look can be wrong has its own words")
+  // Painted panels: what the painter is told, how finished pictures join the plan, and drawing from them.
+  if let painted = today.look("painted"), let s = whole {
+    let (acted, cues, sound, long) = act(s, .organ), plan = Director.sheet(acted, cues), jobs = PaintRoom.jobs(plan, acted, painted), looksWith = { (say: String) in Looks(Data(#"{"looks":[{"id":"x","name":"X","line":"","stage":"s","steps":[{"slot":"back","maker":"nano","say":"\#(say)"}]}]}"#.utf8), stages: ["s": ["back"]]) }
+    ok(looksWith("a painting").faults.first?.contains("{words}") == true && looksWith("{words}, painted").all.count == 1, "words for the painter must leave room for the show's own")
+    ok(jobs.count == plan.pictures.filter { $0.kind != .object }.count && jobs.allSatisfy { !$0.words.contains("{") && $0.words.contains("1940s pulp art style") && $0.picture.maker == "nano" }, "one painting for each person and place, none for objects")
+    let talker = Script(cast: [CastMember(name: "THE REEL", gender: "", card: "", look: "machine, metallic frame"), CastMember(name: "ROSE", gender: "female", card: "", look: String(repeating: "very ", count: 90) + "old woman")])
+    let two = PaintRoom.jobs(VisualSheet(pictures: [Picture(id: "person THE REEL", kind: .person, words: "machine, metallic frame", seed: 1), Picture(id: "person ROSE", kind: .person, words: talker.cast[1].look!, seed: 2)]), talker, painted)
+    ok(two.map(\.human) == [false, true] && !two[0].words.contains("shoulders") && two[1].words.contains("shoulders") && two[1].words.split(separator: " ").count < 70, "a machine is not asked to have shoulders, and a long description leaves room for the style")
+    let home = URL.temporaryDirectory.appending(path: "panels \(UUID())"); try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: home) }
+    let map = FaceMap(x: 0.3, y: 0.25, w: 0.4, h: 0.4, mouth: [0.42, 0.55, 0.56, 0.58, 0.55], chin: 0.66, eyes: [[0.36, 0.38, 0.45, 0.42], [0.55, 0.38, 0.64, 0.42]], turn: 0)
+    let art = jobs.enumerated().compactMap { n, job -> Picture? in
+      guard let c = Projector.context(512, 512) else { return nil }
+      let person = job.picture.kind == .person
+      if !person { c.setFillColor(Tint(0x806040).cg()); c.fill(CGRect(x: 0, y: 0, width: 512, height: 512)) }
+      c.fill(Cut.oval(256, 220, 120, 150), Tint(UInt32(0x705040 + n * 0x0A0B0C))); c.fill(Cut.box(120, 350, 272, 170), Tint(0x305080)); c.fill(Cut.box(210, 284, 90, 6), Tint(0xA02020))
+      var one = job.picture; one.file = "\(n).png"; if person { one.cut = true; one.face = map }
+      return (try? PaintRoom.png(c.makeImage()!)?.write(to: home.appending(path: one.file))) == nil ? nil : one
+    }
+    func there(_ file: String) -> Bool { FileManager.default.fileExists(atPath: home.appending(path: file).path) }
+    let full = plan.with(art, look: "painted", has: there), lost = plan.with(art, look: "painted") { $0 != "0.png" && there($0) }
+    ok(PaintRoom.jobs(full, acted, painted).isEmpty && PaintRoom.jobs(full, acted, painted, all: true).count == jobs.count && PaintRoom.jobs(lost, acted, painted).map(\.picture.id) == [jobs[0].picture.id], "finished pictures are not painted again, and a lost one is")
+    var moved = plan; moved.pictures = moved.pictures.map { Picture(id: $0.id, kind: $0.kind, words: $0.words + ", changed", seed: $0.seed) }
+    ok(moved.with(art, look: "painted", has: there).pictures.allSatisfy { $0.file.isEmpty } && full.hole(acted, cues, has: there) == nil, "a picture of other words is not used, and the plan stays whole")
+    func showing(_ sheet: VisualSheet) -> Showing { Showing(title: "T", script: acted, cues: cues, visuals: sheet, reel: Reel(title: "T", script: acted, cues: cues, sheet: sound, visuals: sheet, seconds: long), folder: home, loud: [Float](repeating: 0.8, count: Int(long * 30))) }
+    func drawn(_ projector: Projector, _ at: Double) async -> [UInt8] { let c = Projector.context(480, 270)!; await projector.ready(at: at); projector.draw(c, CGSize(width: 480, height: 270), at: at, captions: false); return Array(UnsafeRawBufferPointer(start: c.data!, count: c.bytesPerRow * 270)) }
+    let show = showing(full), panels = Projector(show, looks: today), paper = Projector(showing(plan), looks: today)
+    let middles = show.reel.parts.map { ($0.start + $0.end) / 2 }
+    var same = true, differs = 0, blank = 0
+    for at in middles { let a = await drawn(panels, at), b = await drawn(Projector(show, looks: today), at), c = await drawn(paper, at); if a != b { same = false }; if a != c { differs += 1 }; if Set(a).count < 8 { blank += 1 } }
+    ok(same && blank == 0, "every shot is drawn, and the same moment is always the same picture")
+    ok(panels.stagesUsed.contains("panels") && Set(paper.stagesUsed) == ["shadow"] && differs >= plan.shots.filter { $0.scene != nil }.count - plan.shots.filter { $0.kind == .object }.count, "painted scenes are not Shadow's: \(differs) of \(middles.count)")
+    var noFace = full; if let i = noFace.pictures.firstIndex(where: { $0.kind == .person }) { let name = String(noFace.pictures[i].id.dropFirst(7)); noFace.pictures[i].file = ""
+      let mixed = Projector(showing(noFace), looks: today)
+      ok(zip(plan.shots, mixed.stagesUsed).allSatisfy { !$0.seen.contains(name) || $1 == "shadow" } && mixed.stagesUsed.contains("panels"), "whoever is not painted yet is played by Shadow theater, in the same shot") }
+    // Mouths and eyes: only the part of the face that moves is touched.
+    if let face = art.first(where: { $0.kind == .person }), let source = CGImageSourceCreateWithURL(home.appending(path: face.file) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil), let still = Dots(image) {
+      var speaking = still, blinking = still; speaking.speak(map, 1); blinking.blink(map)
+      func touched(_ dots: Dots) -> (x: ClosedRange<Double>, y: ClosedRange<Double>)? {
+        var xs: [Double] = [], ys: [Double] = []
+        for i in 0..<(512 * 512) where dots.v[(i * 4)..<(i * 4 + 4)] != still.v[(i * 4)..<(i * 4 + 4)] { xs.append(Double(i % 512) / 512); ys.append(Double(i / 512) / 512) }
+        guard let a = xs.min(), let b = xs.max(), let c = ys.min(), let d = ys.max() else { return nil }
+        return (a...b, c...d)
+      }
+      if let mouth = touched(speaking), let eyes = touched(blinking) { ok(mouth.x.lowerBound > 0.4 && mouth.x.upperBound < 0.6 && mouth.y.lowerBound > 0.54 && mouth.y.upperBound < 0.74, "a mouth moves only the chin and lips \(mouth)"); ok(eyes.y.lowerBound > 0.36 && eyes.y.upperBound < 0.44, "a blink moves only the eyes \(eyes)") } else { ok(false, "a mouth opens and eyes shut") }
+    }
+  } else { ok(false, "there is a painted look") }
   // Real shows from the phone: checks <banks folder> shelf <folder of shows>
   if CommandLine.arguments.count > 3, CommandLine.arguments[2] == "shelf" {
     struct Kept: Decodable { let title: String, seconds: Double, cues: [Cue], script: Script? }

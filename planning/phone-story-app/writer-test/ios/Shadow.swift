@@ -83,8 +83,8 @@ struct Shadow: Stage {
     }
 
     /// The announcer has no body, only a set that glows with the voice.
-    private struct Radio: Layer {
-        let still = false, y: Double, size: Double, light: Tint
+    struct Radio: Layer {
+        let still = false; let y: Double, size: Double, light: Tint
         var until = Double.infinity
         func draw(_ c: CGContext, _ now: Moment) {
             guard now.time < until else { return }
@@ -96,8 +96,8 @@ struct Shadow: Stage {
         }
     }
 
-    private struct Thing: Layer {
-        let still = false, shape: String, light: Tint
+    struct Thing: Layer {
+        let still = false; let shape: String, light: Tint
         func draw(_ c: CGContext, _ now: Moment) {
             c.inside(Cut.poly([p(690, -20), p(910, -20), p(1250, 900), p(350, 900)])) { c.shade([(0, light, 0.42), (1, light, 0.04)], from: p(0, 0), to: p(0, 800)) }
             c.glow(p(800, 390), 480, light, 0.65)
@@ -105,8 +105,8 @@ struct Shadow: Stage {
         }
     }
 
-    private struct Weather: Layer {
-        let still = false, kind: String
+    struct Weather: Layer {
+        let still = false; let kind: String
         func draw(_ c: CGContext, _ now: Moment) {
             let t = now.calm ? 0 : now.time
             var dice = Score.Dice(kind)
@@ -118,7 +118,7 @@ struct Shadow: Stage {
             }
         }
     }
-    private struct Lightning: Layer {
+    struct Lightning: Layer {
         let still = false
         func draw(_ c: CGContext, _ now: Moment) {
             guard !now.calm else { return }
@@ -127,7 +127,7 @@ struct Shadow: Stage {
             c.setFillColor(Tint(0xE4DAF5).cg(0.38 * flash)); c.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
         }
     }
-    private struct Flicker: Layer {
+    struct Flicker: Layer {
         let still = false
         func draw(_ c: CGContext, _ now: Moment) { c.glow(p(300, 640), 760, Tint(0xFFB45C), now.calm ? 0.14 : 0.14 + 0.04 * sin(now.time * 5.1) + 0.03 * sin(now.time * 8.3)) }
     }

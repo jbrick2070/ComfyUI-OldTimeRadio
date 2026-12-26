@@ -9,12 +9,17 @@ struct MakerPlug: Sendable { let needs: Set<Port>, makes: Port }
 /// The parts that are really in the app. A row in looks.json may name one before it is built; that look is then left out, and says why.
 enum Plugs {
     static let makers: [String: MakerPlug] = ["mini": MakerPlug(needs: [.words], makes: .still), "nano": MakerPlug(needs: [.words], makes: .still), "nitro": MakerPlug(needs: [.words], makes: .still)]
-    static let stages: [String: Set<String>] = ["shadow": []]   // each stage, and the slots a look must fill for it
-    static func stage(_ name: String, _ show: Showing) -> (any Stage)? { name == "shadow" ? Shadow(show) : nil }
+    static let stages: [String: Set<String>] = ["shadow": [], "panels": ["place", "person"]]   // each stage, and the slots a look must fill for it
+    static func stage(_ name: String, _ show: Showing) -> (any Stage)? { switch name { case "shadow": Shadow(show); case "panels": Panels(show); default: nil } }
 }
 
 struct Look: Codable, Identifiable, Sendable, Equatable {
-    struct Step: Codable, Sendable, Equatable { let slot: String, maker: String; var from: [String]? = nil }   // from: earlier slots it works on
+    struct Step: Codable, Sendable, Equatable {
+        let slot: String, maker: String
+        var from: [String]? = nil    // earlier slots it works on
+        var say: String? = nil       // what the maker is told, with the show's own words where {words} stands
+        var thing: String? = nil     // the same, for somebody in the cast who is not a person
+    }
     let id: String, name: String, line: String, stage: String
     var backup: String? = nil      // the look that stands in when a picture cannot be made
     let steps: [Step]
@@ -51,6 +56,7 @@ struct Looks: Sendable {
             if let early = step.from?.first(where: { made[$0] == nil }) { return "“\(step.slot)” is made from “\(early)”, which is not made yet" }
             let has = Set((step.from ?? []).compactMap { made[$0] }).union([.words, .voice])
             if let lacks = maker.needs.subtracting(has).map(\.rawValue).sorted().first { return "“\(step.maker)” needs a \(lacks) and is not given one" }
+            if [step.say, step.thing].contains(where: { $0?.contains("{words}") == false }) { return "what it says for “\(step.slot)” has no {words}" }
             made[step.slot] = maker.makes
         }
         if let empty = wants.subtracting(made.keys).sorted().first { return "nothing makes its “\(empty)”" }

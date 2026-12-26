@@ -1,4 +1,19 @@
-# Coding plan for step 4: Painted panels (2026-12-25)
+# Step 4: Painted panels (built 2026-12-26)
+
+## What was built and measured
+
+Built after reviews by Codex and agy. Where this part and the older plan below differ, this part is right.
+
+- Files: `PaintRoom.swift` (words, cutout, face map), `Panels.swift` (the stage), `PaintShop.swift` (painting a show, and the "Pick a look" sheet).
+  `mac/paint.sh` runs the real painter on a Mac, `mac/stills.swift` and `mac/film.swift` take a look's name.
+- iPhone 16 Pro, *The Monkey's Paw*: 8 pictures in about 29 s, stopped at 2 and carried on from there. Peak 1.2 GB while painting, no heat warning.
+- Watching: middle 12 to 13 ms a picture, 95 in 100 under 17 to 18 ms, peak 160 MB. A 20-second movie takes 8.6 s to make.
+- Objects stay Shadow's cut-paper shapes over the painted room, out of focus. NanoDiffuser could not draw them reliably.
+- "Wide establishing shot of" stopped stray people: none in 10 rooms. All 15 people tried on the Mac were cut out with a face found.
+- A voice from somebody who is not in the picture leaves everybody in half light, so nobody seems to be the one talking.
+- Known: about 800 MB stays in use right after painting, 84 MB when the app is opened again. A thin dark edge is left around some hair.
+
+# The plan as first written (2026-12-25)
 
 From VISUALS_PLAN.md, step 4. NanoDiffuser (475 MB) is already on the test phone; nothing else is downloaded. Read with STAGE_PLAN.md.
 
@@ -20,7 +35,7 @@ close-up words. Places: `{words}, bright gold lamplight, 1940s pulp art style`. 
 
 ## Where this stands
 
-A draft, paused on 2026-12-25. No code is written. Codex and agy were asked to review it and were stopped before they answered, so that review comes first.
+Reviewed by Codex and agy on 2026-12-26, then built.
 
 ## The look
 

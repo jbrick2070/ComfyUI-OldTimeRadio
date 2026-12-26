@@ -16,8 +16,11 @@ struct Shot: Codable, Equatable, Sendable {
 /// One picture to be made, and later what became of it.
 struct Picture: Codable, Equatable, Sendable, Identifiable {
     enum Kind: String, Codable, Sendable { case place, person, object }
-    let id: String, kind: Kind, words: String, seed: Int
-    var maker = "", file = "", standIn = false   // no file: not drawn yet. standIn: another look had to help out
+    let id: String, kind: Kind, words: String
+    var seed: Int                  // the one it was made from, once there is a file
+    var maker = "", file = "", standIn = false   // no file: not drawn yet. The file is named from the show's own folder. standIn: another look had to help out
+    var cut: Bool? = nil           // somebody cut out of their painting; false when that did not work
+    var face: FaceMap? = nil
 }
 
 /// Kept as visuals.json beside the show. It never changes the sound, and the same show can be given another one.
@@ -149,6 +152,16 @@ enum Director {
 }
 
 extension VisualSheet {
+    /// The plan with a look's finished pictures filled in. `has` says whether a file is really there: one that is lost is painted again.
+    func with(_ art: [Picture], look: String, has: (String) -> Bool) -> VisualSheet {
+        var out = self
+        out.look = look
+        for i in out.pictures.indices {
+            out.pictures[i].file = ""
+            if let done = art.first(where: { $0.id == out.pictures[i].id && $0.kind == out.pictures[i].kind && $0.words == out.pictures[i].words }), !done.file.isEmpty, has(done.file) { out.pictures[i] = done }
+        }
+        return out
+    }
     /// The first thing wrong in the record, in words, or nil. `has` says whether a file is there. A picture with no file yet is work to do, not a fault.
     func hole(_ script: Script?, _ cues: [Cue], has: (String) -> Bool) -> String? {
         var next = 0

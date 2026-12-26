@@ -8,6 +8,7 @@ import Foundation
 /// Everything the drawing needs to know about one show. A copy, so drawing never waits for the app.
 struct Showing: Sendable {
     let title: String, script: Script?, cues: [Cue], visuals: VisualSheet, reel: Reel
+    var folder: URL? = nil        // the show's own folder, where its paintings are
     var loud: [Float] = []        // how loud the speaking voice is, 30 times a second, 0 to 1
     static let beats = 30.0
     func loudness(at time: Double) -> Double { let i = Int(time * Self.beats); return loud.indices.contains(i) ? Double(loud[i]) : 0 }
@@ -33,33 +34,36 @@ extension Stage { func ready(_ shot: Shot) async {} }
 final class Projector {
     let show: Showing
     private var stages: [String: any Stage] = [:]
-    private var onScreen: [Shot] = [], home: String
+    private var onScreen: [Shot] = [], drawnBy: [String] = []   // each shot, and the stage that draws it
     private var kept: [Int: (still: CGImage?, size: CGSize, moving: [any Layer])] = [:]
     static let wide = 1600.0, tall = 900.0
 
     /// `look` names the stage for shots with no look of their own.
     init(_ show: Showing, looks: Looks = .shared) {
-        self.show = show; self.looks = looks
-        let own = show.visuals.look
-        home = looks.look(own)?.stage ?? "shadow"
-        for name in Set([home, "shadow"] + show.visuals.shots.compactMap { $0.look.flatMap { looks.look($0)?.stage } }) { stages[name] = Plugs.stage(name, show) }
-        onScreen = show.visuals.shots.map { shot in
-            if stage(shot, looks)?.layers(shot) != nil { return shot }
-            // What it cannot draw is replaced here, once, so jumping around in a show always finds the same picture.
-            var other = shot
-            let who = show.cues.indices.contains(shot.first) ? show.cues[shot.first].who : ""
-            let seen = show.script?.cast.first { $0.name == who }?.look?.isEmpty == false
-            other.kind = seen ? .close : shot.scene == nil ? .radio : .wide; other.seen = seen ? [who] : []; other.look = nil
-            return other
+        self.show = show
+        // What cannot be drawn is settled here, once, so jumping around in a show always finds the same picture.
+        for shot in show.visuals.shots {
+            // The shot's look, then that look's backup, and so on; Shadow theater can always draw.
+            var names: [String] = [], look = looks.look(shot.look ?? show.visuals.look)
+            while let one = look, !names.contains(one.stage) { names.append(one.stage); look = one.backup.flatMap(looks.look) }
+            if !names.contains("shadow") { names.append("shadow") }
+            for name in names where stages[name] == nil { stages[name] = Plugs.stage(name, show) }
+            func who(_ shot: Shot) -> String? { names.first { stages[$0]?.layers(shot) != nil } }
+            if let name = who(shot) { onScreen.append(shot); drawnBy.append(name); continue }
+            var other = shot   // an object nobody can draw: whoever is speaking, or the room, is shown instead
+            let cue = show.cues.indices.contains(shot.first) ? show.cues[shot.first].who : ""
+            let seen = show.script?.cast.first { $0.name == cue }?.look?.isEmpty == false
+            other.kind = seen ? .close : shot.scene == nil ? .radio : .wide; other.seen = seen ? [cue] : []
+            onScreen.append(other); drawnBy.append(who(other) ?? "shadow")
         }
     }
-    private let looks: Looks
-    private func stage(_ shot: Shot, _ looks: Looks) -> (any Stage)? { stages[shot.look.flatMap { looks.look($0)?.stage } ?? home] ?? stages["shadow"] }
+    /// The stage that draws each shot, for tests.
+    var stagesUsed: [String] { drawnBy }
 
     /// Call before drawing a moment. The next shot is made ready too.
     func ready(at time: Double) async {
         guard let n = show.reel.part(at: time)?.shot else { return }
-        for i in [n, n + 1] where onScreen.indices.contains(i) { await stage(onScreen[i], looks)?.ready(onScreen[i]) }
+        for i in [n, n + 1] where onScreen.indices.contains(i) { await stages[drawnBy[i]]?.ready(onScreen[i]) }
     }
 
     /// Draws one moment into a context whose y goes down. Captions over the picture can be lifted, by a share of its height, out of the way of buttons.
@@ -94,7 +98,7 @@ final class Projector {
 
     private func picture(_ c: CGContext, _ n: Int, _ shot: Shot, _ size: CGSize, _ now: Moment) {
         if kept[n]?.size != size {
-            let layers = stage(shot, looks)?.layers(shot) ?? [], still = layers.prefix { $0.still }
+            let layers = stages[drawnBy[n]]?.layers(shot) ?? [], still = layers.prefix { $0.still }
             var image: CGImage?
             if !still.isEmpty, let bake = Self.context(Int(size.width * 1.07), Int(size.height * 1.07)) {   // a little larger, for when the camera moves in
                 bake.scaleBy(x: size.width * 1.07 / Self.wide, y: size.height * 1.07 / Self.tall)

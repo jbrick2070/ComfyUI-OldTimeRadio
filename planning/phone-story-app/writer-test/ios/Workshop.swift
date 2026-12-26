@@ -42,6 +42,11 @@ struct Workshop: View {
         .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio || path.last == .video; if !studio.onStage { studio.pause() } }
         .sheet(isPresented: $models) { ModelsPage() }
         .fullScreenCover(item: $screening) { TheaterView($0) }
+        .onAppear {
+            PaintShop.shared.busy = { [studio, reader, easel] in
+                studio.stage == .making || studio.learning != nil || studio.mixing ? "A show is being made. Painting opens up when it is done." : reader.working ? "The voices are busy reading. Painting opens up when they are done." : easel.working ? "A picture is being drawn. Painting opens up when it is done." : nil
+            }
+        }
         .task { await test() }
     }
 
@@ -55,6 +60,21 @@ struct Workshop: View {
             print("CLEARED, \(shelf.items.count) left: \(shelf.items.map(\.title))"); print("TEST_DONE")
         }
         if words.contains("models") { models = true }
+        // "paint Macbeth painted" paints that show for that look and keeps it on; add "fresh" to forget what was painted before, "halt" to stop partway and go on.
+        // "wear Macbeth shadow" only changes the look.
+        if let i = words.firstIndex(where: { $0 == "paint" || $0 == "wear" }), i + 2 < words.count, let item = shelf.items.first(where: { $0.kind == .radio && $0.title.hasPrefix(words[i + 1]) }), let look = Looks.shared.look(words[i + 2]) {
+            shelf.direct(item.id)
+            if words[i] == "paint" {
+                if words.contains("fresh") { try? FileManager.default.removeItem(at: shelf.home(item.id).appending(path: "art/\(look.id)")) }
+                if words.contains("halt") {
+                    Task { while PaintShop.shared.done < 2 { try? await Task.sleep(for: .milliseconds(20)) }; PaintShop.shared.stop() }
+                    print("HALTED, whole \(await PaintShop.shared.paint(item.id, look)), \(PaintShop.shared.done) of \(PaintShop.shared.total)")
+                }
+                print("PAINT whole \(await PaintShop.shared.paint(item.id, look)) \(PaintShop.shared.trouble)")
+            }
+            print("WEARS \(look.id) \(shelf.wear(item.id, look: look.id)), \(shelf.visuals(item.id)?.pictures.count { !$0.file.isEmpty } ?? -1) paintings")
+            if !words.contains("watch"), !words.contains("film") { print("TEST_DONE") }
+        }
         if let i = words.firstIndex(of: "watch"), i + 1 < words.count, let item = shelf.items.first(where: { $0.kind == .radio && $0.title.hasPrefix(words[i + 1]) }), let show = Screening(item.id) {   // "watch Macbeth 40 20": from second 40, for 20 seconds
             screening = show
             let from = i + 2 < words.count ? Double(words[i + 2]) ?? 0 : 0, span = i + 3 < words.count ? Double(words[i + 3]) ?? 20 : 20
@@ -66,7 +86,7 @@ struct Workshop: View {
         }
         if let i = words.firstIndex(of: "film"), i + 1 < words.count, let item = shelf.items.first(where: { $0.kind == .radio && $0.title.hasPrefix(words[i + 1]) }), let reel = shelf.reel(item.id), let look = shelf.visuals(item.id), let sound = shelf.file(item.id) {   // the first 20 seconds as a movie, or all of it with "whole"
             let file = URL.documentsDirectory.appending(path: "film_test.mp4"), voices = shelf.voices(item.id), cues = item.cues, began = Date()
-            let show = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel, loud: await Task.detached { Mouths.read(voices: voices, sound: sound, cues: cues) }.value)
+            let show = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel, folder: shelf.home(item.id), loud: await Task.detached { Mouths.read(voices: voices, sound: sound, cues: cues) }.value)
             do { try await Task.detached { try await MovieMaker.make(show, sound: sound, to: file, length: words.contains("whole") ? nil : 20, captions: true) }.value
                 print("FILMED '\(item.title)' in \(Date().timeIntervalSince(began)) s, \((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1) bytes, peak \(memoryMB(peak: true)) MB")
             } catch { print("FILM_FAILED \(error)") }
