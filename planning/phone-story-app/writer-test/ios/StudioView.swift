@@ -206,9 +206,9 @@ struct StudioView: View {
             Button { studio.playing ? studio.pause() : studio.play() } label: {
                 Label(studio.playing ? "Pause" : make == .video ? "Listen" : "Play", systemImage: studio.playing ? "pause.fill" : "play.fill").frame(maxWidth: make == .video ? nil : .infinity)
             }.buttonStyle(Big(quiet: make == .video)).disabled(studio.mixing)
-            if make != .video { watch }
+            if make != .video { watch.layoutPriority(1) }   // Play takes whatever room is left
         }
-        Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true)).disabled(studio.mixing)
+        Button { studio.home() } label: { Text("New show").frame(maxWidth: studio.stage == .failed ? .infinity : nil) }.buttonStyle(Big(quiet: true)).disabled(studio.mixing).layoutPriority(1)
     }
 }
 
