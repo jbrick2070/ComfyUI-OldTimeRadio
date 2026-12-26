@@ -223,3 +223,8 @@
 2026-12-25 | Writer | Violet 1B4 Chat (zakarth, GPT-NeoX 1.41B, 1800-1899 corpus, safetensors 2.8 GB, CC0) | WATCH | https://huggingface.co/zakarth/violet-1b4-chat
 2026-12-25 | Image | SDForcer (Comfy-Org, Trellis2 3D texturing, core 25c0ed284 in v0.50.0, not relevant) | SKIP | https://huggingface.co/Comfy-Org/SDForcer
 2026-12-25 | Voice | LongTail-TTS (SakanaAI, Japanese only, non-commercial, no cloning) | SKIP | https://huggingface.co/SakanaAI/longtail-tts
+2026-12-26 | Voice | Pokka 1.0 (bgub, 421M, 25 languages incl. all 8 OTR languages, zero-shot cloning, Q8 487 MB ungated, Apache-2.0, own Rust runtime, no ComfyUI node) | TEST | https://huggingface.co/bgub/pokka
+2026-12-26 | Voice | mesm-tts (English-only tiny voices) | SKIP | https://huggingface.co/mesmertech/mesm-tts
+2026-12-26 | Video | EverWorld-Omni-1.0 (H3 derivative, Compose2VA, int8_convrot 31.7 GiB ungated, territory licence) | WATCH | https://huggingface.co/EverWorld/EverWorld-Omni-1.0-ComfyUI
+2026-12-26 | Video | TBDub (Apache-2.0 lip-sync video-to-video, bf16 12.6 GB, no node) | WATCH | https://huggingface.co/TaoLiveAIGC/TBDub
+2026-12-26 | Upscale | RAVU 2x (ComfyUI core node, commit 42fcf290e, master-only, no tag, no model file) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/42fcf290e
