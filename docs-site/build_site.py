@@ -262,6 +262,13 @@ def stage() -> None:
         shutil.rmtree(BUILD)
     DOCS.mkdir(parents=True)
     shutil.copytree(SITE_DIR / "pages" / "stylesheets", DOCS / "stylesheets")
+    # The phone app's privacy page. The App Store listing and the app link to it,
+    # so its address, storyster/privacy.html, must not change.
+    (DOCS / "storyster").mkdir()
+    shutil.copyfile(
+        REPO / "planning/phone-story-app/writer-test/store/privacy.html",
+        DOCS / "storyster" / "privacy.html",
+    )
     # The header logo and the browser-tab icon (named in docs-site/mkdocs.yml).
     (DOCS / "img" / "assets").mkdir(parents=True)
     shutil.copyfile(REPO / "assets" / "otr_icon_400.png", DOCS / "img" / "assets" / "otr_icon_400.png")

@@ -12,6 +12,7 @@ enum Release {
     static let number = "\(version) (\(build))"
     /// "Storyster 1.0 (3) c301337d"
     static let line = [name, number, mark].filter { !$0.isEmpty }.joined(separator: " ")
+    static let privacy = URL(string: "https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/privacy.html")!
     static let maker = "Jeffrey Brick", contact = "jbrick2070@gmail.com"
     /// A message to the maker that already says which version it is about.
     static let letter: URL? = { var to = URLComponents(); to.scheme = "mailto"; to.path = contact; to.queryItems = [URLQueryItem(name: "subject", value: line)]; return to.url }()

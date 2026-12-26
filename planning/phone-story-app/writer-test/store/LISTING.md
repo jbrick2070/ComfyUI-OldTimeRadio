@@ -10,6 +10,12 @@ Nothing here is submitted. Lines marked **Jeffrey** need his answer first.
 - **Keywords (100):** radio drama,story maker,audio play,AI story,old time radio,local AI,offline AI,voices,mystery,poster
 - **Copyright:** 2026 Jeffrey A. Brick
 - **Contact and support:** Jeffrey Brick, jbrick2070@gmail.com
+- **Support URL:** https://github.com/jbrick2070/ComfyUI-OldTimeRadio/issues
+- **Price:** Free, no in-app purchases, as MouthLife
+- **China mainland:** left out for version 1.0, as MouthLife
+- **Release:** manually, after Apple approves, as MouthLife
+- **Sign-in required:** no
+- **Export compliance:** none of the algorithms mentioned; `ITSAppUsesNonExemptEncryption` is already false
 - **Category:** Entertainment. Second: Photo & Video.
 
 **Description**
@@ -54,8 +60,7 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 
 > Questions: Jeffrey Brick, jbrick2070@gmail.com. Effective December 2026.
 
-**Web page:** `privacy.html` in this folder, ready but not online. It goes to a `jbrick2070.github.io` address, the way MouthLife does it,
-and the About page gets a link to it.
+**Privacy Policy URL:** https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/privacy.html (from `privacy.html` in this folder, linked on the About page)
 
 ## Notes for the reviewer
 
@@ -69,8 +74,8 @@ and the About page gets a link to it.
 
 ## Still to do before it can be sent
 
-1. **Jeffrey:** the app ID. The test build still uses `com.jbrick2070.storywritertest`; `com.jbrick2070.storyster` would fit the name. It can never change after the first release.
-2. **Jeffrey:** the word to put `privacy.html` online. Then link it from the About page.
+1. **Jeffrey:** registering `com.jbrick2070.storyster` at Apple. The store build already uses it. It can never change after the first release.
+2. A phone number for the review contact, which Jeffrey types in App Store Connect himself, as for MouthLife.
 3. **Jeffrey:** a store signing profile and an app record at Apple. Both change the account, so nobody makes them without his word.
 4. **Jeffrey:** Mini Pixel Art's training pictures came from another model (Krea). Its own license is MIT; decide whether that is clear enough to sell.
 5. A run on a real iPad.

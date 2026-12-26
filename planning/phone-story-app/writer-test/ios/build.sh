@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 : "${IPHONE:?set IPHONE to the device identifier}"
 : "${TEAM:?set TEAM to the Apple team id}"
 ID=com.jbrick2070.storywritertest
+[ -z "${STORE:-}" ] || ID=com.jbrick2070.storyster   # the store build has its own, so the test build and its shows stay as they are
 # The one place the version is written. MARK names the exact source; it comes from git, or from a file named MARK beside this one.
 read -r VERSION BUILD < VERSION
 MARK=${MARK:-$(cat MARK 2>/dev/null || git rev-parse --short=8 HEAD 2>/dev/null || true)}

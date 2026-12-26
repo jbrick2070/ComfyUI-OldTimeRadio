@@ -20,6 +20,7 @@ on:
       - "config/workflow_matrix.json"
       - "workflows/*.jpg"
       - "assets/**"
+      - "planning/phone-story-app/writer-test/store/privacy.html"
       - ".github/workflows/docs_site.yml"
 
 permissions:
