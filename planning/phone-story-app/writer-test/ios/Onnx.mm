@@ -1,5 +1,6 @@
 #import "Onnx.h"
 #include <onnxruntime_cxx_api.h>
+#include <sys/mman.h>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -9,16 +10,42 @@ static void fail(NSError **error, const char *why) {
     if (error) *error = [NSError errorWithDomain:@"Onnx" code:1 userInfo:@{NSLocalizedDescriptionKey: @(why)}];
 }
 
+// Big pieces of memory come straight from the phone and go straight back. The usual way keeps them for later, so 800 MB would still count as the
+// app's own after the last picture is done.
+namespace {
+constexpr size_t kBig = 1 << 20, kHead = 64;   // the first 64 bytes of a piece say how big it is, or 0 for a small one
+void *ORT_API_CALL take(OrtAllocator *, size_t size) {
+    const size_t all = size + kHead;
+    if (all < size) return nullptr;
+    void *at = nullptr;
+    if (all >= kBig) { at = mmap(nullptr, all, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0); if (at == MAP_FAILED) return nullptr; }
+    else if (posix_memalign(&at, kHead, all)) return nullptr;
+    *static_cast<size_t *>(at) = all >= kBig ? all : 0;
+    return static_cast<char *>(at) + kHead;
+}
+void ORT_API_CALL give(OrtAllocator *, void *p) {
+    if (!p) return;
+    void *at = static_cast<char *>(p) - kHead;
+    if (const size_t all = *static_cast<size_t *>(at)) munmap(at, all); else free(at);
+}
+const OrtMemoryInfo *ORT_API_CALL place(const OrtAllocator *) { static auto info = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault); return info; }
+Ort::Env &engine() {
+    static OrtAllocator memory = [] { OrtAllocator m{}; m.version = ORT_API_VERSION; m.Alloc = take; m.Free = give; m.Info = place; m.Reserve = take; return m; }();
+    static Ort::Env env = [] { Ort::Env e(ORT_LOGGING_LEVEL_ERROR, "pictures"); e.RegisterAllocator(&memory); return e; }();
+    return env;
+}
+}
+
 @implementation Onnx { std::unique_ptr<Ort::Session> _session; }
 
 - (nullable instancetype)initWithPath:(NSString *)path error:(NSError **)error {
     if (!(self = [super init])) return nil;
     try {
-        static Ort::Env env(ORT_LOGGING_LEVEL_ERROR, "pictures");
         Ort::SessionOptions options;
         options.SetIntraOpNumThreads(4);
-        options.DisableCpuMemArena();   // gives memory back between pictures
-        _session = std::make_unique<Ort::Session>(env, path.UTF8String, options);
+        options.DisableCpuMemArena();
+        options.AddConfigEntry("session.use_env_allocators", "1");
+        _session = std::make_unique<Ort::Session>(engine(), path.UTF8String, options);
         return self;
     } catch (const std::exception &e) { fail(error, e.what()); return nil; }
 }

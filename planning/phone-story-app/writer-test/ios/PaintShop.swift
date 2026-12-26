@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor @Observable final class PaintShop {
     static let shared = PaintShop()
     private(set) var show: UUID?          // whose pictures are being painted now
+    private(set) var look = ""            // and for which look
     private(set) var done = 0
     private(set) var total = 0
     private(set) var latest: UIImage?
@@ -45,7 +46,7 @@ import SwiftUI
         if let why = hold(look) { trouble = why; return false }
         // One maker at a time, so only one model is ever in memory. A look can only get here with makers this app has.
         guard jobs.allSatisfy({ $0.picture.maker == "nano" }), store.state(.nano) == .ready else { trouble = "\(Self.models(look).first?.name ?? "The painter") needs its download."; return false }
-        show = id; total = every; done = every - jobs.count; store.drawing = AIModel.nano.id
+        show = id; self.look = look.id; total = every; done = every - jobs.count; store.drawing = AIModel.nano.id
         shelf.stop(); Awake.begin()
         defer { show = nil; stopping = false; store.drawing = nil; Awake.end() }
         let began = Date(), painter = NanoPainter(folder: ModelStore.folder(.nano))
@@ -73,7 +74,6 @@ import SwiftUI
         var again = 0
         do { again = try await job.value } catch { if trouble.isEmpty { trouble = "The painting stopped. \(error.localizedDescription)" } }
         seconds = Date().timeIntervalSince(began)
-        malloc_zone_pressure_relief(nil, 0)   // what the painter used goes back to the phone now, not when something else runs short
         if trouble.isEmpty, kept < jobs.count, !Task.isCancelled { trouble = "The iPhone got too hot, so painting stopped. What is done is kept." }
         print("PAINTED \(kept) of \(jobs.count) for '\(item.title)' in \(seconds) s, \(again) painted again, memory \(memoryMB()), peak \(memoryMB(peak: true)) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
         return kept == jobs.count
@@ -103,7 +103,7 @@ struct LooksSheet: View {
     }
 
     private func row(_ look: Look) -> some View {
-        let chosen = show.look == look.id, left = show.unpainted(look), painting = shop.show == show.item.id && !chosen, needs = PaintShop.models(look).filter { store.state($0) != .ready }
+        let chosen = show.look == look.id, left = show.unpainted(look), painting = shop.show == show.item.id && shop.look == look.id, needs = PaintShop.models(look).filter { store.state($0) != .ready }
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(look.name).font(Face.text(.headline)); Spacer()

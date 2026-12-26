@@ -73,7 +73,7 @@ actor Drawer {
         let was = playing
         pause(); cutShort = false
         while player != nil {
-            if await PaintShop.shared.paint(item.id, look) { if player != nil { wear(look); if was { play() } }; return }
+            if await PaintShop.shared.paint(item.id, look) { if player != nil { wear(look); if was, !away { play() } }; return }
             guard cutShort else { return }
             cutShort = false   // stopped only because the app was left, so it goes on when the app is back
             while away, player != nil { try? await Task.sleep(for: .milliseconds(200)) }
@@ -81,7 +81,7 @@ actor Drawer {
     }
     @ObservationIgnored private var away = false
     @ObservationIgnored private var cutShort = false
-    func leave() { away = true; pause(); if PaintShop.shared.show == item.id { cutShort = true; PaintShop.shared.stop() } }
+    func leave() { away = true; pause(); if PaintShop.shared.show == item.id, !PaintShop.shared.stopping { cutShort = true; PaintShop.shared.stop() } }
     func comeBack() { away = false }
     var time: Double {
         if let rest { return min(reel.seconds, playing ? rest.from + CACurrentMediaTime() - rest.since : rest.from) }

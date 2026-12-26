@@ -35,7 +35,7 @@ struct Panels: Stage {
             guard cast.count == shot.seen.count, cast.count <= spots.count else { return nil }
             return cast.enumerated().map { i, one in
                 let name = shot.seen[i], x = spots[i]
-                return Player(album: album, picture: one, name: name, company: Set(shot.seen), x: x, face: face, eyes: eyes, inward: abs(x - 800) < 40 ? 0 : x < 800 ? 1 : -1, light: light, phase: Double(order[name] ?? 0) * 1.7)
+                return Player(show: show, album: album, picture: one, name: name, company: Set(shot.seen), x: x, face: face, eyes: eyes, inward: abs(x - 800) < 40 ? 0 : x < 800 ? 1 : -1, light: light, phase: Double(order[name] ?? 0) * 1.7)
             } + [Foot()]
         }
         switch shot.kind {
@@ -79,18 +79,18 @@ struct Panels: Stage {
     }
 
     private struct Player: Layer {
-        let still = false, album: Album, picture: Picture, name: String, company: Set<String>, x: Double, face: Double, eyes: Double, inward: Double, light: Tint, phase: Double
+        let still = false; let show: Showing, album: Album, picture: Picture, name: String, company: Set<String>, x: Double, face: Double, eyes: Double, inward: Double, light: Tint, phase: Double
         func draw(_ c: CGContext, _ now: Moment) {
             let talking = now.speaker == name, breath = now.calm ? 0 : sin(now.time * 1.5 + phase)
-            // Whoever starts to speak comes up into the light, and the others go back. A voice from somewhere else leaves everybody in half light.
-            let since = now.cue.map { now.time - $0.start } ?? 1, lit = talking ? min(1, 0.55 + since / 0.25) : !company.contains(now.speaker) ? 0.55 : max(0, 0.55 - since / 0.4)
+            let lit = light(at: now.time)
             guard picture.cut == true else { return framed(c, lit, talking ? now.loud : 0) }
             let map = picture.face
             // Heads match, whoever is painted closer or farther away. A face that is large in its painting leaves little body, so it may grow a little.
             let side = map.map { min(max(face / $0.h, (900 - eyes) / (1.04 - $0.y - $0.h * 0.42)), face * 1.16 / $0.h) } ?? face * 2.3
             let at = map.map { p(($0.x + $0.w / 2) * side, ($0.y + $0.h * 0.42) * side) } ?? p(side / 2, side * 0.42)
             let flip = inward != 0 && (map?.turn ?? 0) * inward < -0.2
-            if talking { c.glow(p(x, eyes - face * 0.1), face * 1.75, light, (0.42 + 0.22 * now.loud) * lit) }
+            let spot = (lit - 0.55) / 0.45
+            if spot > 0 { c.glow(p(x, eyes - face * 0.1), face * 1.75, light, (0.42 + (talking ? 0.22 * now.loud : 0)) * spot) }
             c.at(x, eyes + breath * 2.2, scale: flip ? -1 : 1, 1, turn: breath * (talking ? 0.006 : 0.003)) {
                 let box = CGRect(x: -at.x, y: at.y - side, width: side, height: side)   // drawn upside down below, so up is up again
                 let shut = !now.calm && blinking(now.time)
@@ -98,6 +98,15 @@ struct Panels: Stage {
                 if lit < 1, let image = album.person(picture, mouth: talking ? now.loud : 0, shut: shut, lit: false) { c.draw(image, in: box) }
                 if lit > 0, let image = album.person(picture, mouth: talking ? now.loud : 0, shut: shut, lit: true) { c.setAlpha(lit); c.draw(image, in: box); c.setAlpha(1) }
             }
+        }
+        /// Whoever speaks comes up into the light, and the others go back. Quiet, or a voice from somewhere else, leaves everybody in half light. It is the
+        /// middle of the last third of a second, so it never jumps, and the short quiet between two lines of one person hardly shows.
+        private func light(at time: Double) -> Double {
+            let steps = 8
+            return (0..<steps).reduce(0) { sum, n in
+                let who = show.cue(at: time - 0.35 * Double(n) / Double(steps))?.who ?? ""
+                return sum + (who == name ? 1 : company.contains(who) ? 0 : 0.55)
+            } / Double(steps)
         }
         /// Eyes close for a moment every few seconds, always at the same times for the same person.
         private func blinking(_ time: Double) -> Bool {
@@ -127,9 +136,9 @@ final class Album {
         if let hit = plain[picture.file] { return hit }
         guard let folder, let source = CGImageSourceCreateWithURL(folder.appending(path: picture.file) as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil), var dots = Dots(image, side: 512) else { return nil }
         if picture.cut == true { dots.soften() }
-        // The people and rooms of a few shots are plenty; more would only sit in memory.
+        // This shot and the next can need three people and a room each. More would only sit in memory.
         used.append(picture.file)
-        if used.count > 7 { let old = used.removeFirst(); plain[old] = nil; ready = ready.filter { !$0.key.hasPrefix(old) } }
+        if used.count > 8 { let old = used.removeFirst(); plain[old] = nil; ready = ready.filter { !$0.key.hasPrefix(old) } }
         plain[picture.file] = dots
         return dots
     }
