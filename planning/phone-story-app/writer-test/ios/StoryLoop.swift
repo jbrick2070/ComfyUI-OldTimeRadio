@@ -93,7 +93,7 @@ enum StoryText {
             let swap = { (text: String) in
                 var out = text
                 for word in [old] + words.filter({ $0.count > 2 && !titles.contains($0) }) {   // only as a name: "the bell" stays a bell
-                    out = out.replacingOccurrences(of: "\\b(\(NSRegularExpression.escapedPattern(for: word))|\(NSRegularExpression.escapedPattern(for: word.capitalized)))\\b", with: new.capitalized, options: .regularExpression)
+                    out = out.replacingOccurrences(of: "\\b(?=\\p{Lu})(?i:\(NSRegularExpression.escapedPattern(for: word)))\\b", with: new.capitalized, options: .regularExpression)
                 }
                 return out
             }

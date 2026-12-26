@@ -54,6 +54,7 @@ enum OwnBanks {
         let name = parts.joined(separator: " ")
         return name.count <= 30 ? name : nil
     }
+    private static let headers: Set<String> = ["TITLE", "AUTHOR", "BY", "WRITTEN BY", "NOTE", "NOTES", "CAST", "CHARACTERS"]   // about the script, so nobody says them
     private static let notNames: Set<String> = ["REMEMBER", "LISTEN", "NOTE", "WARNING", "LOOK", "WAIT", "STOP", "YES", "NO", "BUT", "AND", "SO", "PLEASE", "QUESTION", "ANSWER"]
 
     /// The place a scene heading gives ("" when it gives none), or nil when the line is not a heading.
@@ -67,27 +68,36 @@ enum OwnBanks {
     /// Reads a script: NAME: words, [SOUND: what], and SCENE: where. A line with no name goes on with the one before.
     static func story(title: String, author: String, text: String) throws -> Story {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.range(of: #"^ACT\s+(\d+|[A-Z]+)\W*$"#, options: .regularExpression) == nil }
-        // When names are in capitals, "Remember: never go back." is speech, not somebody called Remember.
-        let capitals = Set(lines.compactMap { line in line.firstIndex(of: ":").flatMap { speaker(line[..<$0].drop { "[] ".contains($0) }) } }.filter { $0 == $0.uppercased() && !["SCENE", "SOUND"].contains($0) })
+        // When a script writes its names in capitals, "Remember: never go back." is speech, not somebody called Remember.
+        let capitals = Set(lines.compactMap { raw in
+            let line = raw.replacingOccurrences(of: #"^(\[[^\]]*\]\s*)+"#, with: "", options: .regularExpression)
+            return line.firstIndex(of: ":").flatMap { speaker(line[..<$0]) }
+        }.filter { $0 == $0.uppercased() && $0 != Script.announcer && !headers.contains($0) && !["SCENE", "SOUND"].contains($0) })
+        func isName(_ label: String) -> Bool {
+            let name = label.uppercased()
+            return label == name || capitals.contains(name) || capitals.count < 2 && !notNames.contains(name)
+        }
         var scenes: [(place: String, rows: [ScriptRow])] = [], names: [String] = []
         for raw in lines {
             if let place = heading(raw) { scenes.append((place, [])); continue }
             if scenes.isEmpty { scenes.append(("", [])) }
             let at = scenes.count - 1
             func sound(_ text: String) {
-                let cue = text.replacingOccurrences(of: #"^SOUND\s*:?\s*"#, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespaces)
+                let cue = text.replacingOccurrences(of: #"^SOUND\b\s*:?\s*"#, with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespaces)
                 if !cue.isEmpty { scenes[at].rows.append(ScriptRow(speaker: "", text: cue)) }
             }
+            func isSound(_ text: Substring) -> Bool { text.range(of: #"^\s*SOUND\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
             var line = raw
             if line.uppercased().hasPrefix("SOUND:") { sound(line); continue }
             while line.hasPrefix("[") {
                 let inside = line.dropFirst().prefix { $0 != "]" }, rest = String(line.dropFirst(inside.count + 2)).trimmingCharacters(in: .whitespaces)
-                if rest.isEmpty || inside.uppercased().hasPrefix("SOUND") { sound(String(inside)) }   // "[softly] MARA: words" is only how to say it
+                if rest.isEmpty || isSound(inside) { sound(String(inside)) }   // "[softly] MARA: words" is only how to say it
                 line = rest
             }
             if line.isEmpty { continue }
+            if let colon = line.firstIndex(of: ":"), let label = speaker(line[..<colon]), headers.contains(label.uppercased()), names.isEmpty || label == label.uppercased() { continue }
             var who = scenes[at].rows.last { !$0.speaker.isEmpty }?.speaker ?? ""
-            if let colon = line.firstIndex(of: ":"), let label = speaker(line[..<colon]), capitals.isEmpty ? !notNames.contains(label.uppercased()) : capitals.contains(label.uppercased()) {
+            if let colon = line.firstIndex(of: ":"), let label = speaker(line[..<colon]), isName(label) {
                 who = label.uppercased(); line = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
                 if who != Script.announcer, !names.contains(who) { names.append(who) }
                 if line.isEmpty { scenes[at].rows.append(ScriptRow(speaker: who, text: "")); continue }   // the words are on the next line
@@ -98,7 +108,7 @@ enum OwnBanks {
                 let words = line[..<open].replacingOccurrences(of: #"^\s*\([^)]*\)\s*"#, with: "", options: .regularExpression)
                 for piece in Reading.pieces(words) { scenes[at].rows.append(ScriptRow(speaker: who, text: piece)) }
                 let inside = line[open...].dropFirst().prefix { $0 != "]" }
-                if inside.uppercased().hasPrefix("SOUND") { sound(String(inside)) }
+                if isSound(inside) { sound(String(inside)) }
                 line = String(line[open...].dropFirst(inside.count + 2))
             }
         }
