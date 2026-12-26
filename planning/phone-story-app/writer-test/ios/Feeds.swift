@@ -10,7 +10,7 @@ struct Feed: Codable, Sendable { let name: String, url: String; var keep: Bool? 
 struct FeedList: Codable, Sendable { let shapes: [String], feeds: [Feed] }
 
 enum Wire {
-    private static let sad = ["in memoriam", "in memory of", "remembering", "obituary", "tribute to", "death of", " dies", " died", "passed away", "passes away", "mourn"]   // a real death is not made into a play
+    private static let sad = #"(?i)\b(in memoriam|in memory of|remembering|obituary|tribute to|death of|dies|died|passed away|passes away|mourn\w*)\b"#   // a real death is not made into a play
     static let most = 12, words = 1300   // items to offer, and letters of each for the AI
 
     /// The newest items from every feed that answers, taking turns so no one feed fills the list.
@@ -42,7 +42,7 @@ enum Wire {
             let title = plain(item["title"] ?? ""), link = (item["link"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             let summary = plain(item["description"] ?? item["summary"] ?? ""), page = item["encoded"] ?? item["content"] ?? item["description"] ?? item["summary"] ?? ""
             let parts = paragraphs(page), body = parts.isEmpty ? plain(page) : parts.joined(separator: " ")
-            guard !title.isEmpty, link.hasPrefix("https://") || link.hasPrefix("http://"), body.count >= 80, !((feed.skip ?? []) + sad).contains(where: { title.localizedCaseInsensitiveContains($0) }) else { return nil }
+            guard !title.isEmpty, link.hasPrefix("https://") || link.hasPrefix("http://"), body.count >= 80, !(feed.skip ?? []).contains(where: { title.localizedCaseInsensitiveContains($0) }), title.range(of: sad, options: .regularExpression) == nil else { return nil }
             return News(title: title, text: cut(body, to: words), fact: fact(in: [summary] + (parts.isEmpty ? [body] : parts)), outlet: feed.name,
                         date: day(item["pubDate"] ?? item["published"] ?? item["updated"] ?? item["date"] ?? ""), link: link)
         }.filter { seen.insert($0.key).inserted }

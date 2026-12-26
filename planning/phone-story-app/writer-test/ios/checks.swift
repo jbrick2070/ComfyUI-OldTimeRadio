@@ -150,6 +150,8 @@ import Foundation
   var brief = StoryText.parsePlan(plan6.replacingOccurrences(of: "KATE RUBINS", with: "LI NA").replacingOccurrences(of: "Kate hears", with: "Li Na hears"))
   _ = StoryText.renameReal(&brief, in: "Tennis champion Li Na returned.")
   ok(brief.cast[0].name == "NORA" && brief.logline == "Nora hears a rock", "short real names are renamed too \(brief.logline)")
+  let page2 = try? OwnBanks.story(title: "x", author: "", text: "CAST:\nMARA: a nurse\nFINN: her son\nAct 1\nScene 1: The dock\nFINN: Hello?\nMARA [softly]: It’s me. (sighs) Come in.\nScene 2 - The road\nFINN: The scene two miles on was grim.\nMARA: Goodbye.\nTHE END")
+  ok(page2?.scenes.map(\.place) == ["The dock", "The road"] && page2?.scenes.flatMap(\.rows).map { "\($0.speaker) \($0.text)" } == ["FINN Hello?", "MARA It’s me.", "MARA Come in.", "FINN The scene two miles on was grim.", "MARA Goodbye."], "cast lists, headings, directions and THE END are not spoken \(page2?.scenes.flatMap(\.rows) ?? [])")
   let plays = ["SCENE 1: The gate\nMara: Hi.\nFinn: Hello.\nSCENE 2: The road\nMara: Bye.", "MARA: Hi.\nFINN: Hello.\nAnnouncer: Goodnight.", "EDITOR: Is it done?\nAUTHOR: Almost.\nEDITOR: You have a day."].map { try? OwnBanks.story(title: "x", author: "", text: $0) }
   ok(plays.map { $0?.scenes.flatMap(\.rows).map(\.speaker) ?? [] } == [["MARA", "FINN", "MARA"], ["MARA", "FINN", Script.announcer], ["EDITOR", "AUTHOR", "EDITOR"]], "numbered scenes, an announcer and an author keep their lines \(plays.map { $0?.scenes.flatMap(\.rows) ?? [] })")
   var inner = StoryText.parsePlan(plan6.replacingOccurrences(of: "KATE RUBINS", with: "JOHN MCDONALD").replacingOccurrences(of: "Kate hears", with: "McDonald hears"))

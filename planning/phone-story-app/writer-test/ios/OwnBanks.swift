@@ -49,7 +49,7 @@ enum OwnBanks {
 
     /// "GUARD 1", "Mara (softly)": who a label names, or nil when it is not a name.
     private static func speaker(_ label: Substring) -> String? {
-        let parts = label.replacingOccurrences(of: #"\s*\([^)]*\)"#, with: "", options: .regularExpression).split(separator: " ")
+        let parts = label.replacingOccurrences(of: #"\s*(\([^)]*\)|\[[^\]]*\])"#, with: "", options: .regularExpression).split(separator: " ")
         guard (1...4).contains(parts.count), parts[0].first!.isUppercase, parts.allSatisfy({ $0.first!.isUppercase || $0.first!.isNumber }) else { return nil }
         let name = parts.joined(separator: " ")
         return name.count <= 30 ? name : nil
@@ -57,9 +57,14 @@ enum OwnBanks {
     private static let headers: Set<String> = ["TITLE", "BY", "WRITTEN BY", "CAST", "CHARACTERS"]   // about the script, so nobody says them
     private static let notNames: Set<String> = ["Remember", "Listen", "Note", "Warning", "Look", "Wait", "Stop", "Yes", "No", "But", "And", "So", "Please", "Question", "Answer", "Well", "Then", "Now", "First", "Second", "Finally", "Promise me"]
 
+    /// "ACT TWO", "THE END", "FADE OUT.": on the page, but nobody says them.
+    private static func isMark(_ line: String) -> Bool {
+        line.range(of: #"^((?i:act\s+(\d+|one|two|three|four|five|[ivx]+)|the end)|END OF [A-Z0-9 ]+|FADE (IN|OUT|TO BLACK)|CURTAIN)\W*$"#, options: .regularExpression) != nil
+    }
+
     /// The place a scene heading gives ("" when it gives none), or nil when the line is not a heading.
     private static func heading(_ line: String) -> String? {
-        for (rule, options) in [(#"^SCENE\b[^:]{0,6}:\s*"#, String.CompareOptions([.regularExpression, .caseInsensitive])), (#"^SCENE(\s+(\d+|[A-Z]+))?\s*([.—–-]\s*|$)"#, .regularExpression)] {
+        for (rule, options) in [(#"^SCENE\b[^:]{0,6}:\s*"#, String.CompareOptions([.regularExpression, .caseInsensitive])), (#"^SCENE(\s+(\d+|one|two|three|four|five|[IVX]+))?\s*([.—–-]\s*|$)"#, [.regularExpression, .caseInsensitive])] {
             if let sign = line.range(of: rule, options: options) { return String(line[sign.upperBound...]) }
         }
         return line.range(of: #"^(INT|EXT)[./]"#, options: .regularExpression) != nil ? line : nil
@@ -67,12 +72,15 @@ enum OwnBanks {
 
     /// Reads a script: NAME: words, [SOUND: what], and SCENE: where. A line with no name goes on with the one before.
     static func story(title: String, author: String, text: String) throws -> Story {
-        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.range(of: #"^ACT\s+(\d+|[A-Z]+)\W*$"#, options: .regularExpression) == nil }
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !isMark($0) }
         func label(_ line: String) -> String? { line.firstIndex(of: ":").flatMap { speaker(line[..<$0]) } }
         let titled = lines.contains { label($0)?.uppercased() == "TITLE" }
         var scenes: [(place: String, rows: [ScriptRow])] = [], names: [String] = [], who = ""   // who: the last one named in this scene
-        for raw in lines {
-            if let place = heading(raw) { scenes.append((place, [])); who = ""; continue }
+        var listing = false   // inside a list of who is in it, which ends where the first scene starts
+        for (n, raw) in lines.enumerated() {
+            if let place = heading(raw) { scenes.append((place, [])); who = ""; listing = false; continue }
+            if listing { continue }
+            if names.isEmpty, ["CAST", "CHARACTERS"].contains(raw.uppercased().trimmingCharacters(in: CharacterSet(charactersIn: ": "))) { listing = lines[n...].contains { heading($0) != nil }; continue }
             if let about = label(raw), about.hasPrefix("NOTE") || names.isEmpty && (headers.contains(about.uppercased()) || titled && about.uppercased() == "AUTHOR") { continue }
             if scenes.isEmpty { scenes.append(("", [])) }
             let at = scenes.count - 1
@@ -96,7 +104,7 @@ enum OwnBanks {
             guard !who.isEmpty else { throw Banks.Trouble(words: "Who says “\(line.prefix(40))”? Start the line with a name and a colon.") }
             while !line.isEmpty {   // a sound can come in the middle of a speech
                 let open = line.firstIndex(of: "[") ?? line.endIndex
-                let words = line[..<open].replacingOccurrences(of: #"^\s*\([^)]*\)\s*"#, with: "", options: .regularExpression)
+                let words = line[..<open].replacingOccurrences(of: #"^\s*\([^)]*\)|\(\p{Ll}[^)]{0,40}\)"#, with: "", options: .regularExpression)   // "(sighs)" is how to say it
                 for piece in Reading.pieces(words) { scenes[at].rows.append(ScriptRow(speaker: who, text: piece)) }
                 let inside = line[open...].dropFirst().prefix { $0 != "]" }
                 if isSound(inside) { sound(String(inside)) }
