@@ -64,7 +64,7 @@ enum OwnBanks {
 
     /// The place a scene heading gives ("" when it gives none), or nil when the line is not a heading.
     private static func heading(_ line: String) -> String? {
-        for (rule, options) in [(#"^SCENE\b[^:]{0,6}:\s*"#, String.CompareOptions([.regularExpression, .caseInsensitive])), (#"^SCENE(\s+(\d+|one|two|three|four|five|[IVX]+))?\s*([.—–-]\s*|$)"#, [.regularExpression, .caseInsensitive])] {
+        for (rule, options) in [(#"^SCENE\b[^:]{0,6}:\s*"#, String.CompareOptions([.regularExpression, .caseInsensitive])), (#"^SCENE(\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|[IVX]+))?\s*([.—–-]\s*|$)"#, [.regularExpression, .caseInsensitive])] {
             if let sign = line.range(of: rule, options: options) { return String(line[sign.upperBound...]) }
         }
         return line.range(of: #"^(INT|EXT)[./]"#, options: .regularExpression) != nil ? line : nil
@@ -76,10 +76,11 @@ enum OwnBanks {
         func label(_ line: String) -> String? { line.firstIndex(of: ":").flatMap { speaker(line[..<$0]) } }
         let titled = lines.contains { label($0)?.uppercased() == "TITLE" }
         var scenes: [(place: String, rows: [ScriptRow])] = [], names: [String] = [], who = ""   // who: the last one named in this scene
-        var listing = false   // inside a list of who is in it, which ends where the first scene starts
+        var listing = false, listed: Set<String> = []   // inside a list of who is in it, which ends at the first scene or when someone on it speaks
         for (n, raw) in lines.enumerated() {
             if let place = heading(raw) { scenes.append((place, [])); who = ""; listing = false; continue }
-            if listing { continue }
+            if listing, listed.insert((label(raw) ?? speaker(raw[...]) ?? raw).uppercased()).inserted { continue }
+            listing = false
             if names.isEmpty, ["CAST", "CHARACTERS"].contains(raw.uppercased().trimmingCharacters(in: CharacterSet(charactersIn: ": "))) { listing = lines[n...].contains { heading($0) != nil }; continue }
             if let about = label(raw), about.hasPrefix("NOTE") || names.isEmpty && (headers.contains(about.uppercased()) || titled && about.uppercased() == "AUTHOR") { continue }
             if scenes.isEmpty { scenes.append(("", [])) }
@@ -104,7 +105,7 @@ enum OwnBanks {
             guard !who.isEmpty else { throw Banks.Trouble(words: "Who says “\(line.prefix(40))”? Start the line with a name and a colon.") }
             while !line.isEmpty {   // a sound can come in the middle of a speech
                 let open = line.firstIndex(of: "[") ?? line.endIndex
-                let words = line[..<open].replacingOccurrences(of: #"^\s*\([^)]*\)|\(\p{Ll}[^)]{0,40}\)"#, with: "", options: .regularExpression)   // "(sighs)" is how to say it
+                let words = line[..<open].replacingOccurrences(of: #"^\s*\([^)]*\)|(?<=[.!?…]\s{0,2})\(\p{Ll}[^)]{0,40}\)"#, with: "", options: .regularExpression)   // "(sighs)" is how to say it
                 for piece in Reading.pieces(words) { scenes[at].rows.append(ScriptRow(speaker: who, text: piece)) }
                 let inside = line[open...].dropFirst().prefix { $0 != "]" }
                 if isSound(inside) { sound(String(inside)) }
