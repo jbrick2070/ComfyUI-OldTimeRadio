@@ -47,7 +47,8 @@ and why it cannot run.
 - A new look from existing plugs is one row of JSON. A new model is one Maker. A look naming a plug that is not there, or a step whose
   needs are not made, is left out with a named fault. Nothing is swapped silently: a stand-in is written down as a stand-in.
 - The Director is code at first. The writer AI has already described the people, places and objects. In the lab, every one of the 30
-  shot lines it wrote needed repair. An AI director can be tried later, because all it has to make is a ShotList.
+  shot lines it wrote needed repair. **Since December 26 the AI directs too:** code still cuts the shots, and the writer AI picks each scene's light, turn and one
+  effect from fixed choices (`AIDirector.swift`). It also designs each show's poster from the pictures the show has (`Poster.swift`).
 - Android reads the same looks and ShotLists, with its own plugs.
 
 ### Captions: burned in, on by default
@@ -133,15 +134,14 @@ little characters, and can tap a person to see other tries. Both come after the 
 2. **Done.** ShotList, Director, looks, `visuals.json` and their checks, run on shows from every bank. The reel, captions and
    credits are worked out and checked too, ready to be drawn.
 3. **Done.** Stage, captions and Shadow theater, live with the sound, plus a short saved movie to prove both match. "Radio with video" opens.
-4. Painted panels, side by side with Shadow on the same show. Jeffrey and Claude judge.
+4. **Done.** Painted panels, side by side with Shadow on the same show, with mouths by LipSync-2D and a camera that moves through rooms by Depth Anything V2.
 5. Pixel stage, character size, and choosing a picture.
-6. Save and share the whole movie. Then Android.
+6. **Done on iPhone.** Save and share the whole movie, wide, tall or square. Then Android.
 
 ## 6. Downloads
 
 **None are needed for steps 1 to 3.** Step 4 uses NanoDiffuser, 475 MB from Hugging Face, which the app already offers as a button.
-Only if a look needs them: Depth Anything V2 Small (19 MB, Apache 2.0) and LipSync-2D (3.75 MB, Apache 2.0). Both are already on this computer
-from the lab, and could be built into the app. Not planned: Supra2, for its dark rooms and its open license question. Mini Pixel Art has a license
+Depth Anything V2 Small (19 MB, Apache 2.0) and LipSync-2D (3.75 MB, Apache 2.0) came from the lab on this computer and are built into the app. Not planned: Supra2, for its dark rooms and its open license question. Mini Pixel Art has a license
 question too, to settle before the app is sold.
 
 ## 7. Passing grade
