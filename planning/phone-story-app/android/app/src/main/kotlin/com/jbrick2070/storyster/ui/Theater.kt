@@ -87,10 +87,13 @@ import kotlin.math.min
     DisposableEffect(on) { if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } }
 }
 
-/** Seconds, going up with every picture the screen shows. */
-@Composable fun frames(on: Boolean): State<Double> {
+/** Seconds, going up so many times each second. Never faster than it has to be: drawing makes heat, and heat slows the AI down. */
+@Composable fun frames(on: Boolean, rate: Int = 60): State<Double> {
     val time = remember { mutableDoubleStateOf(0.0) }
-    LaunchedEffect(on) { val from = withFrameNanos { it } - (time.doubleValue * 1e9).toLong(); while (on) withFrameNanos { time.doubleValue = (it - from) / 1e9 } }
+    LaunchedEffect(on) {
+        val from = withFrameNanos { it } - (time.doubleValue * 1e9).toLong()
+        while (on) withFrameNanos { val t = (it - from) / 1e9; if (t - time.doubleValue > 0.7 / rate) time.doubleValue = t }
+    }
     return time
 }
 
@@ -161,11 +164,14 @@ private class Player(context: Context, app: App, show: Show, private val seconds
         val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = player.pause() }
         life.lifecycle.addObserver(leave)
         context.registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
-        player.play()
-        onDispose { life.lifecycle.removeObserver(leave); context.unregisterReceiver(unplugged); player.close() }
+        // Coming back from the script or the share page, it waits where it was.
+        app.nav.places[show.id]?.let { player.seek(it) } ?: player.play()
+        onDispose {
+            if (Place.Theater(show.id) in app.nav.pages) app.nav.places[show.id] = player.time() else app.nav.places.remove(show.id)
+            life.lifecycle.removeObserver(leave); context.unregisterReceiver(unplugged); player.close() }
     }
     val tick = frames(player.playing)
-    LaunchedEffect(projector) { withContext(Dispatchers.Default) { while (true) { projector.ahead(player.time()); delay(400) } } }
+    LaunchedEffect(projector) { while (true) { val now = player.time(); withContext(Dispatchers.Default) { projector.ahead(now) }; delay(400) } }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Ink.night)) {
         val side = maxWidth > maxHeight && maxHeight < 600.dp   // a phone on its side
@@ -173,7 +179,7 @@ private class Player(context: Context, app: App, show: Show, private val seconds
         val tall = maxHeight
         val broad = minOf(maxWidth, tall * 16 / 9)
         Immersed(side)
-        LaunchedEffect(side, controls, player.playing) { if (side && controls && player.playing) { delay(3500); controls = false } }
+        LaunchedEffect(side, controls, player.playing) { if (side && controls && player.playing && !context.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled) { delay(3500); controls = false } }
         @Composable fun stage(modifier: Modifier) = Stage(projector, player, tick, captions, calm, if (side && controls) 0.2 else 0.0, modifier)
         @Composable fun top() = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Press(Icon.Back, "Back") { app.nav.back() }

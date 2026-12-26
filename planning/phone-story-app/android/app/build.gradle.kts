@@ -35,6 +35,7 @@ android {
     buildTypes {
         debug { applicationIdSuffix = ".test"; isDebuggable = true }
         release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
+        create("trial") { initWith(getByName("release")); applicationIdSuffix = ".test"; signingConfig = signingConfigs.getByName("debug"); matchingFallbacks += "release" }   // the store build's code, on a test phone
     }
     testOptions { unitTests.isReturnDefaultValues = true; unitTests.all { it.systemProperty("shared", shared.absolutePath); it.systemProperty("kokoro", places.getProperty("kokoro") ?: ""); it.maxHeapSize = "2g" } }
 }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,7 +32,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +56,7 @@ import com.jbrick2070.storyster.share.Report
 import com.jbrick2070.storyster.sound.Style
 import com.jbrick2070.storyster.story.At
 import com.jbrick2070.storyster.story.Bank
+import com.jbrick2070.storyster.story.Draft
 import com.jbrick2070.storyster.story.Refused
 import com.jbrick2070.storyster.story.Show
 import com.jbrick2070.storyster.story.Source
@@ -79,6 +84,7 @@ sealed interface Place {
 /** The pages on top of each other; the last one is seen. */
 class Nav {
     val pages = mutableStateListOf<Place>(Place.Home)
+    val places = mutableMapOf<String, Double>()   // where each show was left while another page is over it
     fun go(place: Place) { if (pages.last() != place) pages += place }
     fun back() { if (pages.size > 1) pages.removeAt(pages.size - 1) }
     fun home() { pages.clear(); pages += Place.Home }
@@ -87,9 +93,14 @@ class Nav {
 @Composable fun Storyster(app: App) {
     val nav = app.nav
     val studio = app.studio
+    val kept = rememberSaveableStateHolder()   // what was typed on a page waits while another is on top
+    val open = nav.pages.toList()
+    val before = remember { mutableSetOf<Place>() }
+    LaunchedEffect(open) { (before - open.toSet()).forEach { kept.removeState(it.toString()) }; before.clear(); before += open }
     if (studio.at != At.Home) return Making(app)
     BackHandler(nav.pages.size > 1) { nav.back() }
-    when (val page = nav.pages.last()) {
+    val page = open.last()
+    kept.SaveableStateProvider(page.toString()) { when (page) {
         Place.Home -> HomePage(app)
         Place.Create -> CreatePage(app)
         is Place.AddBank -> AddBankPage(app, page.replacing)
@@ -100,19 +111,21 @@ class Nav {
         is Place.Paper -> app.shelf.show(page.show)?.let { PaperPage(app, it) } ?: LaunchedEffect(page) { nav.home() }
         is Place.Share -> app.shelf.show(page.show)?.let { SharePage(app, it) } ?: LaunchedEffect(page) { nav.home() }
         is Place.Reporting -> ReportPage(app, app.shelf.show(page.show))
-    }
+    } }
 }
 
 @Composable fun Top(app: App, title: String) = Column { Press(Icon.Back, "Back") { app.nav.back() }; Title(title) }
 
 @Composable private fun HomePage(app: App) = Page {
+    var dropping by remember { mutableStateOf<Draft?>(null) }
+    dropping?.let { d -> Sure("Delete “${d.script.title}”? The script goes with it.", "Delete", close = { dropping = null }) { app.studio.drop(d) } }
     Title("Storyster", Modifier.padding(top = 8.dp))
     Words("Radio plays with pictures, made on your phone.")
     Big("Make a show", Modifier.fillMaxWidth(), Icon.Plus) { app.nav.go(Place.Create) }
     for (draft in app.studio.drafts) Panel {
         Column(Modifier.weight(1f)) { Words(draft.script.title, bold = true); Small("This story is written. Its recording was cut short.", color = Ink.cream) }
         Big("Finish") { app.studio.finish(draft) }
-        Press(Icon.Bin, "Delete ${draft.script.title}", color = Ink.red) { app.studio.drop(draft) }
+        Press(Icon.Bin, "Delete ${draft.script.title}", color = Ink.red) { dropping = draft }
     }
     if (app.shelf.trouble.isNotEmpty()) Words(app.shelf.trouble, color = Ink.red)
     Heading("Your shows")
@@ -141,6 +154,8 @@ private enum class Fresh { None, Asking, Today, Saved }
 
 @Composable private fun CreatePage(app: App) = Page {
     val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    val box = remember { BringIntoViewRequester() }   // an idea that was tapped shows up in the box, with the button under it
     val banks = app.banks.all.filter { "radio" in it.makes }
     var chosen by rememberSaveable { mutableStateOf(banks.first().id) }
     var idea by rememberSaveable { mutableStateOf("") }
@@ -160,7 +175,7 @@ private enum class Fresh { None, Asking, Today, Saved }
         fresh = Fresh.Asking
         val items = runCatching { Wire.latest(app.banks.feeds(bank).feeds) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList())
         if (items.isEmpty()) { fresh = Fresh.Saved; return@LaunchedEffect }
-        app.banks.keep(bank, items); deal++; fresh = Fresh.Today
+        withContext(Dispatchers.IO) { runCatching { app.banks.keep(bank, items) } }; deal++; fresh = Fresh.Today
     }
     fun start(choice: String) { focus.clearFocus(); app.studio.start(bank, choice, music?.let { Style.valueOf(it) }) }
 
@@ -180,7 +195,7 @@ private enum class Fresh { None, Asking, Today, Saved }
     MusicChoice(music) { music = it }
     if (bank.source == Source.typed) {
         val why = Refused.why(idea)
-        Field(idea, { idea = it }, bank.prompt, "Story idea", lines = 3)
+        Field(idea, { idea = it }, bank.prompt, "Story idea", Modifier.bringIntoViewRequester(box), lines = 3)
         Small(why ?: "Say who is in it and what goes wrong. NAMES in capitals are kept.", color = if (why == null) Ink.cream else Ink.red)
         Big("Make the show", Modifier.fillMaxWidth(), enabled = ready && why == null && idea.trim().length >= 8) { start(idea) }
     }
@@ -193,7 +208,7 @@ private enum class Fresh { None, Asking, Today, Saved }
         }, Modifier.weight(1f))
         if (bank.source == Source.dealt) Link("Deal again", Icon.Dice) { deal++ }
     }
-    for (offer in offers) Panel(press = { if (bank.source == Source.typed) idea = offer.title else if (ready) start(offer.id) }) {
+    for (offer in offers) Panel(press = { if (bank.source == Source.typed) { idea = offer.title; scope.launch { box.bringIntoView() } } else if (ready) start(offer.id) }) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) { Words(offer.title, bold = offer.line.isNotEmpty(), color = if (ready || bank.source == Source.typed) Ink.cream else Ink.hint); if (offer.line.isNotEmpty()) Words(offer.line, size = 15.sp) }
         Sign(if (bank.source == Source.typed) Icon.Pencil else Icon.Next)
     }
@@ -202,7 +217,6 @@ private enum class Fresh { None, Asking, Today, Saved }
         Link("Delete ${bank.name}", Icon.Bin, Ink.red) { deleting = bank }
     }
     Small(bank.credit)
-    val at = LocalContext.current
     Small("Story by ${if (bank.usesAI) writer?.name else "its author"}. Voices by ${app.models.first(ModelJob.voice)?.name}. Made by AI on this phone.")
     if (bank.usesAI) Link("Report a problem with AI words", Icon.Flag) { app.nav.go(Place.Reporting(null)) }
     deleting?.let { b -> Sure("Delete ${b.name}? Shows you made from it stay on your shelf.", "Delete", close = { deleting = null }) { app.own.delete(b.id); app.reload() } }
@@ -328,10 +342,10 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
         Small("Nothing else goes with it: no name, no account and no location.")
         if (state.isNotEmpty()) Words(state, color = Ink.red)
         Big("Send the report", Modifier.fillMaxWidth(), Icon.Flag, enabled = kind.isNotEmpty()) {
-            show?.let { app.shelf.update(it.copy(reported = System.currentTimeMillis())) }
             if (Report.online) { app.scope.launch { app.reports.send(report) }; sent = true }
             else if (at.write(report.subject, report.text)) sent = true
             else state = "No email app was found. You can write to ${Release.CONTACT}."
+            if (sent) show?.let { app.shelf.update(it.copy(reported = System.currentTimeMillis())) }
         }
     }
     if (deleting && show != null) Sure("Delete “${show.title}”? It cannot be brought back.", "Delete", close = { deleting = false }) { app.shelf.delete(show); app.nav.home() }

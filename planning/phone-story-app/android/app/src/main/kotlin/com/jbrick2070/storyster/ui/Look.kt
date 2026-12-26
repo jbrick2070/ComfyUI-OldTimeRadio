@@ -119,9 +119,9 @@ private fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.selected(on:
 @Composable fun Field(value: String, change: (String) -> Unit, prompt: String, says: String, modifier: Modifier = Modifier, lines: Int = 1, most: Int = 2000) {
     val touch = remember { MutableInteractionSource() }
     val focus by touch.collectIsFocusedAsState()
-    BasicTextField(value, { change(it.take(most)) }, modifier.fillMaxWidth().semantics { contentDescription = says }, textStyle = TextStyle(color = Ink.cream, fontSize = 17.sp, lineHeight = 23.sp), singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines * 3, cursorBrush = SolidColor(Ink.gold), interactionSource = touch) { inner ->
+    Column(modifier, Arrangement.spacedBy(6.dp)) { Small(says, color = Ink.cream); BasicTextField(value, { change(it.take(most)) }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = Ink.cream, fontSize = 17.sp, lineHeight = 23.sp), singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines * 3, cursorBrush = SolidColor(Ink.gold), interactionSource = touch) { inner ->
         Box(Modifier.clip(round).background(Ink.panel).border(2.dp, if (focus) Ink.gold else Ink.velvet, round).padding(14.dp)) { if (value.isEmpty()) Words(prompt, color = Ink.hint); inner() }
-    }
+    } }
 }
 
 /** Asks before something that cannot be taken back. */

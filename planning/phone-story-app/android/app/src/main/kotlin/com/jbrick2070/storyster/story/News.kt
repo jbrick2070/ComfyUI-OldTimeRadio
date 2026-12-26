@@ -44,7 +44,11 @@ object Wire {
         try {
             line.connectTimeout = 15_000; line.readTimeout = 15_000; line.useCaches = false
             if (line.responseCode != 200) throw Trouble("That website did not send any news.")
-            val data = line.inputStream.use { it.readNBytes(LIMIT + 1) }
+            val data = line.inputStream.use { from ->   // readNBytes came with Android 13
+                val all = java.io.ByteArrayOutputStream(); val block = ByteArray(1 shl 16)
+                while (all.size() <= LIMIT) { val n = from.read(block); if (n < 0) break; all.write(block, 0, n) }
+                all.toByteArray()
+            }
             if (data.size > LIMIT) throw Trouble("That website did not send any news.")
             read(data, feed)
         } finally { line.disconnect() }

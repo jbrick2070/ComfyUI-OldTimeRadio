@@ -45,7 +45,7 @@ data class LogLine(val id: Int, val kind: LineKind, val who: String, val text: S
 enum class At { Home, Writing, Voices, Mixing, Ready, Failed }
 
 /** A story the AI finished whose recording was cut short, by a crash or by closing the app. It can still be performed. */
-@Serializable data class Draft(val id: String, val script: Script, val flag: String)
+@Serializable data class Draft(val id: String, val script: Script, val flag: String, val music: Style? = null)
 
 class Studio(private val app: App) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -96,7 +96,7 @@ class Studio(private val app: App) {
     }
 
     fun start(bank: Bank, choice: String, music: Style? = null) = run { make(bank, choice, null, music) }
-    fun finish(draft: Draft) = run { make(app.banks.bank(draft.script.bank), "", draft, null) }
+    fun finish(draft: Draft) = run { make(app.banks.bank(draft.script.bank), "", draft, draft.music) }
     private var last: (suspend () -> Unit)? = null
     private fun run(what: suspend () -> Unit) {
         if (work?.isActive == true) return
@@ -106,7 +106,7 @@ class Studio(private val app: App) {
                 Log.w("Storyster", "SHOW_FAILED", e)
                 failure = (e as? Trouble)?.words ?: if (e is OutOfMemoryError) "The phone ran out of memory. Close other apps and try again." else "Something went wrong. ${e.message ?: ""}".trim()
                 at = At.Failed
-            } finally { onMic = null; opening = "" }
+            } finally { onMic = null; opening = ""; mixed = null; extras.clear() }
         }
     }
     /** The same request once more. A story that was already written is only performed again. */
@@ -115,7 +115,7 @@ class Studio(private val app: App) {
     fun home() { if (!making) { at = At.Home; log = emptyList() } }
 
     private suspend fun make(bank: Bank?, choice: String, again: Draft?, music: Style?) {
-        if (bank == null) throw Trouble("The place this story came from is gone.")
+        if (bank == null && again == null) throw Trouble("The place this story came from is gone.")
         log = emptyList(); title = ""; failure = ""; steps = emptyList(); step = 0; part = 0.0; takes = 0; lines = 1; people = emptySet(); wave = FloatArray(0)
         began = SystemClock.elapsedRealtime(); at = At.Writing; made = again?.id
         add(LineKind.Step, "NEW SHOW")
@@ -123,7 +123,7 @@ class Studio(private val app: App) {
         var id = again?.id ?: UUID.randomUUID().toString()
         val (script, flag) = when {
             again != null -> again.script to again.flag
-            !bank.usesAI -> WriterRoom(app.banks) { _, _, _ -> throw Trouble("This bank uses no AI.") }.write(bank, app.banks.material(bank, choice), ::hear).let { it.first.complete() to it.second }
+            !bank!!.usesAI -> WriterRoom(app.banks) { _, _, _ -> throw Trouble("This bank uses no AI.") }.write(bank, app.banks.material(bank, choice), ::hear).let { it.first.complete() to it.second }
             card == null -> throw Trouble("New stories need a writer. Get one on the Models page.")
             else -> {
                 val material = app.banks.material(bank, choice)   // refused before anything heavy is opened
@@ -143,7 +143,7 @@ class Studio(private val app: App) {
                     val (words, fault) = room.write(bank, material, ::hear)
                     if (fault.isNotEmpty()) add(LineKind.Fault, "NOT PERFECT. KEEPING THE BEST TRY.")
                     Log.i("Storyster", "WRITER notes ${room.last?.notes}")
-                    save(drafts + Draft(id, words.complete(), fault)); made = id   // written work outlives a crash
+                    save(drafts + Draft(id, words.complete(), fault, music)); made = id   // written work outlives a crash
                     watching = false; add(LineKind.Step, "SCRIPT DONE")
                     val seen = room.paint(words)
                     save(drafts.map { if (it.id == id) it.copy(script = seen) else it })
@@ -152,8 +152,7 @@ class Studio(private val app: App) {
             }
         }
         title = script.title
-        app.shelf.keep(record(id, script, flag, music ?: Style.suits(script.music.ifEmpty { "" }), card?.name.takeIf { bank.usesAI } ?: "")) { folder -> withContext(Dispatchers.Default) { Aac.save(mixed!!, File(folder, "sound.m4a")) }; extras.forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) } }
-        mixed = null; extras.clear()
+        app.shelf.keep(record(id, script, flag, music ?: Style.suits(script.music.ifEmpty { "" }), card?.name.takeIf { bank?.usesAI != false } ?: "")) { folder -> withContext(Dispatchers.Default) { Aac.save(mixed!!, File(folder, "sound.m4a")) }; extras.forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) } }
         save(drafts.filter { it.id != id })
         made = id; at = At.Ready
         add(LineKind.Step, "SHOW READY")

@@ -16,6 +16,6 @@ class MainActivity : ComponentActivity() {
         app.models   // finds out what is on the phone
         setContent { Storyster(app) }
         app.scope.launch { app.reports.send() }
-        if (BuildConfig.DEBUG && savedInstanceState == null) intent.getStringExtra("bank")?.let { id -> app.banks.bank(id)?.let { app.studio.start(it, intent.getStringExtra("choice") ?: app.banks.offers(it)[0].id) } }   // for tests
+        if (BuildConfig.APPLICATION_ID.endsWith(".test") && savedInstanceState == null) intent.getStringExtra("bank")?.let { id -> app.banks.bank(id)?.let { app.studio.start(it, intent.getStringExtra("choice") ?: app.banks.offers(it)[0].id) } }   // for tests
     }
 }

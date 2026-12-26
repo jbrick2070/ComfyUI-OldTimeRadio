@@ -32,6 +32,7 @@ class GemmaWriter(private val card: ModelCard, private val place: ModelPlace) : 
         val text = StringBuffer()
         val end = CompletableDeferred<Throwable?>()   // set only once the model has really stopped
         var enough = false
+        var started = false
         try {
             talk.sendMessageStream(request, object : MessageCallback {
                 override fun onMessage(message: Message) {
@@ -42,12 +43,13 @@ class GemmaWriter(private val card: ModelCard, private val place: ModelPlace) : 
                 override fun onDone() { end.complete(null) }
                 override fun onError(throwable: Throwable) { end.complete(throwable) }
             })
+            started = true
             val fault = end.await()
             if (fault != null && !enough) throw java.io.IOException(fault.message, fault)
             text.toString()
         } finally {
             withContext(NonCancellable) {   // closing while it still writes would crash the app
-                if (!end.isCompleted) { runCatching { talk.cancelProcess() }; end.await() }
+                if (started && !end.isCompleted) { runCatching { talk.cancelProcess() }; end.await() }
                 talk.close()
             }
         }

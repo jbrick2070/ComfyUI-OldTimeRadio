@@ -71,7 +71,7 @@ class ModelStore(private val context: Context) {
     suspend fun download(card: ModelCard, anyNetwork: Boolean = false) = withContext(Dispatchers.IO) {
         if (card.builtIn || ready(card) || _states.value[card.id]?.at in setOf(Shelved.Loading, Shelved.Checking)) return@withContext
         val had = _states.value[card.id]?.arrived ?: 0
-        if (!anyNetwork && !onWifi()) return@withContext set(card, ModelState(Shelved.Missing, had, "It needs Wi-Fi. What arrived so far is kept."))
+        if (!anyNetwork && !onWifi()) return@withContext set(card, ModelState(Shelved.Missing, had, NO_WIFI))
         if (needs(card) > free()) return@withContext set(card, ModelState(Shelved.Missing, had, "Not enough room. It needs ${size(needs(card))} free."))
         var trouble = ""
         try {
@@ -80,13 +80,13 @@ class ModelStore(private val context: Context) {
             home.mkdirs()
             File(home, "version").writeText(card.address)
             var before = 0L
-            for (file in card.files) { fetch(card, file, home, before); before += file.bytes }
+            for (file in card.files) { fetch(card, file, home, before, anyNetwork); before += file.bytes }
             File(home, "ready").writeText(card.address)
         } catch (e: Trouble) { trouble = e.words } catch (e: IOException) { trouble = "The connection dropped. What arrived so far is kept." } finally { look(listOf(card)) }
         if (trouble.isNotEmpty()) set(card, _states.value.getValue(card.id).copy(trouble = trouble))
     }
 
-    private suspend fun fetch(card: ModelCard, file: ModelFile, home: File, before: Long) {
+    private suspend fun fetch(card: ModelCard, file: ModelFile, home: File, before: Long, anyNetwork: Boolean) {
         val done = File(home, file.path)
         val part = File(home, file.path + ".part")
         if (done.length() == file.bytes) return   // only a checked file gets its real name
@@ -94,7 +94,8 @@ class ModelStore(private val context: Context) {
         var tries = 0
         while (part.length() < file.bytes) {
             val had = part.length()
-            try { more(card, file, part, before) } catch (e: IOException) { if (tries >= 5) throw e; kotlinx.coroutines.delay(2000) }
+            if (!anyNetwork && !onWifi()) throw Trouble(NO_WIFI)
+            try { more(card, file, part, before, anyNetwork) } catch (e: IOException) { if (tries >= 5) throw e; kotlinx.coroutines.delay(2000) }
             if (part.length() > had) tries = 0 else if (++tries > 5) throw Trouble("The download site sent something else. Some Wi-Fi asks you to sign in on a web page first.")
         }
         set(card, ModelState(Shelved.Checking, card.bytes))
@@ -102,7 +103,7 @@ class ModelStore(private val context: Context) {
         if (!part.renameTo(done)) throw Trouble("${card.name} could not be kept.")
     }
 
-    private suspend fun more(card: ModelCard, file: ModelFile, part: File, before: Long) {
+    private suspend fun more(card: ModelCard, file: ModelFile, part: File, before: Long, anyNetwork: Boolean) {
         val line = URL(card.address + file.path).openConnection() as HttpURLConnection
         try {
             line.connectTimeout = 20_000; line.readTimeout = 30_000
@@ -123,7 +124,7 @@ class ModelStore(private val context: Context) {
                         if (n < 0) break
                         if (here + n > file.bytes) { out.setLength(0); throw Trouble("The download site sent something else.") }
                         out.write(block, 0, n); here += n
-                        if (here - told > 4_000_000) { told = here; set(card, ModelState(Shelved.Loading, before + here)) }
+                        if (here - told > 4_000_000) { told = here; if (!anyNetwork && !onWifi()) throw Trouble(NO_WIFI); set(card, ModelState(Shelved.Loading, before + here)) }
                     }
                 }
             }
@@ -133,6 +134,7 @@ class ModelStore(private val context: Context) {
     fun remove(card: ModelCard) { if (!card.builtIn) { own(card).deleteRecursively(); look(listOf(card)) } }
 
     companion object {
+        private const val NO_WIFI = "It needs Wi-Fi. What arrived so far is kept."
         suspend fun fingerprint(file: File): String {
             val sum = MessageDigest.getInstance("SHA-256")
             val block = ByteArray(1 shl 20)

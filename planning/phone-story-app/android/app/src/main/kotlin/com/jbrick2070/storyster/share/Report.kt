@@ -36,13 +36,23 @@ class Reports(private val file: File, private val form: String = Report.FORM, pr
     private val list = ListSerializer(Report.serializer())
     val waiting: List<Report> get() = runCatching { json.decodeFromString(list, file.readText()) }.getOrDefault(emptyList())
 
+    private fun keep(all: List<Report>) {
+        try {
+            val next = File(file.path + ".part")
+            next.writeText(json.encodeToString(list, all))
+            if (!next.renameTo(file)) throw IOException("not renamed")
+        } catch (e: IOException) { Log.w("Storyster", "REPORT_NOT_KEPT", e) }
+    }
+
     suspend fun send(report: Report? = null) = withContext(Dispatchers.IO) { turn.withLock {
-        if (report != null) file.writeText(json.encodeToString(list, waiting + report))   // kept first, so closing the app cannot lose it
+        if (report != null) keep(waiting + report)   // kept first, so closing the app cannot lose it
         if (form.isEmpty()) return@withLock
         while (true) {
-            val one = waiting.firstOrNull() ?: break
+            val all = waiting
+            val one = all.firstOrNull() ?: break
             try { post(one) } catch (e: IOException) { Log.i("Storyster", "REPORT_WAITS ${e.message}"); break }
-            file.writeText(json.encodeToString(list, waiting.drop(1)))
+            keep(all.drop(1))
+            if (waiting.size >= all.size) break   // a full phone; sending it again and again would help nobody
         }
     } }
 

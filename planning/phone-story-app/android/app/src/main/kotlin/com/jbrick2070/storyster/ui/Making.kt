@@ -146,7 +146,7 @@ import kotlin.math.pow
 @Composable private fun Rain(sounds: String) {
     val symbols = sounds.filter { it != ' ' }
     if (symbols.isEmpty()) return
-    val time = frames(true)
+    val time = frames(true, 12)
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.MONOSPACE; textAlign = Paint.Align.CENTER } }
     Canvas(Modifier.fillMaxSize()) {
         val t = time.value

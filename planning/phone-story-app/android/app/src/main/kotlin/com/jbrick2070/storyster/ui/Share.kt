@@ -94,7 +94,7 @@ private suspend fun file(app: App, show: Show, kind: Kind, shape: Shape, caption
     val out = File(File(home, if (kind == Kind.Movie) "${show.id}-${show.look}-$shape-$captions" else show.id), fileName(show.title, kind.ending))
     if (kind == Kind.Movie && out.exists()) return out
     home.listFiles()?.forEach { it.deleteRecursively() }   // only the latest is kept
-    if (app.store.free() < 300_000_000 + (show.seconds * 1_200_000).toLong()) throw Trouble("There is not enough room on this phone.")
+    if (app.store.free() < 300_000_000 + (show.seconds * 700_000).toLong()) throw Trouble("There is not enough room on this phone.")
     out.parentFile!!.mkdirs()
     when (kind) {
         Kind.Movie -> { val began = System.currentTimeMillis(); Movie.make(app.shelf.sound(show), out, shape, captions, { reels.projector(show.look, shape) }, told); android.util.Log.i("Storyster", "MOVIE $shape ${out.length() / 1_000_000} MB, ${show.seconds.toInt()} s of show in ${(System.currentTimeMillis() - began) / 1000} s") }
@@ -157,7 +157,11 @@ private enum class Own(val title: String) { Ideas("Ideas"), Site("A website"), P
             Own.Site -> {
                 val link = OwnBanks.address(text)
                 if (link == null) trouble = "That does not look like a web address."
-                else { busy = true; scope.launch { val news = try { Wire.fetch(Feed(name.trim(), link)) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }; busy = false; done { app.own.add(link, name.trim(), news) } } }
+                else { busy = true; scope.launch { 
+                    try { val news = Wire.fetch(Feed(name.trim(), link)); done { app.own.add(link, name.trim(), news) } }
+                    catch (e: CancellationException) { throw e } catch (_: IOException) { trouble = "The website did not answer. Check the connection and the address." }
+                    catch (e: Trouble) { trouble = e.words } catch (_: Exception) { trouble = "That address sent no news. Look for the website’s RSS link." } finally { busy = false }
+                } }
             }
         }
     }
