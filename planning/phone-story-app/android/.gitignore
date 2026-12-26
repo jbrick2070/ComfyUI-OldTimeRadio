@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+app/libs/
+models.properties
+*.jks
+*.keystore
+# The repo leaves out every "models" folder, for weights. This one is code.
+!app/src/main/kotlin/com/jbrick2070/storyster/models/

@@ -1,0 +1,18 @@
+{
+  "models": [
+    {"id": "gemma", "engine": "litertlm", "name": "Gemma 4 E2B", "maker": "Google", "job": "writer",
+     "does": "Writes the story", "story": "A language model small enough for a phone. It writes each show in steps: a plan, then one act at a time, with the app checking its work and asking again when something is off.",
+     "license": "Apache 2.0", "page": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm", "memory": 7000000000, "extra": 1000000000,
+     "address": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/",
+     "files": [{"path": "gemma-4-E2B-it.litertlm", "bytes": 2588147712, "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"}]},
+    {"id": "kokoro", "engine": "kokoro", "name": "Kokoro-82M", "maker": "hexgrad", "job": "voice",
+     "does": "Speaks every line", "story": "A small voice model. The 82M is its size: 82 million numbers, tiny for an AI. It turns the sounds of each word into speech, in American and British voices.",
+     "license": "Apache 2.0", "page": "https://huggingface.co/hexgrad/Kokoro-82M"},
+    {"id": "mini", "engine": "minipixel", "name": "Mini Pixel Art", "maker": "AnticPan", "job": "painter",
+     "does": "Little pixel characters", "story": "One of the smallest picture models anywhere: 4 million numbers. It draws 16 by 16 dots and leaves the background empty, so its characters can stand on a stage.",
+     "license": "MIT", "page": "https://github.com/AnticPan/mini-pixel-art"},
+    {"id": "lipsync", "engine": "lipsync2d", "name": "LipSync-2D", "maker": "Lumonopolis", "job": "lips",
+     "does": "Moves the mouths", "story": "Listens to a voice and says which shape a drawn mouth should have at each moment.",
+     "license": "Apache 2.0", "page": "https://huggingface.co/Lumonopolis"}
+  ]
+}

@@ -1,0 +1,247 @@
+// The iPhone's checks for the same code (writer-test/ios/checks.swift), so both phones judge a script the same way.
+package com.jbrick2070.storyster
+
+import com.jbrick2070.storyster.look.*
+import com.jbrick2070.storyster.models.Models
+import com.jbrick2070.storyster.models.ModelJob
+import com.jbrick2070.storyster.models.WriterEngine
+import com.jbrick2070.storyster.models.Stage
+import com.jbrick2070.storyster.share.*
+import com.jbrick2070.storyster.sound.*
+import com.jbrick2070.storyster.story.*
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+
+class Checks {
+    private val shared = File(System.getProperty("shared")!!)
+    private val banks = Banks({ File(shared, "banks/$it").readText() })
+    private fun act(text: String, vararg names: String) = StoryText.cleanAct(text, names.toList()).first
+    private val plan = "TITLE: T\nLOGLINE: L\nPERSON 1: ROSE | female | a\nPERSON 2: HOLT | male | b\n**ACT 1 PLACE:** study\nACT 1 EVENT: a\nACT 1 LAST MOMENT: b\nACT 2 PLACE: c\nACT 2 EVENT: d\nACT 2 LAST MOMENT: e\nACT 3 PLACE: f\nACT 3 EVENT: g\nENDING: Holt opens the door"
+
+    @Test fun names() {
+        assertEquals(listOf("VOICE", "MARA"), StoryText.namesIn("THE VOICE is heard. MARA waits."))
+        assertEquals(listOf("MARA", "FINN"), StoryText.namesIn("NARRATOR opens. MARA must NOT tell FINN."))
+        assertTrue(StoryText.namesIn("A GHOST STORY ABOUT TWO SISTERS").isEmpty())
+        assertNull(StoryText.castName("MR. GREEN", listOf("MR. HOLT", "ROSE")))
+        assertEquals("MARA", StoryText.castName("MARK", listOf("MARA", "FINN")))
+        assertEquals("ROSE", StoryText.castName("DETECTIVE ROSE", listOf("ROSE", "HOLT")))
+        assertEquals("CAPTAIN IVES", StoryText.castName("IVES", listOf("CAPTAIN IVES", "YOUNG PILOT WREN")))
+        assertEquals("CAPTAIN IVES", StoryText.castName("CAPTAIN", listOf("CAPTAIN IVES", "ENGINEER SOTO")))
+        assertEquals("GUS", StoryText.castName("GUY", listOf("GUS", "DOT", "PEARL")))
+        assertEquals("PEARL", StoryText.castName("PERL", listOf("GUS", "DOT", "PEARL")))
+        assertNull(StoryText.castName("MEDIC", listOf("CAPTAIN IVES", "ENGINEER SOTO")))
+    }
+
+    @Test fun plans() {
+        val p = StoryText.parsePlan(plan)
+        assertNull(StoryText.planFault(p))
+        assertEquals("study" to "e", p.acts[0].place to p.acts[1].end)
+        assertEquals("HOLT", StoryText.chooser(p))
+        assertEquals("male", StoryText.parsePlan("PERSON 1: HOLT | male | butler to a female judge").cast[0].gender)
+        val q = StoryText.parsePlan(plan)
+        assertEquals(listOf("WREN"), StoryText.addMissing(q, "WREN and ROSE meet HOLT."))
+        assertEquals(4, StoryText.parsePlan("").let { StoryText.addMissing(it, "ANN BOB CAL DEE and NASA") }.size)
+        assertEquals(listOf("TOM", "CLARA"), StoryText.parsePlan("PERSON 1: TOM |\nPERSON 2: CLARA ||").cast.map { it.name })
+        assertEquals(listOf("CLARA", "ECHO", "THE ARCHIVE"), StoryText.parsePlan("PERSON 1: CLARA || wants the reel\nPERSON 2: ECHO | voice for the clock | keeps time\nPERSON 3: THE ARCHIVE | archivist |\nPERSON 4: No one, just the reel | none | none").cast.map { it.name })
+        assertTrue(Casting.unseen("female, disembodied voice") && !Casting.unseen("female, soft voice"))
+        val real = StoryText.parsePlan(plan.replace("ROSE", "KATE RUBINS").replace("TITLE: T", "TITLE: Kate's Rock").replace("| b", "| loves Kate"))
+        assertEquals(listOf("KATE RUBINS"), StoryText.renameReal(real, "NASA astronaut Kate Rubins said so."))
+        assertEquals(listOf("NORA", "HOLT"), real.cast.map { it.name })
+        assertEquals("Nora's Rock" to "loves Nora", real.title to real.cast[1].card)
+    }
+
+    @Test fun acts() {
+        val loop = act("IVES: The air is a test.\nSOTO: Wren, the air is poison.\nIVES: Poison is the test.\nSOTO: The air is the poison.\nIVES: The test is the air.\nSOTO: The poison is the test.", "IVES", "SOTO")
+        assertTrue(StoryText.actFault(loop, emptyList(), listOf("IVES", "SOTO"), emptyList())!!.contains("circles"))
+        val good = act("ROSE: You were seen by the cellar door, Holt.\nHOLT: I was in the kitchen all night.\nROSE: The kitchen was locked at nine. Who let you in?\nHOLT: Cook has a spare key.\nROSE: Cook left on Tuesday.\nHOLT: Then I must have the day wrong.", "ROSE", "HOLT")
+        assertNull(StoryText.actFault(good, emptyList(), listOf("ROSE", "HOLT"), emptyList()))
+        assertEquals(listOf("It is mine now. Take it"), act("ROSE: It is mine now\nROSE: Take it", "ROSE").map { it.text })
+        assertEquals(listOf("DOOR", "Who is there?"), act("[SOUND OF DOOR] MARA: Who is there?", "MARA").map { it.text })
+        assertEquals(listOf("Stop.", "thunder", "I, I know."), act("ROSE: Stop.\n[SOUND: thunder] in the distance\n[softly] HOLT: I\u2014I (shivers) know.", "ROSE", "HOLT").map { it.text })
+        assertEquals("\u201CWindow\u201D? That is code.", StoryText.unquoted("\u201CWindow\u201D? That is code."))
+        assertEquals("Hello there.", StoryText.unquoted("\"Hello there.\""))
+        val rows = listOf("HOLT" to "She left a letter.", "ROSE" to "A letter?", "HOLT" to "It is torn.", "ROSE" to "Torn? Who tore it?", "HOLT" to "What?").map { ScriptRow(it.first, it.second) }
+        assertEquals(listOf("She left a letter. It is torn.", "Who tore it?", "What?"), StoryText.withoutParroting(rows, null).map { it.text })
+    }
+
+    @Test fun stutters() {
+        assertNull(StoryText.beforeStutter("FINN: I, I found it!\nMARA: No, no. Where?\nFINN: I... I... I...\nMARA: Slow down, Finn."))
+        assertEquals("MARA: Why?", StoryText.beforeStutter("MARA: Why?\nFINN: I'm... I'm...\nMARA: Tell me.\nFINN: I... I...\nMARA: Now.\nFINN: I\u2019m... I\u2019m..."))
+        assertEquals("MARA: Why?", StoryText.beforeStutter("MARA: Why?\nFINN: I... I... I... I... I... I..."))
+        assertNull(StoryText.beforeStutter("A: Yes.\nB: So he knew?\nA: Yes.\nB: And you?\nA: Yes.\nB: No, no.\nB: No, no.\nB: No, no."))
+        assertNull(StoryText.enough("ROSE: One line\nHOLT: Half a", 2))
+        val talk = (1..9).joinToString("\n") { "A: This is whole line number $it here." } + "\n"
+        assertEquals(7, StoryText.enough(talk, 7)!!.lines().size)
+    }
+
+    @Test fun everyBank() = runBlocking {
+        assertEquals(emptyList<String>(), banks.faults)
+        assertEquals(listOf("my_story", "surprise", "classics", "shakespeare", "science", "film_radio"), banks.all.map { it.id })
+        assertTrue(runCatching { banks.material(banks.bank("my_story")!!, "a porn star") }.exceptionOrNull() is Trouble)
+        for (bank in banks.all) for (offer in banks.offers(bank)) {
+            val material = banks.material(bank, offer.id)
+            if (bank.usesAI) continue
+            val (script, flag) = WriterRoom(banks) { _, _, _ -> error("no AI here") }.write(bank, material) {}
+            assertEquals("", flag); assertNull(offer.id, script.complete().fault)
+        }
+    }
+
+    /** The whole loop, with a writer that always hands in good work, and one that needs a second try at the plan. */
+    @Test fun writes() = runBlocking {
+        var n = 0
+        fun word() = "zxcvbnmdf".let { c -> var k = ++n * 7919; (1..6).map { c[k % 9].also { k /= 9 } }.joinToString("a") }   // a new one every time
+        fun line(who: String) = "$who: ${word()} ${word()} ${word()} ${word()} ${word()}."
+        for (first in listOf(plan, "nothing useful")) {
+            var calls = 0
+            val events = mutableListOf<StoryEvent>()
+            val room = WriterRoom(banks) { rules, _, _ -> calls++; if ("TITLE" in rules) (if (calls == 1) first else plan) else (1..6).joinToString("\n") { line("ROSE") + "\n" + line("HOLT") } }
+            val (script, flag) = room.write(banks.bank("my_story")!!, Material.Idea("ROSE asks HOLT.")) { events += it }
+            assertEquals(room.last!!.notes.toString(), "", flag)
+            assertEquals(if (first === plan) 5 else 6, calls)
+            assertEquals(4, events.count { it is StoryEvent.Kept })
+            assertNull(script.fault)
+            val painted = WriterRoom(banks) { _, _, _ -> "LOOK 1: tall man, red coat\nPLACE 3:\na dark cellar\n\nOBJECT 3: a key\nLOOK 9: nobody" }.paint(script)
+            assertEquals("tall woman, red coat", painted.cast[0].look)
+            assertEquals("a dark cellar" to "a key", painted.scenes[2].picture to painted.scenes[2].`object`)
+        }
+    }
+
+    @Test fun news() {
+        val page = "<rss><channel><item><title>Rover finds &amp; keeps a rock</title><link>https://x.org/1</link><pubDate>Thu, 24 Dec 2026 10:00:00 +0000</pubDate><description><![CDATA[<p>The rover picked up a small green rock near the edge of the crater on Monday.</p><p>It is about as big as a coffee cup and twice as heavy, which nobody expected at all.</p><p>Short.</p>]]></description></item><item><title>Remembering a friend</title><link>https://x.org/2</link><description>${"word ".repeat(40)}</description></item></channel></rss>"
+        val got = Wire.read(page.toByteArray(), Feed("Test", "https://x.org"))
+        assertEquals(1, got.size)
+        assertEquals("Rover finds & keeps a rock" to "December 24, 2026", got[0].title to got[0].date)
+        assertEquals("The rover picked up a small green rock near the edge of the crater on Monday.", got[0].fact)
+    }
+
+    @Test fun sayings() {
+        for ((from, to) in listOf("in 1926" to "in nineteen twenty-six", "\$1.50" to "one dollar and fifty cents", "\$5 million" to "five million dollars", "the 1980s" to "the nineteen eighties", "9:05" to "nine oh five", "the 21st" to "the twenty-first",
+            "3.14" to "three point one four", "1,250" to "one thousand two hundred fifty", "007" to "oh oh seven", "12:00" to "twelve o'clock")) assertEquals(to, Pronounce.sayNumbers(from))
+        val say = Pronounce(sequenceOf("hope h ˈ O p", "sing s ˈ ɪ ŋ", "air ˈ ɛ ɹ", "share ʃ ˈ ɛ ɹ"), false)
+        assertEquals("hˈOpɪŋ", say.word("hoping").first); assertEquals("sˈɪŋz", say.word("sings").first); assertEquals("ˈɛɹʃˌɛɹ", say.word("Airshare").first)
+        assertEquals("ˈɛfbˌi".length > 0, say.word("FBI").second == Pronounce.Source.Letters)
+    }
+
+    @Test fun soundIsRight() {
+        val tone = FloatArray(24000) { sin(2 * PI * 1000 * it / 24000).toFloat() * 0.5f }
+        val twice = Sound.double(tone)
+        for (i in 2000 until 46000) assertEquals(sin(2 * PI * 1000 * i / 48000) * 0.5, twice[i].toDouble(), 0.002)
+        // The standard's own check: a full 997 Hz tone in one ear is -3.01 LUFS.
+        val loud = FloatArray(48000 * 4) { sin(2 * PI * 997 * it / 48000).toFloat() }
+        assertEquals(-3.01, Loudness.measure(Clip(loud, FloatArray(loud.size))), 0.05)
+        for ((text, name) in listOf("knocking at the door" to "knock", "a card" to null, "door slammed" to "crash", "old hinge" to "creak", "crackling fire" to "static")) assertEquals(name, Effects.name(text))
+        assertEquals("sea", Rooms.name("A lighthouse")); assertEquals("room", Rooms.name("nowhere"))
+    }
+
+    @Test fun wholeShow() = runBlocking {
+        val bank = banks.bank("classics")!!
+        val offer = banks.offers(bank)[0]
+        val script = WriterRoom(banks) { _, _, _ -> "" }.write(bank, banks.material(bank, offer.id)) {}.first.complete()
+        val cues = mutableListOf<Cue>()
+        val voices = mutableListOf<Float>()
+        for ((row, act) in script.performed) {
+            val start = voices.size / 24000.0
+            val n = if (row.speaker.isEmpty()) 21600 else 24000
+            repeat(n) { voices += if (row.speaker.isEmpty()) 0f else sin(it * 0.06f) * 0.2f }
+            cues += Cue(row.speaker, row.text, if (row.speaker.isEmpty()) "" else "x", start, voices.size / 24000.0, act, start)
+        }
+        val mix = Score.produce(voices.toFloatArray(), cues, Style.Organ, script.title, script.scenes.map { it.place })
+        val sheet = SoundSheet(KokoroVoice.cast(script.cast).mapValues { it.value.name }, "Organ", mix.rooms)
+        assertNull(Ledger.fault(script, mix.cues, sheet, mix.sound.left.size / 24000.0))
+        assertEquals(-16.0, Loudness.measure(mix.sound, 24000.0), 0.5)
+        assertTrue(mix.sound.left.all { abs(it) <= 0.85f })
+    }
+
+    @Test fun modelCards() = runBlocking {
+        val log = mutableListOf<String>()
+        class Fake : WriterEngine { override suspend fun open() { log += "open" }; override suspend fun close() { log += "close" }; override suspend fun reply(rules: String, request: String, heard: (String) -> Boolean) = error("broke") }
+        val text = File(shared, "../android/app/src/main/assets/models.json").readText()
+        val models = Models(text, mapOf("litertlm" to { _, _ -> Fake() }))
+        assertEquals(listOf("gemma"), models.all.map { it.id }); assertEquals(3, models.faults.size)
+        val card = models.first(ModelJob.writer)!!
+        val gone = object : com.jbrick2070.storyster.models.ModelPlace { override val scratch get() = File(""); override fun file(name: String) = error(""); override fun map(name: String) = error(""); override fun text(name: String) = error("") }
+        assertTrue(runCatching { Stage().use(models.engine(card, gone) as WriterEngine) { it.reply("", "") { true } } }.isFailure)
+        assertEquals(listOf("open", "close"), log)
+    }
+
+    private fun show(offer: Int): Show = runBlocking {
+        val bank = banks.bank("classics")!!
+        val script = WriterRoom(banks) { _, _, _ -> "" }.write(bank, banks.material(bank, banks.offers(bank)[offer].id)) {}.first.complete()
+        var t = 4.6
+        val cues = script.performed.map { (row, act) -> val from = t; t += if (row.speaker.isEmpty()) 0.9 else row.text.length / 15.0; Cue(row.speaker, row.text, "", from, t, act, from).also { t += 0.35 } }
+        Show(id = "x", title = script.title, seconds = t + 2, made = 0, cues = cues, script = script, sheet = SoundSheet(KokoroVoice.cast(script.cast).mapValues { it.value.name }, "Organ", emptyList()), app = "test", writer = "", voice = "Kokoro-82M", look = "shadow")
+    }
+
+    /** Every classic, in every shape: a shot for every moment, and no caption too wide or late. */
+    @Test fun pictures() {
+        for (n in banks.offers(banks.bank("classics")!!).indices) for (shape in Shape.entries) {
+            val show = show(n)
+            val reel = Reel(show, shape)
+            assertNull("${show.title} $shape", reel.fault)
+            assertEquals(ShotKind.Title, reel.parts.first().shot.kind); assertEquals(ShotKind.Credits, reel.parts.last().shot.kind)
+            assertTrue(reel.parts.zipWithNext().all { (a, b) -> abs(a.end - b.start) < 0.001 })
+            val names = show.script.cast.map { it.name }.toSet()
+            assertTrue(reel.parts.all { it.shot.seen.all { who -> who in names } })
+            val spoken = show.cues.filter { it.who.isNotEmpty() }.sumOf { c -> c.text.split(Regex("\\s+")).count { it.isNotEmpty() } }
+            val shown = reel.captions.filter { it.who.isNotEmpty() }.sumOf { c -> c.lines.joinToString(" ").split(" ").count { it.isNotEmpty() } }
+            assertEquals(show.title, spoken, shown)   // every spoken word is in a caption
+        }
+        val words = subtitles(Reel(show(0)))
+        assertTrue(words.startsWith("1\n00:00:")); assertTrue(Regex("\\d\\d:\\d\\d:\\d\\d,\\d{3} --> ").containsMatchIn(words))
+        assertEquals("My show.mp4", fileName("///", "mp4")); assertEquals("A B.txt", fileName("A/B", "txt"))
+    }
+
+    @Test fun ownBanks() {
+        val home = File.createTempFile("own", "").also { it.delete(); it.mkdirs() }
+        try {
+            val own = OwnBanks(home)
+            own.add(listOf("A cook hears a voice in the oven.", "Two pilots share one map."), "Mine")
+            own.add(OwnBanks.story("The Door", "", "SCENE: A quiet kitchen\nMARA: Who left the door open?\n[SOUND: a door closes]\nFINN: Not me. It was open when I came.\nMARA: Then someone is here."))
+            val read = Banks({ File(shared, "banks/$it").readText() }, home)
+            assertEquals(emptyList<String>(), read.faults)
+            val mine = read.all.filter { read.isOwn(it) }
+            assertEquals(setOf("Mine", "The Door"), mine.map { it.name }.toSet())
+            val script = read.stories(mine.first { it.name == "The Door" })[0]
+            assertEquals(listOf("MARA", "", "FINN", "FINN", "MARA"), script.scenes[0].rows.map { it.speaker })
+            assertNull(OwnBanks.address("not a site")); assertEquals("https://example.com/feed", OwnBanks.address("example.com/feed"))
+            own.delete(mine[0].id); assertEquals(1, Banks({ File(shared, "banks/$it").readText() }, home).all.count { read.isOwn(it) })
+        } finally { home.deleteRecursively() }
+    }
+
+    /** Gemma casts a narrator now and then; that alone must not cost a second try. */
+    @Test fun narratorLeavesTheCast() = runBlocking {
+        var calls = 0
+        val room = WriterRoom(banks) { rules, _, _ -> calls++; if ("TITLE" in rules) plan.replace("PERSON 2", "PERSON 3: NARRATOR | male | tells it\nPERSON 2") else "" }
+        val events = mutableListOf<StoryEvent>()
+        runCatching { room.write(banks.bank("my_story")!!, Material.Idea("ROSE asks HOLT.")) { events += it } }
+        assertTrue(events.none { it is StoryEvent.Redo && it.n == 0 })
+        assertEquals(listOf("ROSE", "HOLT"), room.last!!.plan!!.cast.map { it.name })
+    }
+
+    @Test fun reports() = runBlocking {
+        val report = Report("Violent", "Too much", "The Door", "MARA: Hello.", "Storyster 1.0")
+        for (word in listOf("Violent", "Too much", "The Door", "MARA: Hello.", "Storyster 1.0")) assertTrue(word in report.text)
+        val file = File.createTempFile("reports", ".json").also { it.delete() }
+        try {   // nobody answers there, so it waits on the phone
+            val reports = Reports(file, "http://127.0.0.1:9/", "a" to "b")
+            reports.send(report); assertEquals(listOf(report), reports.waiting)
+        } finally { file.delete() }
+    }
+
+    @Test fun mouths() = runBlocking {
+        val voice = FloatArray(48000) { sin(it * 0.06f) * 0.3f }
+        val got = Mouths.follow(voice, listOf(Cue("A", "x", "x", 0.0, 1.0, 1, 0.0)), null)
+        val back = Mouths.read(got.packed())
+        assertEquals(got.open.size, back.open.size); assertTrue(back.open(0.5) > 0.0); assertEquals(0.0, back.open(99.0), 0.0)
+        val noise = PixelPainter.noise(20000, 7)
+        assertEquals(0.0, noise.average(), 0.03); assertEquals(1.0, noise.map { it * it }.average(), 0.05)
+        assertTrue(noise.contentEquals(PixelPainter.noise(20000, 7)))
+    }
+}

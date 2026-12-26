@@ -1,0 +1,76 @@
+# Storyster for Android: plan (2026-12-26)
+
+The full app: AI writing, classics, voices, music, effects, moving pictures, captions, a shelf and a movie file. Kotlin and
+Compose, its own code, no fork of Google's Gallery (that would bring Firebase, Google's IDs and a chat app we do not need).
+It reads the same JSON as the iPhone: `writer-test/banks`, `looks.json`, `art`. One script record, one ledger, same rules.
+
+## Models are plugs
+
+    ModelCard (data)  ->  ModelStore (files)  ->  Engine (one job, open and close)  ->  Stage (one heavy engine at a time)
+
+| Piece | What it is |
+|---|---|
+| `models.json` | One card per model: id, real name, maker, job, license, page, exact address, files with bytes and SHA-256, smallest memory, engine name. Adding a model with an engine that exists needs no code. |
+| `ModelStore` | Built in, downloaded or missing. Resumes, checks every byte, Wi-Fi only unless the person says otherwise, asks before starting, counts free room. |
+| `Engine` | `Writer`, `Voice`, `Painter`, `Lips`, `Depth`, `Band`. Each is an interface with `open`, one verb, and `close`. A card names its engine; a name nobody knows is a logged fault and the card is left out. |
+| `Stage` | Lends out memory. The writer has to close before voices open. Pictures wait for voices. A cancel always closes. |
+
+| Job | First | Then | Download |
+|---|---|---|---|
+| Writer | Gemini Nano, where the phone has it (later; needs Google's terms) | Gemma 4 E2B with LiteRT-LM | 2.59 GB, optional |
+| No writer | Classics, scripts people add | | none |
+| Voices | Kokoro-82M on ONNX Runtime, fed our own sounds (`Pronounce`), so no espeak and no sherpa | | built in |
+| Music | Organ and piano made in code (`Score`) | Magenta: Core ML only today, so not in version 1 | none |
+| Effects, rooms | made in code | | none |
+| Pictures | Shadow theater, drawn in code | Mini Pixel Art, 18 MB, ONNX | built in |
+| Mouths, depth | loudness | LipSync-2D, 4 MB, ONNX | built in |
+
+Difference from iPhone: Gemma and Kokoro do not fit in 8 GB together, so on Android the script is finished and saved before the first
+voice speaks. The live screen shows the writing, then the booth.
+
+## Order of work, upstream to downstream
+
+1. [x] Project, `models.json`, `ModelStore`, `Stage`, `Engine`
+2. [x] Banks, Script, WriterRoom, StoryText, Casting (plain Kotlin, tested on the Mac against the Swift code's own answers)
+3. [x] Gemma engine; run the story loop on the Pixel 8a
+4. [x] Pronounce and Kokoro
+5. [x] Score, effects, rooms, loudness, mix, ledger check
+6. [x] Shelf, drafts that survive a crash. No foreground service: the screen stays on while it works, a finished script is a draft, and
+       playback pauses when the app is left, as on iPhone. That also avoids Google's foreground-service declarations.
+7. [x] Screens: home, bank, making, player with captions, shelf, models, about, report
+8. [x] Shots and shadow theater; pixel stage; mouths
+9. [ ] Movie file (MediaCodec and MediaMuxer), share sheet
+10. [ ] Report (below), 18+ notice, privacy page wording for Android
+11. [ ] Release bundle under 200 MB, store text, pictures, closed test, submit
+
+## Version 1 is exactly this
+
+In: everything above. Not in: depth and painted panels, NanoDiffuser and Nitro, Magenta, an AI that directs the shots, Gemini Nano.
+
+## Checked before it ships (from the Codex and agy reviews of this plan)
+
+- Memory while Gemma writes and while voices speak, measured. Android 17 limits an app to about 5 GB while it is seen.
+- Every `.so` file lines up with 16 KB pages. The download from Play stays under 200 MB.
+- Stop at any moment: engines close, half files go, and the next show starts clean.
+- Phone heat: takes slow down before Android does it for us.
+- Sound and movie files play in another player.
+- Reporting from every page with AI work, named in the privacy page and in Data Safety.
+
+## Google Play's AI rules
+
+Google says apps that generate content with AI need a way to report or flag it to the developer "without needing to exit the app".
+Opening a mail app leaves the app, and no page says that is enough, so email alone is a risk.
+
+- Every show has a Report button: pick a reason, add words if you like, see exactly what will be sent, press Send.
+- What goes: the reason, the words, app version, model name, and the script only if its box is ticked. Never sent by itself.
+- `ReportRoute` is a plug. First: a form on the developer's side that emails him each report, sent from inside the app.
+  Fallback, and when offline: a ready-made email. The flag is also kept with the show and offers to delete it.
+- Needs Jeffrey: OK to make the form. Until then only email works, and the build is not ready for Play.
+- Play bans sexual content made to gratify, at any age rating, and says the developer must prevent it. Today the app refuses one word.
+
+Policy: https://support.google.com/googleplay/android-developer/answer/13985936
+
+## Rules
+
+Test on the Pixel 8a. New downloads need a yes. Test with the Gemma file already on that phone.
+The Shakespeare text (Folger, noncommercial) stays out of the store build, as on iPhone.
