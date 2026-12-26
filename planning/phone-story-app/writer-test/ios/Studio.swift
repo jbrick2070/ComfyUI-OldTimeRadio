@@ -57,6 +57,7 @@ actor Bandstand {
     private(set) var log: [LogLine] = []
     private(set) var title = ""
     private(set) var failure = ""
+    private(set) var unkept = ""   // why this show is not on the shelf; stays up until it is, or a new show starts
     private(set) var flagged = ""
     private(set) var step = 0
     private(set) var stepPart = 0.0
@@ -165,7 +166,7 @@ actor Bandstand {
         guard stage != .making else { return }
         stopping = false; shelfID = UUID()
         stop(); stopBand(); played = [:]; bandShare = 0; stoodIn = false
-        log = []; title = ""; failure = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
+        log = []; title = ""; failure = ""; unkept = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
         onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; places = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
         began = Date(); stage = .making; writing = true
         UIApplication.shared.isIdleTimerDisabled = true
@@ -268,7 +269,7 @@ actor Bandstand {
     /// Puts the finished show on the shelf, in the place it already has if it was there.
     private func keep() {
         let kept = Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues), sound: .documentsDirectory.appending(path: "show.wav"))
-        if !kept { failure = Shelf.shared.trouble }
+        unkept = kept ? "" : Shelf.shared.trouble
     }
 
     private func fail(_ why: String) { failure = why; writing = false; ended = Date(); stage = .failed; add(.fault, why); hit(); print("SHOW_FAILED \(why)") }
@@ -422,7 +423,7 @@ actor Bandstand {
             if at > 0, let spot, cues.indices.contains(spot) { seek(cues[spot].start + min(into, cues[spot].end - cues[spot].start)) }
             mixing = false
             if was, why == nil, onStage { play() }
-            if why == nil { keep() }   // last, so its trouble stays on screen
+            if why == nil { keep() }
         }
     }
 

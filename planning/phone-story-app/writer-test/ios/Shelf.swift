@@ -40,13 +40,18 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     @discardableResult func keep(_ item: ShelfItem, sound: URL) -> Bool {
         guard !gone.contains(item.id) else { return true }
         let next = folder(item.id).appending(path: "next.wav"), card = folder(item.id).appending(path: "item.json")
+        let before = try? Data(contentsOf: card)
         do {   // everything that needs room is written first, so a full phone leaves the old one whole
             try FileManager.default.createDirectory(at: folder(item.id), withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: next)
             try FileManager.default.copyItem(at: sound, to: next)
             try JSONEncoder().encode(item).write(to: card, options: .atomic)
             _ = try FileManager.default.replaceItemAt(full(item.id), withItemAt: next)
-        } catch { trouble = "Could not keep \(item.title). \(error.localizedDescription)"; return false }
+        } catch {   // leave no half-kept item behind
+            if let before { try? FileManager.default.removeItem(at: next); try? before.write(to: card, options: .atomic) } else { try? FileManager.default.removeItem(at: folder(item.id)) }
+            trouble = "Could not keep \(item.title). \(error.localizedDescription)"
+            return false
+        }
         trouble = ""
         if onAir == item.id { stale = true }
         if let at = items.firstIndex(where: { $0.id == item.id }) { items[at] = item } else { items.insert(item, at: 0) }

@@ -107,7 +107,7 @@ struct StudioView: View {
                     ProgressView(value: studio.bandShare).tint(Ink.gold).frame(width: 60).accessibilityHidden(true)
                 }
             }.padding(.horizontal, 20).frame(minHeight: 44)
-            if !studio.failure.isEmpty { Text(studio.failure).font(.callout).foregroundStyle(Ink.red).padding(.horizontal, 16) }
+            ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(.callout).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
         if studio.stage == .ready || studio.stage == .failed {
             HStack(spacing: 12) {
