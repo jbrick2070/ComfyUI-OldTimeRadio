@@ -45,6 +45,11 @@ struct AboutPage: View {
                     part("Yours, and only yours", "Your ideas, scripts, shows and pictures are made on this \(Device.name) and stay on it until you share them. There is no account, no ads and no tracking, and we never see any of it.")
                     part("When it uses the internet", "Only to download an extra AI you ask for, or to read the headlines when you choose a news show or add a website. Everything else works in airplane mode.")
                     part("Made by AI", "The people, voices, pictures and music are invented. Any likeness to a real person is chance. AI gets facts wrong, so do not take a story as news.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Questions").font(Face.text(.title3, bold: true)).accessibilityAddTraits(.isHeader)
+                        Text("\(Release.name) is made by \(Release.maker). Write any time.").font(Face.text(.body))
+                        if let letter = Release.letter { Link(destination: letter) { Label(Release.contact, systemImage: "envelope").font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityHint("Starts an email") }
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("With thanks to").font(Face.text(.title3, bold: true)).accessibilityAddTraits(.isHeader)
                         ForEach(Thanks.all) { one in

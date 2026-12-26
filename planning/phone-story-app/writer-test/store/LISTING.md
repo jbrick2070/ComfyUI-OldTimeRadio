@@ -4,15 +4,17 @@ Nothing here is submitted. Lines marked **Jeffrey** need his answer first.
 
 ## Words
 
-- **Name (30 letters at most):** **Jeffrey.** The pick is Storyster. A search of the US store on December 25 showed no app by that name; that is not a trademark search.
+- **Name (30 letters at most):** Storyster, chosen by Jeffrey on December 26, 2026. A search of the US store on December 25 showed no app by that name; that is not a trademark search.
 - **Subtitle (30):** AI radio plays with pictures
 - **Promotional text (170):** Type an idea. A few minutes later you have a radio play with a cast, sound effects, music, pictures and a poster. It is all made on your device.
 - **Keywords (100):** radio drama,story maker,audio play,AI story,old time radio,local AI,offline AI,voices,mystery,poster
+- **Copyright:** 2026 Jeffrey A. Brick
+- **Contact and support:** Jeffrey Brick, jbrick2070@gmail.com
 - **Category:** Entertainment. Second: Photo & Video.
 
 **Description**
 
-> Type an idea, pick today's news, or open a classic. The app writes the script, casts the voices, plays every part, adds the sound effects and the music, and puts the cast on screen.
+> Storyster is a little radio studio in your pocket. Type an idea, pick today's news, or open a classic. The app writes the script, casts the voices, plays every part, adds the sound effects and the music, and puts the cast on screen.
 >
 > Everything is made on your iPhone or iPad. No account, no ads, no tracking. Apart from the news and extra downloads, it all works in airplane mode.
 >
@@ -48,9 +50,12 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 
 **Privacy policy text**
 
-> This app collects nothing. Your ideas, scripts, shows and pictures are made on your device and stay there until you share them. There is no account, no ads and no tracking. The app goes online only to download an AI model you ask for (from Hugging Face), or to read headlines when you choose a news show or add a website. Those sites see an ordinary web request, as from a browser, and nothing about you or your stories from us. Delete a show and it is gone. Delete the app and everything is gone, except models you chose to keep in a shared folder.
+> Storyster collects nothing. Your ideas, scripts, shows and pictures are made on your device and stay there until you share them. There is no account, no ads and no tracking. The app goes online only to download an AI model you ask for (from Hugging Face), or to read headlines when you choose a news show or add a website. Those sites see an ordinary web request, as from a browser, and nothing about you or your stories from us. Delete a show and it is gone. Delete the app and everything is gone, except models you chose to keep in a shared folder.
 
-**Jeffrey:** a public web address for this text, and an email address for questions. Both also go on the About page.
+> Questions: Jeffrey Brick, jbrick2070@gmail.com. Effective December 2026.
+
+**Web page:** `privacy.html` in this folder, ready but not online. It goes to a `jbrick2070.github.io` address, the way MouthLife does it,
+and the About page gets a link to it.
 
 ## Notes for the reviewer
 
@@ -64,8 +69,8 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 
 ## Still to do before it can be sent
 
-1. **Jeffrey:** name, and the app ID to go with it. Today it is "Writer Test".
-2. **Jeffrey:** contact address and a web page for the privacy text.
+1. **Jeffrey:** the app ID. The test build still uses `com.jbrick2070.storywritertest`; `com.jbrick2070.storyster` would fit the name. It can never change after the first release.
+2. **Jeffrey:** the word to put `privacy.html` online. Then link it from the About page.
 3. **Jeffrey:** a store signing profile and an app record at Apple. Both change the account, so nobody makes them without his word.
 4. **Jeffrey:** Mini Pixel Art's training pictures came from another model (Krea). Its own license is MIT; decide whether that is clear enough to sell.
 5. A run on a real iPad.

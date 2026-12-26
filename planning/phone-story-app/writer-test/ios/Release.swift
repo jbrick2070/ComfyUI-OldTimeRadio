@@ -5,12 +5,15 @@ import os
 
 enum Release {
     private static func fact(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
-    static let name = fact("CFBundleDisplayName").isEmpty ? "Writer Test" : fact("CFBundleDisplayName")
+    static let name = fact("CFBundleDisplayName").isEmpty ? "Storyster" : fact("CFBundleDisplayName")
     static let version = fact("CFBundleShortVersionString"), build = fact("CFBundleVersion")
     static let mark = fact("SourceMark")   // the exact source it was built from
     /// "1.0 (3)"
     static let number = "\(version) (\(build))"
-    /// "Writer Test 1.0 (3) c301337d"
+    /// "Storyster 1.0 (3) c301337d"
     static let line = [name, number, mark].filter { !$0.isEmpty }.joined(separator: " ")
+    static let maker = "Jeffrey Brick", contact = "jbrick2070@gmail.com"
+    /// A message to the maker that already says which version it is about.
+    static let letter: URL? = { var to = URLComponents(); to.scheme = "mailto"; to.path = contact; to.queryItems = [URLQueryItem(name: "subject", value: line)]; return to.url }()
     static func log() { Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "release").notice("\(line, privacy: .public)"); print("RELEASE \(line)") }
 }

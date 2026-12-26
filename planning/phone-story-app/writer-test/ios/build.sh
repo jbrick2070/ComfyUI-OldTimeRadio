@@ -55,12 +55,12 @@ cat > "$APP/Info.plist" <<P
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>$ID</string>
 <key>CFBundleExecutable</key><string>WriterTest</string>
-<key>CFBundleName</key><string>Writer Test</string>
+<key>CFBundleName</key><string>Storyster</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>$BUILD</string>
 <key>SourceMark</key><string>$MARK</string>
-<key>CFBundleDisplayName</key><string>Writer Test</string>
+<key>CFBundleDisplayName</key><string>Storyster</string>
 <key>MinimumOSVersion</key><string>26.0</string>
 <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
 <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
