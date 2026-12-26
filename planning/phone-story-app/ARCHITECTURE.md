@@ -113,19 +113,17 @@ it plus the timings, which stay in the cue list because only the voices know the
 Two things sit beside this path on purpose: Just audio reads a classic's text straight from its bank, with no script, and the play
 writer names Shakespeare and the Folger text itself, so another playwright needs those words moved into the data first.
 
-## Pictures and video, from the picture tests
+## Pictures and video
 
-The tested team (REPORT.md in the picture lab) fits the script as it stands. It is not wired in yet.
+Planned, not built: see `VISUALS_PLAN.md`. Code art, stills, video or a mix all plug into one door, with captions burned in by default.
+The script and cues already hold what it needs:
 
 | Part of a shot | Reads |
 |---|---|
-| Place (Supra2 with the small decoder) and its depth | `scene.picture`, or `scene.place` |
-| People and objects (Mini Pixel Art) | `cast.look`, `scene.object` |
-| Who is on screen, captions, when to cut | the cue list: who, words, start, end, act |
-| Moving mouths (LipSync-2D) | `voices.m4a` and each cue's `take` |
-
-That team drew every place, person and object for a 91-second show in 31 seconds. Two of its models need their licenses settled
-before the app could be sold.
+| Place | `scene.picture`, or `scene.place` |
+| People and objects | `cast.look` ("" is never drawn), `scene.object` |
+| Who is speaking, captions, when to cut | the cue list: who, words, start, end, act |
+| Moving mouths | the loudness of `voices.m4a`, from each cue's `take` |
 
 ## Adding a bank
 
