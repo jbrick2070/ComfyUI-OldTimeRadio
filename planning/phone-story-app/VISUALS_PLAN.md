@@ -1,6 +1,6 @@
 # Visuals plan: the open architecture first (2026-12-25)
 
-Status: steps 1 and 2 are built and tested on the iPhone 16 Pro, with nothing new on screen yet. Drawing starts at step 3. Nothing is
+Status: steps 1 to 3 are built and tested on the iPhone 16 Pro. Shadow theater plays on the Watch screen; see STAGE_PLAN.md. Step 4 is next. Nothing is
 downloaded without asking Jeffrey first.
 
 ## The question, answered
@@ -132,7 +132,7 @@ little characters, and can tap a person to see other tries. Both come after the 
 1. **Done.** Let the voices and band out of memory, and measure the true peak.
 2. **Done.** ShotList, Director, looks, `visuals.json` and their checks, run on shows from every bank. The reel, captions and
    credits are worked out and checked too, ready to be drawn.
-3. Stage, captions and Shadow theater, live with the sound, plus a short saved movie to prove both match. "Radio with video" opens.
+3. **Done.** Stage, captions and Shadow theater, live with the sound, plus a short saved movie to prove both match. "Radio with video" opens.
 4. Painted panels, side by side with Shadow on the same show. Jeffrey and Claude judge.
 5. Pixel stage, character size, and choosing a picture.
 6. Save and share the whole movie. Then Android.
