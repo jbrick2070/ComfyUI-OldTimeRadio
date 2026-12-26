@@ -69,13 +69,13 @@ enum OwnBanks {
     static func story(title: String, author: String, text: String) throws -> Story {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0.range(of: #"^ACT\s+(\d+|[A-Z]+)\W*$"#, options: .regularExpression) == nil }
         // When a script writes its names in capitals, "Remember: never go back." is speech, not somebody called Remember.
-        let capitals = Set(lines.compactMap { raw in
+        let capitals = Set(lines.filter { heading($0) == nil }.compactMap { raw in
             let line = raw.replacingOccurrences(of: #"^(\[[^\]]*\]\s*)+"#, with: "", options: .regularExpression)
             return line.firstIndex(of: ":").flatMap { speaker(line[..<$0]) }
-        }.filter { $0 == $0.uppercased() && $0 != Script.announcer && !headers.contains($0) && !["SCENE", "SOUND"].contains($0) })
+        }.filter { $0 == $0.uppercased() && $0 != Script.announcer && !headers.contains($0) && $0 != "SOUND" })
         func isName(_ label: String) -> Bool {
             let name = label.uppercased()
-            return label == name || capitals.contains(name) || capitals.count < 2 && !notNames.contains(name)
+            return label == name || name == Script.announcer || capitals.contains(name) || capitals.count < 2 && !notNames.contains(name)
         }
         var scenes: [(place: String, rows: [ScriptRow])] = [], names: [String] = []
         for raw in lines {
@@ -95,7 +95,7 @@ enum OwnBanks {
                 line = rest
             }
             if line.isEmpty { continue }
-            if let colon = line.firstIndex(of: ":"), let label = speaker(line[..<colon]), headers.contains(label.uppercased()), names.isEmpty || label == label.uppercased() { continue }
+            if let colon = line.firstIndex(of: ":"), let label = speaker(line[..<colon]), headers.contains(label.uppercased()), names.isEmpty || label.hasPrefix("NOTE") { continue }
             var who = scenes[at].rows.last { !$0.speaker.isEmpty }?.speaker ?? ""
             if let colon = line.firstIndex(of: ":"), let label = speaker(line[..<colon]), isName(label) {
                 who = label.uppercased(); line = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)

@@ -143,6 +143,8 @@ import Foundation
   ok(little?.cast.map(\.name) == ["MARA", "FINN"], "names in small letters")
   let forms = ["ANNOUNCER: Tonight, a train.\nMara: Hi.\nFinn: Hello.", "TITLE: The Last Train\nMara: Hi.\nNOTE: bring a coat.\nFinn: Ok.", "FINN: Who’s there?\n[SOUND: door] MARA: [sounding tired] Me.\nFINN: Oh."].map { try? OwnBanks.story(title: "x", author: "", text: $0) }
   ok(forms.map { $0?.cast.map(\.name).sorted() ?? [] } == Array(repeating: ["FINN", "MARA"], count: 3) && forms[1]?.scenes[0].rows.map(\.text) == ["Hi.", "Ok."] && forms[2]?.scenes[0].rows.map(\.text) == ["Who’s there?", "door", "Me.", "Oh."], "an announcer, a title and notes do not hide the names \(forms.map { $0?.scenes[0].rows.map(\.text) ?? [] })")
+  let plays = ["SCENE 1: The gate\nMara: Hi.\nFinn: Hello.\nSCENE 2: The road\nMara: Bye.", "MARA: Hi.\nFINN: Hello.\nAnnouncer: Goodnight.", "EDITOR: Is it done?\nAUTHOR: Almost.\nEDITOR: You have a day."].map { try? OwnBanks.story(title: "x", author: "", text: $0) }
+  ok(plays.map { $0?.scenes.flatMap(\.rows).map(\.speaker) ?? [] } == [["MARA", "FINN", "MARA"], ["MARA", "FINN", Script.announcer], ["EDITOR", "AUTHOR", "EDITOR"]], "numbered scenes, an announcer and an author keep their lines \(plays.map { $0?.scenes.flatMap(\.rows) ?? [] })")
   var inner = StoryText.parsePlan(plan6.replacingOccurrences(of: "KATE RUBINS", with: "JOHN MCDONALD").replacingOccurrences(of: "Kate hears", with: "McDonald hears"))
   _ = StoryText.renameReal(&inner, in: "Ada McDonald said so.")
   ok(inner.logline == "Nora hears a rock", "names with a capital inside are renamed \(inner.logline)")
