@@ -13,6 +13,7 @@ func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { .system(siz
 
 struct StudioView: View {
     let studio: Studio
+    let drawing: Bool   // the picture AI has the phone, so the band waits
     let held: String?   // why it has to wait, when something else needs the phone
     @SceneStorage("idea") private var idea = ""
     @FocusState private var typing: Bool
@@ -101,7 +102,7 @@ struct StudioView: View {
                 Text("Music").font(.headline)
                 Picker("Music", selection: Binding(get: { studio.learning ?? studio.music }, set: { studio.change(to: $0) })) {
                     ForEach(studio.styles, id: \.self) { Text($0.rawValue) }
-                }.pickerStyle(.menu).tint(Ink.gold).fixedSize().disabled(studio.mixing)
+                }.pickerStyle(.menu).tint(Ink.gold).fixedSize().disabled(studio.mixing || drawing)
                 Spacer()
                 if studio.learning != nil {
                     Text("\(Int(studio.bandShare * 100))%").font(.callout).monospacedDigit().accessibilityLabel("Making the new music, \(Int(studio.bandShare * 100)) percent")

@@ -169,8 +169,8 @@ actor Bandstand {
         log = []; title = ""; failure = ""; unkept = ""; flagged = ""; step = 0; stepPart = 0; takes = 0; linesKnown = 0; silent = 0
         onMic = ""; micText = ""; sounds = ""; wave = []; cues = []; show = []; voices = []; voiceCues = []; places = []; liveID = -1; strip = []; writtenAt = .distantFuture; audioSeconds = 0; workSeconds = 0
         began = Date(); stage = .making; writing = true
-        UIApplication.shared.isIdleTimerDisabled = true
-        defer { UIApplication.shared.isIdleTimerDisabled = false }
+        Awake.begin()
+        defer { Awake.end() }
         add(.step, "NEW SHOW")
         hit()
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)

@@ -82,7 +82,7 @@ struct ModelCard: View {
                     .accessibilityLabel("About \(model.name)")
             }
             bar
-            ViewThatFits(in: .horizontal) { HStack { status; Spacer(minLength: 8); action }; VStack(alignment: .leading, spacing: 8) { status; action } }
+            ViewThatFits(in: .horizontal) { HStack { status.fixedSize(); Spacer(minLength: 8); action }; VStack(alignment: .leading, spacing: 8) { status; action } }
             if let trouble = store.trouble[model.id] { Text(trouble).font(.callout).foregroundStyle(Ink.red) }
         }
         .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(chosen == true ? Ink.velvet : Ink.panel))
@@ -114,14 +114,18 @@ struct ModelCard: View {
             case .finishing: Text("Getting it ready")
             case .missing: Text(store.share(model) > 0 ? "Paused at \(Int(store.share(model) * 100))% of \(size)" : "Download needed, \(size)")
             }
-        }.font(.subheadline.bold()).fixedSize(horizontal: true, vertical: false)
+        }.font(.subheadline.bold())
     }
     @ViewBuilder private var action: some View {
         switch state {
-        case .missing: small(store.share(model) > 0 ? "Continue" : "Download") { choose(); store.download(model) }
+        case .missing:
+            HStack(spacing: 4) {
+                if store.canRemove(model) { small("Remove", quiet: true) { asking = true } }
+                small(store.share(model) > 0 ? "Continue" : "Download") { choose(); store.download(model) }
+            }
         case .loading: small("Pause") { store.pause(model) }
         case .finishing: ProgressView().tint(Ink.gold)
-        case .ready: if model.source != nil { small("Remove", quiet: true) { asking = true } }
+        case .ready: if store.canRemove(model) { small("Remove", quiet: true) { asking = true } }
         }
     }
     private func small(_ title: String, quiet: Bool = false, _ act: @escaping () -> Void) -> some View {

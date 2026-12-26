@@ -21,8 +21,8 @@ import SwiftUI
         guard !working, !pieces.isEmpty else { return }
         working = true; done = 0; total = pieces.count; trouble = ""; last = nil
         Shelf.shared.stop()
-        UIApplication.shared.isIdleTimerDisabled = true
-        defer { working = false; UIApplication.shared.isIdleTimerDisabled = false }
+        Awake.begin()
+        defer { working = false; Awake.end() }
         let booth = Booth()   // leaves memory when the reading is done
         guard await booth.open() else { trouble = "The voices did not load. Try again."; return }
         var sound: [Float] = [], cues: [Cue] = []

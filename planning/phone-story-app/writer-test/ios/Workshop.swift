@@ -30,9 +30,9 @@ struct Workshop: View {
                 .navigationDestination(for: Make.self) { make in
                     Group {
                         switch make {
-                        case .radio: StudioView(studio: studio, held: easel.working ? "A picture is being drawn. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
+                        case .radio: StudioView(studio: studio, drawing: easel.working, held: easel.working ? "A picture is being drawn. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
                         case .audio: ReadView(reader: reader, held: easel.working ? "A picture is being drawn. This opens up when it is done." : studio.stage == .making ? "Your show is using the voices. This opens up when it is done." : nil)
-                        case .pictures: PicturesView(easel: easel, held: studio.stage == .making ? "Your show needs the whole phone. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
+                        case .pictures: PicturesView(easel: easel, held: studio.stage == .making || studio.learning != nil || studio.mixing ? "Your show needs the whole phone. This opens up when it is done." : reader.working ? "The voices are busy reading. This opens up when they are done." : nil)
                         case .video: ComingView()
                         }
                     }
@@ -58,6 +58,7 @@ struct Workshop: View {
         if let i = words.firstIndex(of: "fetch"), i + 1 < words.count, let model = AIModel.all.first(where: { $0.id == words[i + 1] }) {   // "fetch nano pause" stops partway once
             path = [.pictures]
             let store = ModelStore.shared
+            if words.contains("again") { store.remove(model); print("REMOVED, \(store.state(model)) \(store.arrived[model.id] ?? -1) bytes") }
             store.download(model)
             if words.contains("pause") { while store.share(model) < 0.1, store.state(model) == .loading { try? await Task.sleep(for: .milliseconds(50)) }; store.pause(model); try? await Task.sleep(for: .seconds(2)); print("PAUSED at \(store.share(model)), \(store.state(model))"); store.download(model) }
             while store.state(model) == .loading || store.state(model) == .finishing { try? await Task.sleep(for: .milliseconds(100)) }
@@ -67,7 +68,7 @@ struct Workshop: View {
             path = [.pictures]
             await easel.draw(words[i + 2], with: model, seed: 11)
             for (n, art) in easel.pictures.enumerated() { try? art?.pngData()?.write(to: .documentsDirectory.appending(path: "drawn_\(model.id)_\(n).png")) }
-            if words.contains("keep") { easel.keep(0); print("KEPT \(easel.picked ?? -1), \(shelf.items.count) on the shelf") }
+            if words.contains("keep") { easel.keep(0); print("KEPT \(easel.kept), \(shelf.items.count) on the shelf") }
             print("PEAK \(memoryMB(peak: true)) MB"); print("TEST_DONE")
         }
         if words.contains("read") {

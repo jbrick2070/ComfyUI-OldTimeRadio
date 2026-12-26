@@ -7,7 +7,8 @@ import SwiftUI
     private(set) var trouble = ""
     private(set) var words = ""
     private(set) var model = AIModel.mini
-    private(set) var picked: Int?
+    private(set) var kept: Set<Int> = []
+    private(set) var stopping = false
     private(set) var began = Date.now
     private(set) var seconds = 0.0       // how long the four took
     private var work: Task<Void, Never>?
@@ -17,15 +18,15 @@ import SwiftUI
         guard !working else { return }
         work = Task { await draw(words, with: model) }
     }
-    func cancel() { work?.cancel() }
+    func cancel() { stopping = true; work?.cancel() }
 
     func draw(_ words: String, with model: AIModel, seed: UInt64 = .random(in: 0..<1_000_000)) async {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !working, !words.isEmpty, ModelStore.shared.state(model) == .ready else { return }
-        working = true; pictures = [nil, nil, nil, nil]; picked = nil; trouble = ""; self.words = words; self.model = model; began = .now; seconds = 0
+        working = true; stopping = false; ModelStore.shared.drawing = model.id; pictures = [nil, nil, nil, nil]; kept = []; trouble = ""; self.words = words; self.model = model; began = .now; seconds = 0
         Shelf.shared.stop()
-        UIApplication.shared.isIdleTimerDisabled = true
-        defer { working = false; UIApplication.shared.isIdleTimerDisabled = false }
+        Awake.begin()
+        defer { working = false; stopping = false; ModelStore.shared.drawing = nil; Awake.end() }
         let folder = ModelStore.folder(model)
         let painter: any Painter = switch model.id { case "nano": NanoPainter(folder: folder); case "nitro": NitroPainter(folder: folder); default: MiniPainter(folder: folder) }
         let (landings, tell) = AsyncStream.makeStream(of: (Int, CGImage).self)
@@ -41,8 +42,8 @@ import SwiftUI
 
     /// Puts one on the shelf.
     func keep(_ n: Int) {
-        guard picked != n, pictures.indices.contains(n), let picture = pictures[n]?.cgImage, let file = Self.png(picture) else { return }
-        if Shelf.shared.keep(ShelfItem(id: UUID(), kind: .pictures, title: words, seconds: 0, made: .now, cues: [], model: model.name), picture: file) { picked = n } else { trouble = Shelf.shared.trouble }
+        guard !kept.contains(n), pictures.indices.contains(n), let picture = pictures[n]?.cgImage, let file = Self.png(picture) else { return }
+        if Shelf.shared.keep(ShelfItem(id: UUID(), kind: .pictures, title: words, seconds: 0, made: .now, cues: [], model: model.name), picture: file) { kept.insert(n) } else { trouble = Shelf.shared.trouble }
     }
 
     /// Sprites grow to 512 dots with their hard edges, so they stay sharp wherever they are shared.
@@ -81,7 +82,7 @@ struct PicturesView: View {
                             Text(easel.done == 0 ? "\(easel.model.name) is drawing, \(Int(clock.date.timeIntervalSince(easel.began))) s" : "\(easel.model.name): \(easel.done) of 4").monospacedDigit()
                         }
                         Spacer()
-                        Button("Stop") { easel.cancel() }.font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
+                        Button(easel.stopping ? "Stopping…" : "Stop") { easel.cancel() }.disabled(easel.stopping).font(.headline).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 52)
                     }
                 } else {
                     Button { typing = false; easel.start(words, with: model) } label: { Text(ready ? "Draw four" : "\(model.name) needs its download").frame(maxWidth: .infinity) }
@@ -97,7 +98,7 @@ struct PicturesView: View {
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
-        .sensoryFeedback(.success, trigger: easel.picked) { _, new in new != nil }
+        .sensoryFeedback(.success, trigger: easel.kept) { old, new in new.count > old.count }
     }
 
     private var results: some View {
@@ -112,12 +113,12 @@ struct PicturesView: View {
                             } else if easel.working { ProgressView().tint(Ink.gold) }
                         }
                         .aspectRatio(1, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(easel.picked == n ? 1 : 0), lineWidth: 4))
-                        .overlay(alignment: .bottomTrailing) { if easel.picked == n { Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Ink.night, Ink.gold).padding(8) } }
-                    }.buttonStyle(.plain).disabled(easel.pictures[n] == nil).accessibilityLabel("Picture \(n + 1) of \(easel.words)").accessibilityAddTraits(easel.picked == n ? .isSelected : [])
+                        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(easel.kept.contains(n) ? 1 : 0), lineWidth: 4))
+                        .overlay(alignment: .bottomTrailing) { if easel.kept.contains(n) { Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(Ink.night, Ink.gold).padding(8) } }
+                    }.buttonStyle(.plain).disabled(easel.pictures[n] == nil).accessibilityLabel("Picture \(n + 1) of \(easel.words)").accessibilityAddTraits(easel.kept.contains(n) ? .isSelected : [])
                 }
             }.animation(calm ? nil : .easeOut(duration: 0.3), value: easel.done)
-            if easel.done > 0 { Text(easel.picked == nil ? "Tap the one you like. It goes on your shelf." : "Kept on your shelf.").font(.callout) }
+            if easel.done > 0 { Text(easel.kept.isEmpty ? "Tap the one you like. It goes on your shelf." : "Kept on your shelf.").font(.callout) }
         }
     }
 }

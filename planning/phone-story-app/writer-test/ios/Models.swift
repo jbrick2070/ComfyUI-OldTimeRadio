@@ -70,6 +70,13 @@ extension AIModel {
     static let pictures = [mini, nano, nitro]
 }
 
+/// Keeps the phone from locking while anything is working. Whoever finishes last lets it sleep.
+@MainActor enum Awake {
+    private static var busy = 0
+    static func begin() { busy += 1; UIApplication.shared.isIdleTimerDisabled = true }
+    static func end() { busy -= 1; UIApplication.shared.isIdleTimerDisabled = busy > 0 }
+}
+
 /// What is on the phone, what is on its way, and how much room is left.
 @MainActor @Observable final class ModelStore {
     static let shared = ModelStore()
@@ -119,15 +126,17 @@ extension AIModel {
         measure()
         guard fits(model) else { trouble[model.id] = "Not enough room. It needs \(Self.size(needs(model))) free to install."; return }
         states[model.id] = .loading; trouble[model.id] = nil
-        UIApplication.shared.isIdleTimerDisabled = true
+        Awake.begin()
         work[model.id] = Task {
             do {
+                try Self.clearOldVersion(model, source)
                 var before: Int64 = 0
                 for file in source.files {
                     let start = before
                     try await Fetch.file(file, from: source.address, into: Self.folder(model)) { here in Task { @MainActor in if self.states[model.id] == .loading { self.arrived[model.id] = start + here } } }
                     before += file.bytes
                 }
+                try Task.checkCancellation()
                 states[model.id] = .finishing; arrived[model.id] = source.bytes
                 try await Self.finish(model, source)
             } catch is CancellationError {
@@ -135,15 +144,27 @@ extension AIModel {
             } catch { trouble[model.id] = Self.words(error); print("DOWNLOAD_FAILED \(model.id) \(error)") }
             work[model.id] = nil
             look(model); measure()
-            if work.isEmpty { UIApplication.shared.isIdleTimerDisabled = false }
+            Awake.end()
             print("DOWNLOAD \(model.id) \(state(model)) \(arrived[model.id] ?? 0) bytes")
         }
     }
     func pause(_ model: AIModel) { if states[model.id] == .loading { work[model.id]?.cancel() } }
+    /// Which model is drawing right now, so it is not taken away in the middle.
+    var drawing: String?
+    func canRemove(_ model: AIModel) -> Bool { model.source != nil && work[model.id] == nil && drawing != model.id && (arrived[model.id] ?? 0) > 0 }
     func remove(_ model: AIModel) {
-        guard model.source != nil, work[model.id] == nil else { return }
+        guard canRemove(model) else { return }
         do { try FileManager.default.removeItem(at: Self.folder(model)); trouble[model.id] = nil } catch { trouble[model.id] = "Could not remove it. \(error.localizedDescription)" }
         look(model); measure()
+    }
+
+    /// Files from another version of the model are never mixed with this one's.
+    private nonisolated static func clearOldVersion(_ model: AIModel, _ source: ModelSource) throws {
+        let folder = folder(model), note = folder.appending(path: "version"), disk = FileManager.default
+        if (try? String(contentsOf: note, encoding: .utf8)) == source.address.absoluteString { return }
+        if disk.fileExists(atPath: folder.path) { try disk.removeItem(at: folder) }
+        try disk.createDirectory(at: folder, withIntermediateDirectories: true)
+        try source.address.absoluteString.write(to: note, atomically: true, encoding: .utf8)
     }
 
     private nonisolated static func finish(_ model: AIModel, _ source: ModelSource) async throws {
@@ -181,7 +202,8 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
     struct Wrong: LocalizedError { let errorDescription: String? }
     private let part: FileHandle, moved: @Sendable (Int64) -> Void
     private var here: Int64, told: Int64 = 0, problem: Error?
-    private var end: CheckedContinuation<Void, Error>?
+    private let turn = NSLock()
+    private var end: CheckedContinuation<Void, Error>?, outcome: Result<Void, Error>?   // whichever comes first waits for the other
 
     private init(part: FileHandle, here: Int64, moved: @escaping @Sendable (Int64) -> Void) { self.part = part; self.here = here; self.moved = moved }
 
@@ -198,7 +220,9 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
                 try await Task.sleep(for: .seconds(2))
             }
         }
+        try Task.checkCancellation()
         let good = try await Task.detached { try fingerprint(part) == file.sha256 }.value
+        try Task.checkCancellation()
         guard size(home) == file.bytes, good else { try? disk.removeItem(at: part); throw Wrong(errorDescription: "\(home.lastPathComponent) arrived damaged. Try again.") }
         try disk.moveItem(at: part, to: home)
     }
@@ -217,7 +241,7 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
         defer { session.finishTasksAndInvalidate() }
         let task = session.dataTask(with: ask)
         try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { fetch.end = $0; task.resume() }
+            try await withCheckedThrowingContinuation { fetch.wait($0); task.resume() }
         } onCancel: { task.cancel() }
     }
 
@@ -233,8 +257,11 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
         if here - told > 2_000_000 { told = here; moved(here) }
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let why = problem ?? error { end?.resume(throwing: why) } else { end?.resume() }
-        end = nil
+        let result: Result<Void, Error> = (problem ?? error).map { .failure($0) } ?? .success(())
+        turn.withLock { () -> CheckedContinuation<Void, Error>? in outcome = result; defer { end = nil }; return end }?.resume(with: result)
+    }
+    private func wait(_ c: CheckedContinuation<Void, Error>) {
+        if let early = turn.withLock({ () -> Result<Void, Error>? in if outcome == nil { end = c }; return outcome }) { c.resume(with: early) }
     }
 
     private static func fingerprint(_ url: URL) throws -> String {
