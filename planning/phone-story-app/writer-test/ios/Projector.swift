@@ -104,7 +104,7 @@ final class Projector {
             kept[n] = (image, size, Array(layers.dropFirst(still.count)))
         }
         guard let one = kept[n] else { return }
-        if let image = one.still { c.interpolationQuality = .medium; c.at(0, Self.tall, scale: 1, -1) { c.draw(image, in: CGRect(x: 0, y: 0, width: Self.wide, height: Self.tall)) } }
+        if let image = one.still { c.interpolationQuality = .low; c.at(0, Self.tall, scale: 1, -1) { c.draw(image, in: CGRect(x: 0, y: 0, width: Self.wide, height: Self.tall)) } }
         one.moving.forEach { $0.draw(c, now) }
     }
 

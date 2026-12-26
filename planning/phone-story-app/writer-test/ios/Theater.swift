@@ -172,7 +172,8 @@ private struct StageView: UIViewRepresentable {
         func stop() { link?.invalidate(); link = nil }
         func beat() {
             show.watch()
-            let scale = window?.screen.scale ?? 2, size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
+            // A little under the sharpest the screen can show: no eye can tell in a moving picture, and it takes a third less work and heat.
+            let scale = min(2.4, window?.screen.scale ?? 2), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded()), time = show.seen
             let want = "\(time) \(size) \(captions) \(calm)"
             guard !busy, want != drawn, let drawer = show.drawer, size.width > 1 else { return }
             busy = true; drawn = want

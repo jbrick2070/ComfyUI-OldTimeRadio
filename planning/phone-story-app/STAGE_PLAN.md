@@ -92,3 +92,9 @@ Left for step 4, when the first painted look needs them: steps limited to certai
   late sound where the phone reports the delay. Sending the picture too needs the saved movie (step 6) or the phone's own Screen Mirroring.
 - **Google Cast** (Google Home, Nest, Chromecast): its own piece, for iPhone and Android. AirPlay does not reach them. It needs Google's Cast add-on in the
   app and permission to use the home network, and it plays saved movies and sound files. Ask before downloading the add-on.
+
+## Measured on the iPhone 16 Pro, December 25
+
+Watch, upright: 29 pictures a second, 11 ms each (95 in 100 under 12.5 ms), peak 104 MB, no extra heat over 25 seconds. A 20-second 1080p movie: 6.2
+seconds to make, peak 265 MB, and within 1 part in 255 of the live drawing (compared on the Mac). Not tried by hand yet: turning the phone sideways, AirPlay
+to a real speaker, a phone call in the middle, and a whole show from start to finish.
