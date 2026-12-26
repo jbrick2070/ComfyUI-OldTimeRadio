@@ -1,6 +1,6 @@
 # The App Store page, draft of December 26, 2026
 
-Entered in App Store Connect on December 26, 2026, not yet submitted. Lines marked **Jeffrey** need his answer first.
+Build 1.0 (2) was submitted on December 26, 2026 at 4:49 AM Pacific. Status then: Waiting for Review. After Apple approves, it goes live only when Jeffrey presses Release.
 
 ## Words
 
@@ -11,6 +11,7 @@ Entered in App Store Connect on December 26, 2026, not yet submitted. Lines mark
 - **Copyright:** 2026 Jeffrey A. Brick
 - **Contact and support:** Jeffrey Brick, jbrick2070@gmail.com
 - **Support URL:** https://github.com/jbrick2070/ComfyUI-OldTimeRadio/issues
+- **Marketing URL:** https://jbrick2070.github.io/ComfyUI-OldTimeRadio/
 - **Price:** Free, no in-app purchases, as MouthLife
 - **China mainland:** left out for version 1.0, as MouthLife
 - **Release:** manually, after Apple approves, as MouthLife
@@ -35,6 +36,11 @@ Entered in App Store Connect on December 26, 2026, not yet submitted. Lines mark
 > • Movies in wide, tall or square, with captions
 > • The sound, the script and a captions file
 >
+> MADE FOR iPHONE DUO TOO
+> • Closed: a pocket radio, with the poster and the line being said
+> • Half open: a tiny theater, the show above and the script below
+> • Open: the show beside its script. Tap a line to hear it
+>
 > REAL MODELS, REAL NAMES
 > • See which AI does each job, how big it is, who made it and under which license
 > • Add more picture models, or take them off again
@@ -44,7 +50,11 @@ Entered in App Store Connect on December 26, 2026, not yet submitted. Lines mark
 
 ## Pictures
 
-`frames.swift` makes five for iPhone (1206 × 2622) and five for iPad (2064 × 2752). The iPad pages are drawn at iPad size on an iPhone, so take them again on a real iPad, or check them there, before they go up. An iPhone Duo set is needed from April 2027.
+`frames.swift` makes five for iPhone (1206 × 2622) and five for iPad (2064 × 2752). The iPad pages are drawn at iPad size on an iPhone, so take them again on a real iPad, or check them there, before they go up. `duo_frames.swift` makes five for iPhone Duo (2853 × 2007), taken in the simulator. `header.py` draws the page header (5244 × 2950). Search results show the screenshots, not the header, because they say more about the app.
+
+## Accessibility
+
+Saved as a draft for iPhone: Captions, Dark Interface, Differentiate Without Color Alone, Reduced Motion, Sufficient Contrast. Apple lets it be published only after the app is live. Not declared: Larger Text (the recording screen draws its text at a fixed size), VoiceOver and Voice Control (not tested), Audio Descriptions (none), and anything for iPad (not tested on a real one).
 
 ## Age rating
 
@@ -72,11 +82,10 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 >
 > The app is rated 18+ because it does not filter the stories people ask for. It refuses requests that use the word "porn".
 
-## Still to do before it can be sent
+## Still to do
 
-1. Done: `com.jbrick2070.storyster` is registered, the app record exists and build 1.0 (1) is uploaded.
-2. Pictures: put the ten files on the version page.
-3. **Jeffrey:** two statements in his name, content rights and the privacy answers.
+1. **Jeffrey:** press Release after Apple approves.
+2. Then publish the accessibility draft.
+3. Test on a real iPad, a real iPhone Duo, an Apple silicon Mac and Apple Vision Pro. Apple offers iPhone apps on the last two by default, and that was left on.
 4. Settled: Mini Pixel Art stays in. Its license is MIT; its training pictures came from another model (Krea). Jeffrey decided on December 26, 2026.
-5. A run on a real iPad.
-6. Shakespeare is left out of the store build, because the Folger text is for noncommercial use. A public-domain text could bring it back.
+5. Shakespeare is left out of the store build, because the Folger text is for noncommercial use. A public-domain text could bring it back.
