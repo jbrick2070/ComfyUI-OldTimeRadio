@@ -47,14 +47,14 @@ struct StudioView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(make.name).textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 Text("Where does the story come from?").font(Face.text(.title3, bold: true))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: type.isAccessibilitySize ? 1 : 2), spacing: 12) {
+                LazyVGrid(columns: type.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 158), spacing: 12, alignment: .top)], spacing: 12) {
                     ForEach(banks) { bank in BankTile(bank: bank, chosen: bank.id == self.bank?.id) { typing = false; bankID = bank.id; show(page) } }
                     Tile(icon: "plus", name: "Add your own", line: "Your ideas, a website’s news, or a script.", chosen: false) { typing = false; adding = true }
                 }
                 if let held { Text(held).font(Face.text(.callout)) }
                 Color.clear.frame(height: 0).id("choices").accessibilityHidden(true)
                 if let bank { choices(bank) }
-            }.padding(.horizontal, 20).padding(.bottom, 40)
+            }.page()
         }.scrollDismissesKeyboard(.interactively)
         .onChange(of: bankID, initial: true) { deal() }
         .task(id: bankID) { await catchUp() }

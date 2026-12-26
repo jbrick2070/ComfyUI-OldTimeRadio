@@ -22,9 +22,9 @@ import SwiftUI
     /// Whether anything can be painted now, in words when it cannot.
     func hold(_ look: Look) -> String? {
         if let why = busy() { return why }
-        if Heat.critical { return "The iPhone is too hot to paint. Let it cool for a few minutes." }
+        if Heat.critical { return "The \(Device.name) is too hot to paint. Let it cool for a few minutes." }
         ModelStore.shared.measure()
-        return ModelStore.shared.free < 60_000_000 ? "There is no room left on this iPhone for the pictures." : nil
+        return ModelStore.shared.free < 60_000_000 ? "There is no room left on this \(Device.name) for the pictures." : nil
     }
     static func models(_ look: Look) -> [AIModel] { AIModel.pictures.filter { model in look.steps.contains { $0.maker == model.id } } }
 
@@ -42,6 +42,7 @@ import SwiftUI
         let shelf = Shelf.shared, store = ModelStore.shared
         trouble = ""; troubled = id; self.look = look.id; stopping = false; latest = nil; subject = ""; done = 0; total = 0; seconds = 0
         guard let item = shelf.items.first(where: { $0.id == id }), let plan = shelf.visuals(id, look: look.id) else { trouble = "That show could not be opened."; return false }
+        await shelf.stage(id)
         let jobs = PaintRoom.jobs(plan, item.script, look), every = PaintRoom.jobs(plan, item.script, look, all: true).count
         guard !jobs.isEmpty else { return true }
         if let why = hold(look) { trouble = why; return false }
@@ -75,8 +76,10 @@ import SwiftUI
         var again = 0
         do { again = try await job.value } catch { if trouble.isEmpty { trouble = "The painting stopped. \(error.localizedDescription)" } }
         seconds = Date().timeIntervalSince(began)
-        if trouble.isEmpty, kept < jobs.count, !Task.isCancelled { trouble = "The iPhone got too hot, so painting stopped. What is done is kept." }
+        if trouble.isEmpty, kept < jobs.count, !Task.isCancelled { trouble = "The \(Device.name) got too hot, so painting stopped. What is done is kept." }
         print("PAINTED \(kept) of \(jobs.count) for '\(item.title)' in \(seconds) s, \(again) painted again, memory \(memoryMB()), peak \(memoryMB(peak: true)) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
+        let rooms = shelf.rooms(id)
+        await Task.detached { Depth.read(rooms) }.value
         return kept == jobs.count
     }
 }
@@ -117,7 +120,7 @@ struct LooksSheet: View {
             else if left > 0, let model = needs.first { ModelCard(model: model) }
             else if left > 0 {
                 Button { Task { await show.paint(look); if show.look == look.id, show.unpainted(look) == 0 { dismiss() } } } label: { Text(left == show.pictures(look) ? "Paint \(left) pictures" : "Paint the last \(left)").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(shop.working || shop.busy() != nil)
-                Text(shop.busy() ?? "It happens on this iPhone, with no internet. The show waits while it paints.").font(Face.text(.footnote))
+                Text(shop.busy() ?? "It happens on this \(Device.name), with no internet. The show waits while it paints.").font(Face.text(.footnote))
             } else if !chosen { Button { show.wear(look); dismiss() } label: { Text("Use this look").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(shop.working) }
             if !look.steps.isEmpty, !painting, !shop.trouble.isEmpty, shop.troubled == show.item.id, shop.look == look.id { Text(shop.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
         }

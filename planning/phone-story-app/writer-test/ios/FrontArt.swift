@@ -22,7 +22,7 @@ struct FrontScene: View {
                 for (n, one) in cast.enumerated() {
                     let place = Self.places[n % Self.places.count], on = n == talks ? min(1, into * 7) : n == (talks + cast.count - 1) % cast.count ? max(0, 1 - into * 7) : 0
                     let face = size.height * 0.35, side = min(face / one.face.h, size.height * 1.15), breath = sin(t * 1.4 + Double(n) * 2) * 1.2
-                    let box = CGRect(x: size.width * place.x - drift * 0.6 - (one.face.x + one.face.w / 2) * side, y: size.height * 0.42 + breath - (one.face.y + one.face.h * 0.42) * side, width: side, height: side)
+                    let box = CGRect(x: size.width / 2 + (place.x - 0.5) * min(size.width, size.height * 1.7) - drift * 0.6 - (one.face.x + one.face.w / 2) * side, y: size.height * 0.42 + breath - (one.face.y + one.face.h * 0.42) * side, width: side, height: side)
                     c.draw(Image(decorative: one.dim, scale: 1), in: box)
                     guard on > 0 else { continue }
                     var lit = c; lit.opacity = on

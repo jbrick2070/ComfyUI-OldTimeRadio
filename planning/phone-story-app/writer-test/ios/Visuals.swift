@@ -5,12 +5,15 @@ import Foundation
 /// One picture on screen, for a run of rows. It names rows and never seconds, because new music can move every row.
 struct Shot: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable { case title, wide, two, close, object, radio, credits }   // radio: the announcer, who is a voice and has no body
-    enum Move: String, Codable, Sendable { case hold, closer, back, left, right }
+    enum Move: String, Codable, Sendable, CaseIterable { case hold, closer, back, left, right }
+    enum Light: String, Codable, Sendable, CaseIterable { case plain, warm, cold, dark, red }
+    enum Effect: String, Codable, Sendable, CaseIterable { case none, shake, flash }
     var kind: Kind, scene: Int?          // counts from 0; nil when it is in no scene
     var first: Int, last: Int            // the rows it covers
     var seen: [String] = []              // who is on screen, left to right
     var move = Move.hold, weather = ""   // "", "rain", "snow" or "fog"
     var look: String? = nil              // a look of its own, so one movie can mix them. nil: the show's
+    var light: Light? = nil, effect: Effect? = nil   // over the whole picture, in every look. nil: nothing special
 }
 
 /// One picture to be made, and later what became of it.
@@ -30,6 +33,7 @@ struct VisualSheet: Codable, Equatable, Sendable {
     var look = ""                  // the Look it was drawn in, "" until one is chosen
     var shots: [Shot] = [], pictures: [Picture] = []
     var fault = ""                 // what `hole` found, "" when the record is whole
+    var by: String? = nil          // the AI that chose the light and the camera; nil: our own rules
 }
 
 enum Director {

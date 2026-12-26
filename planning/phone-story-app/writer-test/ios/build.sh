@@ -29,6 +29,10 @@ cp "$MINI"/m-p1/model.onnx "$MINI"/{vocab.json,palette.bin,LICENSE,NOTICE} "$APP
 : "${LIPS:?set LIPS}"
 mkdir -p "$APP/models/lipsync"
 cp "$LIPS/lipsync_student_offline_int8.onnx" "$APP/models/lipsync/lipsync.onnx"; cp "$LIPS/slaney_mel_fb.bin" "$APP/models/lipsync/"
+# Rooms the camera can move through: Depth Anything V2 Small, 19 MB. $DEPTH holds it, compiled.
+: "${DEPTH:?set DEPTH}"
+mkdir -p "$APP/models/depth"
+cp -R "$DEPTH/DepthAnythingV2SmallF16P6.mlmodelc" "$APP/models/depth/"
 cp -R ../art licenses "$APP/"
 # The AI band is added when $MUSIC names a folder holding its three models, codebooks, start.bin and band.bin.
 if [ -n "${MUSIC:-}" ]; then
@@ -44,6 +48,8 @@ xcrun --sdk iphoneos swiftc -parse-as-library -O ${BENCH[@]+"${BENCH[@]}"} -targ
 cp ../looks.json "$APP/"
 # The source banks: only what the phone reads, not the notes they are made from.
 (cd .. && for f in banks/banks.json banks/*/{ideas,rules,deck,stories,plays,feeds,saved}.json; do [ -f "$f" ] && mkdir -p "$OLDPWD/$APP/$(dirname "$f")" && cp "$f" "$OLDPWD/$APP/$f"; done; true)
+# The Shakespeare text here may not be sold, so a store build goes without it.
+if [ -n "${STORE:-}" ]; then rm -r "$APP/banks/shakespeare"; python3 -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); d["banks"]=[b for b in d["banks"] if b["id"]!="shakespeare"]; json.dump(d,open(f,"w"),ensure_ascii=False)' "$APP/banks/banks.json"; fi
 cat > "$APP/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -57,12 +63,20 @@ cat > "$APP/Info.plist" <<P
 <key>CFBundleDisplayName</key><string>Writer Test</string>
 <key>MinimumOSVersion</key><string>26.0</string>
 <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
-<key>UIDeviceFamily</key><array><integer>1</integer></array>
-<key>UILaunchScreen</key><dict/>
+<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+<key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchColor</string></dict>
+<key>UIUserInterfaceStyle</key><string>Dark</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.entertainment</string>
+<key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+<key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>NSPhotoLibraryAddUsageDescription</key><string>To save the pictures and movies you make here to your photos.</string>
 </dict></plist>
 P
+# The icon, from Assets.xcassets, and what the app tells Apple about privacy.
+xcrun actool Assets.xcassets --compile "$APP" --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone --target-device ipad --app-icon AppIcon --output-partial-info-plist build/icon.plist > build/actool.log
+/usr/libexec/PlistBuddy -c "Merge build/icon.plist" "$APP/Info.plist"
+cp PrivacyInfo.xcprivacy "$APP/"
 for f in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision; do
   security cms -D -i "$f" 2>/dev/null > build/p.plist
   if [ "$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' build/p.plist)" = "$TEAM.*" ] \
@@ -80,5 +94,5 @@ echo "signing with $HASH"
 for f in "$APP"/Frameworks/*.framework; do [ -e "$f" ] && codesign -f -s "$HASH" "$f"; done
 codesign -f -s "$HASH" --entitlements build/ent.plist "$APP"
 codesign --verify --strict "$APP"
-xcrun devicectl device install app --device "$IPHONE" "$APP"
+[ -n "${KEEP:-}" ] || xcrun devicectl device install app --device "$IPHONE" "$APP"   # KEEP=1 builds without installing
 echo BUILD_DONE

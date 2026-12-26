@@ -136,14 +136,14 @@ struct PicturesView: View {
                     Button { typing = false; easel.start(words, with: model) } label: { Text(ready ? "Draw four" : "\(model.name) needs its download").frame(maxWidth: .infinity) }
                         .buttonStyle(Big()).disabled(!ready || helping || held != nil || words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-                if easel.working, easel.model.id == "nitro", easel.done == 0 { Text("Its first drawing takes about a minute while the iPhone gets it ready.").font(Face.text(.callout)) }
+                if easel.working, easel.model.id == "nitro", easel.done == 0 { Text("Its first drawing takes about a minute while the \(Device.name) gets it ready.").font(Face.text(.callout)) }
                 if let held { Text(held).font(Face.text(.callout)) }
                 if !easel.trouble.isEmpty { Text(easel.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                 if !easel.pictures.isEmpty { results }
                 Text("Who draws it?").font(Face.head(.title2)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 ForEach(AIModel.pictures) { one in ModelCard(model: one, chosen: one.id == painter) { painter = one.id } }
                 RoomLeft()
-            }.padding(.horizontal, 20).padding(.bottom, 40)
+            }.page()
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: easel.kept) { old, new in new.count > old.count }

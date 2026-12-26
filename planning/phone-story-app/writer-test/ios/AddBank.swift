@@ -53,8 +53,8 @@ struct AddBank: View {
                     }
                     if !trouble.isEmpty { Text(trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                     Button { typing = false; add() } label: { Text(asking != nil ? "Asking the website…" : replacing == nil ? "Add it" : "Save it").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(!ready || asking != nil)
-                    Text("It stays on this iPhone.").font(Face.text(.footnote))
-                }.padding(20)
+                    Text("It stays on this \(Device.name).").font(Face.text(.footnote))
+                }.padding(.top, 20).page()
             }.scrollDismissesKeyboard(.interactively)
             .background(Ink.night).navigationTitle(pages == nil ? "Add your own" : kind == .script ? "Change the script" : "Change the ideas").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

@@ -28,8 +28,8 @@ struct BenchShow {
     static func load(_ file: URL) -> CGImage? { CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } }
     func save(_ image: CGImage, _ name: String) throws -> String { let file = name.replacing(" ", with: "_") + ".png"; try PaintRoom.png(image)?.write(to: out.appending(path: file)); return file }
     /// The first seconds of the show as a movie, with one thing about it changed.
-    func film(_ name: String, seconds: Double, _ change: (inout Showing) -> Void) async throws -> String {
-        let sheet = sheet, reel = Reel(title: item.title, script: item.script, cues: item.cues, sheet: item.sheet, visuals: sheet, seconds: item.seconds)
+    func film(_ name: String, seconds: Double, sheet: VisualSheet? = nil, _ change: (inout Showing) -> Void) async throws -> String {
+        let sheet = sheet ?? self.sheet, reel = Reel(title: item.title, script: item.script, cues: item.cues, sheet: item.sheet, visuals: sheet, seconds: item.seconds)
         var show = Showing(title: item.title, script: item.script, cues: item.cues, visuals: sheet, reel: reel, folder: folder)
         change(&show)
         try await MovieMaker.make(show, looks: Looks(Data(contentsOf: models.appending(path: "looks.json"))), sound: sound, to: out.appending(path: name + ".mp4"), length: seconds, captions: true, height: 540)
@@ -57,7 +57,8 @@ protocol Contender {
 
 enum Bench {
     static let all: [any Contender] = [LoudMouth(), LipMouth(id: "lipsync-int8", file: "lipsync_student_offline_int8.onnx"), LipMouth(id: "lipsync-fp16", file: "lipsync_student_offline_fp16.onnx"),
-                                       PlainBigger(), RealBigger(), FlatRoom(), DeepRoom(), InkLines(), Draws(id: "mini"), Draws(id: "nano")]
+                                       PlainBigger(), RealBigger(), FlatRoom(), DeepRoom(), DeepShow(), InkLines(), Draws(id: "mini"), Draws(id: "nano"),
+                                       PlainDirector(), AppleDirector(id: "director-lines"), AppleDirector(id: "director-form"), AppleDirector(id: "director-beats")]
     static func run(_ id: String, _ show: BenchShow) async -> BenchScore {
         var score = BenchScore()
         guard let one = all.first(where: { $0.id == id }) else { score.trouble = "No contender named \(id)."; return score }
@@ -215,6 +216,16 @@ struct DeepRoom: Contender {
         }
     }
 }
+/// The same, as the app does it: the show itself, with the camera moving through its rooms.
+struct DeepShow: Contender {
+    static let round = "rooms"
+    let id = "depth-show", name = "Depth Anything V2 Small, in the show", license = "Apache-2.0", ships = true, files = ["depth-anything-v2-small/DepthAnythingV2SmallF16P6.mlmodelc"]
+    func run(_ show: BenchShow, _ score: inout BenchScore) async throws {
+        Bench.time(&score.run) { Depth.read(Depth.rooms(show.sheet, show.folder), model: show.models.appending(path: files[0])) }
+        score.per = "all rooms"; let from = Date()
+        score.files = [try await show.film(id, seconds: 60) { _ in }]; score.marks["film"] = Date().timeIntervalSince(from)
+    }
+}
 /// Four seconds of a slow walk to the side, 960 by 540.
 private enum RoomFilm {
     struct Depth { let w: Int, h: Int, v: [Float]   // 1 is near
@@ -304,4 +315,41 @@ struct Draws: Contender {
         score.per = "four pictures, opening it each time"; score.notes = asks.map(\.words).joined(separator: " | ")
     }
     private final class Landed: @unchecked Sendable { private let lock = NSLock(); private var kept: [(Int, CGImage)] = []; func add(_ n: Int, _ image: CGImage) { lock.withLock { kept.append((n, image)) } }; var all: [(Int, CGImage)] { lock.withLock { kept } } }
+}
+
+// MARK: Round "director": who puts the show together best, from the ledger and what the other AIs made?
+
+private enum DirectorMarks {
+    /// `answered`: the share of shots that got a direction. `plain`: the share left alone. `lights`: how many different ones it used. `turns`: how often the light changes, for every ten shots.
+    static func mark(_ sheet: VisualSheet) -> [String: Double] {
+        let shots = sheet.shots.filter { $0.scene != nil && $0.kind != .radio }, count = Double(max(1, shots.count))
+        return ["plain": Double(shots.count { $0.light == nil && $0.effect == nil }) / count, "lights": Double(Set(shots.compactMap(\.light)).count), "moves": Double(Set(shots.map(\.move)).count),
+                "effects": Double(shots.count { $0.effect != nil }), "turns": Double(zip(shots, shots.dropFirst()).count { $0.light != $1.light }) / count * 10]
+    }
+    static func finish(_ show: BenchShow, _ sheet: VisualSheet, _ id: String, _ score: inout BenchScore) async throws {
+        score.per = "the whole show"; score.marks.merge(mark(sheet)) { a, _ in a }
+        if let hole = sheet.hole(show.item.script, show.item.cues, has: { _ in true }) { score.trouble = hole }
+        let list = sheet.shots.map { shot in "\(shot.kind) \(shot.seen.joined(separator: "+")) \(shot.move) \(shot.light?.rawValue ?? "plain") \(shot.effect?.rawValue ?? "none") | " + show.item.cues[shot.first...shot.last].map { ($0.who.isEmpty ? "SOUND" : $0.who) + ": " + $0.text }.joined(separator: " ") }
+        try list.joined(separator: "\n").write(to: show.out.appending(path: "shots.txt"), atomically: true, encoding: .utf8); score.files.append("shots.txt")
+        let loud = Mouths.read(voices: show.voices, sound: show.sound, cues: show.item.cues)
+        score.files.append(try await show.film(id, seconds: 90, sheet: sheet) { $0.loud = loud })
+    }
+}
+struct PlainDirector: Contender {
+    static let round = "director"
+    let id = "director-rules", name = "Our own rules (plain code)", license = "ours", ships = true, files: [String] = []
+    func run(_ show: BenchShow, _ score: inout BenchScore) async throws { let sheet = Bench.time(&score.run) { show.sheet }; try await DirectorMarks.finish(show, sheet, id, &score) }
+}
+struct AppleDirector: Contender {
+    static let round = "director"
+    let id: String
+    var name: String { "Apple Foundation Model, \(["director-form": "every shot, in a form", "director-beats": "a few big choices for each scene"][id] ?? "every shot, in plain lines")" }
+    let license = "part of iOS", ships = true, files: [String] = []
+    func run(_ show: BenchShow, _ score: inout BenchScore) async throws {
+        guard let script = show.item.script else { throw PainterTrouble(errorDescription: "This show has no script.") }
+        let from = Date(), made = await AIDirector.direct(script, show.item.cues, show.sheet, ask: id == "director-beats" ? AIDirector.beats : id == "director-form" ? AIDirector.form : AIDirector.plain)
+        score.run = Date().timeIntervalSince(from) * 1000
+        score.marks["answered"] = Double(made.answered) / Double(max(1, made.asked)); score.notes = made.trouble.joined(separator: " ")
+        try await DirectorMarks.finish(show, made.sheet, id, &score)
+    }
 }

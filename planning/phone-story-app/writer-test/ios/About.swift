@@ -10,6 +10,7 @@ struct Thanks: Identifiable {
         Thanks(name: "Kokoro-82M", by: "hexgrad", license: "Apache 2.0", file: "Apache-2.0", change: "Made smaller, with half as many digits in each number."),
         Thanks(name: "sherpa-onnx", by: "the k2-fsa project", license: "Apache 2.0", file: "Apache-2.0"),
         Thanks(name: "LipSync-2D", by: "Lumonopolis", license: "Apache 2.0", file: "Apache-2.0", change: "Learned from LibriSpeech, FLEURS and Zeroth-Korean, CC BY 4.0, and Common Voice, CC0."),
+        Thanks(name: "Depth Anything V2 Small", by: "Lihe Yang and others, prepared for iPhone by Apple", license: "Apache 2.0", file: "Apache-2.0"),
         Thanks(name: "Magenta RealTime 2", by: "Google", license: "CC BY 4.0", file: "CC-BY-4.0", change: "Converted to run on an iPhone."),
         Thanks(name: "Mini Pixel Art", by: "AnticPan", license: "MIT", file: "MIT"),
         Thanks(name: "ONNX Runtime", by: "Microsoft", license: "MIT", file: "MIT"),
@@ -29,7 +30,7 @@ struct AboutPage: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("About").textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                        Text("\(Release.name) is a little studio for radio plays with pictures. AI writes, speaks, scores and paints them, right here on your iPhone.").font(Face.text(.body))
+                        Text("\(Release.name) is a little studio for radio plays with pictures. AI writes, speaks, scores and paints them, right here on your \(Device.name).").font(Face.text(.body))
                     }
                     Button { UIPasteboard.general.string = Release.line + ", iOS " + UIDevice.current.systemVersion; copied = true } label: {
                         HStack {
@@ -41,7 +42,7 @@ struct AboutPage: View {
                             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").font(Face.text(.subheadline, bold: true)).foregroundStyle(Ink.gold)
                         }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
                     }.buttonStyle(.plain).sensoryFeedback(.success, trigger: copied) { _, now in now }.accessibilityElement(children: .combine).accessibilityHint("Copies the version, for a message about a problem")
-                    part("Yours, and only yours", "Your ideas, scripts, shows and pictures are made on this iPhone and stay on it until you share them. There is no account, no ads and no tracking, and we never see any of it.")
+                    part("Yours, and only yours", "Your ideas, scripts, shows and pictures are made on this \(Device.name) and stay on it until you share them. There is no account, no ads and no tracking, and we never see any of it.")
                     part("When it uses the internet", "Only to download an extra AI you ask for, or to read the headlines when you choose a news show or add a website. Everything else works in airplane mode.")
                     part("Made by AI", "The people, voices, pictures and music are invented. Any likeness to a real person is chance. AI gets facts wrong, so do not take a story as news.")
                     VStack(alignment: .leading, spacing: 8) {
@@ -61,7 +62,7 @@ struct AboutPage: View {
                         }
                         Text("The classics come from Project Gutenberg’s public-domain texts.").font(Face.text(.footnote)).foregroundStyle(Ink.hint)
                     }
-                }.padding(.horizontal, 20).padding(.bottom, 40)
+                }.page()
             }
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.foregroundStyle(Ink.gold) } }
@@ -81,7 +82,7 @@ private struct LicensePage: View {
                 Text(one.name).font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
                 // In pieces, because one very long text is slow to lay out.
                 LazyVStack(alignment: .leading, spacing: 10) { ForEach(Array(one.text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { Text($1).font(Face.text(.footnote)).textSelection(.enabled) } }
-            }.padding(.horizontal, 20).padding(.bottom, 40).frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(maxWidth: .infinity, alignment: .leading).page()
         }.background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)
     }
 }

@@ -48,7 +48,7 @@ struct ModelStory: View {
                 Text(model.job).font(Face.text(.title3, bold: true))
                 Text(model.story).font(Face.text(.body))
                 fact("Size", model.bytes.map(ModelStore.size) ?? "Part of iOS")
-                fact("Works", "On this iPhone, with no internet")
+                fact("Works", "On this \(Device.name), with no internet")
                 fact("License", model.license)
                 Link(destination: model.page) { Label("Its page on the web", systemImage: "arrow.up.right.square").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
                 Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(Big())
@@ -109,7 +109,7 @@ struct ModelCard: View {
     private var status: some View {
         Group {
             switch state {
-            case .ready: Text(model.bytes == nil ? "Part of iOS" : model.source == nil ? "Built in, \(size)" : store.shared(model) ? "In your shared folder, \(size)" : "On this iPhone, \(size)")
+            case .ready: Text(model.bytes == nil ? "Part of iOS" : model.source == nil ? "Built in, \(size)" : store.shared(model) ? "In your shared folder, \(size)" : "On this \(Device.name), \(size)")
             case .loading: Text("\(Int(store.share(model) * 100))% of \(size)").monospacedDigit()
             case .finishing: Text("Getting it ready")
             case .missing: Text(store.share(model) > 0 ? "Paused at \(Int(store.share(model) * 100))% of \(size)" : "Download needed, \(size)")
@@ -140,7 +140,7 @@ struct RoomLeft: View {
     var body: some View {
         let used = 1 - Double(store.free) / Double(max(1, store.total))
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(ModelStore.size(store.free)) free on this iPhone").font(Face.text(.headline))
+            Text("\(ModelStore.size(store.free)) free on this \(Device.name)").font(Face.text(.headline))
             GeometryReader { box in
                 Capsule().fill(Ink.night)
                 Capsule().fill(Ink.hint).frame(width: box.size.width * min(1, max(0, used)))
@@ -157,12 +157,12 @@ struct ModelsPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("The AI inside").textCase(.uppercase).font(Face.head(.largeTitle)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
-                    Text("These are real AI models with real names. They all run on this iPhone.").font(Face.text(.body))
+                    Text("These are real AI models with real names. They all run on this \(Device.name).").font(Face.text(.body))
                     RoomLeft()
                     ForEach(AIModel.all) { ModelCard(model: $0) }
                     MoreWays()
                     Text("The icons are ours, not the makers’ logos.").font(Face.text(.footnote))
-                }.padding(.horizontal, 20).padding(.bottom, 40)
+                }.page()
             }
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.foregroundStyle(Ink.gold) } }

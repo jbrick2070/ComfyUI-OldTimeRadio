@@ -83,6 +83,7 @@ final class Projector {
         let now = Moment(time: time, into: into, share: min(1, into / length), cue: cue, loud: cue?.who.isEmpty == false ? show.loudness(at: time) : 0, mouth: cue?.who.isEmpty == false ? show.mouth(at: time) : Mouth(), calm: calm)
         c.saveGState(); c.clip(to: stageBox); c.translateBy(x: stageBox.midX - Self.wide / 2 * high / Self.tall, y: stageBox.minY); c.scaleBy(x: high / Self.tall, y: high / Self.tall)
         c.saveGState(); camera(c, shot, now); picture(c, part.shot, shot, CGSize(width: high * 16 / 9, height: high), now); c.restoreGState()
+        tone(c, shot, now)
         if shot.kind == .title { titleCard(c, now) }
         if shot.kind == .credits, time > show.reel.roll { credits(c, time - show.reel.roll) }
         // Each cut to another place comes up from dark; cuts inside a scene are plain.
@@ -96,7 +97,22 @@ final class Projector {
         guard !now.calm else { return }
         let s = now.share, ease = s * s * (3 - 2 * s), pace = min(1, (show.reel.parts.first { $0.start <= now.time && now.time < $0.end }.map { $0.end - $0.start } ?? 4) / 6)   // a short shot moves less
         let (zoom, slide) = switch shot.move { case .hold: (1.0, 0.0); case .closer: (1 + 0.07 * ease * pace, 0); case .back: (1.07 - 0.07 * ease * pace, 0); case .left: (1.06, 34 * (1 - 2 * ease) * pace); case .right: (1.06, -34 * (1 - 2 * ease) * pace) }
+        if shot.effect == .shake, now.into < 0.7 { let left = 1 - now.into / 0.7; c.translateBy(x: sin(now.into * 61) * 15 * left, y: sin(now.into * 47 + 1) * 10 * left) }
         c.translateBy(x: 800 + slide, y: 420); c.scaleBy(x: zoom, y: zoom); c.translateBy(x: -800, y: -420)
+    }
+
+    /// The light over everything, and one flash, never two. `calm` leaves the flash out.
+    private func tone(_ c: CGContext, _ shot: Shot, _ now: Moment) {
+        let all = CGRect(x: 0, y: 0, width: Self.wide, height: Self.tall)
+        func wash(_ r: Double, _ g: Double, _ b: Double) { c.setBlendMode(.multiply); c.setFillColor(CGColor(srgbRed: r, green: g, blue: b, alpha: 1)); c.fill(all); c.setBlendMode(.normal) }
+        switch shot.light ?? .plain {
+        case .plain: break
+        case .warm: wash(1, 0.95, 0.83)
+        case .cold: wash(0.8, 0.9, 1)
+        case .red: wash(1, 0.7, 0.66)
+        case .dark: wash(0.8, 0.78, 0.9); c.shade([(0, .ink, 0.55), (0.35, .ink, 0), (0.65, .ink, 0), (1, .ink, 0.55)], from: p(0, 0), to: p(1600, 0))
+        }
+        if shot.effect == .flash, !now.calm, now.into < 0.5 { c.setFillColor(Tint.cream.cg(0.7 * (1 - now.into / 0.5))); c.fill(all) }
     }
 
     private func picture(_ c: CGContext, _ n: Int, _ shot: Shot, _ size: CGSize, _ now: Moment) {

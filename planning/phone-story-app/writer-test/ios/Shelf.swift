@@ -20,6 +20,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private(set) var trouble = ""
     private(set) var onAir: UUID?          // what the player holds
     private(set) var playing = false
+    @ObservationIgnored private var staging: [UUID: Task<Void, Never>] = [:]
     private var player: AVAudioPlayer?
     private var stale = false              // the player holds a recording that has since been replaced
     private var gone: Set<UUID> = []
@@ -62,6 +63,8 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         planned(id).map { sheet in let name = look ?? sheet.look; return sheet.with(art(id, name), look: name) { FileManager.default.fileExists(atPath: folder(id).appending(path: $0).path) } }
     }
     private func art(_ id: UUID, _ look: String) -> [Picture] { look.isEmpty ? [] : (try? JSONDecoder().decode([Picture].self, from: Data(contentsOf: folder(id).appending(path: "art/\(look)/pictures.json")))) ?? [] }
+    /// The painted rooms of a show, in every look it has been painted in.
+    func rooms(_ id: UUID) -> [URL] { Looks.shared.all.flatMap { look in visuals(id, look: look.id).map { Depth.rooms($0, folder(id)) } ?? [] } }
     /// The show's own folder, where the files its pictures name are.
     func home(_ id: UUID) -> URL { folder(id) }
     /// Remembers which look a show is seen in. False when it could not be written.
@@ -83,7 +86,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             let old = all.filter { $0.id == one.id }.map(\.file)
             all.removeAll { $0.id == one.id }; all.append(one)
             try JSONEncoder().encode(all).write(to: list, options: .atomic)
-            for name in old { try? FileManager.default.removeItem(at: folder(id).appending(path: name)) }
+            for name in old { let at = folder(id).appending(path: name); try? FileManager.default.removeItem(at: at); try? FileManager.default.removeItem(at: Depth.file(at)) }
             return nil
         } catch { try? FileManager.default.removeItem(at: to); return "A picture could not be kept. \(error.localizedDescription)" }
     }
@@ -96,6 +99,25 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         print("SHOTS '\(item.title)' \(sheet.fault.isEmpty ? "whole" : "FAULT: \(sheet.fault)"): \(sheet.shots.count) shots, \(sheet.pictures.count) pictures to make")
         return sheet
     }
+    /// Whether an AI could still direct this show, or is doing it now.
+    func undirected(_ id: UUID) -> Bool { staging[id] != nil || Pen.why == nil && planned(id).map { $0.by == nil } == true && items.first { $0.id == id }?.script != nil }
+    /// Lets the writer’s AI read the finished show and choose its light and its strongest moments, once. It takes a few seconds, and without it the plain plan stays.
+    func stage(_ id: UUID) async {
+        if let going = staging[id] { return await going.value }
+        guard Pen.why == nil, let item = items.first(where: { $0.id == id }), let script = item.script, let plain = planned(id), plain.by == nil else { return }
+        let work = Task {
+            let began = Date(), made = await AIDirector.direct(script, item.cues, plain, ask: AIDirector.beats)
+            guard !gone.contains(id), var now = planned(id), now.shots == plain.shots else { return }
+            let good = made.answered > 0 && made.sheet.hole(script, item.cues, has: { _ in true }) == nil
+            if good { now.shots = made.sheet.shots }
+            now.by = good ? AIModel.writer.id : "rules"   // one that would not, is not asked again
+            do { try JSONEncoder().encode(now).write(to: plan(id), options: .atomic) } catch { return print("VISUALS_NOT_KEPT \(error)") }
+            print("DIRECTED '\(item.title)' \(made.answered) of \(made.asked) shots in \(Date().timeIntervalSince(began)) s \(made.trouble)")
+        }
+        staging[id] = work
+        await work.value
+        staging[id] = nil
+    }
     /// The whole show laid out in time: shots, captions and credits, for the screen and for a movie.
     func reel(_ id: UUID, _ shape: Shape = .wide) -> Reel? {
         guard let item = items.first(where: { $0.id == id }), direct(id) != nil, let plan = visuals(id) else { return nil }
@@ -104,6 +126,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             if Banks.shared.bank(script.bank)?.writer.usesAI == true { makers.insert(Credit(job: "Written by", name: AIModel.writer.name), at: 0) }
             if let music = item.sheet?.music, Score.Style(rawValue: music)?.seat != nil { makers.append(Credit(job: "Music by", name: AIModel.band.credit)) }
         }
+        if plan.by == AIModel.writer.id { makers.append(Credit(job: "Directed by", name: AIModel.writer.name)) }
         for model in AIModel.pictures where plan.pictures.contains(where: { $0.maker == model.id && !$0.file.isEmpty }) { makers.append(Credit(job: "Pictures by", name: model.credit)) }
         return Reel(title: item.title, script: item.script, cues: item.cues, sheet: item.sheet, visuals: plan, seconds: item.seconds, makers: makers, shape: shape)
     }
@@ -214,7 +237,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     }
     private func pause() { player?.pause(); playing = false }
     func stop() { player?.stop(); player = nil; onAir = nil; playing = false; stale = false; Air.leave(self) }
-    func noticeEnd() { if playing, let player, !player.isPlaying { playing = false } }
+    func noticeEnd() { if playing, let player, !player.isPlaying { playing = false; Air.leave(self) } }
     /// How far through its sound this item is, 0 to 1.
     func share(_ id: UUID) -> Double { onAir == id ? (player.map { $0.currentTime / max($0.duration, 0.1) } ?? 0) : 0 }
 }

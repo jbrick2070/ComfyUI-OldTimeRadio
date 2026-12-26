@@ -98,7 +98,7 @@ struct ReadView: View {
                 if !reader.trouble.isEmpty { Text(reader.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
                 if let item = shelf.items.first(where: { $0.id == reader.last }) { ShelfRow(item: item) }
                 ModelCredits(models: [.voices]).padding(.top, 10)
-            }.padding(.horizontal, 20).padding(.bottom, 40)
+            }.page()
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
         .sensoryFeedback(.success, trigger: reader.last) { _, new in new != nil }

@@ -28,7 +28,7 @@ struct Panels: Stage {
         guard let script = show.script, let n = shot.scene, let room = room(shot) else { return shot.scene == nil ? shadow.layers(shot) : nil }
         let set = PaperSet(Director.placeWords(script.scenes[n]), weather: shot.weather), light = set.light
         func back(_ zoom: Double, _ x: Double, soft: Bool, dim: Double) -> [any Layer] {
-            [Room(album: album, picture: room, zoom: zoom, x: x, soft: soft, dim: dim)] + (set.outdoors && !shot.weather.isEmpty ? [Shadow.Weather(kind: shot.weather)] : []) + (set.storm ? [Shadow.Lightning()] : set.fire ? [Shadow.Flicker()] : [])
+            [soft || !album.isDeep(room) ? Room(album: album, picture: room, zoom: zoom, x: x, soft: soft, dim: dim) as any Layer : Through(album: album, picture: room, move: shot.move, dim: dim)] + (set.outdoors && !shot.weather.isEmpty ? [Shadow.Weather(kind: shot.weather)] : []) + (set.storm ? [Shadow.Lightning()] : set.fire ? [Shadow.Flicker()] : [])
         }
         func people(_ spots: [Double], face: Double, eyes: Double) -> [any Layer]? {
             let cast = shot.seen.compactMap { pictures["person \($0)"] }
@@ -66,9 +66,28 @@ struct Panels: Stage {
                 // The middle of a square painting; its outer edge is left off, because the painter sometimes frames its work.
                 c.at(800 - min(max(x - 800, -(side - 1720) / 2), (side - 1720) / 2) * 0.5, 440, scale: 1, -1) { c.draw(image, in: CGRect(x: -side / 2, y: -side / 2, width: side, height: side)) }
             } else { c.setFillColor(Tint.plum.cg()); c.fill(CGRect(x: 0, y: 0, width: 1600, height: 900)) }
+            Self.shade(c, dim)
+        }
+        static func shade(_ c: CGContext, _ dim: Double) {
             c.setFillColor(Tint.plum.cg(dim)); c.fill(CGRect(x: 0, y: 0, width: 1600, height: 900))
             c.shade([(0, .ink, 0.5), (0.2, .ink, 0), (0.8, .ink, 0), (1, .ink, 0.5)], from: p(0, 0), to: p(1600, 0))
             c.shade([(0, .ink, 0.35), (0.25, .ink, 0)], from: p(0, 0), to: p(0, 900))
+        }
+    }
+
+    /// A room with depth: near things slide past far ones as the camera moves.
+    private struct Through: Layer {
+        let still = false, album: Album, picture: Picture, move: Shot.Move, dim: Double
+        func draw(_ c: CGContext, _ now: Moment) {
+            let s = now.share, ease = now.calm ? 0.5 : s * s * (3 - 2 * s)
+            let (slide, push) = switch move { case .hold: (0.012 * (2 * ease - 1), 0.0); case .closer: (0, 0.16 * ease); case .back: (0, 0.16 * (1 - ease)); case .left: (0.05 * (1 - 2 * ease), 0.03); case .right: (0.05 * (2 * ease - 1), 0.03) }
+            // A little wider than the picture, for when the whole camera moves. The same part of the painting a flat room shows.
+            let all = CGRect(x: -60, y: -34, width: 1720, height: 968), side = 1700.0
+            if let image = album.deep(picture)?.image(CGRect(x: (all.minX - 800) / side + 0.5, y: (all.minY - 440) / side + 0.5, width: all.width / side, height: all.height / side), slide: slide, push: push, edge: 0.045) {
+                c.interpolationQuality = .low
+                c.at(0, all.midY, scale: 1, -1) { c.draw(image, in: CGRect(x: all.minX, y: -all.height / 2, width: all.width, height: all.height)) }
+            }
+            Room.shade(c, dim)
         }
     }
 
@@ -127,6 +146,7 @@ struct Panels: Stage {
 final class Album {
     private let folder: URL?
     private var plain: [String: Dots] = [:], ready: [String: CGImage] = [:], used: [String] = []
+    private var through: (file: String, room: Diorama)?
     private static let steps = 12.0   // how many ways a mouth can be open
     init(_ folder: URL?) { self.folder = folder }
 
@@ -141,6 +161,14 @@ final class Album {
         if used.count > 8 { let old = used.removeFirst(); plain[old] = nil; ready = ready.filter { !$0.key.hasPrefix(old) } }
         plain[picture.file] = dots
         return dots
+    }
+    /// Only looks whether the file is there, since it is asked for every shot of a show before anything is drawn.
+    func isDeep(_ picture: Picture) -> Bool { folder.map { FileManager.default.fileExists(atPath: Depth.file($0.appending(path: picture.file)).path) } ?? false }
+    func deep(_ picture: Picture) -> Diorama? {
+        if let through, through.file == picture.file { return through.room }
+        guard let folder, let map = DepthMap(Depth.file(folder.appending(path: picture.file))), var dots = dots(picture) else { return nil }
+        dots.trim(0.045)
+        let room = Diorama(dots, map); through = (picture.file, room); return room
     }
     func room(_ picture: Picture, soft: Bool) -> CGImage? {
         guard var dots = dots(picture) else { return nil }
@@ -162,6 +190,7 @@ final class Album {
         }
         if !lit { dots.dim() }
         let image = dots.image
+        if ready.count > 64 { ready = [:] }   // about 1 MB each
         if !shut || open == 0 && round == 0 { ready[key] = image }
         return image
     }

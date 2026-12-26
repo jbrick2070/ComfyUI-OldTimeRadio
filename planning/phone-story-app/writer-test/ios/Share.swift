@@ -50,7 +50,9 @@ import SwiftUI
         defer { show = nil; stopping = false; work = nil; shelf.letGo(id); Awake.end() }
         let file = Self.folder(id).appending(path: reel.movie(captions: captions)), voices = shelf.voices(id), cues = item.cues
         let base = Showing(title: item.title, script: item.script, cues: cues, visuals: visuals, reel: reel, folder: shelf.home(id))
+        let rooms = shelf.rooms(id)
         let task = Task.detached(priority: .userInitiated) {
+            Depth.read(rooms)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             var show = base
             show.loud = Mouths.read(voices: voices, sound: sound, cues: cues); show.mouths = Lips.read(voices: voices, cues: cues)
@@ -147,7 +149,7 @@ struct ShareSheet: View {
                 ShareLink(item: movie) { Label("Save or share the movie", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big())
             } else {
                 Button { Task { if await shop.make(id, shape, captions: captions) != nil { found() } } } label: { Text("Make the movie").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(shop.working)
-                if let item { Text("\(Shape.words(shape)), about \(ModelStore.size(MovieShop.bytes(shape, item.seconds))). It is made on this iPhone.").font(Face.text(.footnote)) }
+                if let item { Text("\(Shape.words(shape)), about \(ModelStore.size(MovieShop.bytes(shape, item.seconds))). It is made on this \(Device.name).").font(Face.text(.footnote)) }
             }
             if !shop.trouble.isEmpty, shop.troubled == id { Text(shop.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
         }.padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))

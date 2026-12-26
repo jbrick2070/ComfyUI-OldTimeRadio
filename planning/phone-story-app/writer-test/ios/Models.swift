@@ -93,6 +93,8 @@ extension AIModel {
     private(set) var free: Int64 = 0
     private(set) var total: Int64 = 1
     private var work: [String: Task<Void, Never>] = [:]
+    private var moving: Set<String> = []   // models being copied in from Files
+    private func idle(_ model: AIModel) -> Bool { work[model.id] == nil && !moving.contains(model.id) }
     private nonisolated static let root = URL.applicationSupportDirectory.appending(path: "models")
 
     private init() {
@@ -116,17 +118,20 @@ extension AIModel {
     func shared(_ model: AIModel) -> Bool { SharedModels.place(model.id) != nil }
     /// Starts sharing: what we have goes into the folder, and what is already there is ours to use.
     func share(in folder: URL) async {
-        shareTrouble = ""
+        shareTrouble = drawing == nil ? "" : Self.wait
+        guard drawing == nil else { return }
         do { try SharedModels.begin(folder) } catch { shareTrouble = error.localizedDescription; return }
         sharing = true; lostFolder = false
         for model in AIModel.all where model.shareable { if state(model) == .ready { await publish(model) } else { look(model) } }
         measure(); print("SHARING in \(folder.lastPathComponent)")
     }
+    private static let wait = "A picture is being drawn. Try again when it is done."
     /// Goes back to our own copies. The folder and what is in it stay.
     func stopSharing() async {
-        shareTrouble = ""
+        shareTrouble = drawing == nil ? "" : Self.wait
+        guard drawing == nil else { return }
         for model in AIModel.all { if let from = SharedModels.place(model.id) {
-            do { try await Task.detached { try Self.bringHome(model, from) }.value } catch { shareTrouble = "Could not copy \(model.name) back. \(error.localizedDescription)"; return }
+            do { if try await !Task.detached(operation: { try Self.bringHome(model, from) }).value { trouble[model.id] = "The copy in the shared folder is damaged. Download it again." } } catch { shareTrouble = "Could not copy \(model.name) back. \(error.localizedDescription)"; return }
         } }
         SharedModels.end(); sharing = false; lostFolder = false
         for model in AIModel.all { look(model) }
@@ -134,13 +139,15 @@ extension AIModel {
     }
     /// Takes a model the person already has somewhere in Files. Only the exact files we have tested are let in, going by their fingerprints. Answers what happened, in words.
     func adopt(from place: URL) async -> String {
-        let scoped = place.startAccessingSecurityScopedResource(), wanted = AIModel.all.filter { $0.source != nil && state($0) == .missing && work[$0.id] == nil }
+        let scoped = place.startAccessingSecurityScopedResource(), wanted = AIModel.all.filter { $0.source != nil && state($0) == .missing && idle($0) }
         defer { if scoped { place.stopAccessingSecurityScopedResource() } }
-        guard !wanted.isEmpty else { return "Every model we know is on this iPhone already." }
+        guard !wanted.isEmpty else { return "Every model we know is on this \(Device.name) already." }
         var best = "Nothing in there matches a model we have tested, so none of it was used."
         for model in wanted {
-            guard let source = model.source, fits(model) else { continue }
-            states[model.id] = .finishing
+            guard let source = model.source else { continue }
+            guard fits(model) else { best = "Not enough room for \(model.name). It needs \(Self.size(needs(model))) free."; continue }
+            states[model.id] = .finishing; moving.insert(model.id)
+            defer { moving.remove(model.id) }
             let pieces = model.pieces, outcome = await Task.detached { () -> Result<Int, Error> in
                 let found = SharedModels.match(pieces, in: place)
                 guard found.count == pieces.count else { return .success(found.values.reduce(0) { n, _ in n + 1 }) }
@@ -154,11 +161,11 @@ extension AIModel {
             }.value
             switch outcome {
             case .success(let n) where n == pieces.count:
-                do { try await Self.finish(model, source); look(model); await publish(model); measure(); return "\(model.name) is ready. Every file matched." } catch { best = "\(model.name) matched, but could not be made ready. \(error.localizedDescription)" }
+                do { try await Self.finish(model, source); moving.remove(model.id); look(model); await publish(model); measure(); return "\(model.name) is ready. Every file matched." } catch { best = "\(model.name) matched, but could not be made ready. \(error.localizedDescription)" }
             case .success(let n): if n > pieces.count / 2 { best = "\(n) of the \(pieces.count) files for \(model.name) are in there. It needs all of them, just as they were published." }
             case .failure(let error): best = "\(model.name) matched, but could not be copied. \(error.localizedDescription)"
             }
-            look(model)
+            moving.remove(model.id); look(model)
         }
         return best
     }
@@ -178,15 +185,20 @@ extension AIModel {
         } catch { shareTrouble = "\(model.name) could not be shared, so it stays with this app. \(error.localizedDescription)"; print("SHARE_FAILED \(error)") }
         look(model)
     }
-    private nonisolated static func bringHome(_ model: AIModel, _ from: URL) throws {
-        guard let source = model.source else { return }
+    /// False when what came back is not what we once checked. Then it is not kept.
+    private nonisolated static func bringHome(_ model: AIModel, _ from: URL) throws -> Bool {
+        guard let source = model.source else { return true }
         let to = own(model), disk = FileManager.default
         if disk.fileExists(atPath: to.path) { try disk.removeItem(at: to) }
-        for file in source.files { let at = to.appending(path: file.path); try disk.createDirectory(at: at.deletingLastPathComponent(), withIntermediateDirectories: true); try disk.copyItem(at: from.appending(path: file.path), to: at) }
+        for file in model.pieces {
+            let at = to.appending(path: file.path); try disk.createDirectory(at: at.deletingLastPathComponent(), withIntermediateDirectories: true); try disk.copyItem(at: from.appending(path: file.path), to: at)
+            guard try SharedModels.fingerprint(at) == file.sha256 else { try disk.removeItem(at: to); return false }
+        }
         try source.address.absoluteString.write(to: to.appending(path: "version"), atomically: true, encoding: .utf8)
         var kept = to, values = URLResourceValues(); values.isExcludedFromBackup = true
         try kept.setResourceValues(values)
         try source.address.absoluteString.write(to: to.appending(path: "ready"), atomically: true, encoding: .utf8)
+        return true
     }
     private nonisolated static func done(_ model: AIModel) -> URL { own(model).appending(path: "ready") }
 
@@ -203,7 +215,7 @@ extension AIModel {
     func fits(_ model: AIModel) -> Bool { needs(model) <= free }
 
     private func look(_ model: AIModel) {
-        guard let source = model.source else { return }
+        guard let source = model.source, idle(model) else { return }
         let version = try? String(contentsOf: Self.done(model), encoding: .utf8)
         states[model.id] = version == source.address.absoluteString ? .ready : .missing
         arrived[model.id] = states[model.id] == .ready ? source.bytes : source.files.reduce(0) { $0 + min($1.bytes, Fetch.size(Self.own(model).appending(path: $1.path))) }
@@ -223,7 +235,7 @@ extension AIModel {
     }
 
     func download(_ model: AIModel) {
-        guard let source = model.source, state(model) == .missing, work[model.id] == nil else { return }
+        guard let source = model.source, state(model) == .missing, idle(model) else { return }
         measure()
         guard fits(model) else { trouble[model.id] = "Not enough room. It needs \(Self.size(needs(model))) free to install."; return }
         states[model.id] = .loading; trouble[model.id] = nil
@@ -254,7 +266,7 @@ extension AIModel {
     func pause(_ model: AIModel) { if states[model.id] == .loading { work[model.id]?.cancel() } }
     /// Which model is drawing right now, so it is not taken away in the middle.
     var drawing: String?
-    func canRemove(_ model: AIModel) -> Bool { model.source != nil && work[model.id] == nil && drawing != model.id && (arrived[model.id] ?? 0) > 0 }
+    func canRemove(_ model: AIModel) -> Bool { model.source != nil && idle(model) && drawing != model.id && (arrived[model.id] ?? 0) > 0 }
     func remove(_ model: AIModel) {
         guard canRemove(model) else { return }
         do {

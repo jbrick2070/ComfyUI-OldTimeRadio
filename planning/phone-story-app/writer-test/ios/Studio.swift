@@ -166,19 +166,20 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     func home() { guard !mixing else { return }; stopBand(); stop(); stage = .home; log = []; played = [:]; show = []; voices = [] }
 
     /// A story the AI finished whose recording was cut short, by a crash or by closing the app. It can still be performed.
-    struct Draft: Codable { let script: Script, flag: String }
-    private static let draftFile = URL.applicationSupportDirectory.appending(path: "draft.json")
-    private(set) var draft: Draft? = (try? Data(contentsOf: draftFile)).flatMap { try? JSONDecoder().decode(Draft.self, from: $0) }
-    private func save(_ new: Draft?) {
-        draft = new
-        guard let new else { try? FileManager.default.removeItem(at: Self.draftFile); return }
+    struct Draft: Codable, Identifiable { var id = UUID(); let script: Script, flag: String }
+    private static let draftFile = URL.applicationSupportDirectory.appending(path: "drafts.json")
+    private(set) var drafts: [Draft] = (try? Data(contentsOf: draftFile)).flatMap { try? JSONDecoder().decode([Draft].self, from: $0) } ?? []
+    @ObservationIgnored private var mine: UUID?   // the draft of the show being made now
+    private func saveDrafts() {
+        guard !drafts.isEmpty else { try? FileManager.default.removeItem(at: Self.draftFile); return }
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
-        do { try JSONEncoder().encode(new).write(to: Self.draftFile, options: .atomic) } catch { print("DRAFT_NOT_KEPT \(error)") }
+        do { try JSONEncoder().encode(drafts).write(to: Self.draftFile, options: .atomic) } catch { print("DRAFT_NOT_KEPT \(error)") }
     }
-    func dropDraft() { if stage != .making { save(nil) } }
-    /// Performs the story that was cut short.
-    func finishDraft() {
-        guard let draft, let bank = Banks.shared.bank(draft.script.bank) ?? Banks.shared.all.first(where: \.writer.usesAI), stage != .making, !starting else { return }
+    private func forget(_ id: UUID?) { if let id { drafts.removeAll { $0.id == id }; saveDrafts() } }
+    func dropDraft(_ draft: Draft) { if stage != .making { forget(draft.id) } }
+    /// Performs a story that was cut short.
+    func finishDraft(_ draft: Draft) {
+        guard let bank = Banks.shared.bank(draft.script.bank) ?? Banks.shared.all.first(where: \.writer.usesAI), stage != .making, !starting else { return }
         starting = true
         work = Task { await make(bank, "", again: draft) }
     }
@@ -201,7 +202,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     }
     @ObservationIgnored private var asked: (bank: Bank, choice: String)?
     /// The same request once more, after it went wrong. A written story is only performed again.
-    func again() { if draft != nil { finishDraft() } else if let asked { start(asked.bank, asked.choice) } else { home() } }
+    func again() { if let written = drafts.first(where: { $0.id == mine }) { finishDraft(written) } else if let asked { start(asked.bank, asked.choice) } else { home() } }
 
     #if BENCH
     /// For tests: "studio my_story 4_continue" starts that idea by itself ("studio surprise" takes the first card),
@@ -254,7 +255,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     func make(_ bank: Bank, _ choice: String, again: Draft? = nil) async {
         starting = false
         guard stage != .making else { return }
-        clearDesk()
+        clearDesk(); mine = again?.id
         began = Date(); stage = .making; writing = true
         Awake.begin()
         defer { Awake.end() }
@@ -330,25 +331,25 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         }
         writing = false; writtenAt = Date(); watching = false
         add(.step, "SCRIPT DONE"); hit()
-        if ai, let script { save(Draft(script: script, flag: flagged)) }   // written work outlives a crash while the voices record
+        if ai, let script { let new = Draft(script: script, flag: flagged); drafts.append(new); mine = new.id; saveDrafts() }   // written work outlives a crash while the voices record
         if !flagged.isEmpty { add(.fault, "NOT PERFECT. KEEPING THE BEST TRY.") }
         send(ScriptRow(speaker: Script.announcer, text: script!.closing), act: 5)
         let painting = Task { [script] in await room.paint(script!) }   // how it all looks, while the voices work
         defer { painting.cancel() }
         line.finish()
         await withTaskCancellationHandler { await recording.value } onCancel: { recording.cancel() }
-        if Task.isCancelled { save(nil); return home() }
+        if Task.isCancelled { if again == nil { forget(mine) }; return home() }
         var good = true
         if let playing {
             if bandShare < 1 { onMic = ""; micText = ""; add(.step, "THE BAND IS PLAYING") }
             good = await withTaskCancellationHandler { await playing.value } onCancel: { playing.cancel() }
         }
-        if Task.isCancelled { save(nil); return home() }
+        if Task.isCancelled { if again == nil { forget(mine) }; return home() }
         if !good { add(.fault, "THE BAND DID NOT SHOW. USING THE ORGAN."); music = .organ; stoodIn = true }
         ended = Date()
         guard takes > silent else { return fail("Kokoro could not read the script.") }
         script = await withTaskCancellationHandler { await painting.value } onCancel: { painting.cancel() }
-        if Task.isCancelled { save(nil); return home() }
+        if Task.isCancelled { if again == nil { forget(mine) }; return home() }
         onMic = ""; micText = ""
         add(.step, "SCORING THE SHOW")
         hit()
@@ -358,7 +359,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         #endif
         try? saveShow(show, as: "voices.wav")
         if let why = await mix() { return fail(why) }
-        if Task.isCancelled { save(nil); return home() }
+        if Task.isCancelled { if again == nil { forget(mine) }; return home() }
         ended = Date()
         add(.step, "SHOW READY")
         hit()
@@ -374,7 +375,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         let kept = Shelf.shared.keep(ShelfItem(id: shelfID, kind: .radio, title: title, seconds: length, made: began, cues: cues, script: script, sheet: sheet),
                                      sound: .desk.appending(path: "show.wav"), voices: .desk.appending(path: "voices.wav"))
         unkept = kept ? "" : Shelf.shared.trouble
-        if kept { Shelf.shared.direct(shelfID); if draft?.script.title == title { save(nil) } }
+        if kept { Shelf.shared.direct(shelfID); let id = shelfID; Task { await Shelf.shared.stage(id) }; forget(mine); mine = nil }
     }
 
     private func clearDesk() {
@@ -570,7 +571,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     var level: Double { let i = Int(playTime * 20); return playing && strip.indices.contains(i) ? Double(strip[i]) : 0 }
     func pause() { player?.pause(); playing = false }
     private func stop() { player?.stop(); player = nil; playing = false; failure = ""; Air.leave(self) }
-    func noticeEnd() { if playing, let player, !player.isPlaying { playing = false } }   // keeps its place when a call interrupts
+    func noticeEnd() { if playing, let player, !player.isPlaying { playing = false; Air.leave(self) } }   // keeps its place when a call interrupts
     func cue(at time: Double) -> Cue? { cues.last { $0.start <= time } }
     func soundNow(at time: Double, count: Int) -> [Float] {
         let first = Int(time * PhoneVoices.rate)

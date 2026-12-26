@@ -44,18 +44,21 @@ actor Drawer {
     /// The look kept with a show, or Shadow theater when that one is not in the app.
     private static func worn(_ id: UUID) -> String { Shelf.shared.visuals(id).flatMap { Looks.shared.look($0.look)?.id } ?? "shadow" }
     func start() async {
+        if !open, Shelf.shared.undirected(item.id) { directing = true; await Shelf.shared.stage(item.id); directing = false; guard !Task.isCancelled else { return }; reel = Shelf.shared.reel(item.id) ?? reel }
         guard !open, let sound = Shelf.shared.file(item.id), let look = Shelf.shared.visuals(item.id) else { if !open { trouble = "That show could not be opened." }; return }
         let voices = Shelf.shared.voices(item.id), cues = item.cues, base = Showing(title: item.title, script: item.script, cues: cues, visuals: look, reel: reel, folder: Shelf.shared.home(item.id))
         do {
             // The player opens the file before anything slow, so the smaller copy replacing it cannot take it away.
             let made = try AVAudioPlayer(contentsOf: sound); made.delegate = finish; made.prepareToPlay(); player = made
             var show = base
+            let rooms = Shelf.shared.rooms(item.id)
             Shelf.shared.hold(item.id); defer { Shelf.shared.letGo(item.id) }
-            (show.loud, show.mouths) = await Task.detached { (Mouths.read(voices: voices, sound: sound, cues: cues), Lips.read(voices: voices, cues: cues)) }.value
+            (show.loud, show.mouths) = await Task.detached { Depth.read(rooms); return (Mouths.read(voices: voices, sound: sound, cues: cues), Lips.read(voices: voices, cues: cues)) }.value
             guard !Task.isCancelled else { return }
             loud = show.loud; mouths = show.mouths; drawer = Drawer(show); open = true; if !away { play() }
         } catch { trouble = "That show would not play. \(error.localizedDescription)" }
     }
+    private(set) var directing = false   // the AI is reading the show, the first time it is watched
     @ObservationIgnored private var loud: [Float] = []
     @ObservationIgnored private var mouths: [Mouth] = []
 
@@ -110,7 +113,7 @@ actor Drawer {
         guard playing, let player else { return }
         if rest == nil {
             if player.isPlaying { hushed = 0 } else if finish.done { rest = (player.duration - AVAudioSession.sharedInstance().outputLatency, CACurrentMediaTime()) } else { hushed += 1; if hushed > 15 { playing = false } }   // less the time a far speaker is still talking
-        } else if time >= reel.seconds { rest = (reel.seconds, 0); playing = false }
+        } else if time >= reel.seconds { rest = (reel.seconds, 0); playing = false; Air.leave(self) }
     }
     func close() { if PaintShop.shared.show == item.id { PaintShop.shared.stop() }; player?.stop(); player = nil; drawer = nil; playing = false; rest = nil; Air.leave(self) }
 }
@@ -160,7 +163,7 @@ struct TheaterView: View {
     private var stage: some View {
         ZStack {
             StageView(show: show, captions: captions, calm: calm, lift: tall == .compact && lifted ? 0.21 : 0).accessibilityElement().accessibilityLabel("\(show.item.title), \(show.playing ? "playing" : "paused")").accessibilityAddTraits(.isImage)
-            if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } else if !show.open { ProgressView().tint(Ink.gold) }
+            if !show.trouble.isEmpty { Text(show.trouble).font(Face.text(.body)).foregroundStyle(Ink.red).padding(24) } else if !show.open { VStack(spacing: 14) { ProgressView().tint(Ink.gold); if show.directing { Text("The AI is reading the show to choose its light and camera.").font(Face.text(.callout)).multilineTextAlignment(.center) } }.padding(24) }
         }
     }
     private var bar: some View {
@@ -235,11 +238,14 @@ private struct StageView: UIViewRepresentable {
 /// The app stands upright; only the Watch screen may be turned on its side.
 @MainActor final class Turning: NSObject, UIApplicationDelegate {
     static private(set) var free = false
-    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { Self.free ? .allButUpsideDown : .portrait }
+    /// An iPad, or an iPhone Duo that is open: any way up is fine.
+    private static var roomy: Bool { UIDevice.current.userInterfaceIdiom == .pad || UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene).map { min($0.screen.bounds.width, $0.screen.bounds.height) > 600 } ?? false } }
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { Self.roomy ? .all : Self.free ? .allButUpsideDown : .portrait }
     /// For tests: as if the phone had been turned.
     static func lie() { for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) { print("NOT_TURNED \($0)") } } }
     static func allow(_ on: Bool) {
         free = on
+        guard !roomy else { return }
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             if !on { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) }
             for window in scene.windows { var top = window.rootViewController; while let one = top { one.setNeedsUpdateOfSupportedInterfaceOrientations(); top = one.presentedViewController } }

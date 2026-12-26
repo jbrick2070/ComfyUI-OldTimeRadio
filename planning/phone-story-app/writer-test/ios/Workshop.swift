@@ -177,24 +177,26 @@ private struct FrontDoor: View {
     @Binding var path: [Make]
     private let shelf = Shelf.shared
     @ScaledMetric(relativeTo: .largeTitle) private var big = 43
+    @State private var wide: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
         ScrollViewReader { page in ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("What do you\nwant to make?").textCase(.uppercase).font(mono(min(big, 60), .black)).lineSpacing(-6)
+                Text(wide > 640 && !type.isAccessibilitySize ? "What do you want to make?" : "What do you\nwant to make?").textCase(.uppercase).font(mono(min(big, 60), .black)).lineSpacing(-6)
                     .minimumScaleFactor(0.5).foregroundStyle(Ink.gold).padding(.top, 8).padding(.bottom, 6)
                     .accessibilityAddTraits(.isHeader)
-                if let draft = studio.draft, studio.stage != .making { Unfinished(title: draft.script.title, busy: reader.working || easel.working, finish: { studio.finishDraft(); path.append(.radio) }, drop: { studio.dropDraft() }) }
+                if studio.stage != .making { ForEach(studio.drafts) { draft in Unfinished(title: draft.script.title, busy: reader.working || easel.working || studio.mixing, finish: { studio.finishDraft(draft); path.append(.radio) }, drop: { studio.dropDraft(draft) }) } }
+                let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12)), across = wide > 640 && !type.isAccessibilitySize
                 door(.radio)
-                door(.audio)
-                let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-                pair { door(.pictures); door(.video) }.fixedSize(horizontal: false, vertical: true)
+                if across { HStack(spacing: 12) { door(.pictures); door(.video); door(.audio, stacked: true) }.fixedSize(horizontal: false, vertical: true) }   // an iPad, or an iPhone Duo that is open
+                else { door(.audio); pair { door(.pictures); door(.video) }.fixedSize(horizontal: false, vertical: true) }
                 row("cpu", "The AI inside", "See which models do the work, and add more.") { models = true }
                 ShelfList { path.append(.radio) }.padding(.top, 12).id("shelf")
                 row("info.circle", "About", "Version \(Release.number), privacy and thanks.") { about = true }.padding(.top, 12)
-            }.padding(.horizontal, 20).padding(.bottom, 40)
-        }.onAppear { if Trial.words.contains("shelf") { page.scrollTo("shelf", anchor: .top) } }   // for tests
+            }.page(1100)
+        }.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0 }
+        .onAppear { if Trial.words.contains("shelf") { page.scrollTo("shelf", anchor: .top) } }   // for tests
         }
         .background(Ink.night.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -210,8 +212,8 @@ private struct FrontDoor: View {
             }.multilineTextAlignment(.leading).padding(14).contentShape(Rectangle())
         }.buttonStyle(Press())
     }
-    private func door(_ make: Make) -> some View {
-        NavigationLink(value: make) { Door(make: make, news: news(make)) }.buttonStyle(Press())
+    private func door(_ make: Make, stacked: Bool = false) -> some View {
+        NavigationLink(value: make) { Door(make: make, news: news(make), stacked: stacked) }.buttonStyle(Press())
     }
 
     /// What a maker is up to while you are out here.
@@ -253,7 +255,7 @@ private struct Press: ButtonStyle {
 
 /// One choice. Radio drama is the main event, and the rest come after it.
 private struct Door: View {
-    let make: Make, news: String?
+    let make: Make, news: String?, stacked: Bool   // stacked: a narrow card in a row of them
     @Environment(\.dynamicTypeSize) private var type
     private var lead: Bool { make == .radio }
 
@@ -269,10 +271,10 @@ private struct Door: View {
                     }
                 }
             } else {
-                let plan = make == .audio && !big ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                let plan = make == .audio && !big && !stacked ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                 plan {
                     switch make {
-                    case .audio: Scope(ink: Ink.gold).frame(width: big ? nil : 96, height: 44).accessibilityHidden(true)
+                    case .audio: Scope(ink: Ink.gold).frame(width: big || stacked ? nil : 96, height: stacked ? 76 : 44).frame(maxHeight: stacked ? .infinity : nil).accessibilityHidden(true)
                     case .pictures: FrontPictures()
                     default: FrontLooks()
                     }
@@ -333,7 +335,7 @@ struct ShelfList: View {
             Text("Your shelf").font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
             if !shelf.trouble.isEmpty { Text(shelf.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
             if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
-            ForEach(shelf.items) { ShelfRow(item: $0, added: added) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10, alignment: .top)], spacing: 10) { ForEach(shelf.items) { ShelfRow(item: $0, added: added) } }
         }
     }
 }

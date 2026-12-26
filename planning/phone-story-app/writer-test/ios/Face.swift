@@ -25,3 +25,11 @@ enum Face {
     }
 }
 func mono(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font { Face.log(size, weight) }
+
+extension View {
+    /// The words of a page: a comfortable width for reading, in the middle of a big screen.
+    func page(_ most: CGFloat = 760) -> some View { padding(.horizontal, 20).padding(.bottom, 40).frame(maxWidth: most).frame(maxWidth: .infinity) }
+}
+
+/// What the person is holding, for sentences about it.
+@MainActor enum Device { static let name = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }

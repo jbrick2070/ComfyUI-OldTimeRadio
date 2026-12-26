@@ -17,8 +17,8 @@ enum Lips {
         guard bank.count == 80 * 257 else { return nil }
         let engine = try Onnx(path: folder.appending(path: model).path), ear = Ear(bank)
         var out = [Mouth](repeating: Mouth(), count: Int(max(0, cues.map(\.end).max() ?? 0) * Showing.beats) + 1)
-        for cue in cues where !cue.who.isEmpty && cue.missed != true {
-            guard let take = cue.take else { return nil }
+        for cue in cues where !cue.who.isEmpty {   // a line that lost some words still has the rest
+            guard let take = cue.take else { if cue.missed == true { continue }; return nil }
             let from = min(sound.count, max(0, Int(take * rate))), to = min(sound.count, from + Int((cue.end - cue.start) * rate))
             guard to - from > 800 else { continue }
             // A little quiet on both sides, so the first and last sounds are heard whole.

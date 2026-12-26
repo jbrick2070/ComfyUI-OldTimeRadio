@@ -308,6 +308,17 @@ import ImageIO
   var redrawn = filmed; redrawn.pictures[0].maker = "nano"; redrawn.pictures[0].file = "a.png"
   let names = [reeled(sound, filmed), reeled(newer, filmed), reeled(sound, redrawn), reeled(sound, filmed, "U"), reeled(sound, filmed, "T", .tall)].map { $0.movie(captions: true) } + [reel.movie(captions: false)]
   ok(Set(names).count == 6 && names[0] == reel.movie(captions: true), "new music, a new picture, title, shape or caption choice is another movie, and the same show is the same one \(names[0])")
+  // The AI director: only what is on the list gets in, and never one shake after another.
+  let told = AIDirector.read("1. closer, dark, shake\n2 - hold, plain, none\n9. left, red\nsomething else\n3. zoom, purple, boom", most: 4)
+  ok(told == [1: Direction(move: .closer, light: .dark, effect: .shake), 2: Direction(move: .hold, light: .plain, effect: Shot.Effect.none)], "a director's picks are read, and what is not on the list is left out \(told)")
+  let bangs: [Cue] = (0..<18).map { (n: Int) -> Cue in
+    let who: String = n % 2 == 1 && n < 12 ? "" : "JO", from = Double(n)
+    return Cue(who: who, text: "x", sounds: "", start: from, end: from + 0.9, act: 1)
+  }
+  var shaky = (0..<9).map { Shot(kind: .close, scene: 0, first: $0 * 2, last: $0 * 2 + 1, effect: .shake) }; AIDirector.settle(&shaky, bangs)
+  ok(shaky.enumerated().filter { $1.effect != nil }.map(\.offset) == [0, 5], "a show does not shake all the time \(shaky.map { $0.effect != nil })")
+  shaky[8].effect = .shake; AIDirector.settle(&shaky, bangs)
+  ok(shaky[8].effect == nil, "nothing shakes when nothing is heard")
   var again = filmed, moved = filmed; again.pictures[0] = Picture(id: again.pictures[0].id, kind: again.pictures[0].kind, words: again.pictures[0].words, seed: 5); moved.shots[1].move = .left
   ok(Set([reeled(sound, again), reeled(sound, moved), reeled(sound, filmed)].map { $0.movie(captions: true) }).count == 3, "only another seed, or only another camera move, is another movie")
   let plainVoices = act(s, .none), unscored = Reel(title: "T", script: plainVoices.0, cues: plainVoices.1, sheet: nil, visuals: Director.sheet(plainVoices.0, plainVoices.1), seconds: plainVoices.3)

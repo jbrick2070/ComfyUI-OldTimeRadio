@@ -302,3 +302,18 @@ extension PhoneVoices {
         } catch { print("MAGENTA_FAILED \(error)"); return "Music failed: \(error)" }
     }.value
 }
+
+/// Draws a page at the size of another device, on this phone, and saves the picture: "snap 1032 1376 2 pad" and the words of the page to open.
+@MainActor func snap(_ page: some View) async {
+    let words = CommandLine.arguments
+    guard let i = words.firstIndex(of: "snap"), i + 4 < words.count, let w = Double(words[i + 1]), let h = Double(words[i + 2]), let scale = Double(words[i + 3]), let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return print("SNAP_FAILED") }
+    let window = UIWindow(windowScene: scene), host = UIHostingController(rootView: page)
+    window.frame = CGRect(x: 0, y: 0, width: w, height: h); window.rootViewController = host; window.windowLevel = .normal + 1
+    window.traitOverrides.horizontalSizeClass = w > 600 ? .regular : .compact; window.traitOverrides.verticalSizeClass = h > 500 ? .regular : .compact
+    if words[i + 4] == "pad" { window.traitOverrides.userInterfaceIdiom = .pad }
+    window.isHidden = false
+    try? await Task.sleep(for: .seconds(Double(words.last ?? "") ?? 3))
+    let form = UIGraphicsImageRendererFormat(); form.scale = scale; form.opaque = true
+    let image = UIGraphicsImageRenderer(size: window.bounds.size, format: form).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+    try? image.pngData()?.write(to: .documentsDirectory.appending(path: "snap.png")); print("SNAPPED \(image.size) at \(scale)"); print("TEST_DONE")
+}

@@ -7,7 +7,7 @@ import SwiftUI
         WindowGroup {
             #if BENCH
             let tests: Set = ["prompts", "loop", "voices", "foreign", "kokoro", "magenta"]
-            if tests.isDisjoint(with: CommandLine.arguments) { Workshop().font(Face.narrow ? Face.text(.body) : nil) } else { ContentView() }
+            if CommandLine.arguments.contains("snap") { Color.black.task { await snap(Workshop()) } } else if tests.isDisjoint(with: CommandLine.arguments) { Workshop().font(Face.narrow ? Face.text(.body) : nil) } else { ContentView() }
             #else
             Workshop()
             #endif
