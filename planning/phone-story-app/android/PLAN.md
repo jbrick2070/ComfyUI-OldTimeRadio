@@ -40,7 +40,7 @@ voice speaks. The live screen shows the writing, then the booth.
 7. [x] Screens: home, bank, making, player with captions, shelf, models, about, report
 8. [x] Shots and shadow theater; pixel stage; mouths
 9. [x] Movie file (MediaCodec and MediaMuxer), share sheet
-10. [ ] Report page is in, and falls back to email. Still to do, both with Jeffrey's yes: the form, and the paragraph for the privacy page
+10. [ ] Report page sends to a Google Form, tried from the Pixel. Still to do, with Jeffrey's yes: the paragraph for the privacy page
 11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. Still to do: upload key, Play page, closed test, submit
 
 ## Version 1 is exactly this
@@ -69,7 +69,7 @@ Opening a mail app leaves the app, and no page says that is enough, so email alo
 - What goes: the reason, the words, app version, model name, and the script only if its box is ticked. Never sent by itself.
 - `ReportRoute` is a plug. First: a form on the developer's side that emails him each report, sent from inside the app.
   Fallback, and when offline: a ready-made email. The flag is also kept with the show and offers to delete it.
-- Needs Jeffrey: OK to make the form. Until then only email works, and the build is not ready for Play.
+- The form is "Storyster report" in Jeffrey's Google account. Reports made offline wait on the phone and go when the app next can.
 - Play bans sexual content made to gratify, at any age rating, and says the developer must prevent it. Today the app refuses one word.
 
 Policy: https://support.google.com/googleplay/android-developer/answer/13985936

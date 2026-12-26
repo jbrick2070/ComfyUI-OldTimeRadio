@@ -1,5 +1,5 @@
 // Telling the maker that the AI made something it should not have. Google Play asks for this inside the app, on every page that shows AI work.
-// A report goes through a web form that emails the maker. Until there is a form, the phone's own email app carries it.
+// A report goes to a Google Form that emails the maker. A build without a form falls back to the phone's own email app.
 package com.jbrick2070.storyster.share
 
 import android.util.Log
@@ -23,9 +23,9 @@ import java.net.URLEncoder
 
     companion object {
         val kinds = listOf("Sexual", "Hateful or cruel", "Violent", "About a real person", "Dangerous advice", "False news", "A child is involved", "Something else")
-        /** Where the form is, and what it calls its two boxes. "" until the maker has one. */
-        const val FORM = ""
-        val BOXES = "" to ""
+        /** Where the form is, and what it calls its two boxes. */
+        const val FORM = "https://docs.google.com/forms/d/e/1FAIpQLSflyGKteKvxn6wSkR6g0aJb5DYs26-vEBFQaYgP8aj87RlyJw/formResponse"
+        val BOXES = "entry.146325541" to "entry.1910798184"
         val online get() = FORM.isNotEmpty()
     }
 }
@@ -63,6 +63,7 @@ class Reports(private val file: File, private val form: String = Report.FORM, pr
             fun s(v: String) = URLEncoder.encode(v, "UTF-8")
             line.outputStream.use { it.write("${s(boxes.first)}=${s(report.subject)}&${s(boxes.second)}=${s(report.text)}".toByteArray()) }
             if (line.responseCode != 200) throw IOException("the form answered ${line.responseCode}")
+            if (!line.url.path.endsWith("/formResponse")) throw IOException("the form is closed")   // a closed form also answers 200
         } finally { line.disconnect() }
     }
 }

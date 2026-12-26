@@ -34,7 +34,7 @@ Nothing here is on Google Play yet.
 
 ## Paragraph to add to the privacy page
 
-> Android: if you send a report about something the AI made, we receive what the report page shows you before you send it: the reason, your words, the app version, the names of the AI models, and the show's title and script if you leave them in. It comes to us by email through a form service. Reports are used only to fix the app. To have one deleted, write to jbrick2070@gmail.com.
+> Android: if you send a report about something the AI made, we receive what the report page shows you before you send it: the reason, your words, the app version, the names of the AI models, and the show's title and script if you leave them in. It comes to us through Google Forms. Reports are used only to fix the app. To have one deleted, write to jbrick2070@gmail.com.
 
 ## Data Safety answers
 
@@ -50,10 +50,11 @@ Nothing here is on Google Play yet.
 
 ## Two risks to settle before sending it
 
-1. Google asks for reporting "without needing to exit the app". Email alone leaves the app. The form has to exist first.
+1. Google asks for reporting "without needing to exit the app". Done: reports go to a Google Form from inside the app.
 2. Google does not allow sexual content made to gratify, at any age rating, and holds the developer responsible for what an AI app makes. Today the app refuses one word. A reviewer may ask for more.
 
 ## Testers
 
 Google's page says a personal account made after November 13, 2023 "must run a closed test for their app": 12 testers, 14 days in a row.
 It does not say whether a second app is let off. MouthLife passed on this account; Play Console shows the answer once Storyster exists there.
+If it asks for testers: add the Google Group testers-community@googlegroups.com to the closed test, then give Testers Community the join link.

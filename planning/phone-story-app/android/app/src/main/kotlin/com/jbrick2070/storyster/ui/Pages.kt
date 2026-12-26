@@ -338,8 +338,6 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (one in Report.kinds) Choice(one, kind == one) { kind = one } }
         Field(words, { words = it }, "Anything else that helps (you can leave this out)", "More about it", lines = 3)
         if (show != null) Choice(if (with) "The script goes along" else "Send without the script", with, Modifier.fillMaxWidth()) { with = !with }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Heading("What is sent"); Small(report.text, color = Ink.cream) }
-        Small("Nothing else goes with it: no name, no account and no location.")
         if (state.isNotEmpty()) Words(state, color = Ink.red)
         Big("Send the report", Modifier.fillMaxWidth(), Icon.Flag, enabled = kind.isNotEmpty()) {
             if (Report.online) { app.scope.launch { app.reports.send(report) }; sent = true }
@@ -347,6 +345,8 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
             else state = "No email app was found. You can write to ${Release.CONTACT}."
             if (sent) show?.let { app.shelf.update(it.copy(reported = System.currentTimeMillis())) }
         }
+        Small("Only what you see below is sent: no name, no account and no location.")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Heading("What is sent"); Small(report.text, color = Ink.cream) }
     }
     if (deleting && show != null) Sure("Delete “${show.title}”? It cannot be brought back.", "Delete", close = { deleting = false }) { app.shelf.delete(show); app.nav.home() }
 }
