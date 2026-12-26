@@ -9,6 +9,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     var model: String? = nil   // the AI that drew it
     var script: Script? = nil  // what it was made from: the people, places and words. Older shows have none.
     var sheet: SoundSheet? = nil   // what the voices, sound effects and music did with it
+    var app: String? = Release.line   // the version that made it. Older ones have none.
 }
 
 @MainActor @Observable final class Shelf {

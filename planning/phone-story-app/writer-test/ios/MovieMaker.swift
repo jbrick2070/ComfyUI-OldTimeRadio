@@ -20,6 +20,9 @@ enum MovieMaker {
 
         let writer = try AVAssetWriter(outputURL: next, fileType: .mp4)
         writer.shouldOptimizeForNetworkUse = true
+        writer.metadata = [(AVMetadataIdentifier.commonIdentifierTitle, show.title), (.commonIdentifierSoftware, Release.line), (.commonIdentifierDescription, "Made with AI")].map { key, value in
+            let one = AVMutableMetadataItem(); one.identifier = key; one.value = value as NSString; one.extendedLanguageTag = "und"; return one
+        }
         let color = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
         let seen = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoColorPropertiesKey: color,
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: w * h * 3, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]])

@@ -16,18 +16,20 @@ enum Make: String, Codable, CaseIterable, Hashable, Sendable {
 }
 
 struct Workshop: View {
+    @Environment(\.scenePhase) private var phase
     @State private var path: [Make] = []
     @State private var studio = Studio()
     @State private var reader = Reader()
     @State private var easel = Easel()
     @State private var models = false
+    @State private var about = Trial.words.contains("about")
     @State private var screening: Screening?   // for tests
     @State private var sharing: ShelfItem?     // for tests
     private let shelf = Shelf.shared
 
     var body: some View {
         NavigationStack(path: $path) {
-            FrontDoor(studio: studio, reader: reader, easel: easel, models: $models, path: $path)
+            FrontDoor(studio: studio, reader: reader, easel: easel, models: $models, about: $about, path: $path)
                 .navigationDestination(for: Make.self) { make in
                     Group {
                         switch make {
@@ -43,9 +45,11 @@ struct Workshop: View {
         .onChange(of: path) { shelf.stop(); studio.onStage = path.last == .radio || path.last == .video; if !studio.onStage { studio.pause() } }
         .onChange(of: Set(shelf.items.map(\.id))) { _, kept in studio.forget(kept) }
         .sheet(isPresented: $models) { ModelsPage() }
+        .sheet(isPresented: $about) { AboutPage() }
         .fullScreenCover(item: $screening) { TheaterView($0) }
         .sheet(item: $sharing) { ShareSheet(id: $0.id) }
-        .onAppear { Delivery.sweep() }
+        .onAppear { Release.log(); Delivery.sweep() }
+        .onChange(of: phase) { if phase == .active { ModelStore.shared.refresh() } }
         .onAppear {
             PaintShop.shared.busy = { [studio, reader, easel] in
                 studio.stage == .making || studio.learning != nil || studio.mixing ? "A show is being made. Painting opens up when it is done." : reader.working ? "The voices are busy reading. Painting opens up when they are done." : easel.working ? "A picture is being drawn. Painting opens up when it is done." : nil
@@ -107,6 +111,27 @@ struct Workshop: View {
             }
             print("TEST_DONE")
         }
+        if words.contains("sharefolder") {   // the shared folder, with one of ours standing in for the one a person picks
+            let store = ModelStore.shared, place = URL.documentsDirectory.appending(path: "pretend"), pieces = AIModel.nano.pieces
+            func settle() async { while store.state(.nano) == .finishing { try? await Task.sleep(for: .milliseconds(20)) } }
+            try? FileManager.default.removeItem(at: place); try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            print("BEFORE \(store.state(.nano)) shared \(store.shared(.nano)) free \(store.free)")
+            var began = Date(); await store.share(in: place); await settle(); print("SHARED \(store.state(.nano)) shared \(store.shared(.nano)) in \(Date().timeIntervalSince(began)) s, free \(store.free), at \(ModelStore.folder(.nano).path.components(separatedBy: "Documents/").last ?? "") \(store.shareTrouble)")
+            await easel.draw("a lighthouse in a storm", with: .nano, seed: 3); print("DREW \(easel.pictures.compactMap { $0 }.count) of 4 from the shared folder \(easel.trouble)")
+            began = Date(); await store.stopSharing(); print("HOME \(store.state(.nano)) shared \(store.shared(.nano)) in \(Date().timeIntervalSince(began)) s \(store.shareTrouble)")
+            if let left = try? FileManager.default.subpathsOfDirectory(atPath: place.path) { print("LEFT \(left.count) \(left.filter { $0.hasSuffix(".json") || $0.hasSuffix(".txt") })") }
+            // Found again by its content alone, after ours is gone. Then a folder with nothing we know in it.
+            store.remove(.nano); began = Date(); print("ADOPT \(await store.adopt(from: place)) \(store.state(.nano)) in \(Date().timeIntervalSince(began)) s")
+            // Another app's copy with one wrong byte must never be used.
+            try? SharedModels.begin(place)
+            if let found = SharedModels.find(pieces) {
+                let file = found.appending(path: "decoder.onnx"); if var data = try? Data(contentsOf: file) { data[100] ^= 1; try? data.write(to: file) }
+                print("DAMAGED found \(SharedModels.find(pieces) != nil), trusted \(SharedModels.check("nano", pieces, in: found))")
+            }
+            store.remove(.nano); SharedModels.end(); print("ADOPT_DAMAGED \(await store.adopt(from: place)) \(store.state(.nano))")
+            if let found = try? FileManager.default.subpathsOfDirectory(atPath: place.path).first(where: { $0.hasSuffix("decoder.onnx") }), var data = try? Data(contentsOf: place.appending(path: found)) { data[100] ^= 1; try? data.write(to: place.appending(path: found)); print("MENDED \(await store.adopt(from: place)) \(store.state(.nano))") }
+            SharedModels.end(); try? FileManager.default.removeItem(at: place); store.measure(); print("AFTER \(store.state(.nano)) free \(store.free)"); print("TEST_DONE")
+        }
         if let i = words.firstIndex(of: "bench"), i + 2 < words.count, let item = shelf.items.first(where: { $0.title.hasPrefix(words[i + 2]) }) {   // "bench depth Macbeth": one contender from Bench.swift, with the models copied to Documents/bench/models
             let id = words[i + 1], home = URL.documentsDirectory.appending(path: "bench"), models = home.appending(path: "models"), folder = shelf.home(item.id)
             for (name, from) in [("looks.json", Bundle.main.url(forResource: "looks", withExtension: "json")), ("mini", Optional(ModelStore.folder(.mini))), ("nano", Optional(ModelStore.folder(.nano)))] {
@@ -148,6 +173,7 @@ struct Workshop: View {
 private struct FrontDoor: View {
     let studio: Studio, reader: Reader, easel: Easel
     @Binding var models: Bool
+    @Binding var about: Bool
     @Binding var path: [Make]
     private let shelf = Shelf.shared
     @ScaledMetric(relativeTo: .largeTitle) private var big = 43
@@ -164,15 +190,9 @@ private struct FrontDoor: View {
                 door(.audio)
                 let pair = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 pair { door(.pictures); door(.video) }.fixedSize(horizontal: false, vertical: true)
-                Button { models = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "cpu").font(Face.text(.title2)).foregroundStyle(Ink.gold).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) { Text("The AI inside").font(Face.text(.headline)); Text("See which models do the work, and add more.").font(Face.text(.subheadline)) }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
-                    }.multilineTextAlignment(.leading).padding(14).contentShape(Rectangle())
-                }.buttonStyle(Press())
+                row("cpu", "The AI inside", "See which models do the work, and add more.") { models = true }
                 ShelfList { path.append(.radio) }.padding(.top, 12).id("shelf")
+                row("info.circle", "About", "Version \(Release.number), privacy and thanks.") { about = true }.padding(.top, 12)
             }.padding(.horizontal, 20).padding(.bottom, 40)
         }.onAppear { if Trial.words.contains("shelf") { page.scrollTo("shelf", anchor: .top) } }   // for tests
         }
@@ -180,6 +200,16 @@ private struct FrontDoor: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
+    private func row(_ icon: String, _ name: String, _ line: String, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(Face.text(.title2)).foregroundStyle(Ink.gold).frame(minWidth: 30).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) { Text(name).font(Face.text(.headline)); Text(line).font(Face.text(.subheadline)) }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(Face.text(.callout, bold: true)).foregroundStyle(Ink.gold).accessibilityHidden(true)
+            }.multilineTextAlignment(.leading).padding(14).contentShape(Rectangle())
+        }.buttonStyle(Press())
+    }
     private func door(_ make: Make) -> some View {
         NavigationLink(value: make) { Door(make: make, news: news(make)) }.buttonStyle(Press())
     }
@@ -228,77 +258,58 @@ private struct Door: View {
     private var lead: Bool { make == .radio }
 
     var body: some View {
-        let row = make == .audio && !type.isAccessibilitySize
-        let plan = row ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: lead ? 12 : 8))
-        plan {
-            DoorArt(make: make, ink: Ink.gold).frame(width: row ? 96 : nil, height: lead ? 84 : 44)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(make.name).font(Face.head(lead ? .title : .title3)).lineLimit(2).minimumScaleFactor(0.7)
-                    .foregroundStyle(Ink.gold)
-                Text(news ?? make.line).font(Face.text(lead ? .body : .subheadline)).fontWeight(news == nil ? .regular : .bold)
-                    .foregroundStyle(Ink.cream).fixedSize(horizontal: false, vertical: true)
-            }.frame(maxWidth: .infinity, alignment: .leading)
+        let big = type.isAccessibilitySize
+        Group {
+            if lead {
+                // Like a film poster: the words sit on the dark foot of the picture. Very large words go under it instead.
+                if big { VStack(alignment: .leading, spacing: 0) { FrontScene().frame(height: 190); words.padding(16) } } else {
+                    FrontScene().frame(height: 300).overlay(alignment: .bottomLeading) {
+                        words.padding(16).padding(.top, 70).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(LinearGradient(stops: [.init(color: Ink.night.opacity(0), location: 0), .init(color: Ink.night.opacity(0.88), location: 0.5), .init(color: Ink.night, location: 1)], startPoint: .top, endPoint: .bottom))
+                    }
+                }
+            } else {
+                let plan = make == .audio && !big ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                plan {
+                    switch make {
+                    case .audio: Scope(ink: Ink.gold).frame(width: big ? nil : 96, height: 44).accessibilityHidden(true)
+                    case .pictures: FrontPictures()
+                    default: FrontLooks()
+                    }
+                    words
+                }.padding(14)
+            }
         }
         .multilineTextAlignment(.leading)
-        .padding(lead ? 16 : 14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background { RoundedRectangle(cornerRadius: 14).fill(lead ? Ink.velvet : Ink.panel) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(lead ? Ink.velvet : Ink.panel).clipShape(RoundedRectangle(cornerRadius: 14))
         .contentShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .combine)
     }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(make.name).font(Face.head(lead ? .title : .title3)).lineLimit(3).fixedSize(horizontal: false, vertical: true).foregroundStyle(Ink.gold)
+            Text(news ?? make.line).font(Face.text(lead ? .body : .subheadline)).fontWeight(news == nil ? .regular : .bold)
+                .foregroundStyle(Ink.cream).fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
 }
 
-/// A small moving picture of what each maker makes.
-private struct DoorArt: View {
-    let make: Make, ink: Color
+/// A voice, as a line that never stops moving.
+private struct Scope: View {
+    let ink: Color
     @Environment(\.accessibilityReduceMotion) private var calm
-
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 24, paused: calm)) { clock in
             let t = calm ? 1.3 : clock.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
             Canvas { c, size in
-                switch make {
-                case .radio: voice(c, CGRect(origin: .zero, size: size), t)
-                case .audio: scope(c, size, t)
-                case .pictures: cast(c, CGSize(width: min(size.width, 150), height: size.height), ["ghost", "skull", "potion"], t, talking: nil)
-                case .video:
-                    let half = size.width * 0.46
-                    cast(c, CGSize(width: half, height: size.height), ["detective", "butler"], t, talking: Int(t / 2.2) % 2)
-                    voice(c, CGRect(x: half + 14, y: size.height * 0.2, width: size.width - half - 14, height: size.height * 0.6), t)
+                var line = Path()
+                for i in 0...80 {
+                    let u = Double(i) / 80, y = sin(u * 19 - t * 5) * sin(u * .pi) * (0.55 + 0.4 * sin(t * 1.3 + u * 4)), p = CGPoint(x: u * size.width, y: size.height * (0.5 - 0.46 * y))
+                    if i == 0 { line.move(to: p) } else { line.addLine(to: p) }
                 }
+                c.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
             }
-        }
-    }
-
-    /// Bars that swell and rest the way talk does.
-    private func voice(_ c: GraphicsContext, _ box: CGRect, _ t: Double) {
-        var bars = Path()
-        let count = Int(box.width / 7)
-        for i in 0..<count {
-            let x = Double(i), talk = max(0.06, sin(x * 0.21 - t * 1.7) * 0.6 + sin(x * 0.083 + t * 0.9) * 0.4)
-            let h = box.height * min(1, talk * (0.55 + 0.45 * abs(sin(x * 1.9 + t * 6))))
-            bars.addRoundedRect(in: CGRect(x: box.minX + CGFloat(i) * 7, y: box.midY - h / 2, width: 4, height: max(4, h)), cornerSize: CGSize(width: 2, height: 2))
-        }
-        c.fill(bars, with: .color(ink))
-    }
-
-    private func scope(_ c: GraphicsContext, _ size: CGSize, _ t: Double) {
-        var line = Path()
-        for i in 0...80 {
-            let u = Double(i) / 80, y = sin(u * 19 - t * 5) * sin(u * .pi) * (0.55 + 0.4 * sin(t * 1.3 + u * 4))
-            let p = CGPoint(x: u * size.width, y: size.height * (0.5 - 0.46 * y))
-            if i == 0 { line.move(to: p) } else { line.addLine(to: p) }
-        }
-        c.stroke(line, with: .color(ink), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
-    }
-
-    private func cast(_ c: GraphicsContext, _ size: CGSize, _ names: [String], _ t: Double, talking: Int?) {
-        let side = min(size.height * 0.92, size.width / CGFloat(names.count) - 4)
-        for (i, name) in names.enumerated() {
-            guard let art = Sprite.image(name) else { continue }
-            let up = talking == nil ? abs(sin(t * 1.6 + Double(i) * 1.1)) * 0.5 : talking == i ? abs(sin(t * 7)) : 0
-            let box = CGRect(x: CGFloat(i) * (size.width / CGFloat(names.count)), y: size.height - side - CGFloat(up) * size.height * 0.08, width: side, height: side)
-            c.draw(Image(uiImage: art).interpolation(.none), in: box)
         }
     }
 }
@@ -308,7 +319,7 @@ private struct DoorArt: View {
     private static var seen: [String: UIImage] = [:]
     static func image(_ name: String) -> UIImage? {
         if let hit = seen[name] { return hit }
-        let made = UIImage(contentsOfFile: Bundle.main.bundleURL.appending(path: "art/\(name).png").path)
+        let made = UIImage(contentsOfFile: Bundle.main.bundleURL.appending(path: "art/" + (name.contains(".") ? name : name + ".png")).path)
         seen[name] = made
         return made
     }

@@ -21,6 +21,9 @@ struct AIModel: Identifiable, Sendable {
     let bytes: Int64?     // nil: it is part of iOS
     var source: ModelSource? = nil   // nil: built in
     var notice = ""       // what its license asks us to say in the credits
+    /// Whether another app could use the very same files. Core ML packages are prepared for one phone and one app, so those stay here.
+    var shareable: Bool { source.map { !$0.compiles } ?? false }
+    var pieces: [SharedNote.Piece] { source?.files.map { .init(path: $0.path, bytes: $0.bytes, sha256: $0.sha256) } ?? [] }
     var credit: String { notice.isEmpty ? name : "\(name), \(notice)" }
 }
 
@@ -93,6 +96,8 @@ extension AIModel {
     private nonisolated static let root = URL.applicationSupportDirectory.appending(path: "models")
 
     private init() {
+        sharing = SharedModels.reopen()
+        lostFolder = !sharing && UserDefaults.standard.data(forKey: SharedModels.savedAs) != nil
         for model in AIModel.all { look(model) }
         measure()
     }
@@ -100,9 +105,90 @@ extension AIModel {
     func state(_ model: AIModel) -> State { model.source == nil ? .ready : states[model.id] ?? .missing }
     func share(_ model: AIModel) -> Double { state(model) == .ready ? 1 : Double(arrived[model.id] ?? 0) / Double(max(1, model.source?.bytes ?? 1)) }
     nonisolated static func folder(_ model: AIModel) -> URL {
-        model.source == nil ? Bundle.main.bundleURL.appending(path: "models/\(model.id)") : root.appending(path: model.id)
+        model.source == nil ? Bundle.main.bundleURL.appending(path: "models/\(model.id)") : SharedModels.place(model.id) ?? own(model)
     }
-    private nonisolated static func done(_ model: AIModel) -> URL { folder(model).appending(path: "ready") }
+    private nonisolated static func own(_ model: AIModel) -> URL { root.appending(path: model.id) }
+
+    // MARK: The folder shared with other apps
+    private(set) var sharing = false
+    private(set) var lostFolder = false   // one was picked before, and it cannot be found now
+    private(set) var shareTrouble = ""
+    func shared(_ model: AIModel) -> Bool { SharedModels.place(model.id) != nil }
+    /// Starts sharing: what we have goes into the folder, and what is already there is ours to use.
+    func share(in folder: URL) async {
+        shareTrouble = ""
+        do { try SharedModels.begin(folder) } catch { shareTrouble = error.localizedDescription; return }
+        sharing = true; lostFolder = false
+        for model in AIModel.all where model.shareable { if state(model) == .ready { await publish(model) } else { look(model) } }
+        measure(); print("SHARING in \(folder.lastPathComponent)")
+    }
+    /// Goes back to our own copies. The folder and what is in it stay.
+    func stopSharing() async {
+        shareTrouble = ""
+        for model in AIModel.all { if let from = SharedModels.place(model.id) {
+            do { try await Task.detached { try Self.bringHome(model, from) }.value } catch { shareTrouble = "Could not copy \(model.name) back. \(error.localizedDescription)"; return }
+        } }
+        SharedModels.end(); sharing = false; lostFolder = false
+        for model in AIModel.all { look(model) }
+        measure()
+    }
+    /// Takes a model the person already has somewhere in Files. Only the exact files we have tested are let in, going by their fingerprints. Answers what happened, in words.
+    func adopt(from place: URL) async -> String {
+        let scoped = place.startAccessingSecurityScopedResource(), wanted = AIModel.all.filter { $0.source != nil && state($0) == .missing && work[$0.id] == nil }
+        defer { if scoped { place.stopAccessingSecurityScopedResource() } }
+        guard !wanted.isEmpty else { return "Every model we know is on this iPhone already." }
+        var best = "Nothing in there matches a model we have tested, so none of it was used."
+        for model in wanted {
+            guard let source = model.source, fits(model) else { continue }
+            states[model.id] = .finishing
+            let pieces = model.pieces, outcome = await Task.detached { () -> Result<Int, Error> in
+                let found = SharedModels.match(pieces, in: place)
+                guard found.count == pieces.count else { return .success(found.values.reduce(0) { n, _ in n + 1 }) }
+                return Result {
+                    let disk = FileManager.default, to = Self.own(model)
+                    try? disk.removeItem(at: to)
+                    for (path, from) in found { let at = to.appending(path: path); try disk.createDirectory(at: at.deletingLastPathComponent(), withIntermediateDirectories: true); try disk.copyItem(at: from, to: at) }
+                    try source.address.absoluteString.write(to: to.appending(path: "version"), atomically: true, encoding: .utf8)
+                    return found.count
+                }
+            }.value
+            switch outcome {
+            case .success(let n) where n == pieces.count:
+                do { try await Self.finish(model, source); look(model); await publish(model); measure(); return "\(model.name) is ready. Every file matched." } catch { best = "\(model.name) matched, but could not be made ready. \(error.localizedDescription)" }
+            case .success(let n): if n > pieces.count / 2 { best = "\(n) of the \(pieces.count) files for \(model.name) are in there. It needs all of them, just as they were published." }
+            case .failure(let error): best = "\(model.name) matched, but could not be copied. \(error.localizedDescription)"
+            }
+            look(model)
+        }
+        return best
+    }
+    /// The folder may have changed while another app was in front.
+    func refresh() { guard sharing else { return }; for model in AIModel.all where model.shareable && work[model.id] == nil && drawing != model.id { look(model) } }
+
+    private func publish(_ model: AIModel) async {
+        guard sharing, let source = model.source, model.shareable, SharedModels.place(model.id) == nil else { return }
+        let note = SharedNote(name: model.name, publisher: model.maker.components(separatedBy: ",")[0], source: source.address.absoluteString, license: model.license, files: model.pieces, addedBy: Release.name)
+        do {
+            try await Task.detached {
+                var place = SharedModels.find(note.files)
+                if let found = place, !SharedModels.check(model.id, note.files, in: found) { place = nil }
+                if place == nil { let made = try SharedModels.add(note, from: Self.own(model)); guard SharedModels.check(model.id, note.files, in: made) else { throw SharedModels.Trouble(errorDescription: "The copy came out damaged.") } }
+                try FileManager.default.removeItem(at: Self.own(model))
+            }.value
+        } catch { shareTrouble = "\(model.name) could not be shared, so it stays with this app. \(error.localizedDescription)"; print("SHARE_FAILED \(error)") }
+        look(model)
+    }
+    private nonisolated static func bringHome(_ model: AIModel, _ from: URL) throws {
+        guard let source = model.source else { return }
+        let to = own(model), disk = FileManager.default
+        if disk.fileExists(atPath: to.path) { try disk.removeItem(at: to) }
+        for file in source.files { let at = to.appending(path: file.path); try disk.createDirectory(at: at.deletingLastPathComponent(), withIntermediateDirectories: true); try disk.copyItem(at: from.appending(path: file.path), to: at) }
+        try source.address.absoluteString.write(to: to.appending(path: "version"), atomically: true, encoding: .utf8)
+        var kept = to, values = URLResourceValues(); values.isExcludedFromBackup = true
+        try kept.setResourceValues(values)
+        try source.address.absoluteString.write(to: to.appending(path: "ready"), atomically: true, encoding: .utf8)
+    }
+    private nonisolated static func done(_ model: AIModel) -> URL { own(model).appending(path: "ready") }
 
     func measure() {
         let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey]
@@ -120,7 +206,20 @@ extension AIModel {
         guard let source = model.source else { return }
         let version = try? String(contentsOf: Self.done(model), encoding: .utf8)
         states[model.id] = version == source.address.absoluteString ? .ready : .missing
-        arrived[model.id] = states[model.id] == .ready ? source.bytes : source.files.reduce(0) { $0 + min($1.bytes, Fetch.size(Self.folder(model).appending(path: $1.path))) }
+        arrived[model.id] = states[model.id] == .ready ? source.bytes : source.files.reduce(0) { $0 + min($1.bytes, Fetch.size(Self.own(model).appending(path: $1.path))) }
+        guard sharing, model.shareable, states[model.id] != .ready else { return }
+        // Another app may have it already. It is ready once every byte is checked, and checked again only when it moved.
+        guard let place = SharedModels.find(model.pieces) else { SharedModels.distrust(model.id); return }
+        arrived[model.id] = source.bytes
+        if SharedModels.place(model.id)?.standardizedFileURL == place.standardizedFileURL { states[model.id] = .ready; return }
+        states[model.id] = .finishing
+        let pieces = model.pieces, id = model.id
+        work[id] = Task {
+            let good = await Task.detached { SharedModels.check(id, pieces, in: place) }.value
+            work[id] = nil; states[id] = good ? .ready : .missing
+            if !good { arrived[id] = 0; trouble[id] = "The copy in the shared folder is damaged. Download it again." }
+            print("SHARED_COPY \(id) \(good ? "checked" : "damaged")")
+        }
     }
 
     func download(_ model: AIModel) {
@@ -135,7 +234,7 @@ extension AIModel {
                 var before: Int64 = 0
                 for file in source.files {
                     let start = before
-                    try await Fetch.file(file, from: source.address, into: Self.folder(model)) { here in Task { @MainActor in if self.states[model.id] == .loading { self.arrived[model.id] = start + here } } }
+                    try await Fetch.file(file, from: source.address, into: Self.own(model)) { here in Task { @MainActor in if self.states[model.id] == .loading { self.arrived[model.id] = start + here } } }
                     before += file.bytes
                 }
                 try Task.checkCancellation()
@@ -145,7 +244,9 @@ extension AIModel {
             } catch let error as URLError where error.code == .cancelled {
             } catch { trouble[model.id] = Self.words(error); print("DOWNLOAD_FAILED \(model.id) \(error)") }
             work[model.id] = nil
-            look(model); measure()
+            look(model)
+            if state(model) == .ready { await publish(model) }
+            measure()
             Awake.end()
             print("DOWNLOAD \(model.id) \(state(model)) \(arrived[model.id] ?? 0) bytes")
         }
@@ -156,13 +257,16 @@ extension AIModel {
     func canRemove(_ model: AIModel) -> Bool { model.source != nil && work[model.id] == nil && drawing != model.id && (arrived[model.id] ?? 0) > 0 }
     func remove(_ model: AIModel) {
         guard canRemove(model) else { return }
-        do { try FileManager.default.removeItem(at: Self.folder(model)); trouble[model.id] = nil } catch { trouble[model.id] = "Could not remove it. \(error.localizedDescription)" }
+        do {
+            if let place = SharedModels.place(model.id) { try SharedModels.remove(place); SharedModels.distrust(model.id) } else { try FileManager.default.removeItem(at: Self.own(model)) }
+            trouble[model.id] = nil
+        } catch { trouble[model.id] = "Could not remove it. \(error.localizedDescription)" }
         look(model); measure()
     }
 
     /// Files from another version of the model are never mixed with this one's.
     private nonisolated static func clearOldVersion(_ model: AIModel, _ source: ModelSource) throws {
-        let folder = folder(model), note = folder.appending(path: "version"), disk = FileManager.default
+        let folder = own(model), note = folder.appending(path: "version"), disk = FileManager.default
         if (try? String(contentsOf: note, encoding: .utf8)) == source.address.absoluteString { return }
         if disk.fileExists(atPath: folder.path) { try disk.removeItem(at: folder) }
         try disk.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -170,7 +274,7 @@ extension AIModel {
     }
 
     private nonisolated static func finish(_ model: AIModel, _ source: ModelSource) async throws {
-        let folder = folder(model)
+        let folder = own(model)
         if source.compiles {
             for package in Set(source.files.compactMap { $0.path.split(separator: "/").first }.filter { $0.hasSuffix(".mlpackage") }) {
                 let made = try await MLModel.compileModel(at: folder.appending(path: String(package)))
@@ -227,7 +331,7 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
             }
         }
         try Task.checkCancellation()
-        let good = try await Task.detached { try fingerprint(part) == file.sha256 }.value
+        let good = try await Task.detached { try SharedModels.fingerprint(part) == file.sha256 }.value
         try Task.checkCancellation()
         guard size(home) == file.bytes, good else { try? disk.removeItem(at: part); throw Wrong(errorDescription: "\(home.lastPathComponent) arrived damaged. Try again.") }
         try disk.moveItem(at: part, to: home)
@@ -268,13 +372,5 @@ private final class Fetch: NSObject, URLSessionDataDelegate, @unchecked Sendable
     }
     private func wait(_ c: CheckedContinuation<Void, Error>) {
         if let early = turn.withLock({ () -> Result<Void, Error>? in if outcome == nil { end = c }; return outcome }) { c.resume(with: early) }
-    }
-
-    private static func fingerprint(_ url: URL) throws -> String {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hash = SHA256()
-        while try autoreleasepool(invoking: { guard let d = try handle.read(upToCount: 4 << 20), !d.isEmpty else { return false }; hash.update(data: d); return true }) {}
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

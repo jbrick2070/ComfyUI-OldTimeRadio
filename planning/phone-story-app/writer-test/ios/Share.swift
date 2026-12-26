@@ -124,7 +124,7 @@ struct ShareSheet: View {
         .interactiveDismissDisabled(shop.working)
         .task(id: asked) { found() }
         .task(id: shelf.shrinking.contains(id)) { if !shelf.shrinking.contains(id), let item, let file = shelf.file(id) { sound = Delivery.copy(file, item.title) } }
-        .onAppear { if let item, let script = item.script { words = Delivery.write(script.paper, item.title, "txt"); titles = shelf.reel(id).flatMap { Delivery.write($0.srt, item.title, "srt") } } }
+        .onAppear { if let item, let script = item.script { words = Delivery.write(script.paper + "\nMade with AI in \(Release.line)\n", item.title, "txt"); titles = shelf.reel(id).flatMap { Delivery.write($0.srt, item.title, "srt") } } }
         .onChange(of: phase) { if phase == .background { shop.leave() } }
         .onDisappear { shop.stop() }
     }

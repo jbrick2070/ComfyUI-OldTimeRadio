@@ -40,7 +40,7 @@ struct BenchShow {
 struct BenchScore: Codable {
     var round = "", id = "", name = "", license = "", ships = true   // ships: its license allows it in a paid app
     var bytes: Int64 = 0, load = 0.0, run = 0.0, per = "", peak = 0, before = 0, heat = 0, machine = ""
-    var marks: [String: Double] = [:], notes = "", files: [String] = [], trouble = ""
+    var marks: [String: Double] = [:], notes = "", files: [String] = [], trouble = "", app = Release.line
 }
 
 /// One model, or the plain code it has to beat.

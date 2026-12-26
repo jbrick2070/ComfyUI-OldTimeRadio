@@ -88,7 +88,7 @@ struct ModelCard: View {
         .padding(14).background(RoundedRectangle(cornerRadius: 14).fill(chosen == true ? Ink.velvet : Ink.panel))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Ink.gold.opacity(chosen == true ? 1 : 0), lineWidth: 2))
         .sheet(isPresented: $reading) { ModelStory(model: model) }
-        .confirmationDialog("Remove \(model.name)? You can download it again.", isPresented: $asking, titleVisibility: .visible) {
+        .confirmationDialog(store.shared(model) ? "Remove \(model.name)? It is in the shared folder, so other apps lose it too." : "Remove \(model.name)? You can download it again.", isPresented: $asking, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { store.remove(model) }
         }
     }
@@ -109,7 +109,7 @@ struct ModelCard: View {
     private var status: some View {
         Group {
             switch state {
-            case .ready: Text(model.bytes == nil ? "Part of iOS" : model.source == nil ? "Built in, \(size)" : "On this iPhone, \(size)")
+            case .ready: Text(model.bytes == nil ? "Part of iOS" : model.source == nil ? "Built in, \(size)" : store.shared(model) ? "In your shared folder, \(size)" : "On this iPhone, \(size)")
             case .loading: Text("\(Int(store.share(model) * 100))% of \(size)").monospacedDigit()
             case .finishing: Text("Getting it ready")
             case .missing: Text(store.share(model) > 0 ? "Paused at \(Int(store.share(model) * 100))% of \(size)" : "Download needed, \(size)")
@@ -160,11 +160,56 @@ struct ModelsPage: View {
                     Text("These are real AI models with real names. They all run on this iPhone.").font(Face.text(.body))
                     RoomLeft()
                     ForEach(AIModel.all) { ModelCard(model: $0) }
+                    MoreWays()
                     Text("The icons are ours, not the makers’ logos.").font(Face.text(.footnote))
                 }.padding(.horizontal, 20).padding(.bottom, 40)
             }
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.foregroundStyle(Ink.gold) } }
         }.foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark)
+    }
+}
+
+/// For those who like to look under the hood. Nobody needs any of this: the Download buttons do it all.
+struct MoreWays: View {
+    private let store = ModelStore.shared
+    private enum Ask { case share, adopt }
+    @State private var open = Trial.words.contains("moreways")
+    @State private var asked = Ask.share
+    @State private var picking = false
+    @State private var stopping = false
+    @State private var busy = false
+    @State private var news = ""
+    var body: some View {
+        DisclosureGroup(isExpanded: $open) {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Use a model you already have").font(Face.text(.headline))
+                    Text("Did you download NanoDiffuser or Nitro-E before? Show us its folder. We check every file’s SHA-256 and take only the exact files we have tested.").font(Face.text(.subheadline))
+                    Button { asked = .adopt; picking = true } label: { Text("Find it in Files").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(busy)
+                    if !news.isEmpty { Text(news).font(Face.text(.callout, bold: true)) }
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Share models with other apps").font(Face.text(.headline))
+                    Text(store.sharing ? "NanoDiffuser is kept in your “AI Models” folder. Other apps you allow can use it, so it is not downloaded twice."
+                         : store.lostFolder ? "Your shared folder can’t be found. It may have been moved or deleted. Pick it again, or go on without it."
+                         : "Pick a place once, such as On My iPhone. This app makes an “AI Models” folder there, and other apps can use what is in it.").font(Face.text(.subheadline))
+                    Text("Nitro-E is made ready for this app alone, so it stays here.").font(Face.text(.footnote)).foregroundStyle(Ink.hint)
+                    if !store.sharing { Button { asked = .share; picking = true } label: { Text("Pick a place").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(busy) }
+                    if store.sharing || store.lostFolder { Button { stopping = true } label: { Text("Stop sharing").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true)).disabled(busy) }
+                    if !store.shareTrouble.isEmpty { Text(store.shareTrouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
+                }
+                if busy { HStack { ProgressView().tint(Ink.gold); Text("Checking every file").font(Face.text(.callout)) } }
+            }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
+        } label: { Text("More ways to get models").font(Face.text(.headline)).foregroundStyle(Ink.cream).frame(minHeight: 44) }
+        .tint(Ink.gold).padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
+            guard case .success(let folder) = result else { return }
+            busy = true
+            Task { if asked == .share { await store.share(in: folder) } else { news = await store.adopt(from: folder) }; busy = false }
+        }
+        .confirmationDialog("This app takes its own copies back. The folder and its models stay where they are.", isPresented: $stopping, titleVisibility: .visible) {
+            Button("Stop sharing") { busy = true; Task { await store.stopSharing(); busy = false } }
+        }
     }
 }

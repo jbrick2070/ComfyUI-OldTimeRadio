@@ -6,6 +6,9 @@ cd "$(dirname "$0")"
 : "${IPHONE:?set IPHONE to the device identifier}"
 : "${TEAM:?set TEAM to the Apple team id}"
 ID=com.jbrick2070.storywritertest
+# The one place the version is written. MARK names the exact source; it comes from git, or from a file named MARK beside this one.
+read -r VERSION BUILD < VERSION
+MARK=${MARK:-$(cat MARK 2>/dev/null || git rev-parse --short=8 HEAD 2>/dev/null || true)}
 APP=build/WriterTest.app
 rm -rf build
 mkdir -p "$APP"
@@ -26,7 +29,7 @@ cp "$MINI"/m-p1/model.onnx "$MINI"/{vocab.json,palette.bin,LICENSE,NOTICE} "$APP
 : "${LIPS:?set LIPS}"
 mkdir -p "$APP/models/lipsync"
 cp "$LIPS/lipsync_student_offline_int8.onnx" "$APP/models/lipsync/lipsync.onnx"; cp "$LIPS/slaney_mel_fb.bin" "$APP/models/lipsync/"
-cp -R ../art "$APP/"
+cp -R ../art licenses "$APP/"
 # The AI band is added when $MUSIC names a folder holding its three models, codebooks, start.bin and band.bin.
 if [ -n "${MUSIC:-}" ]; then
   mkdir -p "$APP/music"
@@ -48,8 +51,10 @@ cat > "$APP/Info.plist" <<P
 <key>CFBundleExecutable</key><string>WriterTest</string>
 <key>CFBundleName</key><string>Writer Test</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
+<key>CFBundleVersion</key><string>$BUILD</string>
+<key>SourceMark</key><string>$MARK</string>
+<key>CFBundleDisplayName</key><string>Writer Test</string>
 <key>MinimumOSVersion</key><string>26.0</string>
 <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
 <key>UIDeviceFamily</key><array><integer>1</integer></array>
