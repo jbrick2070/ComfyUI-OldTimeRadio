@@ -29,6 +29,12 @@ enum AIDirector {
     /// Trouble that goes away by itself, such as a busy model, as opposed to a refusal.
     private static func passing(_ error: any Error) -> Bool {
         if error is CancellationError { return true }
+        if #available(iOS 27, macOS 27, *) {   // iOS 27 has its own names for these
+            if case .rateLimited? = error as? LanguageModelError { return true }
+            if case .timeout? = error as? LanguageModelError { return true }
+            if case .assetsUnavailable? = error as? SystemLanguageModel.Error { return true }
+            if case .concurrentRequests? = error as? LanguageModelSession.Error { return true }
+        }
         return switch error as? LanguageModelSession.GenerationError { case .rateLimited, .assetsUnavailable, .concurrentRequests: true; default: false }
     }
     /// The whole show, a scene at a time. `ask` gets the rules, the request and how many answers it needs, and gives back each shot's direction by number, from 1.

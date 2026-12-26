@@ -19,7 +19,7 @@ Nothing here is submitted. Lines marked **Jeffrey** need his answer first.
 > MAKE
 > • Radio dramas with a full cast, sound effects and a band
 > • The same show with pictures: paper theater, or painted people in painted rooms
-> • A poster for every show, designed by the AI that read it
+> • A poster for every show, designed by AI when Apple Intelligence is on
 > • Single pictures of people, places and props
 > • Your own words, read out loud
 >
@@ -56,7 +56,7 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 
 > The app makes radio plays from an idea, with AI that runs on the device. There is no login and no server of ours. Nothing can be posted or sent to other users in the app; people can only save or share their own files with the system share sheet.
 >
-> To try it: tap Radio drama, choose Classics, choose a story, and tap Make the show. This works without Apple Intelligence and without a network. Then tap Watch. New stories (type an idea) need Apple Intelligence turned on.
+> To try it: tap Radio drama, choose Classics and tap a story. This works without Apple Intelligence and without a network. When the show is ready, tap Watch. New stories (type an idea) need Apple Intelligence turned on.
 >
 > Extra picture models are data files, not code. The size is shown and the download starts only when the person asks for it. Every file is checked against a known fingerprint.
 >
