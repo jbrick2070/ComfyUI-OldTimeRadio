@@ -68,6 +68,7 @@ import ImageIO
   // Old speech, with our own word list on top.
   let olden = Pronounce(lexicon: "think θ ˈ ɪ ŋ k\nmake m ˈ A k\nsing s ˈ ɪ ŋ\nsinge s ˈ ɪ n ʤ\nrun ɹ ˈ ʌ n\nsee s ˈ i\nseemed s ˈ i m d\nframed f ɹ ˈ A m d\nfallen f ˈ ɔ l ə n\nshould ʃ ˈ ʊ d\nis ɪ z\ndo d ˈ u\n'tis t ˈ ɪ z\ncrown k ɹ ˈ W n", british: false, extra: ["ay": "ˈI", "o'": "ə", "rosalind": "ɹˈɑzəlɪnd"])
   for (word, sounds) in [("seem'd", "sˈimd"), ("fram'd", "fɹˈAmd"), ("crown'd", "kɹˈWnd"), ("fall'n", "fˈɔlən"), ("think'st", "θˈɪŋkst"), ("runn'st", "ɹˈʌnst"), ("makest", "mˈAkəst"), ("singeth", "sˈɪŋəθ"), ("seest", "sˈiəst"), ("shouldst", "ʃˈʊdst"), ("is't", "ɪst"), ("do't", "dˈut"), ("’Tis", "tˈɪz"), ("Ay", "ˈI"), ("o’", "ə"), ("O", "ˈO")] { ok(olden.word(word).sounds == sounds, "say \(word), got \(olden.word(word).sounds)") }
+  ok(Pronounce(lexicon: "dare d ˈ ɛ ː", british: true).word("darest").sounds == "dˈɛːɹɪst", "a British r comes back before a vowel")
   ok(olden.word("Rosalind's").sounds == "ɹˈɑzəlɪndz" && olden.word("Harvest'd").source == .guess, "a name of ours, and a word nobody knows")
   ok(us.line("the apple, the plan A.") == "ði ˈæpᵊl, ðə plˈæn A.", "the and A")
   ok(us.line("🎉 …") == "…" && us.line("").isEmpty, "nothing to say")

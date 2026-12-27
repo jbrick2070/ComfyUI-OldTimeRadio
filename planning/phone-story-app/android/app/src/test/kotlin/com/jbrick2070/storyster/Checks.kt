@@ -140,6 +140,7 @@ class Checks {
         val say = Pronounce(sequenceOf("hope h ˈ O p", "sing s ˈ ɪ ŋ", "air ˈ ɛ ɹ", "share ʃ ˈ ɛ ɹ"), false)
         assertEquals("hˈOpɪŋ", say.word("hoping").first); assertEquals("sˈɪŋz", say.word("sings").first); assertEquals("ˈɛɹʃˌɛɹ", say.word("Airshare").first)
         assertEquals("ˈɛfbˌi".length > 0, say.word("FBI").second == Pronounce.Source.Letters)
+        assertEquals("dˈɛːɹɪst", Pronounce(sequenceOf("dare d ˈ ɛ ː"), true).word("darest").first)   // a British r comes back before a vowel
         val old = Pronounce("think θ ˈ ɪ ŋ k|make m ˈ A k|sing s ˈ ɪ ŋ|singe s ˈ ɪ n ʤ|run ɹ ˈ ʌ n|see s ˈ i|seemed s ˈ i m d|framed f ɹ ˈ A m d|fallen f ˈ ɔ l ə n|should ʃ ˈ ʊ d|is ɪ z|do d ˈ u|'tis t ˈ ɪ z|crown k ɹ ˈ W n".split("|").asSequence(), false, mapOf("ay" to "ˈI", "o'" to "ə", "rosalind" to "ɹˈɑzəlɪnd"))   // old speech, with our own word list on top
         for ((word, sounds) in listOf("seem'd" to "sˈimd", "fram'd" to "fɹˈAmd", "crown'd" to "kɹˈWnd", "fall'n" to "fˈɔlən", "think'st" to "θˈɪŋkst", "runn'st" to "ɹˈʌnst", "makest" to "mˈAkəst", "singeth" to "sˈɪŋəθ", "seest" to "sˈiəst", "shouldst" to "ʃˈʊdst", "is't" to "ɪst", "do't" to "dˈut", "’Tis" to "tˈɪz", "Ay" to "ˈI", "o’" to "ə", "O" to "ˈO", "Rosalind's" to "ɹˈɑzəlɪndz")) assertEquals(word, sounds, old.word(word).first)
     }

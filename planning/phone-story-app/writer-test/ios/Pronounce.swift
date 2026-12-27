@@ -46,6 +46,9 @@ struct Pronounce {
         return s + ("ptkfθ".contains(last) ? "s" : "szʃʒʧʤ".contains(last) ? (british ? "ɪz" : "ᵻz") : "z")
     }
 
+    /// British voices drop the r of "dare", and say it again before a vowel: daring, darest.
+    private func linked(_ s: String, _ stem: String) -> String { british && stem.hasSuffix("r") && !s.hasSuffix("ɹ") ? s + "ɹ" : s }
+
     /// Builds plurals, possessives, -ed and -ing from a word that is in the list.
     private func ending(_ w: String) -> String? {
         func known(_ stems: [String]) -> String? { stems.lazy.filter { $0.count > 1 }.compactMap { list[$0] }.first }
@@ -72,7 +75,7 @@ struct Pronounce {
             // "hoping" is hope, but "singing" is sing: one vowel then one consonant means a dropped e.
             let stem = Array(cut(3)), v = Set("aeiou")
             let dropped = stem.count > 2 && !v.contains(stem[stem.count - 1]) && v.contains(stem[stem.count - 2]) && !v.contains(stem[stem.count - 3])
-            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3)] + doubled(3) + [cut(3, "e")]) { return s + "ɪŋ" }
+            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3)] + doubled(3) + [cut(3, "e")]) { return linked(s, cut(3)) + "ɪŋ" }
         }
         if n > 5, w.hasSuffix("ly"), let s = known([cut(2)]) { return s + "li" }
         // How Shakespeare's people talk: seem'd, fall'n, think'st, makest, singeth, shouldst, is't.
@@ -83,7 +86,7 @@ struct Pronounce {
         for (tail, sounds) in [("'st", "st"), ("est", british ? "ɪst" : "əst"), ("eth", british ? "ɪθ" : "əθ")] where n > 4 && w.hasSuffix(tail) {
             let stem = Array(cut(3)), v = Set("aeiou")
             let dropped = stem.count > 1 && (v.contains(stem[stem.count - 1]) || (stem.count > 2 && !v.contains(stem[stem.count - 1]) && v.contains(stem[stem.count - 2]) && !v.contains(stem[stem.count - 3])))
-            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3)] + doubled(3) + [cut(3, "e")]) ?? ending(cut(3)) { return s + sounds }
+            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3)] + doubled(3) + [cut(3, "e")]) ?? ending(cut(3)) { return (sounds == "st" ? s : linked(s, cut(3))) + sounds }
         }
         if n > 5, w.hasSuffix("dst") || w.hasSuffix("tst"), let s = list[cut(2)] ?? ending(cut(2)) { return s + "st" }
         if w.hasSuffix("'t"), let s = list[cut(2)] { return (s.hasSuffix("z") ? s.dropLast() + "s" : s) + "t" }

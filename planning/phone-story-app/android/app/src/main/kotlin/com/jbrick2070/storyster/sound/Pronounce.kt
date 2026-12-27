@@ -35,6 +35,9 @@ class Pronounce(lexicon: Sequence<String>, private val british: Boolean, extra: 
         return s + if (last in "ptkfθ") "s" else if (last in "szʃʒʧʤ") (if (british) "ɪz" else "ᵻz") else "z"
     }
 
+    /** British voices drop the r of "dare", and say it again before a vowel: daring, darest. */
+    private fun linked(s: String, stem: String) = if (british && stem.endsWith("r") && !s.endsWith("ɹ")) s + "ɹ" else s
+
     /** Builds plurals, possessives, -ed and -ing from a word that is in the list. */
     private fun ending(w: String): String? {
         fun known(stems: List<String>) = stems.filter { it.length > 1 }.firstNotNullOfOrNull { list[it] }
@@ -56,7 +59,7 @@ class Pronounce(lexicon: Sequence<String>, private val british: Boolean, extra: 
             val stem = cut(3)
             val v = "aeiou"
             val dropped = stem.length > 2 && stem[stem.length - 1] !in v && stem[stem.length - 2] in v && stem[stem.length - 3] !in v
-            known(if (dropped) listOf(cut(3, "e"), cut(3)) else listOf(cut(3)) + doubled(3) + cut(3, "e"))?.let { return it + "ɪŋ" }
+            known(if (dropped) listOf(cut(3, "e"), cut(3)) else listOf(cut(3)) + doubled(3) + cut(3, "e"))?.let { return linked(it, stem) + "ɪŋ" }
         }
         if (n > 5 && w.endsWith("ly")) known(listOf(cut(2)))?.let { return it + "li" }
         // How Shakespeare's people talk: seem'd, fall'n, think'st, makest, singeth, shouldst, is't.
@@ -65,7 +68,7 @@ class Pronounce(lexicon: Sequence<String>, private val british: Boolean, extra: 
             val stem = cut(3)
             val v = "aeiou"
             val dropped = stem.length > 1 && (stem.last() in v || (stem.length > 2 && stem[stem.length - 2] in v && stem[stem.length - 3] !in v))
-            (known(if (dropped) listOf(cut(3, "e"), stem) else listOf(stem) + doubled(3) + cut(3, "e")) ?: ending(stem))?.let { return it + sounds }
+            (known(if (dropped) listOf(cut(3, "e"), stem) else listOf(stem) + doubled(3) + cut(3, "e")) ?: ending(stem))?.let { return (if (sounds == "st") it else linked(it, stem)) + sounds }
         }
         if (n > 5 && (w.endsWith("dst") || w.endsWith("tst"))) (list[cut(2)] ?: ending(cut(2)))?.let { return it + "st" }
         if (w.endsWith("'t")) list[cut(2)]?.let { return (if (it.endsWith("z")) it.dropLast(1) + "s" else it) + "t" }
