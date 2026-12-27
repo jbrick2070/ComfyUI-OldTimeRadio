@@ -23,6 +23,7 @@ struct StudioView: View {
     @State private var deleting = false
     @State private var changing: Change?
     @State private var reading = false
+    @State private var wrong: Reported?
     @State private var sharing = false
     @State private var before = ""        // what was in the box before a sample took its place
     struct Change: Identifiable { let id = UUID(); let pages: Pages, replacing: String? }
@@ -40,6 +41,7 @@ struct StudioView: View {
             if studio.stage == .home { home } else { stage }
         }
         .statusBarHidden(studio.stage != .home)
+        .sheet(item: $wrong) { ReportPage(about: $0) }   // out here, so deleting the show does not pull the page away from under it
     }
 
     private var home: some View {
@@ -211,16 +213,21 @@ struct StudioView: View {
             }
             ViewThatFits(in: .horizontal) { HStack(spacing: 24) { extras }; VStack(spacing: 8) { extras }}.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .sheet(isPresented: $sharing) { ShareSheet(id: studio.shelfID) }
-            .sheet(isPresented: $reading) { if let script = studio.script { ScriptSheet(script: script) { pages in studio.home(); Task { try? await Task.sleep(for: .seconds(0.7)); changing = Change(pages: pages, replacing: nil) } } } }
+            .sheet(isPresented: $reading) { if let script = studio.script { ScriptSheet(script: script, item: kept) { pages in studio.home(); Task { try? await Task.sleep(for: .seconds(0.7)); changing = Change(pages: pages, replacing: nil) } } } }
             ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(Face.text(.callout)).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
+        if studio.stage == .failed, studio.script != nil { ReportButton { report() } }
         if studio.stage == .ready || studio.stage == .failed {
             ViewThatFits(in: .horizontal) { HStack(spacing: 12) { choices }; VStack(spacing: 10) { choices } }.padding(.horizontal, 16).padding(.vertical, 10)   // very large text stacks them
         }
     }
+    /// This show on the shelf, if it could be kept.
+    private var kept: ShelfItem? { Shelf.shared.items.first { $0.id == studio.shelfID } }
+    private func report() { wrong = kept.map { item in Reported(item) { Shelf.shared.delete(item.id) } } ?? Reported(title: studio.title, script: studio.script?.paper ?? "") }
     @ViewBuilder private var extras: some View {
         if studio.script != nil { Button("Script", systemImage: "doc.text") { reading = true } }
         Button("Share", systemImage: "square.and.arrow.up") { studio.pause(); sharing = true }.disabled(studio.mixing || studio.learning != nil || !studio.unkept.isEmpty)
+        Button("Report", systemImage: "flag") { studio.pause(); report() }.disabled(studio.mixing || studio.learning != nil).accessibilityLabel("Report a problem")
     }
     @ViewBuilder private var choices: some View {
         if studio.stage == .ready {

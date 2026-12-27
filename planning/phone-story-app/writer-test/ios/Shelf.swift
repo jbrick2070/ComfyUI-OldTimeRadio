@@ -11,6 +11,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     var script: Script? = nil  // what it was made from: the people, places and words. Older shows have none.
     var sheet: SoundSheet? = nil   // what the voices, sound effects and music did with it
     var app: String? = Release.line   // the version that made it. Older ones have none.
+    var reported: Date? = nil   // when somebody told the maker that something is wrong with it
 }
 
 @MainActor @Observable final class Shelf {
@@ -160,6 +161,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     /// False when it could not be kept; `trouble` says why. Something deleted meanwhile stays deleted.
     @discardableResult func keep(_ item: ShelfItem, sound: URL, voices: URL? = nil) -> Bool {
         guard !gone.contains(item.id) else { return true }
+        var item = item; item.reported = item.reported ?? items.first { $0.id == item.id }?.reported   // new music does not undo a report
         let next = folder(item.id).appending(path: "next \(item.sheet?.mix.uuidString ?? "").wav"), card = folder(item.id).appending(path: "item.json")
         let before = try? Data(contentsOf: card)
         do {   // everything that needs room is written first, so a full phone leaves the old one whole
@@ -236,6 +238,12 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         }
     }
 
+    /// Marks that it was reported. Only its card is written, so its sound and pictures are never at risk.
+    func report(_ id: UUID) {
+        guard let at = items.firstIndex(where: { $0.id == id }) else { return }
+        items[at].reported = .now
+        do { try JSONEncoder().encode(items[at]).write(to: folder(id).appending(path: "item.json"), options: .atomic) } catch { print("REPORT_NOT_MARKED \(error)") }
+    }
     func delete(_ id: UUID) {
         if onAir == id { stop() }
         do { try FileManager.default.removeItem(at: folder(id)) } catch { trouble = "Could not delete that. \(error.localizedDescription)"; return }

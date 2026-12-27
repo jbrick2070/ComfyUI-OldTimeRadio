@@ -25,6 +25,7 @@ struct Workshop: View {
     @State private var about = Trial.words.contains("about")
     @State private var screening: Screening?   // for tests
     @State private var sharing: ShelfItem?     // for tests
+    @State private var wrong: Reported?        // for tests
     private let shelf = Shelf.shared
 
     var body: some View {
@@ -48,8 +49,9 @@ struct Workshop: View {
         .sheet(isPresented: $about) { AboutPage().presentationSizing(.page) }
         .fullScreenCover(item: $screening) { TheaterView($0) }
         .sheet(item: $sharing) { ShareSheet(id: $0.id) }
+        .sheet(item: $wrong) { ReportPage(about: $0) }
         .onAppear { Release.log(); Delivery.sweep() }
-        .onChange(of: phase) { if phase == .active { ModelStore.shared.refresh() } }
+        .onChange(of: phase) { if phase == .active { ModelStore.shared.refresh(); Task { await Reports.shared.sendWaiting() } } }
         .onAppear {
             PaintShop.shared.busy = { [studio, reader, easel] in
                 studio.stage == .making || studio.learning != nil || studio.mixing ? "A show is being made. Painting opens up when it is done." : reader.working ? "The voices are busy reading. Painting opens up when they are done." : easel.working ? "A picture is being drawn. Painting opens up when it is done." : nil
@@ -103,6 +105,7 @@ struct Workshop: View {
             } catch { print("FILM_FAILED \(error)") }
             print("TEST_DONE")
         }
+        if let i = words.firstIndex(of: "report"), i + 1 < words.count { wrong = shelf.items.first { $0.title.hasPrefix(words[i + 1]) }.map { Reported($0) } ?? .app }   // "report Macbeth", or "report app"
         if let i = words.firstIndex(of: "share"), i + 1 < words.count, let item = shelf.items.first(where: { $0.title.hasPrefix(words[i + 1]) }) {   // "share Macbeth tall": opens its Share sheet, and makes that movie when a shape is named
             sharing = item
             if let shape = Shape.allCases.first(where: { words.contains($0.rawValue) }) {
@@ -330,20 +333,22 @@ private struct Scope: View {
 
 struct ShelfList: View {
     var added: () -> Void = {}
+    @State private var wrong: Reported?
     private let shelf = Shelf.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Your shelf").font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
             if !shelf.trouble.isEmpty { Text(shelf.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
             if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10, alignment: .top)], spacing: 10) { ForEach(shelf.items) { ShelfRow(item: $0, added: added) } }
-        }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10, alignment: .top)], spacing: 10) { ForEach(shelf.items) { ShelfRow(item: $0, added: added) { wrong = $0 } } }
+        }.sheet(item: $wrong) { ReportPage(about: $0) }   // not in a row, which goes away when its show is deleted
     }
 }
 
 struct ShelfRow: View {
     let item: ShelfItem
     var added: () -> Void = {}   // a script changed from this one is ready to be performed
+    var report: (Reported) -> Void
     private let shelf = Shelf.shared
     @State private var asking = false
     @State private var looking = false
@@ -384,6 +389,7 @@ struct ShelfRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(Face.text(.headline)).lineLimit(type.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.6)
                 Text(about).fixedSize(horizontal: false, vertical: true).font(Face.text(.subheadline)).foregroundStyle(Ink.cream.opacity(0.8))
+                if item.reported != nil { Label("Reported", systemImage: "flag.fill").font(Face.text(.footnote, bold: true)).foregroundStyle(Ink.red) }
                 if item.kind == .radio {   // under the title, where it always has room for its whole name
                     HStack(spacing: 10) {
                         if postered { playing(44) }
@@ -403,6 +409,7 @@ struct ShelfRow: View {
                 else if shelf.shrinking.contains(item.id) { Text("Getting ready to share") }
                 else if let file { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
                 if item.script != nil { Button("Read the script", systemImage: "doc.text") { reading = true } }
+                Button("Report a problem", systemImage: "flag") { shelf.stop(); report(Reported(item) { withAnimation(.snappy) { shelf.delete(item.id) } }) }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
             } label: { Image(systemName: "ellipsis").font(.system(size: 20)).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("More for \(item.title)")
@@ -410,7 +417,7 @@ struct ShelfRow: View {
         .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
         .task(id: shelf.shrinking.contains(item.id)) { if item.kind != .radio, !shelf.shrinking.contains(item.id) { file = shelf.file(item.id).flatMap { Delivery.copy($0, item.title) } } }
         .sheet(isPresented: $sharing) { ShareSheet(id: item.id) }
-        .sheet(isPresented: $reading) { if let script = item.script { ScriptSheet(script: script) { pages in Task { try? await Task.sleep(for: .seconds(0.7)); changing = pages } } } }
+        .sheet(isPresented: $reading) { if let script = item.script { ScriptSheet(script: script, item: item) { pages in Task { try? await Task.sleep(for: .seconds(0.7)); changing = pages } } } }
         .sheet(item: $changing) { AddBank($0) { bankID = $0; added() } }
         .confirmationDialog("Delete “\(item.title)”? This can’t be undone.", isPresented: $asking, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { withAnimation(.snappy) { shelf.delete(item.id) } }

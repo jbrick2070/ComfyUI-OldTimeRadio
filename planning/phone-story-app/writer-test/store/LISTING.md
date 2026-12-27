@@ -23,7 +23,7 @@ Build 1.0 (4), with Shakespeare, was submitted on December 27, 2026 at 1:15 AM P
 
 > Storyster is a little radio studio in your pocket. Type an idea, pick today's news, or open a classic. The app writes the script, casts the voices, plays every part, adds the sound effects and the music, and puts the cast on screen.
 >
-> Everything is made on your iPhone or iPad. No account, no ads, no tracking. Apart from the news and extra downloads, it all works in airplane mode.
+> Everything is made on your iPhone or iPad. No account, no ads, no tracking. Apart from the news, extra downloads and reports you send, it all works in airplane mode.
 >
 > MAKE
 > • Radio dramas with a full cast, sound effects and a band
@@ -62,19 +62,17 @@ Adults only, 18+, is the owner's choice. In the questionnaire: user-generated co
 
 ## Privacy
 
-Data collected: none. `PrivacyInfo.xcprivacy` says the same.
+Data collected: only what somebody puts in a report they send from the app's Report page (since 1.0 (5)). In App Store Connect that is Other User Content and Customer Support, for App Functionality, not linked to the person, no tracking. `PrivacyInfo.xcprivacy` says the same.
 
-**Privacy policy text**
-
-> Storyster collects nothing. Your ideas, scripts, shows and pictures are made on your device and stay there until you share them. There is no account, no ads and no tracking. The app goes online only to download an AI model you ask for (from Hugging Face), or to read headlines when you choose a news show or add a website. Those sites see an ordinary web request, as from a browser, and nothing about you or your stories from us. Delete a show and it is gone. Delete the app and everything is gone, except models you chose to keep in a shared folder.
-
-> Questions: Jeffrey Brick, jbrick2070@gmail.com. Effective December 2026.
+**Privacy policy text:** `privacy.html` in this folder is the only copy to edit. A push to `main` publishes it.
 
 **Privacy Policy URL:** https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/privacy.html (from `privacy.html` in this folder, linked on the About page)
 
 ## Notes for the reviewer
 
-> The app makes radio plays from an idea, with AI that runs on the device. There is no login and no server of ours. Nothing can be posted or sent to other users in the app; people can only save or share their own files with the system share sheet.
+> The app makes radio plays from an idea, with AI that runs on the device. There is no login. Nothing can be posted or sent to other users in the app; people can only save or share their own files with the system share sheet.
+>
+> To report something the AI made: tap Report under a finished show, the "…" menu on any card on the shelf, or Report a problem on the About page, the making pages, the script and the Share page. The report reaches the developer by email, with the reason and, if the person agrees, the script. A reported show can be deleted on the same page.
 >
 > To try it: tap Radio drama, choose Classics and tap a story. This works without Apple Intelligence and without a network. When the show is ready, tap Watch. New stories (type an idea) need Apple Intelligence turned on.
 >

@@ -99,6 +99,7 @@ struct ShareSheet: View {
     @State private var sound: URL?
     @State private var words: URL?
     @State private var titles: URL?
+    @State private var wrong: Reported?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     private let shelf = Shelf.shared, shop = MovieShop.shared
@@ -121,10 +122,12 @@ struct ShareSheet: View {
                     part("Sound", "waveform", sound, waiting: shelf.shrinking.contains(id))
                     if item?.script != nil { part("Script", "doc.text", words); part("Captions file", "captions.bubble", titles) }
                 }.disabled(shop.working)
+                if let item { ReportButton { wrong = Reported(item) }.disabled(shop.working) }
             }.padding(20).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Ink.cream).tint(Ink.gold).background(Ink.night.ignoresSafeArea()).presentationDetents([.large]).presentationSizing(.page).preferredColorScheme(.dark)
         .interactiveDismissDisabled(shop.working)
+        .sheet(item: $wrong) { ReportPage(about: $0) }
         .task(id: asked) { found() }
         .task(id: shelf.shrinking.contains(id)) { if !shelf.shrinking.contains(id), let item, let file = shelf.file(id) { sound = Delivery.copy(file, item.title) } }
         .onAppear { if let item, let script = item.script { words = Delivery.write(script.paper + "\nMade with AI in \(Release.line)\n", item.title, "txt"); titles = shelf.reel(id).flatMap { Delivery.write($0.srt, item.title, "srt") } } }
@@ -216,7 +219,8 @@ extension Shape {
 
 /// The words of a finished show, to read, share or turn into a script of one's own.
 struct ScriptSheet: View {
-    let script: Script, change: (Pages) -> Void
+    let script: Script, item: ShelfItem?, change: (Pages) -> Void   // no item when it could not be kept
+    @State private var wrong: Reported?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
@@ -230,6 +234,7 @@ struct ScriptSheet: View {
                     }
                     say(Script.announcer, script.closing)
                     Text(script.credit).font(Face.text(.footnote)).padding(.top, 10)
+                    ReportButton(words: "Report a problem with this script") { wrong = item.map { Reported($0) } ?? Reported(title: script.title, script: script.paper) }
                 }.padding(20).frame(maxWidth: 640, alignment: .leading).frame(maxWidth: .infinity)
             }
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)
@@ -238,6 +243,7 @@ struct ScriptSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.foregroundStyle(Ink.gold) }
             }
         }.foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark)
+        .sheet(item: $wrong) { ReportPage(about: $0) }
     }
     @ViewBuilder private func say(_ who: String, _ text: String) -> some View {
         if who.isEmpty { Label(text, systemImage: "speaker.wave.2").font(Face.text(.callout)).foregroundStyle(Ink.hint) }

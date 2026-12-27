@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Network
 @MainActor @main struct Checks { static func main() async {
   func ok(_ b: Bool, _ n: String) { print(b ? "ok  " : "FAIL", n) }
   let long = Reading.pieces("Hello there. " + String(repeating: "One two three, ", count: 40) + "end! \n\nBye")
@@ -471,6 +472,28 @@ import ImageIO
     do { _ = try await WriterRoom(banks: banks) { _, _, _ in throw Banks.Trouble(words: "RAW") }.write(mine, .idea("x")) { _ in } } catch { said = error.localizedDescription }
     ok(said.contains("Try again") && !said.contains("RAW"), "a writer that gives up says so plainly")
   }
+  do {
+  // Reports: what they say, and that none is lost, sent twice, or thought to have arrived when it has not.
+  let told = Report(kind: "Violent", words: "Too much & loud", title: "The Door", script: "MARA: Hello.", app: "Storyster 1.0")
+  ok(told.text == "Reason: Violent\n\nToo much & loud\n\nShow: The Door\n\nApp: Storyster 1.0\n\nMARA: Hello." && told.subject == "Storyster report: Violent", "a report says it all")
+  ok(Report(app: "A").text == "Reason: (pick one above)\n\nApp: A" && Report(script: String(repeating: "x", count: 20_000)).text.count < 12_100, "an empty report, and a very long one")
+  ok(Reports.safe("a&b=c+d é\n") == "a%26b%3Dc%2Bd%20%C3%A9%0A", "a report’s marks survive the trip")
+  let desk = FileManager.default.temporaryDirectory.appending(path: "reports \(UUID().uuidString).json"), away = Reports(file: desk, form: URL(string: "http://127.0.0.1:9/formResponse")!)
+  let first = try? await away.send(told), left = await away.waiting
+  ok(first == false && left == [told], "with no connection a report waits")
+  let post = Mailbox(); let port = await post.open()
+  let shut = Reports(file: desk, form: URL(string: "http://127.0.0.1:\(port)/closedform")!); await shut.sendWaiting()
+  let still = await shut.waiting
+  ok(still == [told] && post.letters.count == 1, "a closed form is not an arrival")
+  let near = Reports(file: desk, form: URL(string: "http://127.0.0.1:\(port)/formResponse")!), more = Report(kind: "Sexual", app: "B")
+  async let one = near.sendWaiting(); async let two = near.send(more); async let three: Void = near.sendWaiting()
+  await one; let came = try? await two; await three
+  let none = await near.waiting, letters = post.letters.dropFirst()
+  ok(came == true && none.isEmpty && letters.count == 2 && letters.first?.contains("Too%20much%20%26%20loud") == true && letters.last?.contains("Sexual") == true && !FileManager.default.fileExists(atPath: desk.path), "two at once arrive once each, in order")
+  let full = Reports(file: URL(filePath: "/dev/null/reports.json")); var lost = false
+  do { _ = try await full.send(told) } catch { lost = true }
+  ok(lost, "a report that cannot be kept says so")
+  }
   // Replays saved phone replies: checks <banks folder> <file with a JSON list of {"name", "text"}>
   if CommandLine.arguments.count > 2, let data = FileManager.default.contents(atPath: CommandLine.arguments[2]),
      let saved = try? JSONDecoder().decode([[String: String]].self, from: data) {
@@ -479,3 +502,25 @@ import ImageIO
     print("replayed \(real.count) acts at 12 lines, stuck: \(stuck)")
   }
 } }
+
+/// A little web server that takes letters slowly, for checking reports.
+final class Mailbox: @unchecked Sendable {
+  private let lock = NSLock(), line = try! NWListener(using: .tcp, on: .any)
+  private var got: [String] = []
+  var letters: [String] { lock.withLock { got } }
+  func open() async -> UInt16 {
+    line.newConnectionHandler = { [self] call in call.start(queue: .global()); read(call, Data()) }
+    await withCheckedContinuation { go in line.stateUpdateHandler = { if case .ready = $0 { go.resume() } }; line.start(queue: .global()) }
+    return line.port!.rawValue
+  }
+  private func read(_ call: NWConnection, _ before: Data) {
+    call.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [self] data, _, done, _ in
+      let all = before + (data ?? Data()), text = String(decoding: all, as: UTF8.self)
+      let long = text.split(separator: "\r\n").first { $0.lowercased().hasPrefix("content-length:") }.flatMap { Int($0.split(separator: ":")[1].trimmingCharacters(in: .whitespaces)) }
+      guard let long, let gap = text.range(of: "\r\n\r\n"), text[gap.upperBound...].utf8.count >= long else { if !done { read(call, all) }; return }
+      lock.withLock { got.append(String(text[gap.upperBound...])) }
+      Thread.sleep(forTimeInterval: 0.2)
+      call.send(content: Data("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".utf8), completion: .contentProcessed { _ in call.cancel() })
+    }
+  }
+}

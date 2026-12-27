@@ -24,6 +24,7 @@ struct AboutPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
     @State private var reading: Thanks?
+    @State private var wrong: Reported?
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -42,12 +43,13 @@ struct AboutPage: View {
                             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc").font(Face.text(.subheadline, bold: true)).foregroundStyle(Ink.gold)
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(14).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).contentShape(Rectangle())
                     }.buttonStyle(.plain).sensoryFeedback(.success, trigger: copied) { _, now in now }.accessibilityElement(children: .combine).accessibilityHint("Copies the version, for a message about a problem")
-                    part("Yours, and only yours", "Your ideas, scripts, shows and pictures are made on this \(Device.name) and stay on it until you share them. There is no account, no ads and no tracking, and we never see any of it.")
-                    part("When it uses the internet", "Only to download an extra AI you ask for, or to read the headlines when you choose a news show or add a website. Everything else works in airplane mode.")
+                    part("Yours, and only yours", "Your ideas, scripts, shows and pictures are made on this \(Device.name) and stay on it until you share them. There is no account, no ads and no tracking, and we never see any of it, unless you send us a report.")
+                    part("When it uses the internet", "Only to download an extra AI you ask for, to read the headlines when you choose a news show or add a website, or to send a report you wrote. Everything else works in airplane mode.")
                     part("Made by AI", "The people, voices, pictures and music are invented. Any likeness to a real person is chance. AI gets facts wrong, so do not take a story as news.")
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Questions").font(Face.text(.title3, bold: true)).accessibilityAddTraits(.isHeader)
+                        Text("Something wrong?").font(Face.text(.title3, bold: true)).accessibilityAddTraits(.isHeader)
                         Text("\(Release.name) is made by \(Release.maker). Write any time.").font(Face.text(.body))
+                        ReportButton { wrong = .app }
                         if let letter = Release.letter { Link(destination: letter) { Label(Release.contact, systemImage: "envelope").font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityHint("Starts an email") }
                         Link(destination: Release.privacy) { Label("Privacy policy", systemImage: "hand.raised").font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityHint("Opens the web page")
                     }
@@ -73,6 +75,7 @@ struct AboutPage: View {
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.foregroundStyle(Ink.gold) } }
             .navigationDestination(item: $reading) { LicensePage(one: $0) }
+            .sheet(item: $wrong) { ReportPage(about: $0) }
         }.foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark)
     }
     private func part(_ title: String, _ words: String) -> some View {

@@ -59,6 +59,7 @@ struct ReadView: View {
     @SceneStorage("words") private var words = ""
     @SceneStorage("voice") private var voice = 26
     @State private var page: (title: String, text: String)?   // the classic in the box, until its words are changed
+    @State private var wrong: Reported?
     @FocusState private var typing: Bool
     private let shelf = Shelf.shared
     private let shelves = Banks.shared.all.filter { $0.makes.contains(Make.audio.rawValue) && $0.source == .library }.compactMap { bank in (try? Banks.shared.stories(bank)).map { (bank: bank, stories: $0) } }
@@ -96,11 +97,12 @@ struct ReadView: View {
                 }
                 if let held { Text(held).font(Face.text(.callout)) }
                 if !reader.trouble.isEmpty { Text(reader.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
-                if let item = shelf.items.first(where: { $0.id == reader.last }) { ShelfRow(item: item) }
+                if let item = shelf.items.first(where: { $0.id == reader.last }) { ShelfRow(item: item) { wrong = $0 } }
                 ModelCredits(models: [.voices]).padding(.top, 10)
             }.page()
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
+        .sheet(item: $wrong) { ReportPage(about: $0) }
         .sensoryFeedback(.success, trigger: reader.last) { _, new in new != nil }
     }
 

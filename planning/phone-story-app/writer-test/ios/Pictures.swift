@@ -69,6 +69,7 @@ struct PicturesView: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var helping = false
     @State private var helpless = ""
+    @State private var wrong: Reported?
     @State private var before: (words: String, after: String)?
     private let store = ModelStore.shared
 
@@ -143,6 +144,7 @@ struct PicturesView: View {
                 Text("Who draws it?").font(Face.head(.title2)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 ForEach(AIModel.pictures) { one in ModelCard(model: one, chosen: one.id == painter) { painter = one.id } }
                 RoomLeft()
+                ReportButton { wrong = easel.done > 0 ? Reported(thing: "Picture", title: easel.words, by: "Drawn by \(easel.model.name)") : .app }.sheet(item: $wrong) { ReportPage(about: $0) }
             }.page()
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
@@ -175,6 +177,7 @@ struct PicturesView: View {
 struct PictureSheet: View {
     let item: ShelfItem, file: URL
     @State private var copy: URL?
+    @State private var wrong: Reported?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(spacing: 18) {
@@ -182,6 +185,7 @@ struct PictureSheet: View {
             if let art = UIImage(contentsOfFile: file.path) { Image(uiImage: art).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14)).accessibilityLabel(item.title) }
             Text(item.title).font(Face.text(.title3, bold: true)).multilineTextAlignment(.center)
             if let model = item.model { Text("Drawn by \(model)").font(Face.text(.callout)) }
+            ReportButton { wrong = Reported(item) }.sheet(item: $wrong) { ReportPage(about: $0) }
             Spacer()
             HStack(spacing: 12) {
                 ShareLink(item: copy ?? file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
