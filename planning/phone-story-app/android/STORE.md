@@ -1,6 +1,6 @@
 # The Google Play page, draft of December 26, 2026
 
-Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). Saved there: the listing with all eight pictures labeled as made with AI, the category, and every app content form except the content rating, which asks for a contact email. Also open: store contact details, the signed bundle and the closed test release (its testers group and countries are saved). Nothing is sent for review or public.
+Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). Saved there: the listing with all eight pictures labeled as made with AI, the category, and every app content form, the content rating included. The closed test has its testers group, countries, and a release draft with a name and notes. Still open: store contact details and the signed bundle, which Jeffrey adds himself. Nothing is sent for review or public.
 
 ## Words
 
@@ -44,7 +44,7 @@ Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick20
 
 ## Other forms
 
-- Content rating questionnaire: violence, language and fear yes, because stories are not filtered. Target age: 18 and over.
+- Content rating questionnaire, done December 26, 2026: violence, fear, sexual references, strong language, alcohol, tobacco and drug mentions yes, because stories are not filtered. Nothing of it is the app's main purpose, and none is shown in pictures. It gave Mature 17+ in North America, 14 in Brazil, 12 in Germany and Parental guidance in Europe. Target age: 18 and over.
 - AI-generated content: yes. Reporting is inside the app, on every show, script and story page, and on the About page.
 - Ads: no. News app: no. Health: no. Government: no. Sign-in: none needed.
 - No foreground service, and no permissions beyond the internet and network state.
