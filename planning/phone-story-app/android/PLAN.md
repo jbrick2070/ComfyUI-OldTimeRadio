@@ -43,6 +43,23 @@ voice speaks. The live screen shows the writing, then the booth.
 10. [x] Report page sends to a Google Form, tried from the Pixel. The privacy page says what a report contains
 11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. Version 1.0 (1) passed Google's review on December 26, 2026, and Testers Community started on it the same day. Still to do: 12 testers for 14 days in a row, then Jeffrey applies for production
 
+12. [x] Foldable phones, in 1.0 (2), not sent to Google yet. `ui/Fold.kt` picks a layout for the Watch screen from the window's size and the fold:
+
+| Held like this | What you see |
+|---|---|
+| Half open, standing | The picture above the fold, the script and buttons below it |
+| Half open, like a book | The picture on one side, the script on the other |
+| Closed flip phone | A pocket radio on the outside screen: who speaks, the line in large letters, Play |
+| Flat and wide | The picture with the script beside it |
+| Flat and tall | The picture with the script under it |
+
+    Folding keeps the show playing, also when Android stops the app for a moment. The script waits 6 s where you scrolled it, then follows again.
+    `androidx.window` 1.5.0 reports the fold; Compose already brought it, so the app did not grow. The look chooser and the news link are at the end of the script
+    where the buttons have no room for them. Other pages only fit the window.
+    Checked on the Pixel 8a with its window set to foldable sizes and a pretend fold: `am start --activity-single-top ... --es crease "across 468"`
+    (or `"down 375"`, in dp; test build only). Not tested: a real foldable, its hinge, or moving between its two screens. On a Galaxy Z Flip,
+    Samsung decides whether an app may open on the outside screen; Android 15 and later read our yes in the manifest.
+
 ## Version 1 is exactly this
 
 In: everything above. Not in: depth and painted panels, NanoDiffuser and Nitro, Magenta, an AI that directs the shots, Gemini Nano.

@@ -40,6 +40,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jbrick2070.storyster.App
@@ -55,6 +58,7 @@ import kotlin.math.pow
 @Composable fun Making(app: App) {
     val studio = app.studio
     val calm = calm()
+    val little = LocalConfiguration.current.screenHeightDp < 500   // the outside of a closed flip phone
     KeepAwake(studio.making)
     var stopping by remember { mutableStateOf(false) }
     BackHandler { if (studio.making) stopping = true else studio.home() }
@@ -76,11 +80,11 @@ import kotlin.math.pow
             if (studio.opening.isNotEmpty()) Words("Waking up ${studio.opening}…", color = Ink.gold)
             if (studio.at == At.Voices || studio.at == At.Mixing) Booth(studio, calm)
             if (studio.at == At.Failed) {
-                Words(studio.failure, color = Ink.red)
+                Words(studio.failure, Modifier.weight(1f, false).verticalScroll(rememberScrollState()), color = Ink.red)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Big("Try again", Modifier.weight(1f)) { studio.again() }; Big("Go back", Modifier.weight(1f), quiet = true) { studio.home() } }
             } else {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Clock(studio); if (studio.making) Link("Stop") { stopping = true } }
-                Small("Keep the app open while it works.")
+                if (!little) Small("Keep the app open while it works.")
             }
         }
     }
@@ -134,7 +138,7 @@ import kotlin.math.pow
     }
     val wave = studio.wave
     val shown by animateFloatAsState(if (wave.isEmpty()) 0f else studio.takes.toFloat(), if (calm) snap() else tween(500), label = "wave")
-    Canvas(Modifier.fillMaxWidth().height(72.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(if (LocalConfiguration.current.screenHeightDp < 500) 40.dp else 72.dp)) {
         val through = 1 - (studio.takes - shown).coerceIn(0f, 1f)
         val each = this.size.width / max(1, wave.size)
         wave.forEachIndexed { i, v -> if (i <= through * wave.size) { val h = max(3f, min(1f, v * 1.7f) * this.size.height); drawRect(Ink.gold, Offset(i * each, (this.size.height - h) / 2), Size(max(1f, each - 2), h)) } }

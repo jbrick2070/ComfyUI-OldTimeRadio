@@ -8,6 +8,8 @@ import com.jbrick2070.storyster.models.WriterEngine
 import com.jbrick2070.storyster.models.Stage
 import com.jbrick2070.storyster.share.*
 import com.jbrick2070.storyster.sound.*
+import com.jbrick2070.storyster.ui.Crease
+import com.jbrick2070.storyster.ui.Fold
 import com.jbrick2070.storyster.story.*
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -243,5 +245,22 @@ class Checks {
         val noise = PixelPainter.noise(20000, 7)
         assertEquals(0.0, noise.average(), 0.03); assertEquals(1.0, noise.map { it * it }.average(), 0.05)
         assertTrue(noise.contentEquals(PixelPainter.noise(20000, 7)))
+    }
+
+    /** Every way to hold a foldable, by the size of its window in dp. */
+    @Test fun folds() {
+        fun across(w: Int, h: Int, at: Int = h / 2, thick: Int = 0) = Fold.plan(w.toFloat(), h.toFloat(), Crease(false, at - thick / 2f, at + thick / 2f))
+        fun down(w: Int, h: Int, at: Int = w / 2, thick: Int = 0) = Fold.plan(w.toFloat(), h.toFloat(), Crease(true, at - thick / 2f, at + thick / 2f))
+        fun flat(w: Int, h: Int, shared: Boolean = false) = Fold.plan(w.toFloat(), h.toFloat(), null, shared)
+        assertEquals(Fold.Phone, flat(411, 914)); assertEquals(Fold.Turned, flat(914, 411))                       // Pixel 8a, and what a flip phone is when open
+        assertEquals(Fold.Phone, flat(411, 440, true)); assertEquals(Fold.Phone, flat(700, 411, true))            // half a screen keeps its buttons
+        assertEquals(Fold.Pocket, flat(361, 399)); assertEquals(Fold.Pocket, flat(424, 360))                      // outside a Flip and a Razr
+        assertEquals(Fold.Phone, flat(411, 960)); assertEquals(Fold.Phone, flat(411, 923))                        // outside a Fold: a normal phone
+        assertEquals(Fold.Tower, flat(750, 832)); assertEquals(Fold.Spread, flat(832, 750)); assertEquals(Fold.Tower, flat(712, 690)); assertEquals(Fold.Spread, flat(841, 701))
+        assertEquals(Fold.Tower, flat(800, 1280)); assertEquals(Fold.Spread, flat(1280, 800))                     // tablets
+        assertEquals(Fold.Laptop(468f, 24f), across(411, 960)); assertEquals(Fold.Laptop(338f, 24f), across(841, 701))
+        assertEquals(Fold.Book(363f, 24f), down(750, 832)); assertEquals(Fold.Book(540f, 34f), down(1114, 705, 557, 34))   // a real gap keeps its width
+        assertEquals(Fold.Book(468f, 24f), down(960, 411))                                                        // a flip phone held like a little book
+        assertEquals(Fold.Phone, across(411, 700, 60)); assertEquals(Fold.Spread, down(841, 701, 100))            // a fold near an edge leaves no room for two parts
     }
 }

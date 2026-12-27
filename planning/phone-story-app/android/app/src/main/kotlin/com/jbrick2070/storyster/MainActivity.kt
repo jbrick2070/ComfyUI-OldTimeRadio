@@ -1,5 +1,6 @@
 package com.jbrick2070.storyster
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -18,4 +19,5 @@ class MainActivity : ComponentActivity() {
         app.scope.launch { app.reports.send() }
         if (BuildConfig.APPLICATION_ID.endsWith(".test") && savedInstanceState == null) intent.getStringExtra("bank")?.let { id -> app.banks.bank(id)?.let { app.studio.start(it, intent.getStringExtra("choice") ?: app.banks.offers(it)[0].id) } }   // for tests
     }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
 }
