@@ -228,3 +228,4 @@
 2026-12-26 | Video | EverWorld-Omni-1.0 (H3 derivative, Compose2VA, int8_convrot 31.7 GiB ungated, territory licence) | WATCH | https://huggingface.co/EverWorld/EverWorld-Omni-1.0-ComfyUI
 2026-12-26 | Video | TBDub (Apache-2.0 lip-sync video-to-video, bf16 12.6 GB, no node) | WATCH | https://huggingface.co/TaoLiveAIGC/TBDub
 2026-12-26 | Upscale | RAVU 2x (ComfyUI core node, commit 42fcf290e, master-only, no tag, no model file) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/42fcf290e
+2026-12-27 | nothing new
