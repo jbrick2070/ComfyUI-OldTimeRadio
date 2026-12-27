@@ -186,7 +186,7 @@ struct PictureSheet: View {
             Text(item.title).font(Face.text(.title3, bold: true)).multilineTextAlignment(.center)
             if let model = item.model { Text("Drawn by \(model)").font(Face.text(.callout)) }
             ReportButton { wrong = Reported(item) }.sheet(item: $wrong) { ReportPage(about: $0) }
-            }.frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).defaultScrollAnchor(.center)
+            }.frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).defaultScrollAnchor(.center, for: .alignment)
             HStack(spacing: 12) {
                 ShareLink(item: copy ?? file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
                 Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(Big())
