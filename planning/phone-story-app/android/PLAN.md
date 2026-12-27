@@ -54,7 +54,7 @@ voice speaks. The live screen shows the writing, then the booth.
 | Flat and tall | The picture with the script under it |
 
     Folding keeps the show playing, also when Android stops the app for a moment. The script waits 6 s where you scrolled it, then follows again.
-    `androidx.window` 1.5.0 reports the fold; Compose already brought it, so the app did not grow. The look chooser and the news link are at the end of the script
+    `androidx.window` 1.5.0 reports the fold; Compose already brought it, so the app grew by only 49 KB. The look chooser and the news link are at the end of the script
     where the buttons have no room for them. Other pages only fit the window.
     Checked on the Pixel 8a with its window set to foldable sizes and a pretend fold: `am start --activity-single-top ... --es crease "across 468"`
     (or `"down 375"`, in dp; test build only). Not tested: a real foldable, its hinge, or moving between its two screens. On a Galaxy Z Flip,

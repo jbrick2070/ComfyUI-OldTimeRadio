@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -99,6 +100,7 @@ import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Someone who turned animations off gets no shaking, flashes or camera moves. */
@@ -186,13 +188,15 @@ private class Player(context: Context, app: App, show: Show, private val seconds
     val life = LocalLifecycleOwner.current
     val moved = remember(show.id) { longArrayOf(0, 0) }   // when the window last changed its size, and when that stopped a playing show
     // Folding can stop the app for a moment while it moves to the other screen. The show goes on there.
-    fun onward() { val (size, stop) = moved; if (stop > 0 && size > stop - 1000 && SystemClock.elapsedRealtime() - stop < 5000 && life.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { moved[1] = 0; if (!player.outdone) player.play() } }
+    val scope = rememberCoroutineScope()
+    fun onward() { val (size, stop) = moved; if (stop > 0 && size > stop - 1000 && SystemClock.elapsedRealtime() - stop < 5000 && life.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { moved[1] = 0; scope.launch { for (i in 0..4) { if (!player.outdone) { player.play(); break }; delay(200) } } } }   // its own last sound can linger for a moment
     val shape = LocalConfiguration.current.let { it.screenWidthDp to it.screenHeightDp }
     val first = remember(show.id) { shape }
     LaunchedEffect(shape) { if (shape != first || moved[0] > 0) { moved[0] = SystemClock.elapsedRealtime(); onward() } }
+    LaunchedEffect(player.playing) { if (player.playing) moved[1] = 0 }
     KeepAwake(player.playing)
     DisposableEffect(show.id) {
-        val leave = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { moved[1] = if (player.playing) SystemClock.elapsedRealtime() else 0; player.pause() } else if (event == Lifecycle.Event.ON_RESUME) onward() }
+        val leave = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) { moved[1] = if (player.playing) SystemClock.elapsedRealtime() else 0; player.pause() } else if (event == Lifecycle.Event.ON_RESUME) { onward(); if (moved[1] > 0) moved[1] = min(moved[1], SystemClock.elapsedRealtime() - 4000) } }   // the new size can come up to a second later
         val unplugged = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { moved[1] = 0; player.pause() } }
         life.lifecycle.addObserver(leave)
         context.registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
@@ -210,7 +214,7 @@ private class Player(context: Context, app: App, show: Show, private val seconds
         val side = plan == Fold.Turned
         LaunchedEffect(plan) { radio = plan == Fold.Pocket; controls = true }
         val tall = maxHeight; val full = maxWidth
-        val roomy = !side && tall > 600.dp
+        val roomy = !side && (tall > 600.dp || plan == Fold.Phone)
         val broad = minOf(maxWidth, tall * 16 / 9)
         Immersed(side)
         LaunchedEffect(side, controls, player.playing) { if (side && controls && player.playing && !context.getSystemService(android.view.accessibility.AccessibilityManager::class.java).isTouchExplorationEnabled) { delay(3500); controls = false } }

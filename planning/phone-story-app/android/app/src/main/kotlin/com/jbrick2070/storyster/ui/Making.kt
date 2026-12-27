@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -80,7 +81,7 @@ import kotlin.math.pow
             if (studio.opening.isNotEmpty()) Words("Waking up ${studio.opening}…", color = Ink.gold)
             if (studio.at == At.Voices || studio.at == At.Mixing) Booth(studio, calm)
             if (studio.at == At.Failed) {
-                Words(studio.failure, Modifier.weight(1f, false).verticalScroll(rememberScrollState()), color = Ink.red)
+                Words(studio.failure, Modifier.heightIn(max = if (little) 96.dp else 240.dp).verticalScroll(rememberScrollState()), color = Ink.red)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Big("Try again", Modifier.weight(1f)) { studio.again() }; Big("Go back", Modifier.weight(1f), quiet = true) { studio.home() } }
             } else {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Clock(studio); if (studio.making) Link("Stop") { stopping = true } }
