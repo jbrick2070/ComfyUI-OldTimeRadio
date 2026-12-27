@@ -27,4 +27,13 @@ if [ ! -f "$key" ]; then
 fi
 out="app/build/storyster-$(tr ' ' '-' < VERSION).aab"
 "$JAVA_HOME/bin/jarsigner" -keystore "$key" -signedjar "$out" "$bundle" upload
+# Names for crash reports, from the libraries that still carry them. Add it in Play Console: App bundle explorer, Downloads, Native debug symbols.
+python3 - "$out" <<'P'
+import struct, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z, zipfile.ZipFile(sys.argv[1].replace(".aab", "-symbols.zip"), "w", zipfile.ZIP_DEFLATED) as made:
+    for name in z.namelist():
+        if not name.endswith(".so"): continue
+        b = z.read(name); start = struct.unpack_from("<Q", b, 40)[0]; each, count = struct.unpack_from("<HH", b, 58)
+        if any(struct.unpack_from("<I", b, start + i * each + 4)[0] == 2 for i in range(count)): made.writestr(name.split("lib/", 1)[1], b)
+P
 "$JAVA_HOME/bin/jarsigner" -verify "$out" | grep -q "jar verified" && echo "Ready to upload: $PWD/$out"
