@@ -62,7 +62,7 @@ Adults only, 18+, is the owner's choice. In the questionnaire: user-generated co
 
 ## Privacy
 
-Data collected: only what somebody puts in a report they send from the app's Report page (since 1.0 (5)). In App Store Connect that is Other User Content and Customer Support, for App Functionality, not linked to the person, no tracking. `PrivacyInfo.xcprivacy` says the same.
+Data collected: only what somebody puts in a report they send from the app's Report page (since 1.0 (6)). In App Store Connect that is Other User Content and Customer Support, for App Functionality, not linked to the person, no tracking. `PrivacyInfo.xcprivacy` says the same.
 
 **Privacy policy text:** `privacy.html` in this folder is the only copy to edit. A push to `main` publishes it.
 

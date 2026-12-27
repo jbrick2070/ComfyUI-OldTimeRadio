@@ -12,8 +12,9 @@ struct Reported: Identifiable {
     /// The app itself, or words an AI showed anywhere.
     @MainActor static var app: Reported { Reported() }
     @MainActor init(_ item: ShelfItem, delete: (() -> Void)? = nil) {
+        // Only which AI did which job. The rest of the credits names the people in the story, who go only with the script.
         self.init(item: item.id, thing: item.kind == .pictures ? "Picture" : item.kind == .audio ? "Reading" : "Show", title: item.title, script: item.script?.paper ?? "",
-                  by: item.model.map { "Drawn by \($0)" } ?? Shelf.shared.reel(item.id)?.credits.map { "\($0.job) \($0.name)" }.joined(separator: ", ") ?? "", open: item.script.map(Self.open) ?? false, delete: delete)
+                  by: item.model.map { "Drawn by \($0)" } ?? Shelf.shared.reel(item.id)?.credits.filter { $0.job.hasSuffix(" by") }.map { "\($0.job) \($0.name)" }.joined(separator: ", ") ?? "", open: item.script.map(Self.open) ?? false, delete: delete)
     }
     /// A show that was made but could not be kept.
     @MainActor init(_ script: Script?, title: String) { self.init(title: title, script: script?.paper ?? "", open: script.map(Self.open) ?? false) }
