@@ -43,7 +43,7 @@ voice speaks. The live screen shows the writing, then the booth.
 10. [x] Report page sends to a Google Form, tried from the Pixel. The privacy page says what a report contains
 11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. Version 1.0 (1) passed Google's review on December 26, 2026, and Testers Community started on it the same day. Still to do: 12 testers for 14 days in a row, then Jeffrey applies for production
 
-12. [x] Foldable phones, in 1.0 (2), not sent to Google yet. `ui/Fold.kt` picks a layout for the Watch screen from the window's size and the fold:
+12. [x] Foldable phones, in 1.0 (2), sent to the closed test on December 26, 2026. `ui/Fold.kt` picks a layout for the Watch screen from the window's size and the fold:
 
 | Held like this | What you see |
 |---|---|
