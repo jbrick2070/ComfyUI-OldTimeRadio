@@ -1,6 +1,6 @@
 # The Google Play page, draft of December 26, 2026
 
-Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). Saved there: the listing with all eight pictures labeled as made with AI, the category, and every app content form, the content rating included. Version 1.0 (1), signed from commit 2dab5c79, was sent to Google for closed testing review on December 26, 2026. It goes live for the testers group by itself when Google approves it. Then Testers Community gets the join link. Nothing is public.
+Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). Saved there: the listing with all eight pictures labeled as made with AI, the category, and every app content form, the content rating included. Version 1.0 (1), signed from commit 2dab5c79, was sent to Google on December 26, 2026 and approved the same day. The closed test is live for the testers group. Testers Community got the join link that evening (Pro plan, 25 testers, day 0 of 16). Keep the test running: Google wants 12 testers for 14 days in a row. Nothing is public.
 
 ## Words
 

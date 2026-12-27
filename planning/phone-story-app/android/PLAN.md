@@ -41,7 +41,7 @@ voice speaks. The live screen shows the writing, then the booth.
 8. [x] Shots and shadow theater; pixel stage; mouths
 9. [x] Movie file (MediaCodec and MediaMuxer), share sheet
 10. [x] Report page sends to a Google Form, tried from the Pixel. The privacy page says what a report contains
-11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. Version 1.0 (1) was sent to Google for closed testing review on December 26, 2026. Still to do: give Testers Community the join link once it is live, 12 testers for 14 days, apply for production
+11. [ ] Bundle (152 MB to download), store text and pictures are ready: `release.sh`, `STORE.md`, `store/`. Version 1.0 (1) passed Google's review on December 26, 2026, and Testers Community started on it the same day. Still to do: 12 testers for 14 days in a row, then Jeffrey applies for production
 
 ## Version 1 is exactly this
 

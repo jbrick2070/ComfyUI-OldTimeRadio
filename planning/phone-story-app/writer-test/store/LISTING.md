@@ -1,6 +1,6 @@
 # The App Store page, draft of December 26, 2026
 
-Build 1.0 (2) was submitted on December 26, 2026 at 4:49 AM Pacific. Status then: Waiting for Review. After Apple approves, it goes live only when Jeffrey presses Release.
+Build 1.0 (3), with the radio icon and header, was submitted on December 26, 2026 at 6:03 PM Pacific. It replaced 1.0 (2), which was still waiting. Status then: Waiting for Review. After Apple approves, it goes live by itself.
 
 ## Words
 
@@ -14,7 +14,7 @@ Build 1.0 (2) was submitted on December 26, 2026 at 4:49 AM Pacific. Status then
 - **Marketing URL:** https://jbrick2070.github.io/ComfyUI-OldTimeRadio/
 - **Price:** Free, no in-app purchases, as MouthLife
 - **China mainland:** left out for version 1.0, as MouthLife
-- **Release:** manually, after Apple approves, as MouthLife
+- **Release:** automatically, as soon as Apple approves (Jeffrey, December 26, 2026)
 - **Sign-in required:** no
 - **Export compliance:** none of the algorithms mentioned; `ITSAppUsesNonExemptEncryption` is already false
 - **Category:** Entertainment. Second: Photo & Video.
@@ -84,8 +84,8 @@ Data collected: none. `PrivacyInfo.xcprivacy` says the same.
 
 ## Still to do
 
-1. **Jeffrey:** press Release after Apple approves.
-2. Then publish the accessibility draft.
+1. Nothing to press: it goes live when Apple approves.
+2. Once it is live, publish the accessibility draft.
 3. Test on a real iPad and a real iPhone Duo. The Mac is done: on December 26, 2026 the 1.0 (2) test build ran on an M6 Mac mini with macOS 27.2.1. It wrote and performed a new 3:25 comedy in 52 s, played it, drew pictures, made its movie and opened the Mac share menu. Mac stays on. Next version: the movie page says "The phone stays awake" and "made on this iPad" on a Mac. Apple Vision Pro is off: the app was not made for it (Jeffrey, December 26, 2026).
 4. Settled: Mini Pixel Art stays in. Its license is MIT; its training pictures came from another model (Krea). Jeffrey decided on December 26, 2026.
 5. Shakespeare is left out of the store build, because the Folger text is for noncommercial use. A public-domain text could bring it back.
