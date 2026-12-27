@@ -65,6 +65,10 @@ import ImageIO
   for (word, sounds) in [("hoping", "hˈOpɪŋ"), ("singing", "sˈɪŋɪŋ"), ("asked", "ˈæskt"), ("that's", "ðˈæts"), ("Airshare", "ˈɛɹʃˌɛɹ"), ("IVES", "ˈIvz"), ("SOTO", "sˈOtO"), ("Mara's", "mˈɑɹəz")] {
     ok(us.word(word).sounds == sounds, "say \(word)")
   }
+  // Old speech, with our own word list on top.
+  let olden = Pronounce(lexicon: "think θ ˈ ɪ ŋ k\nmake m ˈ A k\nsing s ˈ ɪ ŋ\nsinge s ˈ ɪ n ʤ\nrun ɹ ˈ ʌ n\nsee s ˈ i\nseemed s ˈ i m d\nframed f ɹ ˈ A m d\nfallen f ˈ ɔ l ə n\nshould ʃ ˈ ʊ d\nis ɪ z\ndo d ˈ u\n'tis t ˈ ɪ z\ncrown k ɹ ˈ W n", british: false, extra: ["ay": "ˈI", "o'": "ə", "rosalind": "ɹˈɑzəlɪnd"])
+  for (word, sounds) in [("seem'd", "sˈimd"), ("fram'd", "fɹˈAmd"), ("crown'd", "kɹˈWnd"), ("fall'n", "fˈɔlən"), ("think'st", "θˈɪŋkst"), ("runn'st", "ɹˈʌnst"), ("makest", "mˈAkəst"), ("singeth", "sˈɪŋəθ"), ("seest", "sˈiəst"), ("shouldst", "ʃˈʊdst"), ("is't", "ɪst"), ("do't", "dˈut"), ("’Tis", "tˈɪz"), ("Ay", "ˈI"), ("o’", "ə"), ("O", "ˈO")] { ok(olden.word(word).sounds == sounds, "say \(word), got \(olden.word(word).sounds)") }
+  ok(olden.word("Rosalind's").sounds == "ɹˈɑzəlɪndz" && olden.word("Harvest'd").source == .guess, "a name of ours, and a word nobody knows")
   ok(us.line("the apple, the plan A.") == "ði ˈæpᵊl, ðə plˈæn A.", "the and A")
   ok(us.line("🎉 …") == "…" && us.line("").isEmpty, "nothing to say")
   for (digits, words) in [("In 1984, we", "In nineteen eighty-four, we"), ("9:05", "nine oh five"), ("9:30.", "nine thirty."), ("3.5", "three point five"), ("the 21st", "the twenty-first"), ("$5", "five dollars"), ("1,250", "one thousand two hundred fifty"), ("1905", "nineteen oh five"), ("12", "twelve"), ("$1.50", "one dollar and fifty cents"), ("$5 million", "five million dollars"), ("$2.5 million", "two point five million dollars"), ("the 1980s", "the nineteen eighties"), ("the 2000s", "the two thousands"), ("1900s", "nineteen hundreds"), ("agent 007", "agent oh oh seven"), ("$1", "one dollar"), ("$1.5", "one point five dollars"), ("$5k", "five thousand dollars"), ("$0.25", "twenty-five cents"), ("$1,250", "one thousand two hundred fifty dollars")] {
@@ -105,11 +109,12 @@ import ImageIO
       var whole = Score.Style(rawValue: play.music) != nil
       for run in play.runs.indices {
         let made = try? await WriterRoom(banks: banks) { _, _, _ in throw Banks.Trouble(words: "a play must not use the AI") }.write(plays, .play(play, run: run)) { _ in }
-        let words = play.speeches[play.runs[run][0]...play.runs[run][1]].flatMap(\.lines)
-        whole = whole && made?.script.scenes[0].rows.map(\.text) == words && made!.script.cast.count > 1
+        let words = play.speeches[play.runs[run][0]...play.runs[run][1]].flatMap { s in s.lines.map { "\(s.who): \($0)" } }
+        whole = whole && made?.script.scenes[0].rows.map { "\($0.speaker): \($0.text)" } == words && made!.script.cast.count > 1
       }
       ok(whole, "\(offer.title), \(play.where): \(play.runs.count) passages, word for word")
     }
+    ok(plays.credit.contains("Standard Ebooks") && ((try? banks.offers(plays)) ?? []).count == 14, "Shakespeare: 14 scenes, from text anyone may use")
   }
   // The news: reading it, writing from it, and keeping real people out of it.
   let page = """

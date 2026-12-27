@@ -41,10 +41,10 @@ android {
 }
 kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21 } }
 
-/** The same data the iPhone reads, and the models that come inside the app. The Shakespeare text may not be sold, so it stays out. */
+/** The same data the iPhone reads, and the models that come inside the app. */
 val gather by tasks.registering(Sync::class) {
     into(made)
-    from(shared) { include("looks.json", "art/**", "banks/banks.json", "banks/*/*.json"); exclude("banks/shakespeare/**", "banks/*/notes.json", "banks/*/cuts_*.json") }
+    from(shared) { include("looks.json", "art/**", "banks/banks.json", "banks/*/*.json"); exclude("banks/*/sources.json", "banks/*/notes.json", "banks/*/cuts_*.json") }
     from(shared.resolve("ios/licenses")) { into("licenses") }
     from(place("kokoro")) { include("model.int8.onnx", "tokens.txt", "lexicon-us-en.txt", "lexicon-gb-en.txt"); into("kokoro") }
     from(place("mini").resolve("m-p1")) { include("model.onnx"); into("mini") }
@@ -58,10 +58,6 @@ val gather by tasks.registering(Sync::class) {
         RandomAccessFile(voices, "r").use { it.readFully(bytes) }
         val out = made.get().asFile
         out.resolve("kokoro/voices.bin").writeBytes(bytes)
-        val list = out.resolve("banks/banks.json")
-        @Suppress("UNCHECKED_CAST") val all = groovy.json.JsonSlurper().parse(list) as MutableMap<String, Any>
-        all["banks"] = (all["banks"] as List<*>).filter { (it as Map<*, *>)["id"] != "shakespeare" }
-        list.writeText(groovy.json.JsonOutput.toJson(all))
     }
 }
 tasks.named("preBuild") { dependsOn(gather) }

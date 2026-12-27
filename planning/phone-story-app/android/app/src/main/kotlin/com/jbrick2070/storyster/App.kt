@@ -25,12 +25,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import com.jbrick2070.storyster.story.json
 
 class App : Application() {
     val stage = Stage()
     val store by lazy { ModelStore(this) }
     val models by lazy {
-        Models(text("models.json"), mapOf("litertlm" to { card, place -> GemmaWriter(card, place) }, "kokoro" to { _, place -> KokoroVoices(place) }, "minipixel" to { _, place -> PixelPainter(place) }, "lipsync2d" to { _, place -> LipSync(place) }))
+        Models(text("models.json"), mapOf("litertlm" to { card, place -> GemmaWriter(card, place) }, "kokoro" to { _, place -> KokoroVoices(place, extra = json.decodeFromString(text("banks/shared/say.json"))) }, "minipixel" to { _, place -> PixelPainter(place) }, "lipsync2d" to { _, place -> LipSync(place) }))
             .also { store.look(it.all); if (it.faults.isNotEmpty()) Log.w("Storyster", "MODELS_LEFT_OUT ${it.faults}") }
     }
     val own by lazy { OwnBanks(File(filesDir, "banks")) }

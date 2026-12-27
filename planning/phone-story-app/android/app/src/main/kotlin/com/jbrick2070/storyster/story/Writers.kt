@@ -90,7 +90,7 @@ class WriterRoom(private val banks: Banks, private val ask: Ask) {
         tell(StoryEvent.Steps(listOf(WriteStep("THE TEXT", rows.size))))
         tell(StoryEvent.Step(0))
         tell(StoryEvent.Opened(Script(title = play.title, logline = play.announce, opening = "Tonight, ${play.title}, by William Shakespeare. ${play.announce}",
-            closing = "That was part of ${play.title}, ${play.where}, by William Shakespeare. The text is from the Folger Shakespeare. Good night.",
+            closing = "That was part of ${play.title}, ${play.where}, by William Shakespeare, in his own words. The text is from Standard Ebooks. Good night.",
             music = play.music, cast = play.cast.filter { it.name in heard }, scenes = listOf(Scene(play.place, play.picture, play.`object`)))))
         tell(StoryEvent.Kept(0, rows))
     }

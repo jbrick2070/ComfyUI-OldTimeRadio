@@ -6,7 +6,9 @@ set -euo pipefail
 APP=$(cd "$1" && pwd)/WriterTest.app; TO=$2
 get() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist"; }
 [ ! -e "$APP/prompts.json" ] || { echo "This is a bench build."; exit 1; }
-[ ! -e "$APP/banks/shakespeare" ] || { echo "The Shakespeare text may not be sold."; exit 1; }
+# Only the free Shakespeare text may be sold, so the text inside must be the one made from it.
+grep -q "\"$(shasum -a 256 < "$APP/banks/shakespeare/plays.json" | cut -d' ' -f1)\"" "$(dirname "$0")/../banks/shakespeare/sources.json" || { echo "This is not the free Shakespeare text."; exit 1; }
+[ -f "$APP/banks/shared/say.json" ] || { echo "The word list is missing."; exit 1; }
 [ -f "$APP/music/band.bin" ] || { echo "The AI band is missing: set MUSIC when building."; exit 1; }
 for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion DTSDKName DTXcodeBuild CFBundleIcons UILaunchScreen; do get "$key" > /dev/null || exit 1; done
 [ -f "$APP/PrivacyInfo.xcprivacy" ]; codesign --verify --strict --deep "$APP"

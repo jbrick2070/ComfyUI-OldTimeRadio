@@ -110,8 +110,8 @@ video plumbing stays behind. OTR has six built-in story types plus user-made one
 | 5 | Sci-fi news, media archive | need the internet for fresh items, or saved ones offline | later |
 | 6 | User-made banks | an import screen | later |
 
-- Shakespeare text: the Folger editions carry noncommercial terms, so an app that may be sold needs a
-  public-domain text instead.
+- Shakespeare text: Standard Ebooks (CC0), after the Globe edition, since December 27, 2026. The Folger editions carry
+  noncommercial terms, so they stay in Old Time Radio on the computer.
 - Bring over early: gender and voice matching the source, and the author's text kept as written.
 - Prove each one on the phone before starting the next. The Mac did not predict the phone.
 

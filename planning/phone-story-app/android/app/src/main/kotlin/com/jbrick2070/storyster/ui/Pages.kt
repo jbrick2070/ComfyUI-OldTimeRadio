@@ -303,7 +303,7 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
         Column(Modifier.weight(1f)) { Words(one.name, bold = true); Words("${one.by}. ${one.license}.", size = 15.sp); if (one.change.isNotEmpty()) Small(one.change) }
         Sign(Icon.Next)
     }
-    Small("The classics come from Project Gutenberg’s public-domain texts.")
+    Small("The classics are public-domain texts from Project Gutenberg, and Shakespeare’s are from Standard Ebooks.")
 }
 
 @Composable private fun LicensePage(app: App, page: Place.License) = Page {

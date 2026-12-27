@@ -8,7 +8,9 @@ key="${1:-$HOME/Documents/secrets/storyster-upload.jks}"
 [ -z "$(git status --porcelain .)" ] || { echo "Commit first, so the version mark in the app is true."; exit 1; }
 ./gradlew -q :app:testDebugUnitTest :app:bundleRelease
 bundle=app/build/outputs/bundle/release/app-release.aab
-grep -qiE "shakespeare|folger" <(unzip -l "$bundle") && { echo "The Shakespeare text may not be sold. Stop."; exit 1; }
+# Only the free Shakespeare text may be sold, so the text inside must be the one made from it.
+grep -q "\"$(unzip -p "$bundle" base/assets/banks/shakespeare/plays.json | shasum -a 256 | cut -d' ' -f1)\"" ../writer-test/banks/shakespeare/sources.json || { echo "This is not the free Shakespeare text. Stop."; exit 1; }
+unzip -l "$bundle" base/assets/banks/shared/say.json > /dev/null || { echo "The word list is missing. Stop."; exit 1; }
 python3 - "$bundle" <<'P'
 import struct, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:

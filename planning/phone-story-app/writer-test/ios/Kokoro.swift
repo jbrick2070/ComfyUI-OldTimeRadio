@@ -24,8 +24,9 @@ final class Kokoro: @unchecked Sendable {
         config.silence_scale = 1
         guard let made = SherpaOnnxCreateOfflineTts(&config) else { return nil }
         engine = made
+        let extra = (try? JSONDecoder().decode([String: String].self, from: Data(contentsOf: folder.deletingLastPathComponent().appending(path: "banks/shared/say.json")))) ?? [:]
         func words(_ name: String, british: Bool) -> Pronounce? {
-            (try? String(contentsOf: folder.appending(path: name), encoding: .utf8)).map { Pronounce(lexicon: $0, british: british) }
+            (try? String(contentsOf: folder.appending(path: name), encoding: .utf8)).map { Pronounce(lexicon: $0, british: british, extra: extra) }
         }
         guard let us = words("lexicon-us-en.txt", british: false), let gb = words("lexicon-gb-en.txt", british: true) else {
             SherpaOnnxDestroyOfflineTts(made); return nil

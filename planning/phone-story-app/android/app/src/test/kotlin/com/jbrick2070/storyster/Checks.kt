@@ -87,11 +87,22 @@ class Checks {
         assertEquals(emptyList<String>(), banks.faults)
         assertEquals(listOf("my_story", "surprise", "classics", "shakespeare", "science", "film_radio"), banks.all.map { it.id })
         assertTrue(runCatching { banks.material(banks.bank("my_story")!!, "a porn star") }.exceptionOrNull() is Trouble)
+        assertTrue(banks.bank("shakespeare")!!.let { "Standard Ebooks" in it.credit && banks.offers(it).size == 14 })
         for (bank in banks.all) for (offer in banks.offers(bank)) {
             val material = banks.material(bank, offer.id)
             if (bank.usesAI) continue
             val (script, flag) = WriterRoom(banks) { _, _, _ -> error("no AI here") }.write(bank, material) {}
             assertEquals("", flag); assertNull(offer.id, script.complete().fault)
+        }
+        // Every passage of every scene, word for word and by the right person.
+        val room = WriterRoom(banks) { _, _, _ -> error("no AI here") }
+        val shakespeare = banks.bank("shakespeare")!!
+        for (offer in banks.offers(shakespeare)) {
+            val play = (banks.material(shakespeare, offer.id) as Material.Passage).play
+            for ((n, run) in play.runs.withIndex()) {
+                val wanted = play.speeches.subList(run[0], run[1] + 1).flatMap { s -> s.lines.map { "${s.who}: $it" } }
+                assertEquals("${play.title} $n", wanted, room.write(shakespeare, Material.Passage(play, n)) {}.first.scenes[0].rows.map { "${it.speaker}: ${it.text}" })
+            }
         }
     }
 
@@ -129,6 +140,8 @@ class Checks {
         val say = Pronounce(sequenceOf("hope h ˈ O p", "sing s ˈ ɪ ŋ", "air ˈ ɛ ɹ", "share ʃ ˈ ɛ ɹ"), false)
         assertEquals("hˈOpɪŋ", say.word("hoping").first); assertEquals("sˈɪŋz", say.word("sings").first); assertEquals("ˈɛɹʃˌɛɹ", say.word("Airshare").first)
         assertEquals("ˈɛfbˌi".length > 0, say.word("FBI").second == Pronounce.Source.Letters)
+        val old = Pronounce("think θ ˈ ɪ ŋ k|make m ˈ A k|sing s ˈ ɪ ŋ|singe s ˈ ɪ n ʤ|run ɹ ˈ ʌ n|see s ˈ i|seemed s ˈ i m d|framed f ɹ ˈ A m d|fallen f ˈ ɔ l ə n|should ʃ ˈ ʊ d|is ɪ z|do d ˈ u|'tis t ˈ ɪ z|crown k ɹ ˈ W n".split("|").asSequence(), false, mapOf("ay" to "ˈI", "o'" to "ə", "rosalind" to "ɹˈɑzəlɪnd"))   // old speech, with our own word list on top
+        for ((word, sounds) in listOf("seem'd" to "sˈimd", "fram'd" to "fɹˈAmd", "crown'd" to "kɹˈWnd", "fall'n" to "fˈɔlən", "think'st" to "θˈɪŋkst", "runn'st" to "ɹˈʌnst", "makest" to "mˈAkəst", "singeth" to "sˈɪŋəθ", "seest" to "sˈiəst", "shouldst" to "ʃˈʊdst", "is't" to "ɪst", "do't" to "dˈut", "’Tis" to "tˈɪz", "Ay" to "ˈI", "o’" to "ə", "O" to "ˈO", "Rosalind's" to "ɹˈɑzəlɪndz")) assertEquals(word, sounds, old.word(word).first)
     }
 
     @Test fun soundIsRight() {

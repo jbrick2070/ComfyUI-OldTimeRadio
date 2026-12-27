@@ -5,18 +5,22 @@ package com.jbrick2070.storyster.sound
 import com.jbrick2070.storyster.story.Wire
 import java.text.Normalizer
 
-class Pronounce(lexicon: Sequence<String>, private val british: Boolean) {
+/** `extra` is our own list, banks/shared/say.json: names and old words, in American sounds. */
+class Pronounce(lexicon: Sequence<String>, private val british: Boolean, extra: Map<String, String> = emptyMap()) {
     enum class Source { List, Ending, Joined, Letters, Guess }
     private val list = HashMap<String, String>(180_000).also { all ->
         for (line in lexicon) {   // one word per line, followed by its sounds with spaces between them
             val gap = line.indexOf(' ')
             if (gap > 0) all.putIfAbsent(line.substring(0, gap), line.substring(gap).replace(" ", ""))
         }
+        for ((word, sounds) in extra) all[word] = if (british) inBritish(sounds) else sounds
     }
 
     /** The sounds for one word, and where they came from. */
     fun word(original: String): Pair<String, Source> {
-        val w = original.lowercase().replace("’", "'").trim('\'')
+        val whole = original.lowercase().replace("’", "'")
+        val w = whole.trim('\'')
+        if (whole != w && original != original.uppercase()) list[whole]?.let { return it to Source.List }   // 'tis, and o' in "o' the clock"; a closing quote after I is not i'
         list[w]?.let { return it to Source.List }
         ending(w)?.let { return it to Source.Ending }
         if (w.endsWith("'s")) return word(original.dropLast(2)).let { plusS(it.first) to it.second }
@@ -55,6 +59,16 @@ class Pronounce(lexicon: Sequence<String>, private val british: Boolean) {
             known(if (dropped) listOf(cut(3, "e"), cut(3)) else listOf(cut(3)) + doubled(3) + cut(3, "e"))?.let { return it + "ɪŋ" }
         }
         if (n > 5 && w.endsWith("ly")) known(listOf(cut(2)))?.let { return it + "li" }
+        // How Shakespeare's people talk: seem'd, fall'n, think'st, makest, singeth, shouldst, is't.
+        if (n > 3 && (w.endsWith("'d") || w.endsWith("'n"))) return cut(2, "e" + w.takeLast(1)).let { list[it] ?: ending(it) }
+        for ((tail, sounds) in listOf("'st" to "st", "est" to if (british) "ɪst" else "əst", "eth" to if (british) "ɪθ" else "əθ")) if (n > 4 && w.endsWith(tail)) {
+            val stem = cut(3)
+            val v = "aeiou"
+            val dropped = stem.length > 1 && (stem.last() in v || (stem.length > 2 && stem[stem.length - 2] in v && stem[stem.length - 3] !in v))
+            (known(if (dropped) listOf(cut(3, "e"), stem) else listOf(stem) + doubled(3) + cut(3, "e")) ?: ending(stem))?.let { return it + sounds }
+        }
+        if (n > 5 && (w.endsWith("dst") || w.endsWith("tst"))) (list[cut(2)] ?: ending(cut(2)))?.let { return it + "st" }
+        if (w.endsWith("'t")) list[cut(2)]?.let { return (if (it.endsWith("z")) it.dropLast(1) + "s" else it) + "t" }
         return null
     }
 

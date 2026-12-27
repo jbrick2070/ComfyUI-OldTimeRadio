@@ -111,7 +111,7 @@ Voices read cast and rows. Music reads the hint and places. Pictures read look, 
 it plus the timings, which stay in the cue list because only the voices know them.
 
 Two things sit beside this path on purpose: Just audio reads a classic's text straight from its bank, with no script, and the play
-writer names Shakespeare and the Folger text itself, so another playwright needs those words moved into the data first.
+writer names Shakespeare and Standard Ebooks itself, so another playwright needs those words moved into the data first.
 
 ## Pictures and video
 

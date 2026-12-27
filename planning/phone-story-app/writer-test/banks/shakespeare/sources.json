@@ -1,0 +1,135 @@
+{
+ "text": "Standard Ebooks",
+ "license": "CC0 1.0",
+ "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+ "edition": "The Globe edition of William George Clark and William Aldis Wright, from the transcription made by Jeremy Hylton at MIT",
+ "scenes": [
+  {
+   "id": "act1-scene3-witches",
+   "title": "Macbeth",
+   "act": 1,
+   "scene": 3,
+   "file": "macbeth-1-3.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_macbeth/blob/7d62326f0b38887ac1b3267046b99170c391c61c/src/epub/text/act-1.xhtml",
+   "blob": "a02a3bcb491d021fb7d914c0f73e45e9af14edfd"
+  },
+  {
+   "id": "act1-scene2-prospero-miranda",
+   "title": "The Tempest",
+   "act": 1,
+   "scene": 2,
+   "file": "the-tempest-1-2.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_the-tempest/blob/62be1fb91c422361b116e6aa199d86483da0b3fc/src/epub/text/act-1.xhtml",
+   "blob": "490c5d973630dd96984e30ffde6ca26e98c2db1c"
+  },
+  {
+   "id": "act3-scene1-miranda-ferdinand",
+   "title": "The Tempest",
+   "act": 3,
+   "scene": 1,
+   "file": "the-tempest-3-1.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_the-tempest/blob/62be1fb91c422361b116e6aa199d86483da0b3fc/src/epub/text/act-3.xhtml",
+   "blob": "c1d552ac9fe16883d3adb8d6a00db09ff9623c1d"
+  },
+  {
+   "id": "act3-scene1-bottom-titania",
+   "title": "A Midsummer Night's Dream",
+   "act": 3,
+   "scene": 1,
+   "file": "a-midsummer-nights-dream-3-1.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_a-midsummer-nights-dream/blob/05c031cce6cab5c7dd3d8ab8a96837eb06f5370d/src/epub/text/act-3.xhtml",
+   "blob": "f75ad282654bf47cd58bb2b1af42b7f4d9cc7746"
+  },
+  {
+   "id": "act3-scene2-lovers-quarrel",
+   "title": "A Midsummer Night's Dream",
+   "act": 3,
+   "scene": 2,
+   "file": "a-midsummer-nights-dream-3-2.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_a-midsummer-nights-dream/blob/05c031cce6cab5c7dd3d8ab8a96837eb06f5370d/src/epub/text/act-3.xhtml",
+   "blob": "f75ad282654bf47cd58bb2b1af42b7f4d9cc7746"
+  },
+  {
+   "id": "act1-scene5-viola-olivia",
+   "title": "Twelfth Night",
+   "act": 1,
+   "scene": 5,
+   "file": "twelfth-night-1-5.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_twelfth-night/blob/a2b09def5e5079f44e895f8bc5467a0564e21584/src/epub/text/act-1.xhtml",
+   "blob": "e3e942b3ff50455b11b9f2a4ab6d1a9669350bd4"
+  },
+  {
+   "id": "act2-scene5-malvolio-letter",
+   "title": "Twelfth Night",
+   "act": 2,
+   "scene": 5,
+   "file": "twelfth-night-2-5.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_twelfth-night/blob/a2b09def5e5079f44e895f8bc5467a0564e21584/src/epub/text/act-2.xhtml",
+   "blob": "c6fee2187156bf0c2e9c25fd22a373fd5e8d64e9"
+  },
+  {
+   "id": "act2-scene3-benedick-overhears",
+   "title": "Much Ado About Nothing",
+   "act": 2,
+   "scene": 3,
+   "file": "much-ado-about-nothing-2-3.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_much-ado-about-nothing/blob/854c7fd77c5cc450d8e24f991825e210232ab55a/src/epub/text/act-2.xhtml",
+   "blob": "e6ef2e5b7a4477d7d2969da1f14d6b3bf6095256"
+  },
+  {
+   "id": "act3-scene1-beatrice-overhears",
+   "title": "Much Ado About Nothing",
+   "act": 3,
+   "scene": 1,
+   "file": "much-ado-about-nothing-3-1.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_much-ado-about-nothing/blob/854c7fd77c5cc450d8e24f991825e210232ab55a/src/epub/text/act-3.xhtml",
+   "blob": "851f20ab44b6be2f73a8ad2a8c062aeb1131d7c7"
+  },
+  {
+   "id": "act3-scene2-rosalind-orlando",
+   "title": "As You Like It",
+   "act": 3,
+   "scene": 2,
+   "file": "as-you-like-it-3-2.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_as-you-like-it/blob/c7eb9946a1cd4fd5f664e90fd190cbd6acea4dd5/src/epub/text/act-3.xhtml",
+   "blob": "a9af5fb2d92464b293d76d36cba1748f218913b5"
+  },
+  {
+   "id": "act1-scene1-platform-watch",
+   "title": "Hamlet",
+   "act": 1,
+   "scene": 1,
+   "file": "hamlet-1-1.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_hamlet/blob/00fae65b041f0498aff089018c43471c56151509/src/epub/text/act-1.xhtml",
+   "blob": "d2710a57eec8708f2237c9f3cbff3208b814a771"
+  },
+  {
+   "id": "act1-scene1-love-test",
+   "title": "King Lear",
+   "act": 1,
+   "scene": 1,
+   "file": "king-lear-1-1.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_king-lear/blob/76a580883e288fc0fe17b3e5cc50e75a2155a00a/src/epub/text/act-1.xhtml",
+   "blob": "e0e328bc3b9d4c6460e79364836eb9663e9fbd8c"
+  },
+  {
+   "id": "act2-scene2-balcony",
+   "title": "Romeo and Juliet",
+   "act": 2,
+   "scene": 2,
+   "file": "romeo-and-juliet-2-2.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_romeo-and-juliet/blob/b1b434c9160339efce959f048ff0685bbd0979ca/src/epub/text/act-2.xhtml",
+   "blob": "0f0980b2ad99762fd0c82037a1899572c6e108aa"
+  },
+  {
+   "id": "act3-scene1-locked-door",
+   "title": "The Comedy of Errors",
+   "act": 3,
+   "scene": 1,
+   "file": "the-comedy-of-errors-3-1.xhtml",
+   "from": "https://github.com/standardebooks/william-shakespeare_the-comedy-of-errors/blob/5e52589b2abfabe1280e4a136f09d75f357fc8cf/src/epub/text/act-3.xhtml",
+   "blob": "37199b2ff627f5f49e53098611acdd27e9de1f65"
+  }
+ ],
+ "plays_sha256": "95319f9216343cdf1bc6d7d62b3af9a2c04f21c2a42be4f7bd212e7092f1360b"
+}

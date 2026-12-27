@@ -7,8 +7,8 @@ struct Pronounce {
     let british: Bool
     private let list: [String: String]
 
-    /// `lexicon` holds one word per line, followed by its sounds with spaces between them.
-    init(lexicon: String, british: Bool) {
+    /// `lexicon` holds one word per line, followed by its sounds with spaces between them. `extra` is our own list, banks/shared/say.json: names and old words, in American sounds.
+    init(lexicon: String, british: Bool, extra: [String: String] = [:]) {
         self.british = british
         var list: [String: String] = [:]
         list.reserveCapacity(180_000)
@@ -17,6 +17,7 @@ struct Pronounce {
             let word = String(line[..<gap])
             if list[word] == nil { list[word] = line[gap...].filter { $0 != " " } }
         }
+        for (word, sounds) in extra { list[word] = british ? Self.inBritish(sounds) : sounds }
         self.list = list
     }
 
@@ -27,7 +28,8 @@ struct Pronounce {
 
     /// The sounds for one word, and where they came from.
     func word(_ original: String) -> (sounds: String, source: Source) {
-        let w = original.lowercased().replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: ["'"])
+        let whole = original.lowercased().replacingOccurrences(of: "’", with: "'"), w = whole.trimmingCharacters(in: ["'"])
+        if whole != w, original != original.uppercased(), let s = list[whole] { return (s, .list) }   // 'tis, and o' in "o' the clock"; a closing quote after I is not i'
         if let s = list[w] { return (s, .list) }
         if let s = ending(w) { return (s, .ending) }
         if w.hasSuffix("'s") { let stem = word(String(original.dropLast(2))); return (plusS(stem.sounds), stem.source) }
@@ -73,6 +75,18 @@ struct Pronounce {
             if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3)] + doubled(3) + [cut(3, "e")]) { return s + "ɪŋ" }
         }
         if n > 5, w.hasSuffix("ly"), let s = known([cut(2)]) { return s + "li" }
+        // How Shakespeare's people talk: seem'd, fall'n, think'st, makest, singeth, shouldst, is't.
+        if n > 3, w.hasSuffix("'d") || w.hasSuffix("'n") {
+            let e = cut(2, "e" + w.suffix(1))
+            return list[e] ?? ending(e)
+        }
+        for (tail, sounds) in [("'st", "st"), ("est", british ? "ɪst" : "əst"), ("eth", british ? "ɪθ" : "əθ")] where n > 4 && w.hasSuffix(tail) {
+            let stem = Array(cut(3)), v = Set("aeiou")
+            let dropped = stem.count > 1 && (v.contains(stem[stem.count - 1]) || (stem.count > 2 && !v.contains(stem[stem.count - 1]) && v.contains(stem[stem.count - 2]) && !v.contains(stem[stem.count - 3])))
+            if let s = known(dropped ? [cut(3, "e"), cut(3)] : [cut(3)] + doubled(3) + [cut(3, "e")]) ?? ending(cut(3)) { return s + sounds }
+        }
+        if n > 5, w.hasSuffix("dst") || w.hasSuffix("tst"), let s = list[cut(2)] ?? ending(cut(2)) { return s + "st" }
+        if w.hasSuffix("'t"), let s = list[cut(2)] { return (s.hasSuffix("z") ? s.dropLast() + "s" : s) + "t" }
         return nil
     }
 

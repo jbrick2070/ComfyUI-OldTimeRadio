@@ -1,4 +1,4 @@
-"""Prepares the story texts the phone carries, from config/source_banks. Run on a computer:
+"""Prepares the story texts the phone carries, from config/source_banks and the free Shakespeare in shakespeare/scenes. Run on a computer:
 
     python make_library.py
 
@@ -6,10 +6,12 @@ Copies each classic's passages out of its source word for word, using the marks 
 refuses a mark it cannot find exactly once. The plays are read, cut into lines and searched for good passages by
 Old Time Radio's own Python, so the phone needs no copy of those rules. Also writes the spark deck.
 """
+import hashlib
 import json
 import re
 import sys
 import types
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,7 +24,7 @@ RANGE = (1500, 4800)   # characters in one passage; more does not fit the phone'
 
 def save(path, value):
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    path.write_bytes((json.dumps(value, ensure_ascii=False, indent=1) + "\n").encode())
     print(f"{path.relative_to(HERE.parent)}: {path.stat().st_size // 1024} KB")
 
 
@@ -89,6 +91,33 @@ def classics():
     save(HERE / "classics" / "stories.json", out)
 
 
+def stage(path):
+    """The speeches of one scene from Standard Ebooks: a table with the speaker in the first cell and the lines in the second.
+    A row without a speaker goes on with the last one, except a song, which belongs to whoever the direction above it names."""
+    X, kind = "{http://www.w3.org/1999/xhtml}", lambda e: e.get("{http://www.idpf.org/2007/ops}type", "")
+
+    def said(e):   # \v ends a line; the page's own line breaks are only spaces
+        if "stage-direction" in kind(e):
+            return ""
+        inside = re.sub(r"\s+", " ", e.text or "") + "".join(said(c) + re.sub(r"\s+", " ", c.tail or "") for c in e)
+        return inside + ("\v" if e.tag in (X + "br", X + "p", X + "footer") else "")
+
+    def words(e):
+        return "\n".join(filter(None, (flat(line) for line in said(e).replace("\u2060", "").split("\v"))))
+
+    out, singer = [], ""
+    for who, line in ((cells[0], cells[1]) for cells in (row.findall(X + "td") for row in ET.parse(path).iter(X + "tr"))):
+        name, text = words(who).replace("\n", " ").upper(), words(line)
+        for direction in (e for e in line.iter() if "stage-direction" in kind(e)):
+            for person in direction.iter(X + "b"):
+                singer = re.sub("\u2019S$", "", flat("".join(person.itertext())).upper())
+        if text and (name or "song" in kind(line)):
+            out.append([name or singer, text])
+        elif text:
+            out[-1][1] += "\n" + text
+    return out
+
+
 def plays():
     pack = types.ModuleType("nodes")   # without running the ComfyUI pack's own start-up
     pack.__path__ = [str(REPO / "nodes")]
@@ -96,21 +125,25 @@ def plays():
     from nodes import _otr_passage_selector as selector
     notes = read(HERE / "shakespeare" / "notes.json")
     people, out = notes.pop("people"), []
-    for scene in read(BANKS / "shakespeare" / "curated_scenes.sample.json")["scenes"]:
-        text = (BANKS / "shakespeare" / scene["text_path"]).read_text(encoding="utf-8")
-        speeches, note = selector.parse_speeches(text), notes.pop(scene["source_ref"])
+    page = {"KING LEAR": "LEAR", "KING OF FRANCE": "FRANCE", "ALBANY CORNWALL": "ALL"}   # one name for one person; ALL is a crowd, and no crowd has a voice
+    for scene in read(HERE / "shakespeare" / "sources.json")["scenes"]:
+        rows = stage(HERE / "shakespeare" / "scenes" / scene["file"])
+        speeches, note = [selector.Speech(n, page.get(who, who), text) for n, (who, text) in enumerate(rows)], notes.pop(scene["id"])
         cast = list(dict.fromkeys(s.speaker for s in speeches if not s.is_collective))
         assert set(note["stars"]) <= set(cast) <= set(people), set(cast) - set(people)
         # Whole speeches in a row, about two minutes of them, with both leads in it, ending where someone finishes a sentence.
         runs = [r for r in selector.eligible_windows(speeches, target_words=300, cast_ceiling=6, max_beats=10**6)
                 if set(note["stars"]) <= {s.speaker for s in speeches[r[0]:r[1] + 1]} and speeches[r[1]].text.rstrip("\"'\u2019\u201d")[-1] in ".!?"]
-        assert runs, scene["source_ref"]
-        out.append({"id": scene["source_ref"].split(":")[1], "title": scene["play_title"], "where": f"Act {scene['act']}, Scene {scene['scene']}", **note,
+        assert runs, scene["id"]
+        out.append({"id": scene["id"], "title": scene["title"], "where": f"Act {scene['act']}, Scene {scene['scene']}", **note,
                     "cast": [{"name": n, "gender": people[n][0], "card": "", "look": people[n][1]} for n in cast],
                     "speeches": [{"who": s.speaker, "lines": selector.chunk_speech(s.text, cap=45)} for s in speeches], "runs": runs})
         print(f"  {out[-1]['id']}: {len(speeches)} speeches, {len(runs)} passages")
     assert not notes, f"notes for scenes that do not exist: {list(notes)}"
     save(HERE / "shakespeare" / "plays.json", out)
+    # Its fingerprint, so both store builds can tell that they carry this text and no other.
+    sources = read(HERE / "shakespeare" / "sources.json")
+    save(HERE / "shakespeare" / "sources.json", {**sources, "plays_sha256": hashlib.sha256((HERE / "shakespeare" / "plays.json").read_bytes()).hexdigest()})
 
 
 def news():

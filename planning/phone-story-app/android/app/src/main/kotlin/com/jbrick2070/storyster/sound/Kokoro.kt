@@ -18,7 +18,7 @@ import kotlin.math.abs
 /** missed: some of the words, or all of them, could not be spoken. */
 class Take(val samples: FloatArray, val sounds: String, val missed: Boolean)
 
-class KokoroVoices(private val place: ModelPlace, private val model: String = "model.int8.onnx", private val threads: Int = 4) : VoiceEngine {
+class KokoroVoices(private val place: ModelPlace, private val model: String = "model.int8.onnx", private val threads: Int = 4, private val extra: Map<String, String> = emptyMap()) : VoiceEngine {
     private var session: OrtSession? = null
     private var styles: FloatBuffer? = null
     private var tokens = emptyMap<Char, Long>()
@@ -57,7 +57,7 @@ class KokoroVoices(private val place: ModelPlace, private val model: String = "m
     }
 
     private fun words(voice: KokoroVoice) =
-        if (voice.british) gb ?: Pronounce(place.text("lexicon-gb-en.txt"), true).also { gb = it } else us ?: Pronounce(place.text("lexicon-us-en.txt"), false).also { us = it }
+        if (voice.british) gb ?: Pronounce(place.text("lexicon-gb-en.txt"), true, extra).also { gb = it } else us ?: Pronounce(place.text("lexicon-us-en.txt"), false, extra).also { us = it }
 
     private fun speak(symbols: String, voice: KokoroVoice): FloatArray {
         val codes = symbols.mapNotNull { tokens[it] }

@@ -1,5 +1,5 @@
 {
- "folger-macbeth:act1-scene3-witches": {
+ "act1-scene3-witches": {
   "stars": [
    "MACBETH",
    "FIRST WITCH"
@@ -10,7 +10,7 @@
   "music": "Theater organ",
   "announce": "Three witches wait on a heath for Macbeth, and greet him with a title no one living should give him."
  },
- "folger-tempest:act1-scene2-prospero-miranda": {
+ "act1-scene2-prospero-miranda": {
   "stars": [
    "PROSPERO",
    "MIRANDA"
@@ -21,7 +21,7 @@
   "music": "Mystery strings",
   "announce": "After the storm, Prospero tells his daughter Miranda how the two of them came to the island."
  },
- "folger-tempest:act3-scene1-miranda-ferdinand": {
+ "act3-scene1-miranda-ferdinand": {
   "stars": [
    "MIRANDA",
    "FERDINAND"
@@ -32,7 +32,7 @@
   "music": "Quiet piano",
   "announce": "Ferdinand, a prince, has been set to hauling logs. Miranda comes to help him, and her father is watching."
  },
- "folger-midsummer:act3-scene1-bottom-titania": {
+ "act3-scene1-bottom-titania": {
   "stars": [
    "BOTTOM",
    "TITANIA"
@@ -43,7 +43,7 @@
   "music": "Big band",
   "announce": "In the forest, a spirit has given Bottom the weaver the head of a donkey. The fairy queen wakes, and falls in love with him."
  },
- "folger-midsummer:act3-scene2-lovers-quarrel": {
+ "act3-scene2-lovers-quarrel": {
   "stars": [
    "HELENA",
    "LYSANDER"
@@ -54,7 +54,7 @@
   "music": "Big band",
   "announce": "A magic flower has made the wrong men love the wrong woman, and nobody in the forest believes a word they hear."
  },
- "folger-twelfth-night:act1-scene5-viola-olivia": {
+ "act1-scene5-viola-olivia": {
   "stars": [
    "VIOLA",
    "OLIVIA"
@@ -65,10 +65,10 @@
   "music": "Quiet piano",
   "announce": "Viola, dressed as a young man, carries another man's love to the Lady Olivia. It is going too well."
  },
- "folger-twelfth-night:act2-scene5-malvolio-letter": {
+ "act2-scene5-malvolio-letter": {
   "stars": [
    "MALVOLIO",
-   "TOBY"
+   "SIR TOBY"
   ],
   "place": "A garden",
   "picture": "a formal garden, a tall clipped hedge, a gravel path, bright morning",
@@ -76,7 +76,7 @@
   "music": "Big band",
   "announce": "Malvolio the steward finds a letter in the garden. Three people behind the hedge know exactly who wrote it."
  },
- "folger-much-ado:act2-scene3-benedick-overhears": {
+ "act2-scene3-benedick-overhears": {
   "stars": [
    "BENEDICK",
    "CLAUDIO"
@@ -87,7 +87,7 @@
   "music": "Big band",
   "announce": "Benedick has sworn never to love. He hides in the orchard, and his friends know he is listening."
  },
- "folger-much-ado:act3-scene1-beatrice-overhears": {
+ "act3-scene1-beatrice-overhears": {
   "stars": [
    "HERO",
    "URSULA"
@@ -98,7 +98,7 @@
   "music": "Quiet piano",
   "announce": "Hero and Ursula walk in the garden and talk about Beatrice, loudly, because Beatrice is hiding close by."
  },
- "folger-as-you-like-it:act3-scene2-rosalind-orlando": {
+ "act3-scene2-rosalind-orlando": {
   "stars": [
    "ROSALIND",
    "ORLANDO"
@@ -109,7 +109,7 @@
   "music": "Quiet piano",
   "announce": "Orlando hangs love poems on the trees for Rosalind. Rosalind, dressed as a boy, offers to cure him of her."
  },
- "folger-hamlet:act1-scene1-platform-watch": {
+ "act1-scene1-platform-watch": {
   "stars": [
    "HORATIO",
    "MARCELLUS"
@@ -120,7 +120,7 @@
   "music": "Mystery strings",
   "announce": "Midnight on the castle wall at Elsinore. For two nights the guards have seen something walk, and tonight they have brought Horatio."
  },
- "folger-lear:act1-scene1-love-test": {
+ "act1-scene1-love-test": {
   "stars": [
    "LEAR",
    "CORDELIA"
@@ -131,7 +131,7 @@
   "music": "Theater organ",
   "announce": "King Lear is dividing his kingdom among his three daughters. First, each must say how much she loves him."
  },
- "folger-romeo-juliet:act2-scene2-balcony": {
+ "act2-scene2-balcony": {
   "stars": [
    "ROMEO",
    "JULIET"
@@ -142,7 +142,7 @@
   "music": "Quiet piano",
   "announce": "Romeo has climbed the wall into his enemy's garden. Above him, Juliet thinks she is alone."
  },
- "folger-comedy-errors:act3-scene1-locked-door": {
+ "act3-scene1-locked-door": {
   "stars": [
    "ANTIPHOLUS OF EPHESUS",
    "DROMIO OF SYRACUSE"
@@ -170,12 +170,12 @@
   "QUINCE": ["male", "fussy carpenter in his fifties, spectacles, sawdust apron"],
   "SNOUT": ["male", "thin tinker, soot-smudged face, patched coat"],
   "STARVELING": ["male", "very thin old tailor, gray cap, measuring tape"],
-  "ROBIN": ["male", "mischievous sprite, leaves in wild hair, green tunic"],
+  "PUCK": ["male", "mischievous sprite, leaves in wild hair, green tunic"],
   "FLUTE": ["male", "lanky young man, first beard, bellows-mender's apron"],
   "TITANIA": ["female", "fairy queen, long silver hair, gown of petals, crown of flowers"],
   "PEASEBLOSSOM": ["female", "tiny fairy, pink petals in her hair"],
   "COBWEB": ["", "tiny fairy, gray gossamer clothes"],
-  "MOTE": ["", "tiny fairy, golden dust on pale wings"],
+  "MOTH": ["", "tiny fairy, golden dust on pale wings"],
   "MUSTARDSEED": ["male", "tiny fairy, bright yellow tunic"],
   "OBERON": ["male", "fairy king, tall, black hair, crown of thorns, dark green robe"],
   "DEMETRIUS": ["male", "proud young man, short blond hair, blue doublet"],
@@ -183,18 +183,19 @@
   "LYSANDER": ["male", "romantic young man, long brown hair, green doublet"],
   "HELENA": ["female", "tall young woman, fair hair, pale blue gown"],
   "MARIA": ["female", "quick-eyed maid in her thirties, auburn hair, white cap"],
-  "FOOL": ["male", "lean jester of forty, motley coat, tired smile"],
+  "CLOWN": ["male", "lean jester of forty, motley coat, tired smile"],
   "OLIVIA": ["female", "beautiful young countess, dark hair, black mourning gown"],
   "MALVOLIO": ["male", "stiff steward of fifty, thin mustache, black suit, gold chain"],
-  "TOBY": ["male", "big red-faced knight, untidy gray beard, wine-stained jacket"],
+  "SIR TOBY": ["male", "big red-faced knight, untidy gray beard, wine-stained jacket"],
   "VIOLA": ["female", "young woman dressed as a page, short brown hair, blue jacket"],
   "FABIAN": ["male", "grinning young servant, sandy hair, brown vest"],
-  "ANDREW": ["male", "tall foolish knight, stringy blond hair, yellow satin"],
+  "SIR ANDREW": ["male", "tall foolish knight, stringy blond hair, yellow satin"],
   "BENEDICK": ["male", "witty soldier in his thirties, trimmed beard, open red jacket"],
   "BOY": ["male", "servant boy of twelve, plain gray tunic"],
-  "PRINCE": ["male", "smiling prince of forty, dark beard, gold-braided coat"],
+  "DON PEDRO": ["male", "smiling prince of forty, dark beard, gold-braided coat"],
   "CLAUDIO": ["male", "earnest young lord, fair hair, white doublet"],
   "BALTHASAR": ["male", "man of forty, dark curls, brown velvet coat"],
+  "BALTHAZAR": ["male", "stout merchant of fifty, gray beard, dark blue coat"],
   "LEONATO": ["male", "kindly governor of sixty, white hair, long furred robe"],
   "BEATRICE": ["female", "sharp-eyed woman of thirty, chestnut hair, green gown"],
   "HERO": ["female", "gentle young woman, golden braids, cream gown"],
@@ -206,7 +207,7 @@
   "ROSALIND": ["female", "tall young woman dressed as a boy, short hair, hunting jacket"],
   "CELIA": ["female", "young noblewoman in a country dress, sunburned nose, dark braid"],
   "JAQUES": ["male", "gloomy gentleman of fifty, long gray hair, black cloak"],
-  "BARNARDO": ["male", "castle guard of thirty, black beard, helmet and spear"],
+  "BERNARDO": ["male", "castle guard of thirty, black beard, helmet and spear"],
   "FRANCISCO": ["male", "shivering young guard, fair stubble, heavy cloak"],
   "HORATIO": ["male", "scholar of thirty, thoughtful face, dark plain coat"],
   "MARCELLUS": ["male", "older guard, scarred cheek, steel breastplate"],
@@ -227,6 +228,7 @@
   "DROMIO OF SYRACUSE": ["male", "round-faced servant, messy brown hair, red cap"],
   "LUCE": ["female", "large kitchen maid, rolled sleeves, flour on her cheeks"],
   "ADRIANA": ["female", "proud wife of thirty, braided dark hair, gold earrings"],
-  "ANGELO": ["male", "goldsmith of fifty, bald, leather apron, gold chain"]
+  "ANGELO": ["male", "goldsmith of fifty, bald, leather apron, gold chain"],
+  "SNUG": ["male", "broad quiet joiner of forty, short beard, wood shavings on his sleeves"]
  }
 }

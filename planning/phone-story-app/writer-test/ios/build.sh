@@ -48,9 +48,7 @@ xcrun --sdk iphoneos swiftc -parse-as-library -O ${BENCH[@]+"${BENCH[@]}"} -targ
   -import-objc-header Onnx.h build/Onnx.o -F "$ORT" -framework onnxruntime -framework CoreML -lc++ -lsqlite3 -lz $CODE -o "$APP/WriterTest"
 cp ../looks.json "$APP/"
 # The source banks: only what the phone reads, not the notes they are made from.
-(cd .. && for f in banks/banks.json banks/*/{ideas,rules,deck,stories,plays,feeds,saved}.json; do [ -f "$f" ] && mkdir -p "$OLDPWD/$APP/$(dirname "$f")" && cp "$f" "$OLDPWD/$APP/$f"; done; true)
-# The Shakespeare text here may not be sold, so a store build goes without it.
-if [ -n "${STORE:-}" ]; then rm -r "$APP/banks/shakespeare"; python3 -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); d["banks"]=[b for b in d["banks"] if b["id"]!="shakespeare"]; json.dump(d,open(f,"w"),ensure_ascii=False)' "$APP/banks/banks.json"; fi
+(cd .. && for f in banks/banks.json banks/*/{ideas,rules,say,deck,stories,plays,feeds,saved}.json; do [ -f "$f" ] && mkdir -p "$OLDPWD/$APP/$(dirname "$f")" && cp "$f" "$OLDPWD/$APP/$f"; done; true)
 cat > "$APP/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

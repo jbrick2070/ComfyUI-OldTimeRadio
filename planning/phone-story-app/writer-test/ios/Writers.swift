@@ -72,7 +72,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         tell(.steps([WriteStep(name: "THE TEXT", lines: rows.count)]))
         tell(.step(0))
         tell(.opened(Script(title: play.title, logline: play.announce, opening: "Tonight, \(play.title), by William Shakespeare. \(play.announce)",
-                            closing: "That was part of \(play.title), \(play.where), by William Shakespeare. The text is from the Folger Shakespeare. Good night.",
+                            closing: "That was part of \(play.title), \(play.where), by William Shakespeare, in his own words. The text is from Standard Ebooks. Good night.",
                             music: play.music, cast: play.cast.filter { heard.contains($0.name) }, scenes: [Script.Scene(place: play.place, picture: play.picture, object: play.object)])))
         tell(.kept(0, rows))
     }

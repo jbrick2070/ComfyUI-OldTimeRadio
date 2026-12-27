@@ -94,4 +94,4 @@ Policy: https://support.google.com/googleplay/android-developer/answer/13985936
 ## Rules
 
 Test on the Pixel 8a. New downloads need a yes. Test with the Gemma file already on that phone.
-The Shakespeare text (Folger, noncommercial) stays out of the store build, as on iPhone.
+Shakespeare is in the store build since 1.0 (3), with the free text from Standard Ebooks, as on iPhone.

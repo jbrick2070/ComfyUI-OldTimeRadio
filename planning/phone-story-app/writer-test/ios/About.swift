@@ -66,7 +66,7 @@ struct AboutPage: View {
                                 }.padding(.vertical, 6).frame(minHeight: 48).contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint("Shows the license")
                         }
-                        Text("The classics come from Project Gutenberg’s public-domain texts.").font(Face.text(.footnote)).foregroundStyle(Ink.hint)
+                        Text("The classics are public-domain texts from Project Gutenberg, and Shakespeare’s are from Standard Ebooks.").font(Face.text(.footnote)).foregroundStyle(Ink.hint)
                     }
                 }.page()
             }
