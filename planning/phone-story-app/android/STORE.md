@@ -4,7 +4,7 @@ Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick20
 
 ## Words
 
-- **Icon:** the purple radio Jeffrey chose on December 26, 2026. `store/icon.swift` makes the app icon, `icon.png` and `feature.jpg` from `store/icon-art.webp`. The iPhone app keeps its older icon until its next update.
+- **Icon:** the purple radio Jeffrey chose on December 26, 2026. `store/icon.swift` makes the icons of both apps, `icon.png`, `feature.jpg` and the App Store header from `store/icon-art.webp`. The iPhone app has it from build 1.0 (3).
 - **Name (30 letters at most):** Storyster
 - **Short description (80):** Type an idea. Get a radio play with a cast, music and pictures.
 - **Category:** Entertainment. **Price:** free, no ads, no purchases.

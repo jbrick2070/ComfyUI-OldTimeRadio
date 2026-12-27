@@ -50,7 +50,7 @@ Build 1.0 (2) was submitted on December 26, 2026 at 4:49 AM Pacific. Status then
 
 ## Pictures
 
-`frames.swift` makes five for iPhone (1206 × 2622) and five for iPad (2064 × 2752). The iPad pages are drawn at iPad size on an iPhone, so take them again on a real iPad, or check them there, before they go up. `duo_frames.swift` makes five for iPhone Duo (2853 × 2007), taken in the simulator. `header.py` draws the page header (5244 × 2950). Search results show the screenshots, not the header, because they say more about the app.
+`frames.swift` makes five for iPhone (1206 × 2622) and five for iPad (2064 × 2752). The iPad pages are drawn at iPad size on an iPhone, so take them again on a real iPad, or check them there, before they go up. `duo_frames.swift` makes five for iPhone Duo (2853 × 2007), taken in the simulator. The icons and the page header (5244 × 2950) show the purple radio Jeffrey chose on December 26, 2026. `../android/store/icon.swift` makes them all, for both apps. Search results show the screenshots, not the header, because they say more about the app.
 
 ## Accessibility
 
