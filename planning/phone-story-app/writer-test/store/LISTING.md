@@ -1,6 +1,6 @@
 # The App Store page, draft of December 26, 2026
 
-Build 1.0 (4), with Shakespeare, was submitted on December 27, 2026 at 1:15 AM Pacific. It replaced 1.0 (3), which was still waiting. Status then: Waiting for Review. After Apple approves, it goes live by itself.
+Build 1.0 (6), with the report page, was submitted on December 27, 2026 at 1:54 AM Pacific. It replaced 1.0 (4), which was still waiting; 1.0 (5) was uploaded but never submitted. Status then: Waiting for Review. After Apple approves, it goes live by itself.
 
 ## Words
 
