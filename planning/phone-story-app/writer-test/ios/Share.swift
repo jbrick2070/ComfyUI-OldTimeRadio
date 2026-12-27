@@ -234,7 +234,7 @@ struct ScriptSheet: View {
                     }
                     say(Script.announcer, script.closing)
                     Text(script.credit).font(Face.text(.footnote)).padding(.top, 10)
-                    ReportButton(words: "Report a problem with this script") { wrong = item.map { Reported($0) } ?? Reported(title: script.title, script: script.paper) }
+                    ReportButton(words: "Report a problem with this script") { wrong = item.map { Reported($0) } ?? Reported(script, title: script.title) }
                 }.padding(20).frame(maxWidth: 640, alignment: .leading).frame(maxWidth: .infinity)
             }
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)

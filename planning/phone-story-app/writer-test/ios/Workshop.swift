@@ -51,6 +51,7 @@ struct Workshop: View {
         .sheet(item: $sharing) { ShareSheet(id: $0.id) }
         .sheet(item: $wrong) { ReportPage(about: $0) }
         .onAppear { Release.log(); Delivery.sweep() }
+        .task { await Reports.shared.sendWaiting() }
         .onChange(of: phase) { if phase == .active { ModelStore.shared.refresh(); Task { await Reports.shared.sendWaiting() } } }
         .onAppear {
             PaintShop.shared.busy = { [studio, reader, easel] in
@@ -382,7 +383,7 @@ struct ShelfRow: View {
             if item.kind == .pictures, let file = shelf.file(item.id) {
                 Button { looking = true } label: {
                     AsyncImage(url: file) { $0.resizable().scaledToFill() } placeholder: { Ink.mat }.frame(width: 48, height: 48).background(Ink.mat).clipShape(RoundedRectangle(cornerRadius: 10))
-                }.buttonStyle(Press()).accessibilityLabel("Show \(item.title)").sheet(isPresented: $looking) { PictureSheet(item: item, file: file) }
+                }.buttonStyle(Press()).accessibilityLabel("Show \(item.title)").sheet(isPresented: $looking) { PictureSheet(item: item, file: file) }.onAppear { if Trial.words.contains("bigpicture"), item.id == shelf.items.first?.id { looking = true } }   // for tests
             } else if postered {
                 Button { watch() } label: { PosterPicture(id: item.id).frame(width: 74, height: 111).clipShape(RoundedRectangle(cornerRadius: 8)) }.buttonStyle(Press()).accessibilityHidden(true)   // the Watch button beside it does the same
             } else { playing(48) }

@@ -490,6 +490,11 @@ import Network
   await one; let came = try? await two; await three
   let none = await near.waiting, letters = post.letters.dropFirst()
   ok(came == true && none.isEmpty && letters.count == 2 && letters.first?.contains("Too%20much%20%26%20loud") == true && letters.last?.contains("Sexual") == true && !FileManager.default.fileExists(atPath: desk.path), "two at once arrive once each, in order")
+  try? Data("[{}]".utf8).write(to: desk)
+  let late = Reports(file: desk, form: URL(string: "http://127.0.0.1:9/formResponse")!); _ = try? await late.send(told); let held = await late.waiting
+  let aside = desk.deletingPathExtension().appendingPathExtension("unread.json")
+  ok(held == [told] && FileManager.default.fileExists(atPath: aside.path), "reports it cannot read are set aside, not written over")
+  try? FileManager.default.removeItem(at: desk); try? FileManager.default.removeItem(at: aside)
   let full = Reports(file: URL(filePath: "/dev/null/reports.json")); var lost = false
   do { _ = try await full.send(told) } catch { lost = true }
   ok(lost, "a report that cannot be kept says so")

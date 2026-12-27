@@ -28,7 +28,10 @@ actor Reports {
     private func kept() throws -> [Report] {
         guard FileManager.default.fileExists(atPath: file.path) else { return [] }
         let data = try Data(contentsOf: file)
-        return (try? JSONDecoder().decode([Report].self, from: data)) ?? []
+        if let all = try? JSONDecoder().decode([Report].self, from: data) { return all }
+        let aside = file.deletingPathExtension().appendingPathExtension("unread.json")   // from a version that wrote them another way
+        try? FileManager.default.removeItem(at: aside); try FileManager.default.moveItem(at: file, to: aside)
+        return []
     }
     var waiting: [Report] { (try? kept()) ?? [] }
     private func keep(_ all: [Report]) throws {
@@ -43,17 +46,19 @@ actor Reports {
         await sendWaiting()
         return !waiting.contains(report)
     }
-    /// Sends what is waiting, oldest first, and stops at the first one that will not go.
+    /// Tries everything that waits once, oldest first. One the form turns down does not hold up the rest; with no connection it stops.
     func sendWaiting() async {
         if let going { await going.value }   // one round at a time, or a report could go twice
         if let going { return await going.value }   // somebody else began the next round, and it takes this one along
         guard !waiting.isEmpty else { return }
         let work = Task {
             defer { going = nil }
-            while let one = waiting.first {
-                do { try await post(one); try keep(Array(kept().dropFirst())) }   // a phone too full to forget it stops too
-                catch { print("REPORT_WAITS \(error)"); return }
-                print("REPORT_SENT")
+            for one in waiting {
+                do {
+                    try await post(one)
+                    var all = try kept(); if let at = all.firstIndex(of: one) { all.remove(at: at) }
+                    try keep(all); print("REPORT_SENT")
+                } catch let no as Trouble { print("REPORT_WAITS \(no.words)") } catch { print("REPORT_WAITS \(error)"); return }
             }
         }
         going = work; await work.value

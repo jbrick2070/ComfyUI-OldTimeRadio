@@ -72,7 +72,7 @@ Data collected: only what somebody puts in a report they send from the app's Rep
 
 > The app makes radio plays from an idea, with AI that runs on the device. There is no login. Nothing can be posted or sent to other users in the app; people can only save or share their own files with the system share sheet.
 >
-> To report something the AI made: tap Report under a finished show, the "…" menu on any card on the shelf, or Report a problem on the About page, the making pages, the script and the Share page. The report reaches the developer by email, with the reason and, if the person agrees, the script. A reported show can be deleted on the same page.
+> To report something the AI made: tap Report under a finished show, the "…" menu on any card on the shelf, or Report a problem on the About page, the making pages, the script and the Share page. The report reaches the developer by email, with the reason and, if the person agrees, the script. From the show page and the shelf, the same page then offers to delete it.
 >
 > To try it: tap Radio drama, choose Classics and tap a story. This works without Apple Intelligence and without a network. When the show is ready, tap Watch. New stories (type an idea) need Apple Intelligence turned on.
 >

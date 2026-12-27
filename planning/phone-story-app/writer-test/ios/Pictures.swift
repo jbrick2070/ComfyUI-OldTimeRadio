@@ -181,12 +181,12 @@ struct PictureSheet: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(spacing: 18) {
-            Spacer()
+            ScrollView { VStack(spacing: 18) {   // so very large words never push the buttons away
             if let art = UIImage(contentsOfFile: file.path) { Image(uiImage: art).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14)).accessibilityLabel(item.title) }
             Text(item.title).font(Face.text(.title3, bold: true)).multilineTextAlignment(.center)
             if let model = item.model { Text("Drawn by \(model)").font(Face.text(.callout)) }
             ReportButton { wrong = Reported(item) }.sheet(item: $wrong) { ReportPage(about: $0) }
-            Spacer()
+            }.frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).defaultScrollAnchor(.center)
             HStack(spacing: 12) {
                 ShareLink(item: copy ?? file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
                 Button { dismiss() } label: { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(Big())

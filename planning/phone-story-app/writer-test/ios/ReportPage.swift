@@ -6,16 +6,20 @@ struct Reported: Identifiable {
     let id = UUID()
     var item: UUID?                 // its place on the shelf, when it has one
     var thing = "Show", title = "", script = "", by = ""
+    var open = false                // its words came from an AI or a classic, not from the person, so they go along unless switched off
     var delete: (() -> Void)?       // what throwing it away means where the page was opened
 
     /// The app itself, or words an AI showed anywhere.
     @MainActor static var app: Reported { Reported() }
     @MainActor init(_ item: ShelfItem, delete: (() -> Void)? = nil) {
         self.init(item: item.id, thing: item.kind == .pictures ? "Picture" : item.kind == .audio ? "Reading" : "Show", title: item.title, script: item.script?.paper ?? "",
-                  by: item.model.map { "Drawn by \($0)" } ?? Shelf.shared.reel(item.id)?.credits.map { "\($0.job) \($0.name)" }.joined(separator: ", ") ?? "", delete: delete)
+                  by: item.model.map { "Drawn by \($0)" } ?? Shelf.shared.reel(item.id)?.credits.map { "\($0.job) \($0.name)" }.joined(separator: ", ") ?? "", open: item.script.map(Self.open) ?? false, delete: delete)
     }
-    init(item: UUID? = nil, thing: String = "Show", title: String = "", script: String = "", by: String = "", delete: (() -> Void)? = nil) {
-        self.item = item; self.thing = thing; self.title = title; self.script = script; self.by = by; self.delete = delete
+    /// A show that was made but could not be kept.
+    @MainActor init(_ script: Script?, title: String) { self.init(title: title, script: script?.paper ?? "", open: script.map(Self.open) ?? false) }
+    @MainActor private static func open(_ script: Script) -> Bool { Banks.shared.bank(script.bank).map { !Banks.shared.isOwn($0) } ?? false }
+    init(item: UUID? = nil, thing: String = "Show", title: String = "", script: String = "", by: String = "", open: Bool = false, delete: (() -> Void)? = nil) {
+        self.item = item; self.thing = thing; self.title = title; self.script = script; self.by = by; self.open = open; self.delete = delete
     }
 }
 
@@ -37,9 +41,9 @@ struct ReportPage: View {
     @State private var trouble = ""
     @State private var deleting = false
     @FocusState private var typing: Bool
+    @Environment(\.dynamicTypeSize) private var type
 
-    /// A script the AI wrote goes along unless it is switched off. A title that is somebody's own words, as with pictures and readings, stays unless it is switched on.
-    init(about: Reported) { self.about = about; _along = State(initialValue: !about.script.isEmpty) }
+    init(about: Reported) { self.about = about; _along = State(initialValue: about.open) }
 
     private var report: Report {
         Report(kind: kind, words: words.trimmingCharacters(in: .whitespacesAndNewlines), thing: about.thing, title: along ? about.title : "", script: along ? String(about.script.prefix(12_000)) : "",
@@ -56,8 +60,8 @@ struct ReportPage: View {
                 }.page()
             }
             .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(sent == nil ? "Cancel" : "Done") { dismiss() }.foregroundStyle(Ink.gold) } }
-        }.foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).presentationSizing(.page)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(sent == nil ? "Cancel" : "Done") { dismiss() }.foregroundStyle(Ink.gold).disabled(sending) } }
+        }.foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).presentationSizing(.page).interactiveDismissDisabled(sending)   // it is on its way, so closing would not stop it
         #if BENCH
         .task {   // for tests: "sendreport" fills the page in and sends it
             guard Trial.words.contains("sendreport") else { return }
@@ -68,7 +72,7 @@ struct ReportPage: View {
 
     @ViewBuilder private var form: some View {
         Text(about.title.isEmpty ? "What did the AI make that it should not have?" : "What is wrong with “\(about.title)”?").font(Face.text(.title3, bold: true)).lineLimit(5)
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 10, alignment: .top)], spacing: 10) {
+        LazyVGrid(columns: type.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 158), spacing: 10, alignment: .top)], spacing: 10) {
             ForEach(Report.kinds, id: \.self) { one in
                 Button { kind = one } label: {
                     HStack(spacing: 8) {
@@ -93,7 +97,7 @@ struct ReportPage: View {
     }
 
     @ViewBuilder private func thanks(_ arrived: Bool) -> some View {
-        Text(arrived ? "Thank you. Your report has reached the person who makes this app." : "Thank you. There is no connection just now, so your report is kept on this \(Device.name). It goes out when you next open the app online.").font(Face.text(.title3, bold: true))
+        Text(arrived ? "Thank you. Your report has reached the person who makes this app." : "Thank you. Your report could not go out just now, so it is kept on this \(Device.name). It is sent when you next open the app online.").font(Face.text(.title3, bold: true))
         if let delete = about.delete {
             Button { deleting = true } label: { Label("Delete this \(about.thing.lowercased())", systemImage: "trash").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))
                 .confirmationDialog("Delete “\(about.title)”? This can’t be undone.", isPresented: $deleting, titleVisibility: .visible) { Button("Delete", role: .destructive) { dismiss(); delete() } }

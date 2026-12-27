@@ -223,7 +223,7 @@ struct StudioView: View {
     }
     /// This show on the shelf, if it could be kept.
     private var kept: ShelfItem? { Shelf.shared.items.first { $0.id == studio.shelfID } }
-    private func report() { wrong = kept.map { item in Reported(item) { Shelf.shared.delete(item.id) } } ?? Reported(title: studio.title, script: studio.script?.paper ?? "") }
+    private func report() { wrong = kept.map { item in Reported(item) { Shelf.shared.delete(item.id) } } ?? Reported(studio.script, title: studio.title) }
     @ViewBuilder private var extras: some View {
         if studio.script != nil { Button("Script", systemImage: "doc.text") { reading = true } }
         Button("Share", systemImage: "square.and.arrow.up") { studio.pause(); sharing = true }.disabled(studio.mixing || studio.learning != nil || !studio.unkept.isEmpty)
