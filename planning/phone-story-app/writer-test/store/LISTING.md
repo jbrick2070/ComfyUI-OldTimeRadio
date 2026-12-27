@@ -1,6 +1,6 @@
 # The App Store page, draft of December 26, 2026
 
-Build 1.0 (3), with the radio icon and header, was submitted on December 26, 2026 at 6:03 PM Pacific. It replaced 1.0 (2), which was still waiting. Status then: Waiting for Review. After Apple approves, it goes live by itself.
+Build 1.0 (4), with Shakespeare, was submitted on December 27, 2026 at 1:15 AM Pacific. It replaced 1.0 (3), which was still waiting. Status then: Waiting for Review. After Apple approves, it goes live by itself.
 
 ## Words
 
