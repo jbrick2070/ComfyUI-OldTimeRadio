@@ -1,9 +1,10 @@
 # The Google Play page, draft of December 26, 2026
 
-Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). Saved there: the listing with all eight pictures labeled as made with AI, the category, and every app content form except the content rating, which asks for a contact email. Also open: store contact details, the signed bundle and the closed test. Nothing is sent for review or public.
+Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick2070.storyster). Saved there: the listing with all eight pictures labeled as made with AI, the category, and every app content form except the content rating, which asks for a contact email. Also open: store contact details, the signed bundle and the closed test release (its testers group and countries are saved). Nothing is sent for review or public.
 
 ## Words
 
+- **Icon:** the purple radio Jeffrey chose on December 26, 2026. `store/icon.swift` makes the app icon, `icon.png` and `feature.jpg` from `store/icon-art.webp`. The iPhone app keeps its older icon until its next update.
 - **Name (30 letters at most):** Storyster
 - **Short description (80):** Type an idea. Get a radio play with a cast, music and pictures.
 - **Category:** Entertainment. **Price:** free, no ads, no purchases.
