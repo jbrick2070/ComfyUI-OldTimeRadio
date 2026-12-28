@@ -229,3 +229,7 @@
 2026-12-26 | Video | TBDub (Apache-2.0 lip-sync video-to-video, bf16 12.6 GB, no node) | WATCH | https://huggingface.co/TaoLiveAIGC/TBDub
 2026-12-26 | Upscale | RAVU 2x (ComfyUI core node, commit 42fcf290e, master-only, no tag, no model file) | TEST | https://github.com/Comfy-Org/ComfyUI/commit/42fcf290e
 2026-12-27 | nothing new
+2026-12-28 | Upscale | NiceThoughtsRanch LTX-2.5 latent spatial upscaler x2 (ungated bf16 mirror, 996 MB, LTX community licence, no int8) | WATCH | https://huggingface.co/NiceThoughtsRanch/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0
+2026-12-28 | Upscale | ComfyUI-QG-VOSR2 (VOSR 2.0 one-step image SR pack, description only read, no int8) | WATCH | https://github.com/live1617/ComfyUI-QG-VOSR2
+2026-12-28 | Writer | Vintage-LLM 350M (RobinHU73, from scratch on pre-1940 English books, 360M, MIT, .pt weights, base model only) | WATCH | https://huggingface.co/RobinHU73/vintage-llm-350m
+2026-12-28 | Writer | VintageLite-1.5B-IT-GGUF (plain Qwen2.5 quant, no period corpus) | SKIP | https://huggingface.co/Vintageitself/VintageLite-1.5B-IT-GGUF
