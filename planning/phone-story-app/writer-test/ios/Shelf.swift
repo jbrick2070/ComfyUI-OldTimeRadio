@@ -43,11 +43,12 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         folders.forEach(Self.settle)
         items = folders.compactMap { try? JSONDecoder().decode(ShelfItem.self, from: Data(contentsOf: $0.appending(path: "item.json"))) }
             .filter { file($0.id) != nil }.sorted { $0.made > $1.made }
-        let now = Safety.shared.version, half = items.filter { $0.safety == now + " words" && Safety.shared.stamp == now }   // Apple Intelligence was off when they were made, and is on now
-        checking = items.filter { $0.safety?.hasPrefix(now) != true }
-        held = items.filter { $0.safety == now + " held" }; items.removeAll { $0.safety == now + " held" }   // once held back they stay so, also when Apple Intelligence is turned off
-        items.removeAll { $0.safety?.hasPrefix(now) != true }
-        if !(checking + half).isEmpty { Task { await recheck(checking + half) } }
+        let now = Safety.shared.version
+        held = items.filter { $0.safety == now + " held" }   // once held back they stay so, also when Apple Intelligence is turned off
+        let fine: Set<String?> = [now, Safety.shared.stamp]   // what only the word rules saw has to wait as soon as Apple Intelligence is on
+        checking = items.filter { !fine.contains($0.safety) && $0.safety != now + " held" }
+        items.removeAll { !fine.contains($0.safety) }
+        if !checking.isEmpty { Task { await recheck(checking) } }
         for item in items where FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
         for item in items where FileManager.default.fileExists(atPath: spoken(item.id, "wav").path) { shrinkVoices(item.id) }
     }
@@ -67,12 +68,14 @@ struct ShelfItem: Codable, Identifiable, Sendable {
                     return try files.contains { file in try autoreleasepool { try UIImage(contentsOfFile: file.path)?.cgImage.map(eye.chance) ?? 0 } >= PictureGuard.most }
                 }.value
             } catch { guard Safety.held(error) != nil else { print("SHELF not checked \(error)"); continue }; bad = true }
-            guard !gone.contains(item.id), let old = checking.first(where: { $0.id == item.id }) ?? items.first(where: { $0.id == item.id }) else { continue }
-            checking.removeAll { $0.id == item.id }; items.removeAll { $0.id == item.id }
+            guard !gone.contains(item.id), let old = checking.first(where: { $0.id == item.id }) else { continue }
+            checking.removeAll { $0.id == item.id }
             if bad { print("SHELF held back \(item.title)") }
             var fresh = old; fresh.safety = bad ? Safety.shared.version + " held" : item.safety   // it may have been changed meanwhile
-            try? JSONEncoder().encode(fresh).write(to: home.appending(path: "item.json"), options: .atomic)
-            if bad { if onAir == item.id { stop() }; try? FileManager.default.removeItem(at: MovieShop.folder(item.id)); held.append(fresh); continue }
+            let note = home.appending(path: "item.json"), text = try? JSONEncoder().encode(fresh)
+            if bad { try? FileManager.default.removeItem(at: MovieShop.folder(item.id)) }   // first, for the room it gives
+            do { try text?.write(to: note, options: .atomic) } catch { try? text?.write(to: note) }   // on a full device, over the old one
+            if bad { held.append(fresh); continue }
             items.append(fresh); items.sort { $0.made > $1.made }
             if FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
         }
