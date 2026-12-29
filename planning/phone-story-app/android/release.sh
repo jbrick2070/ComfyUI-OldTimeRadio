@@ -1,10 +1,15 @@
 #!/bin/bash
-# Makes the file Google Play wants. Run it yourself: it asks for your upload key's password, and nobody else should type that.
+# Makes the file Google Play wants. The upload key's password comes from this Mac's Keychain, where ./save-password.sh puts it once.
+# Without it, the script asks, and only the owner should type it. Signing uploads nothing: sending a version to Google still needs the owner's yes.
 #   ./release.sh [path to the upload key]      The first time, it makes the key.
 set -euo pipefail
 cd "$(dirname "$0")"
 export JAVA_HOME="${JAVA_HOME_21:-$HOME/Library/Java/JavaVirtualMachines/jbr-21.0.11/Contents/Home}"
 key="${1:-$HOME/Documents/secrets/storyster-upload.jks}"
+# The saved password belongs to the usual key only.
+pass=""
+[ $# -gt 0 ] || pass="$(security find-generic-password -a "$USER" -s storyster-upload-key -w 2>/dev/null || true)"
+[ -n "$pass" ] || [ -t 0 ] || { echo "No password in the Keychain, or the Keychain is locked. The owner runs ./save-password.sh once in Terminal."; exit 1; }
 [ -z "$(git status --porcelain .)" ] || { echo "Commit first, so the version mark in the app is true."; exit 1; }
 ./gradlew -q :app:testDebugUnitTest :app:bundleRelease
 bundle=app/build/outputs/bundle/release/app-release.aab
@@ -31,7 +36,12 @@ if [ ! -f "$key" ]; then
     "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -alias upload -dname "CN=Storyster" -keyalg RSA -keysize 4096 -validity 10000
 fi
 out="app/build/storyster-$(tr ' ' '-' < VERSION).aab"
-"$JAVA_HOME/bin/jarsigner" -keystore "$key" -signedjar "$out" "$bundle" upload
+if [ -n "$pass" ]; then
+    # Through the environment, so the password is not in the list of running commands.
+    STORYSTER_PASS="$pass" "$JAVA_HOME/bin/jarsigner" -storepass:env STORYSTER_PASS -keystore "$key" -signedjar "$out" "$bundle" upload < /dev/null
+else
+    "$JAVA_HOME/bin/jarsigner" -keystore "$key" -signedjar "$out" "$bundle" upload
+fi
 # Names for crash reports, from the libraries that still carry them. Add it in Play Console: App bundle explorer, Downloads, Native debug symbols.
 python3 - "$out" <<'P'
 import struct, sys, zipfile
