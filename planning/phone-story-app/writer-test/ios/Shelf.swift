@@ -54,6 +54,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     }
     /// Things made with older rules stay off the shelf until their words and pictures were looked at again. When that cannot be done now, they wait for the next time.
     private func recheck(_ older: [ShelfItem]) async {
+        let smart = Safety.shared.stamp == Safety.shared.version
         for var item in older {
             let famous = item.classic == true || item.script.flatMap { Banks.shared.bank($0.bank) }.map(Banks.shared.famous) == true, home = folder(item.id)
             let line = posterPlan(item.id)?.line ?? "", words = famous ? line : ([item.title] + item.cues.map(\.text) + [item.script?.words ?? "", line]).joined(separator: "\n")
@@ -61,6 +62,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             var bad = false
             do {
                 let whole = try await Safety.shared.read(words, item.kind == .pictures ? .picture : .story)
+                if smart, !whole { continue }   // Apple Intelligence was turned off meanwhile, so the rest waits for the next time
                 item.safety = whole ? Safety.shared.version : Safety.shared.version + " words"
                 bad = try await Task.detached {
                     if files.isEmpty { return false }
@@ -74,7 +76,9 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             var fresh = old; fresh.safety = bad ? Safety.shared.version + " held" : item.safety   // it may have been changed meanwhile
             let note = home.appending(path: "item.json"), text = try? JSONEncoder().encode(fresh)
             if bad { try? FileManager.default.removeItem(at: MovieShop.folder(item.id)) }   // first, for the room it gives
-            do { try text?.write(to: note, options: .atomic) } catch { try? text?.write(to: note) }   // on a full device, over the old one
+            do { try text?.write(to: note, options: .atomic) } catch {   // on a full device, over the old one
+                do { try text?.write(to: note) } catch { if bad { try? FileManager.default.removeItem(at: note) } }   // without its note a show is gone, and this one could only be deleted
+            }
             if bad { held.append(fresh); continue }
             items.append(fresh); items.sort { $0.made > $1.made }
             if FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
