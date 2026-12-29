@@ -233,3 +233,9 @@
 2026-12-28 | Upscale | ComfyUI-QG-VOSR2 (VOSR 2.0 one-step image SR pack, description only read, no int8) | WATCH | https://github.com/live1617/ComfyUI-QG-VOSR2
 2026-12-28 | Writer | Vintage-LLM 350M (RobinHU73, from scratch on pre-1940 English books, 360M, MIT, .pt weights, base model only) | WATCH | https://huggingface.co/RobinHU73/vintage-llm-350m
 2026-12-28 | Writer | VintageLite-1.5B-IT-GGUF (plain Qwen2.5 quant, no period corpus) | SKIP | https://huggingface.co/Vintageitself/VintageLite-1.5B-IT-GGUF
+2026-12-29 | Video | LiveVAE (MeiGen-AI streaming H3 VAE, 3x decode author-measured on H100, bf16 2.5+1.6 GB, pack livevae, no int8) | WATCH | https://huggingface.co/MeiGen-AI/LiveVAE
+2026-12-29 | Video | H3 Hourglass (training-free H3 sampling speedup nodes, news only) | WATCH | https://comfyui-wiki.com/en/news
+2026-12-29 | Video | MAGI-2 weights (sand-ai, 482B MoE, bf16 965 GB, non-commercial) | SKIP | https://huggingface.co/sand-ai/MAGI-2
+2026-12-29 | Voice | LLaDA3.0-Live (inclusionAI zh/en full-duplex speech agent) | SKIP | https://huggingface.co/inclusionAI/LLaDA3.0-Live
+2026-12-29 | Upscale | Comfy-WinkyUpscaler-2 (WinkyNet 4x, 10M and 1.6M params, Apache-2.0, own pack, no numbers) | WATCH | https://github.com/ussoewwin/Comfy-WinkyUpscaler-2
+2026-12-29 | Writer | GPT-1900 D26 (mhla, 1.68B pre-1900 English from scratch, nanochat .pt 4.9 GB, MIT, base only) | WATCH | https://huggingface.co/mhla/pre1900_d26_22btok_2epoch
