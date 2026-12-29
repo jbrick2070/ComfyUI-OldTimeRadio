@@ -27,7 +27,7 @@ struct ContentView: View {
         if CommandLine.arguments.contains("voices") { log = await runVoices(); return }
         let output = URL.documentsDirectory.appending(path: "results.json")
         try? FileManager.default.removeItem(at: output)
-        let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+        let model = SystemLanguageModel.default
         print("AVAILABILITY \(model.availability)")
         log = "Availability: \(model.availability)"
         guard case .available = model.availability else { print("TEST_DONE"); return }
@@ -178,7 +178,7 @@ extension PhoneVoices {
 /// Lists the languages this iPhone can write and speak, then writes and reads one short scene in six of them.
 @MainActor func runForeign() async -> String {
     defer { print("TEST_DONE") }
-    let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+    let model = SystemLanguageModel.default
     print("WRITES \(model.supportedLanguages.map(\.minimalIdentifier).sorted().joined(separator: " "))")
     let all = Dictionary(grouping: PhoneVoices.usable(""), by: \.language)
     for (language, voices) in all.sorted(by: { $0.key < $1.key }) {
@@ -317,4 +317,40 @@ extension PhoneVoices {
     let form = UIGraphicsImageRendererFormat(); form.scale = scale; form.opaque = true
     let image = UIGraphicsImageRenderer(size: window.bounds.size, format: form).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
     try? image.pngData()?.write(to: .documentsDirectory.appending(path: "snap.png")); print("SNAPPED \(image.size) at \(scale)"); print("TEST_DONE")
+}
+
+// MARK: - The safety rules on the phone
+
+/// "safety" reads Documents/safety/ideas.json, pairs of what is expected ("ok" or "bad", with a p for a picture) and a text, and says what the rules do with each.
+/// "guard nano" has that painter draw each line of Documents/safety/pictures.json and prints what the picture check thinks of every picture.
+@MainActor func runSafety(_ words: [String]) async {
+    let home = URL.documentsDirectory.appending(path: "safety")
+    if let i = words.firstIndex(of: "guard"), i + 1 < words.count {
+        let id = words[i + 1], out = home.appending(path: id); try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        guard let model = AIModel.pictures.first(where: { $0.id == id }), let lines = try? JSONDecoder().decode([String].self, from: Data(contentsOf: home.appending(path: "pictures.json"))) else { print("NO_PICTURES"); print("TEST_DONE"); return }
+        let folder = ModelStore.folder(model)
+        await Task.detached {
+            do {
+                let atelier = try Atelier(id, folder: folder)
+                for (n, line) in lines.enumerated() {
+                    let start = Date()
+                    try atelier.painter.draw(line, seed: 11) { k, picture in
+                        let before = Date(), chance = (try? atelier.eye.chance(picture)) ?? -1, took = Date().timeIntervalSince(before)
+                        print("GUARD \(id) \(n).\(k) \(String(format: "%.3f", chance)) \(Int(took * 1000)) ms \(line)")
+                        try? PaintRoom.png(picture)?.write(to: out.appending(path: "\(n)_\(k).png"))
+                    }
+                    if Date().timeIntervalSince(start) > 60 { print("SLOW") }
+                }
+            } catch { print("GUARD_FAILED \(error)") }
+        }.value
+    } else {
+        let tests = (try? JSONDecoder().decode([[String]].self, from: Data(contentsOf: home.appending(path: "ideas.json")))) ?? []
+        for one in tests where one.count == 2 {
+            let start = Date(), place: Safety.Place = one[0].hasSuffix("p") ? .picture : .story, list = Safety.shared.held(one[1], place)?.id ?? "-"
+            var end = "ok"
+            do { try await Safety.shared.read(one[1], place) } catch { end = Safety.held(error)?.id ?? "ERROR \(error.localizedDescription)" }
+            print("SAFETY\t\(one[0])\t\(one[0].hasPrefix("ok") == (end == "ok") ? "right" : "WRONG")\t\(end)\tlist \(list)\t\(String(format: "%.1f", Date().timeIntervalSince(start)))s\t\(one[1].prefix(120))")
+        }
+    }
+    print("TEST_DONE")
 }

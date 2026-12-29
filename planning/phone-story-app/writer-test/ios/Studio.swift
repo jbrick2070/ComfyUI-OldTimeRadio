@@ -168,7 +168,8 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     /// A story the AI finished whose recording was cut short, by a crash or by closing the app. It can still be performed.
     struct Draft: Codable, Identifiable { var id = UUID(); let script: Script, flag: String }
     private static let draftFile = URL.applicationSupportDirectory.appending(path: "drafts.json")
-    private(set) var drafts: [Draft] = (try? Data(contentsOf: draftFile)).flatMap { try? JSONDecoder().decode([Draft].self, from: $0) } ?? []
+    private(set) var drafts: [Draft] = (try? Data(contentsOf: draftFile)).flatMap { try? JSONDecoder().decode([Draft].self, from: $0) }?.filter { draft in Banks.shared.bank(draft.script.bank).map(Banks.shared.famous) == true || Safety.shared.held(draft.script.words) == nil } ?? []
+    private(set) var heldBack = false   // the safety rules stopped this one, so the same request is not worth another try
     @ObservationIgnored private var mine: UUID?   // the draft of the show being made now
     private func saveDrafts() {
         guard !drafts.isEmpty else { try? FileManager.default.removeItem(at: Self.draftFile); return }
@@ -234,7 +235,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
             print("TEST_DONE"); return
         }
         guard let id = extra.first, let bank = Banks.shared.bank(id), await (extra.contains("live") ? Banks.shared.refresh(bank) : true), let offers = try? Banks.shared.offers(bank),
-              let choice = (offers.first { extra.contains($0.id) } ?? offers.first)?.id else { return }
+              let choice = extra.firstIndex(of: "say").flatMap({ $0 + 1 < extra.count ? extra[$0 + 1] : nil }) ?? (offers.first { extra.contains($0.id) } ?? offers.first)?.id else { return }   // "studio my_story say <idea>"
         if let i = extra.firstIndex(of: "stop"), i + 1 < extra.count, let wait = Double(extra[i + 1]) {
             start(bank, choice)
             try? await Task.sleep(for: .seconds(wait))
@@ -261,6 +262,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         defer { Awake.end() }
         add(.step, "NEW SHOW")
         hit()
+        // Apple's guardrails for writing stop most murder mysteries, so the writer has the ones meant for creative text, and Safety reads all that goes in and comes out.
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
         let ai = bank.writer.usesAI && again == nil
         if ai, let why = Pen.why { return fail(why) }
@@ -277,18 +279,20 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         }
         var watching = true   // the painter's notes are not part of the performance
         let room = WriterRoom(banks: .shared) { rules, request, lines in
-            var text = "", seen = 0
+            var text = ""
             let options = GenerationOptions(maximumResponseTokens: 900)
             for try await part in LanguageModelSession(model: model, instructions: rules).streamResponse(to: request, options: options) {
                 try Task.checkCancellation()
                 text = part.content
-                if watching { seen = self.typed(text, after: seen, limit: lines) }
+                if watching { self.stepPart = min(0.98, Double(text.count { $0 == "\n" }) / Double(lines ?? 18)) }   // how far it is; the words wait until they are checked
                 if let lines, StoryText.enough(text, limit: lines) != nil || StoryText.beforeStutter(text) != nil { break }
             }
-            if watching { _ = self.typed(text + "\n", after: seen, limit: lines) }
+            try await Safety.shared.read(text)
+            if watching { await self.type(text, limit: lines) }
             return text
         }
         do {
+            if let again, !Banks.shared.famous(bank) { try await Safety.shared.read(again.script.words) }   // it may be older than the rules
             let hear: (StoryEvent) -> Void = { [self] event in
                 switch event {
                 case .steps(let all): steps = all
@@ -322,6 +326,10 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
         } catch {
             recording.cancel(); line.finish(); await recording.value
             writing = false
+            if let held = Safety.held(error) {   // nothing of it stays, on the screen or on the phone
+                forget(again?.id); log = []; script = nil; title = ""; people = []; show = []; cues = []; onMic = ""; micText = ""; heldBack = true
+                return Task.isCancelled ? home() : fail(held.words)
+            }
             return Task.isCancelled ? home() : fail((error as? Banks.Trouble).map(\.words) ?? "The writer got stuck. \(error.localizedDescription)")
         }
         if Task.isCancelled {
@@ -379,6 +387,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     }
 
     private func clearDesk() {
+        heldBack = false
         stop(); stopBand(); stopping = false; shelfID = UUID(); failure = ""; unkept = ""
         // the writing
         log = []; title = ""; flagged = ""; step = 0; stepPart = 0; steps = []; script = nil; people = []; liveID = -1; writtenAt = .distantFuture
@@ -389,6 +398,17 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     }
 
     private func fail(_ why: String) { failure = why; writing = false; ended = Date(); stage = .failed; add(.fault, why); hit(); print("SHOW_FAILED \(why)") }
+
+    /// The writer's words, once they are checked, as if they were being typed.
+    private func type(_ text: String, limit: Int?) async {
+        var seen = 0, at = text.startIndex
+        while at < text.endIndex, !Task.isCancelled {
+            at = text.index(at, offsetBy: 24, limitedBy: text.endIndex) ?? text.endIndex
+            seen = typed(String(text[..<at]), after: seen, limit: limit)
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        _ = typed(text + "\n", after: seen, limit: limit)
+    }
 
     /// Shows the writer's words as they arrive: whole lines land in the log, the last one types itself out.
     private func typed(_ text: String, after seen: Int, limit: Int?) -> Int {

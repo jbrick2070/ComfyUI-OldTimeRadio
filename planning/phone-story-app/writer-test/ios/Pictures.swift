@@ -25,19 +25,21 @@ import SwiftUI
     func draw(_ words: String, with model: AIModel, seed: UInt64 = .random(in: 0..<1_000_000)) async {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !working, !words.isEmpty, ModelStore.shared.state(model) == .ready else { return }
-        if let why = Refused.why(words) { trouble = why; return }
+        if let held = Safety.shared.held(words, .picture) { trouble = held.words; return }
         working = true; stopping = false; ModelStore.shared.drawing = model.id; pictures = [nil, nil, nil, nil]; kept = []; trouble = ""; self.words = words; self.model = model; began = .now; seconds = 0
         Shelf.shared.stop()
         Awake.begin()
         defer { working = false; stopping = false; ModelStore.shared.drawing = nil; Awake.end() }
-        let folder = ModelStore.folder(model)
-        let painter: any Painter = switch model.id { case "nano": NanoPainter(folder: folder); case "nitro": NitroPainter(folder: folder); default: MiniPainter(folder: folder) }
-        let (landings, tell) = AsyncStream.makeStream(of: (Int, CGImage).self)
-        let job = Task.detached(priority: .userInitiated) { defer { tell.finish() }; try painter.draw(words, seed: seed) { tell.yield(($0, $1)) } }
+        let folder = ModelStore.folder(model), id = model.id
+        do { try await Safety.shared.read(words, .picture) } catch { if !Task.isCancelled { trouble = error.localizedDescription }; pictures = []; return }
+        let (landings, tell) = AsyncStream.makeStream(of: (Int, CGImage?).self)
+        let job = Task.detached(priority: .userInitiated) { defer { tell.finish() }; try Atelier(id, folder: folder).draw(words, seed: seed) { tell.yield(($0, $1)) } held: { tell.yield(($0, nil)) } }
+        var held = 0
         await withTaskCancellationHandler {
-            for await (n, picture) in landings { pictures[n] = UIImage(cgImage: picture) }
+            for await (n, picture) in landings { if let picture { pictures[n] = UIImage(cgImage: picture) } else { held += 1 } }
         } onCancel: { job.cancel() }
-        do { try await job.value } catch { trouble = "The drawing stopped. \(error.localizedDescription)" }
+        do { try await job.value } catch { trouble = Safety.held(error)?.words ?? "The drawing stopped. \(error.localizedDescription)" }
+        if held > 0, trouble.isEmpty { trouble = held == 1 && done > 0 ? "One picture was held back because it may show nudity." : done > 0 ? "\(held) pictures were held back because they may show nudity." : PictureGuard.held.words }
         seconds = Date.now.timeIntervalSince(began)
         if Task.isCancelled || !trouble.isEmpty { pictures = done == 0 ? [] : pictures }
         print("DREW \(done) with \(model.id) in \(seconds) s, memory \(memoryMB()) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
@@ -87,13 +89,14 @@ struct PicturesView: View {
         let asked = words
         Task {
             defer { helping = false }
-            let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
             if let why = Pen.why { helpless = why; return }
             do {
-                let more = try await WriterRoom(banks: .shared) { rules, request, _ in try await LanguageModelSession(model: model, instructions: rules).respond(to: request).content }.detail(asked)
+                try await Safety.shared.read(asked, .picture)
+                let more = try await WriterRoom(banks: .shared) { rules, request, _ in try await LanguageModelSession(model: .default, instructions: rules).respond(to: request).content }.detail(asked)
+                try await Safety.shared.read(more, .picture)
                 if words == asked { words = more; before = (asked, more) }
                 print("DETAIL '\(asked)' became '\(more)'")
-            } catch { helpless = "Could not add detail. \(error.localizedDescription)" }
+            } catch { helpless = Safety.held(error)?.words ?? "Could not add detail. \(error.localizedDescription)" }
         }
     }
     private var model: AIModel { AIModel.pictures.first { $0.id == painter } ?? .mini }

@@ -16,7 +16,11 @@ struct Bank: Codable, Identifiable, Sendable, Equatable {
 struct Offer: Identifiable, Sendable, Equatable { let id: String, title: String, line: String }
 
 /// What a source hands a writer.
-enum Material: Sendable { case idea(String), story(Story), play(Play, run: Int), news(News, shape: String) }
+enum Material: Sendable {
+    case idea(String), story(Story), play(Play, run: Int), news(News, shape: String)
+    /// What the safety rules read before anything is made of it. Shakespeare is not read.
+    var words: String { switch self { case .idea(let idea): idea; case .story(let story): story.words; case .news(let item, _): [item.title, item.text, item.fact, item.outlet].joined(separator: "\n"); case .play: "" } }
+}
 
 /// A classic, cut into scenes once on a computer by banks/make_library.py, or a script someone wrote. `text` is the author's own.
 struct Story: Codable, Sendable {
@@ -24,6 +28,8 @@ struct Story: Codable, Sendable {
     let id: String, title: String, author: String, year: String, logline: String, music: String
     var cast: [CastMember], scenes: [Scene]
     var own: Bool? = nil   // written by the person holding the phone
+    /// Every word of it, for the safety rules.
+    var words: String { ([title, author, logline] + cast.flatMap { [$0.name, $0.card] } + scenes.flatMap { [$0.place, $0.picture, $0.object, $0.bridge] + $0.rows.flatMap { [$0.speaker, $0.text] } }).filter { !$0.isEmpty }.joined(separator: "\n") }
 }
 
 /// A play scene, already cut into lines. Each run is a first and last speech that make a good passage.
@@ -34,13 +40,6 @@ struct Play: Codable, Sendable {
 }
 
 struct StoryIdea: Codable, Sendable { let id: String; let idea: String }
-
-/// The one thing this app will not make. Everything else is up to whoever holds the phone.
-enum Refused {
-    static func why(_ asked: String) -> String? {
-        asked.range(of: #"\bporn(o|os|s|y|ography|ographic|star|stars)?\b"#, options: [.regularExpression, .caseInsensitive]) == nil ? nil : "Porn is the one thing this app won’t make. Try another idea."
-    }
-}
 
 struct Banks: Sendable {
     struct Trouble: LocalizedError { let words: String; var errorDescription: String? { words } }
@@ -66,6 +65,7 @@ struct Banks: Sendable {
             guard let data = try? Data(contentsOf: home.appending(path: "bank.json")) else { return nil }
             var row = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             row["id"] = home.lastPathComponent   // the folder is the name it is found by
+            if let name = row["name"] as? String, Safety.shared.held(name) != nil { row["name"] = "Held back" }   // it can still be deleted
             return row
         }
         for row in rows + mine {
@@ -74,7 +74,7 @@ struct Banks: Sendable {
                 let bank = try JSONDecoder().decode(Bank.self, from: JSONSerialization.data(withJSONObject: row))
                 guard !all.contains(where: { $0.id == bank.id }) else { throw Trouble(words: "there are two") }
                 if bank.writer.usesAI, try rules(bank)["plan"] == nil { throw Trouble(words: "it has no plan rules") }
-                if bank.source != .typed, try offers(bank).isEmpty { throw Trouble(words: "it has nothing to offer") }
+                if bank.source != .typed, !isOwn(bank), try offers(bank).isEmpty { throw Trouble(words: "it has nothing to offer") }
                 all.append(bank)
             } catch { faults.append("\(name): \(error)") }
         }
@@ -84,6 +84,8 @@ struct Banks: Sendable {
     func bank(_ id: String) -> Bank? { all.first { $0.id == id } }
 
     func isOwn(_ bank: Bank) -> Bool { bank.id.hasPrefix("own_") }
+    /// Shakespeare and the classics that come with the app. They were read before they went in, and are performed as their authors wrote them.
+    func famous(_ bank: Bank) -> Bool { !isOwn(bank) && !bank.writer.usesAI }
 
     private func read<T: Decodable>(_ path: String) throws -> T {
         try JSONDecoder().decode(T.self, from: Data(contentsOf: (path.hasPrefix("own_") ? own ?? folder : folder).appending(path: path)))
@@ -102,8 +104,8 @@ struct Banks: Sendable {
 
     /// The latest news this phone has for a bank, or what came with it.
     func news(_ bank: Bank) throws -> [News] {
-        if let cache, let data = try? Data(contentsOf: cache.appending(path: "\(bank.id).json")), let items = try? JSONDecoder().decode([News].self, from: data), !items.isEmpty { return items }
-        return try read("\(bank.id)/saved.json")
+        if let cache, let data = try? Data(contentsOf: cache.appending(path: "\(bank.id).json")), let items = try? JSONDecoder().decode([News].self, from: data), !items.isEmpty { return items.filter(\.allowed) }
+        return try (read("\(bank.id)/saved.json") as [News]).filter(\.allowed)
     }
     /// Gets today's news and keeps it. False when nothing came.
     func refresh(_ bank: Bank) async -> Bool {
@@ -116,12 +118,14 @@ struct Banks: Sendable {
         }
         return true
     }
-    func stories(_ bank: Bank) throws -> [Story] { try read("\(bank.id)/stories.json") }
+    /// What people wrote themselves is checked every time it is read, since the rules may be newer than it is.
+    func stories(_ bank: Bank) throws -> [Story] { try (read("\(bank.id)/stories.json") as [Story]).filter { !isOwn(bank) || Safety.shared.held($0.words) == nil } }
+    private func ideas(_ bank: Bank) throws -> [StoryIdea] { try (read("\(bank.id)/ideas.json") as [StoryIdea]).filter { Safety.shared.held($0.idea) == nil } }
 
     /// What there is to choose from. Cards are dealt fresh each time.
     func offers(_ bank: Bank) throws -> [Offer] {
         switch bank.source {
-        case .typed: return try (read("\(bank.id)/ideas.json") as [StoryIdea]).map { Offer(id: $0.id, title: $0.idea, line: "") }
+        case .typed: return try ideas(bank).map { Offer(id: $0.id, title: $0.idea, line: "") }
         case .library: return try stories(bank).map { Offer(id: $0.id, title: $0.title, line: $0.own == true ? $0.author : "\($0.author), \($0.year). \($0.logline)") }
         case .feed: return try news(bank).map { Offer(id: $0.key, title: $0.title, line: [$0.outlet.prefix(1).uppercased() + $0.outlet.dropFirst(), $0.date].filter { !$0.isEmpty }.joined(separator: ", ")) }
         case .plays: return try (read("\(bank.id)/plays.json") as [Play]).map { Offer(id: $0.id, title: $0.title, line: "\($0.where). \($0.announce)") }
@@ -138,8 +142,8 @@ struct Banks: Sendable {
     func material(_ bank: Bank, _ choice: String, run: Int? = nil) throws -> Material {
         switch bank.source {
         case .typed:
-            let idea = try (read("\(bank.id)/ideas.json") as [StoryIdea]).first { $0.id == choice }?.idea ?? choice
-            if let why = Refused.why(idea) { throw Trouble(words: why) }
+            let idea = try ideas(bank).first { $0.id == choice }?.idea ?? choice
+            try Safety.shared.check(idea)
             return .idea(idea)
         case .dealt:
             let card = choice.split(separator: "|")
@@ -149,7 +153,7 @@ struct Banks: Sendable {
             guard let story = try stories(bank).first(where: { $0.id == choice }) else { throw Trouble(words: "That story is not on this phone.") }
             return .story(story)
         case .feed:   // the list may have been replaced by newer news since it was shown
-            guard let item = try (news(bank) + (read("\(bank.id)/saved.json") as [News])).first(where: { $0.key == choice || $0.link == choice }) else { throw Trouble(words: "That headline is gone. Pick another.") }
+            guard let item = try (news(bank) + (read("\(bank.id)/saved.json") as [News]).filter(\.allowed)).first(where: { $0.key == choice || $0.link == choice }) else { throw Trouble(words: "That headline is gone. Pick another.") }
             return .news(item, shape: (try read("\(bank.id)/feeds.json") as FeedList).shapes.randomElement() ?? "")
         case .plays:
             guard let play = try (read("\(bank.id)/plays.json") as [Play]).first(where: { $0.id == choice }) else { throw Trouble(words: "That scene is not on this phone.") }

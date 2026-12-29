@@ -80,7 +80,7 @@ enum AIDirector {
 
     /// Apple's own model, writing plain lines.
     static func plain(_ rules: String, _ request: String, _ count: Int) async throws -> [Int: Direction] {
-        let session = LanguageModelSession(model: SystemLanguageModel(guardrails: .permissiveContentTransformations), instructions: rules + "\nAnswer with one short line for every shot, in this form and with nothing else:\n1. hold, plain, none")
+        let session = LanguageModelSession(model: .default, instructions: rules + "\nAnswer with one short line for every shot, in this form and with nothing else:\n1. hold, plain, none")
         return read(try await session.respond(to: request + "\nDirect all \(count) shots.", options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 40 + count * 14)).content, most: count)
     }
     /// The same model, held to a form it cannot leave.

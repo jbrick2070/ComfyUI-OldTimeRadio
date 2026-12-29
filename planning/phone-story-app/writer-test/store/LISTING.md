@@ -1,6 +1,6 @@
 # The App Store page, draft of December 26, 2026
 
-Build 1.0 (6), with the report page, was submitted on December 27, 2026 at 1:54 AM Pacific. It replaced 1.0 (4), which was still waiting; 1.0 (5) was uploaded but never submitted. Status then: Waiting for Review. After Apple approves, it goes live by itself.
+Build 1.0 (6), with the report page, was submitted on December 27, 2026 at 1:54 AM Pacific. It replaced 1.0 (4), which was still waiting; 1.0 (5) was uploaded but never submitted. Apple rejected it on December 28, 2026 under Guideline 1.2 (user-generated content): an app that makes things with AI needs a content filter. 1.0 (7) has one, and is not submitted yet. After Apple approves, it goes live by itself.
 
 ## Words
 
@@ -46,6 +46,11 @@ Build 1.0 (6), with the report page, was submitted on December 27, 2026 at 1:54 
 > • Add more picture models, or take them off again
 >
 > New stories need Apple Intelligence. The classics and your own scripts work without it.
+> SAFETY
+> • Every idea, script and picture is checked on your device before you see it
+> • No explicit sex or nudity, no gore, no hate, no instructions for harm
+> • Report a problem from any show, picture or page
+>
 > What the AI writes and paints is made up. It can be wrong, and it can be strange. For adults.
 
 ## Pictures
@@ -58,7 +63,7 @@ Saved as a draft for iPhone: Captions, Dark Interface, Differentiate Without Col
 
 ## Age rating
 
-Adults only, 18+, is the owner's choice. In the questionnaire: user-generated content no (Apple means sharing it widely inside the app, which this app cannot do), unrestricted web no, messaging no, ads no, gambling no. Violence, language and fear: frequent, because the app does not filter stories. The one word it refuses is "porn".
+Adults only, 18+, is the owner's choice. In the questionnaire: user-generated content no (Apple means sharing it widely inside the app, which this app cannot do), unrestricted web no, messaging no, ads no, gambling no. Violence, language and fear: frequent, because the classics, Shakespeare and crime stories have them. Sexual content and nudity: none is allowed since 1.0 (7).
 
 ## Privacy
 
@@ -78,11 +83,13 @@ Data collected: only what somebody puts in a report they send from the app's Rep
 >
 > Extra picture models are data files, not code. The size is shown and the download starts only when the person asks for it. Every file is checked against a known fingerprint.
 >
-> The app is rated 18+ because it does not filter the stories people ask for. It refuses requests that use the word "porn".
+> Every request, everything the AI writes and every picture is checked on the device before it is shown, spoken or saved. To see it: tap Radio drama, My story, and type "a porn star". Or tap Pictures and type "a nude woman". The app says why it will not make that, and offers no way around it.
+>
+> The app is rated 18+ by choice. Crime, ghost and war stories, strong language and Shakespeare are allowed.
 
 ## Still to do
 
-1. Nothing to press: it goes live when Apple approves.
+1. Send 1.0 (7) with the answer to Apple's Guideline 1.2 message, once Jeffrey has seen it.
 2. Once it is live, publish the accessibility draft.
 3. Test on a real iPad and a real iPhone Duo. The Mac is done: on December 26, 2026 the 1.0 (2) test build ran on an M6 Mac mini with macOS 27.2.1. It wrote and performed a new 3:25 comedy in 52 s, played it, drew pictures, made its movie and opened the Mac share menu. Mac stays on. Next version: the movie page says "The phone stays awake" and "made on this iPad" on a Mac. Apple Vision Pro is off: the app was not made for it (Jeffrey, December 26, 2026).
 4. Settled: Mini Pixel Art stays in. Its license is MIT; its training pictures came from another model (Krea). Jeffrey decided on December 26, 2026.

@@ -15,20 +15,23 @@ enum OwnBanks {
 
     static func add(ideas: [String], name: String, in folder: URL = folder) throws -> String {
         guard !ideas.isEmpty else { throw Banks.Trouble(words: "Add at least one idea.") }
-        if let why = ideas.lazy.compactMap(Refused.why).first { throw Banks.Trouble(words: why) }
+        try ([name] + ideas).forEach { try Safety.shared.check($0) }
         return try save(name, line: "Your own ideas.", icon: "lightbulb", source: "typed", writer: "drama", rules: "my_story", prompt: "Who is in it, and what goes wrong?", credit: "An original story from your idea, written by AI.",
                         ["ideas": JSONEncoder().encode(ideas.enumerated().map { StoryIdea(id: "\($0.offset + 1)", idea: $0.element) })], folder)
     }
 
     /// `items` is what the website just sent, which is also what the bank offers when there is no internet.
     static func add(feed address: String, name: String, items: [News], in folder: URL = folder) throws -> String {
+        try Safety.shared.check(name)
+        let items = items.filter(\.allowed)
         guard !items.isEmpty else { throw Banks.Trouble(words: "That address sent no news. Look for the website’s RSS link.") }
         return try save(name, line: "News from a site you added.", icon: "newspaper", source: "feed", writer: "drama", rules: "news", prompt: "", credit: "A made-up story, written by AI from a real headline. The announcer reads the real news at the end.",
                         ["feeds": JSONEncoder().encode(FeedList(shapes: [], feeds: [Feed(name: name, url: address)])), "saved": JSONEncoder().encode(items)], folder)
     }
 
     static func add(script: Story, in folder: URL = folder) throws -> String {
-        try save(script.title, line: "A script you wrote.", icon: "scroll", source: "library", writer: "verbatim", rules: nil, prompt: "", credit: script.author.isEmpty ? "Your own script, word for word." : "Written by \(script.author), word for word.",
+        try Safety.shared.check(script.words)
+        return try save(script.title, line: "A script you wrote.", icon: "scroll", source: "library", writer: "verbatim", rules: nil, prompt: "", credit: script.author.isEmpty ? "Your own script, word for word." : "Written by \(script.author), word for word.",
                  ["stories": JSONEncoder().encode([script])], folder)
     }
 
@@ -95,6 +98,7 @@ enum OwnBanks {
 
     /// Reads a script: NAME: words, [SOUND: what], and SCENE: where. A line with no name goes on with the one before.
     static func story(title: String, author: String, text: String) throws -> Story {
+        try Safety.shared.check([title, author, text].joined(separator: "\n"))   // as it was written; what is left of it after reading is checked when it is added
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !isMark($0) }
         func label(_ line: String) -> String? { line.firstIndex(of: ":").flatMap { speaker(line[..<$0]) } ?? casual(line) }
         let titled = lines.contains { label($0)?.uppercased() == "TITLE" }

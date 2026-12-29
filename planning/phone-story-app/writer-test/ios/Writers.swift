@@ -22,6 +22,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
             }
             tell(event)
         }
+        if !banks.famous(bank) { try await Safety.shared.read(material.words) }   // before anything is made of it
         let flag: String
         switch (bank.writer, material) {
         case (.drama, .idea(let idea)): flag = try await drama(idea, rules: banks.rules(bank), tell: hear)
@@ -31,6 +32,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         case (.verbatim, .play(let play, let run)): flag = ""; perform(play, run: run, tell: hear)
         default: throw Banks.Trouble(words: "\(bank.name) gives its writer something it cannot use.")
         }
+        if !banks.famous(bank) { try await Safety.shared.read(script.words) }   // the finished script once more, as a whole
         if let fault = script.fault {
             print("SCRIPT_FAULT \(fault) \(flag)")
             throw Banks.Trouble(words: "It could not finish this one. Try again, or change a few words.")
@@ -43,6 +45,7 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
     private func drama(_ idea: String, news: String? = nil, rules: [String: String], tell: (StoryEvent) -> Void) async throws -> String {
         guard let plan = rules["plan"], let act = rules["act"] else { throw Banks.Trouble(words: "This bank has no plan or act rules.") }
         let result = await writeStory(id: "show", idea: idea, news: news, run: 1, planRules: plan, actRules: act, label: rules["idea"] ?? "THE IDEA", tell: tell, ask: ask)
+        if let held = result.held { throw held }
         return result.error ?? ""
     }
 
@@ -84,6 +87,14 @@ typealias Ask = @MainActor (_ rules: String, _ request: String, _ lines: Int?) a
         var out = script
         await paint(&out)
         out.complete()
+        // A painter gets no words the rules hold back. The show itself is fine by now, so only the picture turns plain.
+        func fine(_ words: String) async -> Bool { (try? await Safety.shared.read(words, .picture)) != nil }
+        for i in out.cast.indices { if let look = out.cast[i].look, await !fine(look) { out.cast[i].look = ["female": "woman", "male": "man"][out.cast[i].gender] ?? "a person" } }
+        for i in out.scenes.indices {
+            if await !fine(out.scenes[i].place) { out.scenes[i].place = "A room" }   // painters are told the place too
+            if await !fine(out.scenes[i].picture) { out.scenes[i].picture = "a quiet room" }
+            if await !fine(out.scenes[i].object) { out.scenes[i].object = "" }
+        }
         return out
     }
 

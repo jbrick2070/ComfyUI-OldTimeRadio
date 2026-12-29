@@ -34,6 +34,10 @@ cp "$LIPS/lipsync_student_offline_int8.onnx" "$APP/models/lipsync/lipsync.onnx";
 : "${DEPTH:?set DEPTH}"
 mkdir -p "$APP/models/depth"
 cp -R "$DEPTH/DepthAnythingV2SmallF16P6.mlmodelc" "$APP/models/depth/"
+# The check on every finished picture: Marqo's classifier, 22 MB. $GUARD holds it.
+: "${GUARD:?set GUARD}"
+mkdir -p "$APP/models/guard"
+cp "$GUARD/guard.onnx" "$APP/models/guard/"
 cp -R ../art licenses "$APP/"
 # The AI band is added when $MUSIC names a folder holding its three models, codebooks, start.bin and band.bin.
 if [ -n "${MUSIC:-}" ]; then
@@ -48,7 +52,7 @@ xcrun --sdk iphoneos swiftc -parse-as-library -O ${BENCH[@]+"${BENCH[@]}"} -targ
   -import-objc-header Onnx.h build/Onnx.o -F "$ORT" -framework onnxruntime -framework CoreML -lc++ -lsqlite3 -lz $CODE -o "$APP/WriterTest"
 cp ../looks.json "$APP/"
 # The source banks: only what the phone reads, not the notes they are made from.
-(cd .. && for f in banks/banks.json banks/*/{ideas,rules,say,deck,stories,plays,feeds,saved}.json; do [ -f "$f" ] && mkdir -p "$OLDPWD/$APP/$(dirname "$f")" && cp "$f" "$OLDPWD/$APP/$f"; done; true)
+(cd .. && for f in banks/banks.json banks/*/{ideas,rules,safety,say,deck,stories,plays,feeds,saved}.json; do [ -f "$f" ] && mkdir -p "$OLDPWD/$APP/$(dirname "$f")" && cp "$f" "$OLDPWD/$APP/$f"; done; true)
 cat > "$APP/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

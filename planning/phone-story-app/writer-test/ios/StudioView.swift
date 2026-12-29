@@ -106,18 +106,19 @@ struct StudioView: View {
         let stuck = held ?? (bank.writer.usesAI ? Pen.why : nil)
         if held == nil, let stuck { Text(stuck).font(Face.text(.callout)).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 14).fill(Ink.velvet)) }
         if bank.source == .typed {
+            let why = Safety.shared.held(idea)?.words
             TextField("Story idea", text: $idea, prompt: Text(bank.prompt).foregroundStyle(Ink.hint), axis: .vertical)
                 .lineLimit(3...6).font(Face.text(.body)).focused($typing).padding(14)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
             HStack {
-                Text(Refused.why(idea) ?? "Say who is in it and what goes wrong. NAMES in capitals are kept.").font(Face.text(.footnote)).foregroundStyle(Refused.why(idea) == nil ? Ink.cream : Ink.red)
+                Text(why ?? "Say who is in it and what goes wrong. NAMES in capitals are kept.").font(Face.text(.footnote)).foregroundStyle(why == nil ? Ink.cream : Ink.red)
                 Spacer()
                 if !before.isEmpty { Button("Undo") { idea = before; before = "" }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 44) }
                 else if !idea.isEmpty { Button("Clear") { before = idea; idea = "" }.font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minWidth: 52, minHeight: 44) }
             }
             Button { typing = false; studio.start(bank, idea) } label: { Text("Make the show").frame(maxWidth: .infinity) }
-                .buttonStyle(Big()).disabled(stuck != nil || Refused.why(idea) != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
+                .buttonStyle(Big()).disabled(stuck != nil || why != nil || idea.trimmingCharacters(in: .whitespacesAndNewlines).count < 8)
         }
         HStack {
             Text(heading(bank)).font(Face.text(.headline))
@@ -216,7 +217,7 @@ struct StudioView: View {
             .sheet(isPresented: $reading) { if let script = studio.script { ScriptSheet(script: script, item: kept) { pages in studio.home(); Task { try? await Task.sleep(for: .seconds(0.7)); changing = Change(pages: pages, replacing: nil) } } } }
             ForEach([studio.failure, studio.unkept].filter { !$0.isEmpty }, id: \.self) { Text($0).font(Face.text(.callout)).foregroundStyle(Ink.red).padding(.horizontal, 16) }
         }
-        if studio.stage == .failed, studio.script != nil { ReportButton { report() } }
+        if studio.stage == .failed, studio.script != nil || studio.heldBack { ReportButton { report() } }
         if studio.stage == .ready || studio.stage == .failed {
             ViewThatFits(in: .horizontal) { HStack(spacing: 12) { choices }; VStack(spacing: 10) { choices } }.padding(.horizontal, 16).padding(.vertical, 10)   // very large text stacks them
         }
@@ -237,7 +238,7 @@ struct StudioView: View {
             }.buttonStyle(Big(quiet: make == .video)).disabled(studio.mixing)
             if make != .video { watch.layoutPriority(1) }   // Play takes whatever room is left
         }
-        if studio.stage == .failed { Button { studio.again() } label: { Text("Try again").frame(maxWidth: .infinity) }.buttonStyle(Big()) }
+        if studio.stage == .failed, !studio.heldBack { Button { studio.again() } label: { Text("Try again").frame(maxWidth: .infinity) }.buttonStyle(Big()) }
         Button { studio.home() } label: { Text("New show") }.buttonStyle(Big(quiet: true)).disabled(studio.mixing).layoutPriority(1)
     }
 }

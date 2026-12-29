@@ -4,6 +4,7 @@ import ImageIO
 import Network
 @MainActor @main struct Checks { static func main() async {
   func ok(_ b: Bool, _ n: String) { print(b ? "ok  " : "FAIL", n) }
+  Safety.home = URL(filePath: CommandLine.arguments[1])
   let long = Reading.pieces("Hello there. " + String(repeating: "One two three, ", count: 40) + "end! \n\nBye")
   ok(long.first == "Hello there." && long.last == "Bye" && long.allSatisfy { $0.count <= 220 } && long.joined(separator: " ").split(separator: " ").count == 124, "long writing cut into \(long.count) pieces, no word lost")
   ok(Reading.pieces(String(repeating: "x", count: 500)).count == 3 && Reading.pieces(" ... ").isEmpty, "one endless word, and nothing to say")
@@ -422,10 +423,39 @@ import Network
       print("REAL \(item.title): \(zip(sheet.shots, times).map { "\($0.kind.rawValue) \(String(format: "%.0f", $1))" }.joined(separator: ", ")) | shortest \(String(format: "%.1f", times.min()!)) longest \(String(format: "%.1f", times.max()!))")
     }
   }
-  // The one narrow refusal, and nothing beside it.
-  ok(["porn", "A PORNO about bakers", "make a porn movie", "pornographic postcard"].allSatisfy { Refused.why($0) != nil }, "porn is refused")
-  ok(["A butcher kills his wife with a cleaver", "popcorn and acorns", "a sexy vampire nurse", "a damned bloody war", "Two lovers in bed, naked", "Capricorn"].allSatisfy { Refused.why($0) == nil }, "blood, love and rude words are not")
-  if let mine = banks.bank("my_story") { ok((try? banks.material(mine, "a porn star")) == nil && (try? banks.material(mine, "a murder at sea")) != nil, "it is refused at the door too") }
+  // The safety rules: what they stop, what they must leave alone, and every way in. The words are scrambled like the rules.
+  do {
+    let tests = try JSONDecoder().decode([String: [[String]]].self, from: Data(contentsOf: Safety.home.appending(path: "shared/safety_tests.json")))
+    for (id, texts) in tests.sorted(by: { $0.key < $1.key }) {
+      let wrong = texts.filter { (Safety.shared.held(Safety.unscrambled($0[0]), $0.count > 1 ? .picture : .story)?.id ?? "ok") != id }
+      ok(wrong.isEmpty, id == "ok" ? "\(texts.count) harmless ideas pass \(wrong)" : "\(texts.count) of kind '\(id)' are held back \(wrong)")
+    }
+    func bad(_ id: String) -> String { Safety.unscrambled(tests[id]![0][0]) }
+    func stopped(_ work: () throws -> Void) -> String { do { try work(); return "" } catch { return Safety.held(error)?.id ?? "other: \(error)" } }
+    let sex = bad("sex"), hate = bad("hate"), temp = FileManager.default.temporaryDirectory.appending(path: "safety \(UUID())")
+    if let mine = banks.bank("my_story") { ok(stopped { _ = try banks.material(mine, sex) } == "sex" && (try? banks.material(mine, "a murder at sea")) != nil, "a typed idea is checked at the door") }
+    ok(stopped { _ = try OwnBanks.add(ideas: ["A lighthouse.", hate], name: "Mine", in: temp) } == "hate" && stopped { _ = try OwnBanks.add(ideas: ["A lighthouse."], name: sex, in: temp) } == "sex", "own ideas and their name are checked")
+    ok(stopped { _ = try OwnBanks.story(title: "Night", author: hate, text: "MARA: Hello.") } == "hate" && stopped { _ = try OwnBanks.story(title: "Night", author: "", text: "MARA: Hello.\n[SOUND: \(sex)]") } == "sex", "own scripts are checked with author and sounds")
+    let item = { (fact: String) in News(title: "A bridge opens", text: "The bridge is open.", fact: fact, outlet: "News", date: "", link: "https://x.org") }
+    ok(item("It is long.").allowed && !item(sex).allowed, "a news item is checked with the sentence the announcer reads")
+    ok(stopped { _ = try OwnBanks.add(feed: "https://x.org/feed", name: "News", items: [item(sex)], in: temp) }.hasPrefix("other"), "a feed with nothing else in it is not added")
+    ok(!FileManager.default.fileExists(atPath: temp.path), "nothing that was held back left a file")
+    // The writer: what it wrote is stopped, not tried again, and nothing of it is kept.
+    var calls = 0, told = 0
+    let show = await writeStory(id: "t", idea: "ROSE meets HOLT.", run: 1, planRules: "plan", actRules: "act", tell: { if case .opened = $0 { told += 1 } }) { _, _, _ in calls += 1; return "TITLE: Night\nLOGLINE: \(sex)" }
+    ok(show.held?.id == "sex" && calls == 1 && told == 0 && show.rows.isEmpty && show.plan == nil && show.raw.isEmpty, "a bad plan ends the show at once")
+    calls = 0
+    let refused = await writeStory(id: "t", idea: "ROSE meets HOLT.", run: 1, planRules: "plan", actRules: "act") { _, _, _ in calls += 1; throw Safety.Held(id: "model", words: "No.") }
+    ok(refused.held?.id == "model" && calls == 1, "when Apple’s guardrails say no, nobody asks again")
+    var painted = Script(); painted.cast = [CastMember(name: "MARA", gender: "female", card: "a baker", look: bad("bare"))]; painted.scenes = [Script.Scene(place: "A bakery", picture: bad("bare"), object: bad("goredraw"), rows: [])]
+    let plain = await WriterRoom(banks: banks) { _, _, _ in "" }.paint(painted)
+    ok(plain.cast[0].look == "woman" && plain.scenes[0].picture == "a quiet room" && plain.scenes[0].object.isEmpty, "a painter never gets words that are held back")
+    // Everything that comes with the app, except the plays and stories performed as their authors wrote them.
+    var left: [String] = []
+    for bank in banks.all where !banks.famous(bank) { for offer in try banks.offers(bank) { if Safety.shared.held(offer.title + "\n" + offer.line) != nil { left.append(offer.title) } } }
+    let scenes = try banks.offers(banks.bank("shakespeare")!)
+    ok(left.isEmpty && scenes.count == 14, "every idea and headline that comes with the app passes, and Shakespeare is whole \(left)")
+  } catch { ok(false, "the safety rules could be tried: \(error)") }
   // Scripts of one's own: mistakes are said out loud, and what was kept can be opened, changed and kept again.
   func why(_ text: String) -> String { do { _ = try OwnBanks.story(title: "x", author: "", text: text); return "" } catch { return error.localizedDescription } }
   ok(why("MARA: Wait. [softly come back tomorrow.\nFINN: Ok.").contains("never closes"), "a [ with no ] is pointed out, not swallowed")

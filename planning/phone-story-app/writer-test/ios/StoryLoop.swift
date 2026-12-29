@@ -12,6 +12,7 @@ struct LoopResult: Codable {
     let id: String; let run: Int; let seconds: Double; let calls: Int
     let plan: StoryPlan?; let rows: [ScriptRow]; let notes: [String]; let error: String?
     let raw: [String]
+    var held: Safety.Held? = nil   // the safety rules or Apple’s guardrails stopped it, so none of it may be used
 }
 
 enum StoryText {
@@ -377,6 +378,9 @@ enum StoryText {
     var calls = 0, notes: [String] = [], rows: [ScriptRow] = [], raw: [String] = []
     var faults: [String] = []   // still wrong after the redo, so the story is not finished work
     var plan: StoryPlan?
+    /// What was stopped is not tried again, and nothing written before it is kept.
+    func stopped(_ held: Safety.Held) -> LoopResult { LoopResult(id: id, run: run, seconds: Date().timeIntervalSince(start), calls: calls, plan: nil, rows: [], notes: notes + ["held back: \(held.id)"], error: held.words, raw: [], held: held) }
+    func pass(_ error: any Error) throws { try Task.checkCancellation(); if let held = Safety.held(error) { throw held } }
     func done(_ last: String? = nil) -> LoopResult {
         let all = faults + [last].compactMap { $0 }
         let error = all.isEmpty ? nil : all.joined(separator: " ")
@@ -387,6 +391,7 @@ enum StoryText {
         calls += 1
         let text = try await ask(rules, request, lines)
         raw.append(text)
+        try Safety.shared.check(raw.joined(separator: "\n"))   // with everything before it, so nothing is spread over two acts
         return text
     }
     /// One try at one part: stopped in time, cleaned, and without lines already used.
@@ -409,7 +414,7 @@ enum StoryText {
         tell(.steps([WriteStep(name: "PLAN", lines: 0)] + StoryText.parts.map { WriteStep(name: $0.name.uppercased(), lines: $0.lines, sealed: $0.name == "ending") }))
         tell(.step(0))
         var first = ""
-        do { first = try await reply(planRules, request) } catch { try Task.checkCancellation(); notes.append("plan failed: \(error)") }   // it gets its second try below
+        do { first = try await reply(planRules, request) } catch { try pass(error); notes.append("plan failed: \(error)") }   // it gets its second try below
         var draft = StoryText.parsePlan(first)
         func repair() {
             let added = news == nil ? StoryText.addMissing(&draft, from: idea) : []   // capitals in the news are NASA and MIT, not people
@@ -437,7 +442,7 @@ enum StoryText {
             let partRequest = StoryText.actPrompt(draft, part: part, previous: rows, unheard: unheard)
             let mustSpeak = part == 2 ? unheard : part == 3 ? [StoryText.chooser(draft)] : []
             var best: (rows: [ScriptRow], strangers: [String], fault: String?, score: Int) = ([], [], "That was empty. Write the act.", -99)
-            do { best = try await tryPart(part, partRequest, names, mustSpeak) } catch { try Task.checkCancellation(); notes.append("\(title) failed: \(error)") }   // it gets its second try below
+            do { best = try await tryPart(part, partRequest, names, mustSpeak) } catch { try pass(error); notes.append("\(title) failed: \(error)") }   // it gets its second try below
             if let fault = best.fault {
                 notes.append("\(title) redo: \(fault)")
                 tell(.redo(part + 1, fault))
@@ -448,7 +453,7 @@ enum StoryText {
                     let second = try await tryPart(part, again, names, mustSpeak)
                     if !second.rows.isEmpty && (second.fault == nil || best.rows.isEmpty || second.score > best.score) { best = second }
                 } catch {
-                    try Task.checkCancellation()
+                    try pass(error)
                     notes.append("\(title) redo failed: \(error)")   // the first try still stands
                 }
                 if let left = best.fault { faults.append("\(title): \(left)") }
@@ -459,5 +464,5 @@ enum StoryText {
             tell(.kept(part, best.rows))
         }
         return done()
-    } catch { return done(String(describing: error)) }
+    } catch { return Safety.held(error).map(stopped) ?? done(String(describing: error)) }
 }

@@ -4,6 +4,8 @@ import Foundation
 /// One real news item. `text` is as published; `fact` is one whole sentence of it, for the announcer.
 struct News: Codable, Sendable, Equatable { let title: String, text: String, fact: String, outlet: String, date: String, link: String
     var key: String { link + " " + title }   // some feeds give every item the same link
+    /// Whether every part of it may be shown, read out and written about.
+    var allowed: Bool { Safety.shared.held([title, text, fact, outlet].joined(separator: "\n")) == nil }
 }
 
 struct Feed: Codable, Sendable { let name: String, url: String; var keep: Bool? = nil, skip: [String]? = nil }   // keep: free to save inside the app. skip: titles with these words are left out
@@ -45,7 +47,7 @@ enum Wire {
             guard !title.isEmpty, link.hasPrefix("https://") || link.hasPrefix("http://"), body.count >= 80, !(feed.skip ?? []).contains(where: { title.localizedCaseInsensitiveContains($0) }), title.range(of: sad, options: .regularExpression) == nil else { return nil }
             return News(title: title, text: cut(body, to: words), fact: fact(in: [summary] + (parts.isEmpty ? [body] : parts)), outlet: feed.name,
                         date: day(item["pubDate"] ?? item["published"] ?? item["updated"] ?? item["date"] ?? ""), link: link)
-        }.filter { seen.insert($0.key).inserted }
+        }.filter { seen.insert($0.key).inserted && $0.allowed }
     }
 
     /// The first whole sentence that tells something, or "".

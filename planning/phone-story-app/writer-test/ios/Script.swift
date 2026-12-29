@@ -39,6 +39,10 @@ struct Script: Codable, Sendable {
     var paper: String {
         [title.uppercased(), credit, "ANNOUNCER: \(opening)", Self.text(scenes.map { ($0.place, $0.rows) }), "ANNOUNCER: \(closing)"].filter { !$0.isEmpty }.joined(separator: "\n\n") + "\n"
     }
+    /// Every word of it, seen or heard or given to a painter, for the safety rules.
+    var words: String {
+        ([title, logline, credit, opening] + cast.flatMap { [$0.name, $0.card, $0.look ?? ""] } + scenes.flatMap { [$0.place, $0.picture, $0.object] + $0.rows.flatMap { [$0.speaker, $0.text] } } + [closing]).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
     /// What is still missing, in words, or nil.
     var fault: String? {
         if title.isEmpty || opening.isEmpty || closing.isEmpty || credit.isEmpty { return "The title, the credit or the announcer’s words are missing." }

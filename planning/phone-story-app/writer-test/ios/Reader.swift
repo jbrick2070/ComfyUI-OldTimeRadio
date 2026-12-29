@@ -22,10 +22,12 @@ import SwiftUI
     func read(_ text: String, voice: KokoroVoice, title given: String? = nil) async {
         let pieces = Reading.pieces(text)
         guard !working, !pieces.isEmpty, !Self.tooLong(text) else { return }
+        if let held = Safety.shared.held([given ?? "", text].joined(separator: "\n")) { trouble = held.words; return }
         working = true; done = 0; total = pieces.count; trouble = ""; last = nil
         Shelf.shared.stop()
         Awake.begin()
         defer { working = false; Awake.end() }
+        do { try await Safety.shared.read([given ?? "", text].joined(separator: "\n")) } catch { if !Task.isCancelled { trouble = error.localizedDescription }; return }
         let booth = Booth()   // leaves memory when the reading is done
         guard await booth.open() else { trouble = "The voices did not load. Try again."; return }
         var sound: [Float] = [], cues: [Cue] = []

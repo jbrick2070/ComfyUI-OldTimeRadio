@@ -162,6 +162,7 @@ struct Workshop: View {
             if words.contains("keep") { easel.keep(0); print("KEPT \(easel.kept), \(shelf.items.count) on the shelf") }
             print("PEAK \(memoryMB(peak: true)) MB"); print("TEST_DONE")
         }
+        if words.contains("safety") || words.contains("guard") { await runSafety(words) }
         if words.contains("read") {
             path = [.audio]
             await reader.read("Good evening. This is the front door of the workshop. Dr. Holt has 3 keys, and none of them fit!", voice: .george)
@@ -341,6 +342,12 @@ struct ShelfList: View {
             Text("Your shelf").font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
             if !shelf.trouble.isEmpty { Text(shelf.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
             if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
+            ForEach(shelf.held) { item in   // without its name, which may be the reason
+                HStack {
+                    Label("Held back by the safety rules", systemImage: "hand.raised").font(Face.text(.callout)).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Delete", role: .destructive) { withAnimation(.snappy) { shelf.delete(item.id) } }.font(Face.text(.callout, bold: true)).foregroundStyle(Ink.red).frame(minWidth: 52, minHeight: 44)
+                }.padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10, alignment: .top)], spacing: 10) { ForEach(shelf.items) { ShelfRow(item: $0, added: added) { wrong = $0 } } }
         }.sheet(item: $wrong) { ReportPage(about: $0) }   // not in a row, which goes away when its show is deleted
     }

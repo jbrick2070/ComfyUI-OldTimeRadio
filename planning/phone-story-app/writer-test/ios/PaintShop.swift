@@ -51,17 +51,19 @@ import SwiftUI
         show = id; total = every; done = every - jobs.count; store.drawing = AIModel.nano.id
         shelf.stop(); Awake.begin()
         defer { show = nil; stopping = false; store.drawing = nil; Awake.end() }
-        let began = Date(), painter = NanoPainter(folder: ModelStore.folder(.nano))
+        let began = Date(), folder = ModelStore.folder(.nano)
         let (landings, tell) = AsyncStream.makeStream(of: (PaintRoom.Done, UInt64).self)
         let job = Task.detached(priority: .userInitiated) {
             defer { tell.finish() }
-            var again = 0
-            try painter.paint(jobs.map { ($0.words, UInt64($0.picture.seed)) }, tries: PaintRoom.tries, go: { !Task.isCancelled && ProcessInfo.processInfo.thermalState != .critical }) { n, image, seed, turn in
+            var again = 0, cut = 0
+            let atelier = try Atelier("nano", folder: folder)
+            let left = try atelier.paint(jobs.map { ($0.words, UInt64($0.picture.seed)) }, tries: PaintRoom.tries, go: { !Task.isCancelled && ProcessInfo.processInfo.thermalState != .critical }) { n, image, seed, turn in
                 let one = PaintRoom.finish(image, jobs[n])
                 if !one.good, turn < PaintRoom.tries { again += 1; return false }
+                if !atelier.eye.fine(one.image) { cut += turn >= PaintRoom.tries ? 1 : 0; return turn >= PaintRoom.tries }   // a figure cut out of its background is looked at again
                 tell.yield((one, seed)); return true
             }
-            return again
+            return (again, left + cut)
         }
         var kept = 0
         await withTaskCancellationHandler {
@@ -73,9 +75,10 @@ import SwiftUI
                 subject = picture.kind == .place ? "A place in the story" : String(picture.id.dropFirst("person ".count)).capitalized
             }
         } onCancel: { job.cancel() }
-        var again = 0
-        do { again = try await job.value } catch { if trouble.isEmpty { trouble = "The painting stopped. \(error.localizedDescription)" } }
+        var again = 0, held = 0
+        do { (again, held) = try await job.value } catch { if trouble.isEmpty { trouble = "The painting stopped. \(error.localizedDescription)" } }
         seconds = Date().timeIntervalSince(began)
+        if trouble.isEmpty, held > 0 { trouble = held == 1 ? "One picture was held back by the safety check. Try another look." : "\(held) pictures were held back by the safety check. Try another look." }
         if trouble.isEmpty, kept < jobs.count, !Task.isCancelled { trouble = "The \(Device.name) got too hot, so painting stopped. What is done is kept." }
         print("PAINTED \(kept) of \(jobs.count) for '\(item.title)' in \(seconds) s, \(again) painted again, memory \(memoryMB()), peak \(memoryMB(peak: true)) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
         let rooms = shelf.rooms(id)

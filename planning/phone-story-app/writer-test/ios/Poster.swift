@@ -11,9 +11,11 @@ struct PosterPlan: Codable, Equatable, Sendable {
     /// Without an AI: whoever is seen first, where it begins, and the show's own summary.
     init(_ script: Script, _ sheet: VisualSheet) {
         let wide = sheet.shots.first { $0.kind == .wide && !$0.seen.isEmpty }
-        stars = wide?.seen ?? []; scene = wide?.scene ?? 0; light = .plain; line = Self.short(script.logline)
+        stars = wide?.seen ?? []; scene = wide?.scene ?? 0; light = .plain; line = Self.allowed(Self.short(script.logline))
     }
     init(stars: [String], scene: Int, light: Shot.Light, line: String, by: String?) { self.stars = stars; self.scene = scene; self.light = light; self.line = line; self.by = by }
+    /// The line, or nothing when the safety rules hold it back.
+    private static func allowed(_ line: String) -> String { Safety.shared.held(line) == nil ? line : "" }
     /// The first sentence, when that is short enough for a poster.
     static func short(_ text: String) -> String { let one = text.split(separator: ".").first.map(String.init) ?? ""; return one.split(separator: " ").count <= 16 ? one : "" }
 
@@ -41,12 +43,14 @@ struct PosterPlan: Codable, Equatable, Sendable {
         func word(_ name: String) throws -> String { try made.value(String.self, forProperty: name) }
         var stars: [String] = []
         for one in [try word("star"), try word("second"), try word("third")] where names.contains(one) && !stars.contains(one) { stars.append(one) }
-        return PosterPlan(stars: stars, scene: try made.value(Int.self, forProperty: "scene") - 1, light: Shot.Light(rawValue: try word("light")) ?? .plain, line: fix(try word("line"), script) ?? plain.line, by: "apple")
+        var line = fix(try word("line"), script)
+        if let said = line, (try? await Safety.shared.read(said)) == nil { line = nil }
+        return PosterPlan(stars: stars, scene: try made.value(Int.self, forProperty: "scene") - 1, light: Shot.Light(rawValue: try word("light")) ?? .plain, line: line ?? plain.line, by: "apple")
     }
     /// A line that is too long, or only says the title again, is not used.
     static func fix(_ line: String, _ script: Script) -> String? {
         let clean = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"“”' \n")), count = clean.split(separator: " ").count
-        return (2...12).contains(count) && !clean.localizedCaseInsensitiveContains(script.title) && !clean.contains("\n") && Refused.why(clean) == nil ? clean : nil
+        return (2...12).contains(count) && !clean.localizedCaseInsensitiveContains(script.title) && !clean.contains("\n") && Safety.shared.held(clean) == nil ? clean : nil
     }
 }
 

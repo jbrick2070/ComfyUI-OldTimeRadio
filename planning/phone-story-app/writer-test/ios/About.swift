@@ -10,6 +10,7 @@ struct Thanks: Identifiable {
         Thanks(name: "Kokoro-82M", by: "hexgrad", license: "Apache 2.0", file: "Apache-2.0", change: "Made smaller, with half as many digits in each number."),
         Thanks(name: "sherpa-onnx", by: "the k2-fsa project", license: "Apache 2.0", file: "Apache-2.0"),
         Thanks(name: "LipSync-2D", by: "Lumonopolis", license: "Apache 2.0", file: "Apache-2.0", change: "Learned from LibriSpeech, FLEURS and Zeroth-Korean, CC BY 4.0, and Common Voice, CC0."),
+        Thanks(name: "NSFW Image Detection 384", by: "Marqo", license: "Apache 2.0", file: "Apache-2.0", change: "Converted to ONNX."),
         Thanks(name: "Depth Anything V2 Small", by: "Lihe Yang and others, prepared for iPhone by Apple", license: "Apache 2.0", file: "Apache-2.0"),
         Thanks(name: "Magenta RealTime 2", by: "Google", license: "CC BY 4.0", file: "CC-BY-4.0", change: "Converted to run on an iPhone."),
         Thanks(name: "Mini Pixel Art", by: "AnticPan", license: "MIT", file: "MIT"),

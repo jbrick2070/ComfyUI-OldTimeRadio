@@ -11,6 +11,62 @@ protocol Painter: Sendable {
     func draw(_ words: String, seed: UInt64, landed: @escaping @Sendable (Int, CGImage) -> Void) throws
 }
 
+/// Looks at every finished picture before anybody sees it: Marqo's small classifier for nudity, 22 MB, on this phone and with no switch.
+/// Harmless pictures by our painters score up to 0.15, so 0.3 is strict and still lets them through.
+/// When it cannot say, the picture counts as held back.
+final class PictureGuard: @unchecked Sendable {
+    static let most: Float = 0.3, side = 384
+    static let held = Safety.Held(id: "picture", words: Safety.shared.says("picture"))
+    private let model: Onnx, one = NSLock()
+    init() throws { model = try Onnx(path: Bundle.main.bundleURL.appending(path: "models/guard/guard.onnx").path) }
+
+    /// How likely it is that the picture shows nudity, 0 to 1. See-through parts are gray, as on the page.
+    func chance(_ picture: CGImage) throws -> Float {
+        let side = Self.side
+        var dots = [UInt8](repeating: 0, count: side * side * 4)
+        let drawn = dots.withUnsafeMutableBytes { room -> Bool in
+            guard let page = CGContext(data: room.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            page.setFillColor(CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1)); page.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            page.interpolationQuality = .high; page.draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard drawn else { throw PainterTrouble(errorDescription: "The picture could not be checked.") }
+        var numbers = [Float](repeating: 0, count: 3 * side * side)
+        for n in 0..<side * side { for c in 0..<3 { numbers[c * side * side + n] = Float(dots[n * 4 + c]) / 127.5 - 1 } }
+        let out = try one.withLock { floats(try model.run(["picture"], data: [raw(numbers)], shapes: [[1, 3, NSNumber(value: side), NSNumber(value: side)]])) }
+        guard out.count == 2, out.allSatisfy({ (0...1).contains($0) }), abs(out[0] + out[1] - 1) < 0.01 else { throw PainterTrouble(errorDescription: "The picture could not be checked.") }
+        return out[0]
+    }
+    func fine(_ picture: CGImage) -> Bool { ((try? chance(picture)) ?? 1) < Self.most }
+}
+
+/// The only way the app paints. The words are checked before, and every picture after, so nothing gets past by coming in through another page.
+struct Atelier: Sendable {
+    let painter: any Painter, eye: PictureGuard
+    /// Throws when the pictures could not be checked, and then nothing is painted.
+    init(_ id: String, folder: URL) throws {
+        painter = switch id { case "nano": NanoPainter(folder: folder); case "nitro": NitroPainter(folder: folder); default: MiniPainter(folder: folder) }
+        eye = try PictureGuard()
+    }
+    /// Four pictures of `words`. `landed` gets the ones that are fine, and `held` the places of the others.
+    func draw(_ words: String, seed: UInt64, landed: @escaping @Sendable (Int, CGImage) -> Void, held: @escaping @Sendable (Int) -> Void) throws {
+        try Safety.shared.check(words, .picture)
+        try painter.draw(words, seed: seed) { n, picture in if eye.fine(picture) { landed(n, picture) } else { held(n) } }
+    }
+    /// One picture for each of these, all by NanoDiffuser. A picture that is held back is painted again from other noise like any that came out wrong,
+    /// and after the last try it is left out. So are words the rules hold back. `landed` never sees either. Returns how many were left out.
+    func paint(_ jobs: [(words: String, seed: UInt64)], tries: Int, go: () -> Bool, landed: (Int, CGImage, UInt64, Int) throws -> Bool) throws -> Int {
+        guard let nano = painter as? NanoPainter else { return 0 }
+        let good = jobs.indices.filter { Safety.shared.held(jobs[$0].words, .picture) == nil }
+        var out = jobs.count - good.count
+        try nano.paint(good.map { jobs[$0] }, tries: tries, go: go) { n, picture, seed, turn in
+            guard eye.fine(picture) else { if turn >= tries { out += 1 }; return turn >= tries }
+            return try landed(good[n], picture, seed, turn)
+        }
+        return out
+    }
+}
+
 /// NanoDiffuser: one step from noise to a 512 by 512 picture.
 struct NanoPainter: Painter {
     let folder: URL
