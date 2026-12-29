@@ -77,12 +77,15 @@ class App : Application() {
                     try { guard.open(); withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inScaled = false }) }?.let { b -> guard.chance(IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }) < PictureGuard.MOST } ?: false }
                     finally { withContext(NonCancellable) { guard.close() } }
                 }
-                for (show in shelf.checking) if (writer == null || shelf.quick(show)) look(show, null)
-                while (writer != null && shelf.checking.isNotEmpty()) {
+                val later = mutableSetOf<String>()   // could not be looked at now, so they wait for the next time
+                suspend fun tried(show: Show, judge: Judge?) { try { look(show, judge) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("Storyster", "SHOW_NOT_CHECKED", e); later += show.id } }
+                fun next() = shelf.checking.firstOrNull { it.id !in later }
+                for (show in shelf.checking) if (writer == null || shelf.quick(show)) tried(show, null)
+                while (writer != null && next() != null) {
                     while (studio.making) delay(2000)
-                    stage.use(models.engine(writer, store.place(writer)) as WriterEngine) { while (!studio.making) look(shelf.checking.firstOrNull() ?: break, it) }
+                    stage.use(models.engine(writer, store.place(writer)) as WriterEngine) { while (!studio.making) tried(next() ?: break, it) }
                 }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("Storyster", "SHELF_NOT_CHECKED", e) }   // they wait for the next time
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("Storyster", "SHELF_NOT_CHECKED", e) }
         }
     }
 

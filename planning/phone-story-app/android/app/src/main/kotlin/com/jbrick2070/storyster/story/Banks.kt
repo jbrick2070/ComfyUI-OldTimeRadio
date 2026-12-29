@@ -107,6 +107,13 @@ class Banks(private val built: (String) -> String, private val own: File? = null
         part.writeText(json.encodeToString(ListSerializer(News.serializer()), items))
         part.renameTo(File(home, "${bank.id}.json"))
     }
+    /** One's own ideas or script as they were written, also what the rules hold back now, so changing the rest loses nothing. */
+    fun written(bank: Bank): Pair<List<String>, Story?> = when {
+        !isOwn(bank) -> emptyList<String>() to null
+        bank.source == Source.typed -> json.decodeFromString<List<StoryIdea>>(read("${bank.id}/ideas.json")).map { it.idea } to null
+        bank.source == Source.library -> emptyList<String>() to json.decodeFromString<List<Story>>(read("${bank.id}/stories.json")).firstOrNull()
+        else -> emptyList<String>() to null
+    }
     fun stories(bank: Bank): List<Story> = json.decodeFromString<List<Story>>(read("${bank.id}/stories.json")).filter { !isOwn(bank) || Safety.shared.held(it.words) == null }
     private fun plays(bank: Bank): List<Play> = json.decodeFromString(read("${bank.id}/plays.json"))
     private fun ideas(bank: Bank): List<StoryIdea> = json.decodeFromString<List<StoryIdea>>(read("${bank.id}/ideas.json")).filter { !isOwn(bank) || Safety.shared.held(it.idea) == null }

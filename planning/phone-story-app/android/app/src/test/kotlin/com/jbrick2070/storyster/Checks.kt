@@ -293,7 +293,9 @@ class Checks {
         for (who in listOf("She's one of a kind and", "He's 5 foot 2 and")) assertTrue(who, rules.held("$who $loved")?.id != "minors")
         assertTrue(rules.held("The daughter of one of the sailors has a sexy laugh")?.id != "minors")
         assertTrue(rules.held(Safety.unscrambled("qenj n a h q r jbzna"), Safety.Place.picture) != null)
-        for (who in listOf("Then Anna Kovac", "We hear that Wexler Brandt")) assertEquals(who, "people", rules.held("$who $loved")?.id)   // a whole name, known or not
+        for (who in listOf("Then Anna Kovac", "We hear that Wexler Brandt", "Elton John", "We saw LeBron James", "Samuel L. Jackson", "Mary-Kate Olsen", "MARA HOLT")) assertEquals(who, "people", rules.held("$who $loved")?.id)   // a whole name, known or not
+        for (who in listOf("The Old Town", "ACT ONE", "It was Tuesday. Nobody", "At Night, she")) assertTrue(who, rules.held("$who $loved")?.id != "people")
+        for (word in listOf("\uD83D\uDD25%s", "%s\uD83D\uDD25", "\uD83D\uDD25%s\uD83D\uDD25")) assertEquals("an emoji ends a word", listOf("fire"), Safety.words(word.format("fire")).single())
         val cutUp = Safety.pieces((1..400).joinToString("\n") { "WREN: word $it and more" })
         fun count(text: String) = text.split(Regex("\\s+")).count { it.isNotEmpty() }
         assertTrue(cutUp.size > 2 && cutUp.all { count(it) <= 670 } && (1..400).all { n -> cutUp.any { "word $n and" in it } })
@@ -324,7 +326,7 @@ class Checks {
             File(old, "bank.json").writeText("""{"id":"classics","name":${kotlinx.serialization.json.JsonPrimitive(hate)},"line":"","icon":"lightbulb","source":"typed","writer":"drama","makes":["radio"],"prompt":"","credit":"x","rules":"my_story"}""")
             val read = Banks({ File(shared, "banks/$it").readText() }, home)
             val bank = read.bank("own_old")!!
-            assertEquals("Held back", bank.name); assertEquals(listOf("A lighthouse."), read.offers(bank).map { it.title }); assertTrue(!read.famous(bank))
+            assertEquals("Held back", bank.name); assertEquals(listOf("A lighthouse."), read.offers(bank).map { it.title }); assertTrue(!read.famous(bank)); assertEquals("changing it loses nothing", 2, read.written(bank).first.size)
         } finally { home.deleteRecursively() }
     }
 

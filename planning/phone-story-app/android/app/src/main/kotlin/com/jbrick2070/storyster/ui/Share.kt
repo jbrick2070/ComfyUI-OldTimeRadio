@@ -34,7 +34,6 @@ import com.jbrick2070.storyster.story.Feed
 import com.jbrick2070.storyster.story.OwnBanks
 import com.jbrick2070.storyster.story.Script
 import com.jbrick2070.storyster.story.Show
-import com.jbrick2070.storyster.story.Source
 import com.jbrick2070.storyster.story.Trouble
 import com.jbrick2070.storyster.story.Wire
 import kotlinx.coroutines.CancellationException
@@ -126,11 +125,11 @@ private enum class Own(val title: String) { Ideas("Ideas"), Site("A website"), P
 @Composable fun AddBankPage(app: App, replacing: String?) = Page {
     val scope = rememberCoroutineScope()
     val old = remember(replacing) { replacing?.let { app.banks.bank(it) } }
-    val story = remember(old) { old?.takeIf { it.source == Source.library }?.let { runCatching { app.banks.stories(it).first() }.getOrNull() } }
+    val (ideas, story) = remember(old) { old?.let { runCatching { app.banks.written(it) }.getOrNull() } ?: (emptyList<String>() to null) }
     var kind by rememberSaveable { mutableStateOf(if (story != null) Own.Paper else Own.Ideas) }
     var name by rememberSaveable { mutableStateOf(old?.name ?: "") }
     var author by rememberSaveable { mutableStateOf(story?.author ?: "") }
-    var text by rememberSaveable { mutableStateOf(when { story != null -> Script.text(story.scenes.map { s -> com.jbrick2070.storyster.story.Scene(s.place, rows = s.rows) }); old != null -> app.banks.offers(old).joinToString("\n") { it.title }; else -> "" }) }
+    var text by rememberSaveable { mutableStateOf(when { story != null -> Script.text(story.scenes.map { s -> com.jbrick2070.storyster.story.Scene(s.place, rows = s.rows) }); old != null -> ideas.joinToString("\n"); else -> "" }) }
     var trouble by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     fun done(add: () -> String) { try { add(); old?.let { app.own.delete(it.id) }; app.reload(); app.nav.back() } catch (e: Trouble) { trouble = e.words } }

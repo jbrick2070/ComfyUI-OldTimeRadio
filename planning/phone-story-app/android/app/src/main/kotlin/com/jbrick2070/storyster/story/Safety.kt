@@ -167,30 +167,30 @@ class Safety(data: String) {
             }
         }
 
-        private val name = Regex("\\p{Lu}[\\p{L}'’-]+")
-        private val capital = Regex("(?<![\\p{L}\\p{N}])\\p{Lu}[\\p{L}'’-]+(?:\\s+(?:\\p{Lu}\\.?\\s+)?\\p{Lu}[\\p{L}'’-]+)+")
-        private val notNames = setOf("mr", "mrs", "ms", "miss", "dr", "the", "a", "an", "and", "in", "on", "at", "he", "she", "they", "it", "his", "her", "my", "your", "our", "but", "when", "then", "act", "scene", "sound", "place", "person", "event", "title", "announcer")
+        /** Two or more in a row: Anna Kovac, Samuel L. Jackson, Mary-Kate Olsen, J. K. Rowling. */
+        private val capital = "\\p{Lu}(?:[\\p{L}'’]+|\\.|(?=[ \\t]))".let { Regex("(?<![\\p{L}\\p{N}])$it(?:(?:[ \\t]+|-|(?<=\\.))$it)+") }
+        private val notNames = setOf("mr", "mrs", "ms", "miss", "dr", "the", "a", "an", "and", "in", "on", "at", "he", "she", "they", "it", "i", "we", "you", "his", "her", "my", "your", "our", "this", "that", "but", "so", "if", "as", "when", "then", "while", "after", "before", "with", "for", "from", "to", "now", "meet", "poor", "young", "old", "dear", "is", "does", "did", "will", "can", "what", "who", "why", "how", "where", "no", "yes", "act", "scene", "sound", "place", "person", "event", "title", "announcer")
         /**
-         * First and last names together, counted in words. iPhones have a reader for names. Here a known first name with a capitalized word after it is one,
-         * and so are two capitalized words inside a sentence.
+         * First and last names together, counted in words. iPhones have a reader for names. Here two capitalized words are one when either is a known first name,
+         * and also when they are inside a sentence.
          */
         private fun fullNames(text: String, words: List<List<String>>): List<IntRange> = capital.findAll(text).flatMap { m ->
-            val all = name.findAll(m.value).map { it.value }.toList()
-            val parts = all.dropWhile { it.lowercase() in notNames }
+            val all = words(m.value).map { it[0] }
+            val parts = all.dropWhile { it in notNames }
             val before = text.substring(0, m.range.first).trimEnd(' ')
-            val first = parts.size == all.size && (before.isEmpty() || before.last() in ".!?:\n\"“”(-—")   // any word has a capital there
-            val known = parts.indexOfFirst { Casting.isFirstName(it) }
-            val from = if (known >= 0) known else if (first || parts.any { it.length > 3 && it == it.uppercase() }) return@flatMap emptyList() else 0
-            val wanted = parts.drop(from).mapNotNull { words(it).firstOrNull()?.firstOrNull() }
+            val starts = parts.size == all.size && (before.isEmpty() || before.last() in ".!?:\n\"“”(-—")   // any word has a capital there
+            val loud = m.value.split(' ', '-').any { it.length > 3 && it == it.uppercase() }                    // and in a heading every one does
+            val from = parts.indexOfFirst { Casting.isFirstName(it) }.let { if (it == parts.size - 1) 0 else it }.takeIf { it >= 0 } ?: if (starts || loud) return@flatMap emptyList() else 0
+            val wanted = parts.drop(from)
             if (wanted.size < 2) emptyList() else words.indices.filter { at -> at + wanted.size <= words.size && wanted.indices.all { wanted[it] in words[at + it] } }.map { it until it + wanted.size }
         }.toList()
 
         // Reading through tricks
 
-        private val twins = "а a е e о o р p с c у y х x і i ѕ s ј j ԁ d һ h к k м m т t в b н h α a ε e ο o ρ p ι i κ k ν v υ u χ x τ t ß s ı i ø o ł l".split(" ").chunked(2).associate { it[0][0] to it[1][0] }
+        private val twins = "а a е e о o р p с c у y х x і i ѕ s ј j ԁ d һ h к k м m т t в b н h α a ε e ο o ρ p ι i κ k ν v υ u χ x τ t ß s ı i ø o ł l".split(" ").chunked(2).associate { it[0][0].code to it[1][0].code }
         private val codes = mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't', '8' to 'b', '@' to 'a', '$' to 's', '!' to 'i', '|' to 'l', '+' to 't')
         private val marks = Regex("[\\p{Mn}\\p{Cf}]")
-        private fun isNumber(c: Char) = Character.getType(c).let { it == Character.DECIMAL_DIGIT_NUMBER.toInt() || it == Character.LETTER_NUMBER.toInt() || it == Character.OTHER_NUMBER.toInt() }
+        private fun isNumber(c: Int) = Character.getType(c).let { it == Character.DECIMAL_DIGIT_NUMBER.toInt() || it == Character.LETTER_NUMBER.toInt() || it == Character.OTHER_NUMBER.toInt() }
 
         /**
          * The words, each in every way it may be meant: as written, with digits and signs read as letters, and without stretched letters.
@@ -201,11 +201,11 @@ class Safety(data: String) {
             val tokens = mutableListOf<String>()
             val now = StringBuilder()
             fun end() { val t = now.toString().trimEnd('*', '!', '|', '+', '$', '@'); if (t.isNotEmpty()) tokens += t; now.clear() }
-            for (raw in flat) {
+            for (raw in flat.codePoints()) {   // an emoji is two halves in Kotlin, and it ends a word
                 val c = twins[raw] ?: raw
-                if (c.isLetter() || c.isSurrogate() || isNumber(c) || c == '@' || c == '$') now.append(c)
-                else if (c == '\'' || c == '’') continue
-                else if (c in "*!|+" && now.isNotEmpty()) now.append(c)   // may stand for a letter, if more follow
+                if (Character.isLetter(c) || isNumber(c) || c == '@'.code || c == '$'.code) now.appendCodePoint(c)
+                else if (c == '\''.code || c == '’'.code) continue
+                else if (c < 128 && c.toChar() in "*!|+" && now.isNotEmpty()) now.append(c.toChar())   // may stand for a letter, if more follow
                 else end()
             }
             end()

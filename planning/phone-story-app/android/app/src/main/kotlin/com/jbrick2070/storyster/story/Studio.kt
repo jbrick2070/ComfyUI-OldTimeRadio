@@ -152,6 +152,7 @@ class Studio(private val app: App) {
                 app.stage.use(app.models.engine(card, app.store.place(card)) as WriterEngine) { engine ->
                     opening = ""
                     var watching = true   // the painter's notes are not part of the performance
+                    val said = StringBuilder()
                     val room = WriterRoom(app.banks, engine) { rules, request, limit ->
                         cool()
                         val began = SystemClock.elapsedRealtime()
@@ -161,7 +162,7 @@ class Studio(private val app: App) {
                         }
                         val written = SystemClock.elapsedRealtime()
                         reading = true
-                        try { Safety.shared.read(text, judge = engine) } finally { reading = false }
+                        try { Safety.shared.check(said.append(text).append('\n').toString()); Safety.shared.read(text, judge = engine) } finally { reading = false }
                         Log.i("Storyster", "REPLY ${text.length} letters in ${written - began} ms, checked in ${SystemClock.elapsedRealtime() - written} ms")
                         if (watching) type(text, limit)
                         text

@@ -46,10 +46,10 @@ class Shelf(private val root: File, private val famous: (Show) -> Boolean = { fa
         var bad = false
         var out = false   // a picture was taken out
         try { if (!famous(show)) whole = rules.read((listOf(show.title) + show.cues.map { it.text } + show.script.words).joinToString("\n"), judge = judge) } catch (e: Held) { bad = true }
-        if (!bad) for (n in show.script.cast.indices) File(home(show), "actor-$n.png").takeIf { it.exists() }?.let { if (!fine(it)) { it.delete(); out = true } }   // a show is whole without it
+        if (!bad) for (n in show.script.cast.indices) File(home(show), "actor-$n.png").takeIf { it.exists() }?.let { if (!fine(it)) { it.delete(); movies(show); out = true } }   // a show is whole without it
         if (checking.none { it.id == show.id }) return   // it was deleted meanwhile
         checking = checking.filter { it.id != show.id }
-        if (bad || out) movies(show)
+        if (bad) movies(show)
         val next = show.copy(safety = rules.version + if (bad) " held" else if (whole) "" else " words")
         write(next)   // on a full phone the old note stays, and it is looked at again next time
         if (bad) held = held + next else shows = (shows + next).sortedByDescending { it.made }
