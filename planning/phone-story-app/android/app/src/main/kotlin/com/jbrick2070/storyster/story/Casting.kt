@@ -71,6 +71,7 @@ object Casting {
 
     private fun names(list: String) = list.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.toSet()
     private fun words(text: String) = text.lowercase().replace("’", "'").cut { !it.isLetter() && it != '\'' }   // "a man's hat" is no man
+    fun isFirstName(name: String) = name.lowercase().let { it in herNames || it in hisNames }
     private fun which(word: String, hers: Set<String>, his: Set<String>) = if (word in hers) "female" else if (word in his) "male" else null
 
     /** "female", "male", or "" for a machine, a ghost, or anyone nothing is known about. */

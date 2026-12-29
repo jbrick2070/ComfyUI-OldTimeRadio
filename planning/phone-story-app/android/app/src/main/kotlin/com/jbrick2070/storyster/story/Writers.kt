@@ -20,7 +20,10 @@ fun interface Ask { suspend fun reply(rules: String, request: String, lines: Int
 
 class StoryResult(val plan: StoryPlan?, val rows: List<ScriptRow>, val calls: Int, val notes: List<String>, val error: String?)
 
-class WriterRoom(private val banks: Banks, private val ask: Ask) {
+/** judge: the AI that reads everything a second time, when there is one. */
+class WriterRoom(private val banks: Banks, private val judge: Judge? = null, private val ask: Ask) {
+    /** Whether the second reader saw it all, or it did not need to. */
+    var whole = true; private set
     var last: StoryResult? = null; private set
 
     /** Writes a whole script, or throws saying why not. The second value is what is not perfect about it. */
@@ -41,6 +44,8 @@ class WriterRoom(private val banks: Banks, private val ask: Ask) {
                 else -> tell(event)
             }
         }
+        suspend fun look(words: String) { if (!banks.famous(bank)) whole = Safety.shared.read(words, judge = judge) && whole }
+        look(material.words)   // before anything is made of it
         val flag = when {
             bank.writer == Hand.drama && material is Material.Idea -> drama(material.text, null, banks.rules(bank), hear)
             bank.writer == Hand.drama && material is Material.Real -> {
@@ -51,6 +56,7 @@ class WriterRoom(private val banks: Banks, private val ask: Ask) {
             bank.writer == Hand.verbatim && material is Material.Passage -> { perform(material.play, material.run, hear); "" }
             else -> throw Trouble("${bank.name} gives its writer something it cannot use.")
         }
+        if (material is Material.Tale) { if (!banks.famous(bank)) Safety.shared.check(script.words) } else look(script.words)   // the finished script once more, as a whole; a script of one's own was just read
         if (script.fault != null) throw Trouble("It could not finish this one. Try again, or change a few words.")
         return script to flag
     }
@@ -98,7 +104,18 @@ class WriterRoom(private val banks: Banks, private val ask: Ask) {
     // What a camera would see
 
     /** Asks once how the people and places look. What the writer already gave stays, and code fills what the AI leaves out. */
-    suspend fun paint(script: Script): Script {
+    suspend fun paint(script: Script): Script = plain(described(script))
+
+    /** A painter gets no words the rules hold back. The show itself is fine by now, so only the picture turns plain. */
+    suspend fun plain(script: Script): Script {
+        suspend fun fine(words: String) = words.isBlank() || try { Safety.shared.read(words, Safety.Place.picture, judge); true } catch (e: CancellationException) { throw e } catch (e: Trouble) { false }
+        val scenery = fine(script.scenes.flatMap { listOf(it.place, it.picture, it.`object`) }.filter { it.isNotEmpty() }.distinct().joinToString("\n"))   // drawn by code, not by an AI, so one look does unless something is wrong
+        return script.copy(
+            cast = script.cast.map { c -> if (fine(c.look.orEmpty())) c else c.copy(look = mapOf("female" to "woman", "male" to "man")[c.gender] ?: "a person") },
+            scenes = if (scenery) script.scenes else script.scenes.map { s -> Scene(if (fine(s.place)) s.place else "A room", if (fine(s.picture)) s.picture else "a quiet room", if (fine(s.`object`)) s.`object` else "", s.rows) })
+    }
+
+    private suspend fun described(script: Script): Script {
         val cast = script.cast.toMutableList()
         val scenes = script.scenes.toMutableList()
         val people = cast.indices.filter { cast[it].look == null }
@@ -163,7 +180,7 @@ class WriterRoom(private val banks: Banks, private val ask: Ask) {
 
 private class Try(val rows: List<ScriptRow>, val strangers: List<String>, val fault: String?, val score: Int)
 
-/** Runs one story: a plan, three acts and an ending, each checked in code and asked for once more when something is off. */
+/** Runs one story: a plan, three acts and an ending, each checked in code and asked for once more when something is off. What the safety rules stop is not tried again: it ends the show. */
 suspend fun writeStory(idea: String, news: String?, planRules: String, actRules: String, label: String, tell: (StoryEvent) -> Unit, ask: Ask): StoryResult {
     var calls = 0
     val notes = mutableListOf<String>()
@@ -171,7 +188,13 @@ suspend fun writeStory(idea: String, news: String?, planRules: String, actRules:
     val faults = mutableListOf<String>()   // still wrong after the redo, so the story is not finished work
     var plan: StoryPlan? = null
     fun done(last: String? = null) = StoryResult(plan, rows, calls, notes, (faults + listOfNotNull(last)).joinToString(" ").ifEmpty { null })
-    suspend fun reply(rules: String, request: String, lines: Int? = null): String { calls++; return ask.reply(rules, request, lines) }
+    val said = StringBuilder()
+    suspend fun reply(rules: String, request: String, lines: Int? = null): String {
+        calls++
+        val text = ask.reply(rules, request, lines)
+        Safety.shared.check(said.append(text).append('\n').toString())   // with everything before it, so nothing is spread over two acts
+        return text
+    }
 
     /** One try at one part: stopped in time, cleaned, and without lines already used. */
     suspend fun tryPart(part: Int, request: String, names: List<String>, mustSpeak: List<String>): Try {
@@ -194,7 +217,7 @@ suspend fun writeStory(idea: String, news: String?, planRules: String, actRules:
         tell(StoryEvent.Steps(listOf(WriteStep("PLAN", 0)) + StoryText.parts.map { WriteStep(it.name.uppercase(), it.lines, it.name == "ending") }))
         tell(StoryEvent.Step(0))
         var first = ""
-        try { first = reply(planRules, request) } catch (e: CancellationException) { throw e } catch (e: Exception) { notes += "plan failed: ${e.message}" }   // it gets its second try below
+        try { first = reply(planRules, request) } catch (e: CancellationException) { throw e } catch (e: Trouble) { throw e } catch (e: Exception) { notes += "plan failed: ${e.message}" }   // it gets its second try below
         var draft = StoryText.parsePlan(first)
         fun repair() {
             // Gemma likes to cast a narrator. The show has an announcer already, so with two others left nobody needs to ask again.
@@ -222,7 +245,7 @@ suspend fun writeStory(idea: String, news: String?, planRules: String, actRules:
             val ordered = StoryText.actPrompt(draft, part, rows, unheard)
             val mustSpeak = when (part) { 2 -> unheard; 3 -> listOf(StoryText.chooser(draft)); else -> emptyList() }
             var best = Try(emptyList(), emptyList(), "That was empty. Write the act.", -99)
-            try { best = tryPart(part, ordered, names, mustSpeak) } catch (e: CancellationException) { throw e } catch (e: Exception) { notes += "$title failed: ${e.message}" }
+            try { best = tryPart(part, ordered, names, mustSpeak) } catch (e: CancellationException) { throw e } catch (e: Trouble) { throw e } catch (e: Exception) { notes += "$title failed: ${e.message}" }
             best.fault?.let { fault ->
                 notes += "$title redo: $fault"
                 tell(StoryEvent.Redo(part + 1, fault))
@@ -231,7 +254,7 @@ suspend fun writeStory(idea: String, news: String?, planRules: String, actRules:
                 try {
                     val second = tryPart(part, again, names, mustSpeak)
                     if (second.rows.isNotEmpty() && (second.fault == null || best.rows.isEmpty() || second.score > best.score)) best = second
-                } catch (e: CancellationException) { throw e } catch (e: Exception) { notes += "$title redo failed: ${e.message}" }   // the first try still stands
+                } catch (e: CancellationException) { throw e } catch (e: Trouble) { throw e } catch (e: Exception) { notes += "$title redo failed: ${e.message}" }   // the first try still stands
                 best.fault?.let { faults += "$title: $it" }
             }
             if (best.strangers.isNotEmpty()) notes += "$title dropped lines by ${best.strangers.toSet().sorted().joinToString(", ")}"
@@ -240,5 +263,5 @@ suspend fun writeStory(idea: String, news: String?, planRules: String, actRules:
             tell(StoryEvent.Kept(part, best.rows))
         }
         return done()
-    } catch (e: CancellationException) { throw e } catch (e: Exception) { return done(e.message ?: e.toString()) }
+    } catch (e: CancellationException) { throw e } catch (e: Trouble) { throw e } catch (e: Exception) { return done(e.message ?: e.toString()) }
 }

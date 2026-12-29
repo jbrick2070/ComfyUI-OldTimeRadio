@@ -1,15 +1,17 @@
-// The two tiny models that come inside the app: Mini Pixel Art draws the cast in dots, and LipSync-2D hears what a mouth should do.
+// The small models that come inside the app: Mini Pixel Art draws the cast in dots, Marqo’s classifier looks at what it drew, and LipSync-2D hears what a mouth should do.
 // The same numbers as writer-test/ios/Painter.swift, Lips.swift and Mouths.swift.
 package com.jbrick2070.storyster.look
 
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import com.jbrick2070.storyster.models.GuardEngine
 import com.jbrick2070.storyster.models.LipsEngine
 import com.jbrick2070.storyster.models.ModelPlace
 import com.jbrick2070.storyster.models.PainterEngine
 import com.jbrick2070.storyster.sound.Score
 import com.jbrick2070.storyster.story.Cue
+import com.jbrick2070.storyster.story.Trouble
 import com.jbrick2070.storyster.story.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -26,6 +28,40 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 private fun session(place: ModelPlace, name: String): OrtSession = OrtSession.SessionOptions().use { it.setIntraOpNumThreads(4); OrtEnvironment.getEnvironment().createSession(place.map(name), it) }
+
+/**
+ * Looks at every finished picture before anybody sees it: Marqo's small classifier for nudity, 22 MB, on this phone and with no switch.
+ * The same model and limit as on iPhone (writer-test/ios/Painter.swift). When it cannot say, the picture counts as held back.
+ */
+class PictureGuard(private val place: ModelPlace) : GuardEngine {
+    private var model: OrtSession? = null
+    override suspend fun open() = withContext(Dispatchers.Default) { model = session(place, "guard.onnx") }
+    override suspend fun close() = withContext(Dispatchers.Default) { model?.close(); model = null }
+
+    override suspend fun chance(dots: IntArray): Float = withContext(Dispatchers.Default) {
+        val out = OnnxTensor.createTensor(OrtEnvironment.getEnvironment(), FloatBuffer.wrap(numbers(dots)), longArrayOf(1, 3, SIDE.toLong(), SIDE.toLong())).use { t ->
+            model!!.run(mapOf("picture" to t)).use { r -> (r[0] as OnnxTensor).floatBuffer.let { b -> FloatArray(b.remaining()).also { b.get(it) } } }
+        }
+        if (out.size != 2 || out.any { it !in 0f..1f } || kotlin.math.abs(out[0] + out[1] - 1) >= 0.01f) throw Trouble("The picture could not be checked.")
+        out[0]
+    }
+    companion object {
+        const val MOST = 0.3f
+        private const val SIDE = 384
+        /** The picture made large and smooth, with gray where it is see-through: all red, then all green, then all blue, from -1 to 1. */
+        fun numbers(dots: IntArray): FloatArray {
+            val n = sqrt(dots.size.toDouble()).toInt()
+            val flat = Array(3) { c -> FloatArray(n * n) { i -> val a = (dots[i] ushr 24) / 255f; ((dots[i] shr (16 - 8 * c) and 255) * a + 127.5f * (1 - a)) / 127.5f - 1 } }
+            val out = FloatArray(3 * SIDE * SIDE)
+            for (y in 0 until SIDE) for (x in 0 until SIDE) {
+                val u = ((x + 0.5f) * n / SIDE - 0.5f).coerceIn(0f, n - 1f); val v = ((y + 0.5f) * n / SIDE - 0.5f).coerceIn(0f, n - 1f)
+                val i = u.toInt(); val j = v.toInt(); val r = min(i + 1, n - 1); val d = min(j + 1, n - 1); val p = u - i; val q = v - j
+                for (c in 0 until 3) { val f = flat[c]; out[c * SIDE * SIDE + y * SIDE + x] = (f[j * n + i] * (1 - p) + f[j * n + r] * p) * (1 - q) + (f[d * n + i] * (1 - p) + f[d * n + r] * p) * q }
+            }
+            return out
+        }
+    }
+}
 
 class PixelPainter(private val place: ModelPlace) : PainterEngine {
     override val size = 16

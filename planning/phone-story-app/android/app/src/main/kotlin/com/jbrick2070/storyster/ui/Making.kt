@@ -79,10 +79,12 @@ import kotlin.math.pow
             }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().semantics { liveRegion = LiveRegionMode.Polite }.clearAndSetSemantics { contentDescription = spoken }) { Cascade(studio.log, calm) }
             if (studio.opening.isNotEmpty()) Words("Waking up ${studio.opening}…", color = Ink.gold)
+            else if (studio.reading) Words("Reading it over…", color = Ink.gold)
             if (studio.at == At.Voices || studio.at == At.Mixing) Booth(studio, calm)
             if (studio.at == At.Failed) {
                 Words(studio.failure, Modifier.heightIn(max = if (little) 96.dp else 240.dp).verticalScroll(rememberScrollState()), color = Ink.red)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Big("Try again", Modifier.weight(1f)) { studio.again() }; Big("Go back", Modifier.weight(1f), quiet = true) { studio.home() } }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { if (!studio.heldBack) Big("Try again", Modifier.weight(1f)) { studio.again() }; Big("Go back", Modifier.weight(1f), quiet = !studio.heldBack) { studio.home() } }
+                if (studio.heldBack) Link("Report a problem", Icon.Flag) { studio.home(); app.nav.go(Place.Reporting(null)) }
             } else {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Clock(studio); if (studio.making) Link("Stop") { stopping = true } }
                 if (!little) Small("Keep the app open while it works.")

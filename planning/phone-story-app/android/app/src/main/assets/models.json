@@ -13,6 +13,9 @@
      "license": "MIT", "page": "https://github.com/AnticPan/mini-pixel-art"},
     {"id": "lipsync", "engine": "lipsync2d", "name": "LipSync-2D", "maker": "Lumonopolis", "job": "lips",
      "does": "Moves the mouths", "story": "Listens to a voice and says which shape a drawn mouth should have at each moment.",
-     "license": "Apache 2.0", "page": "https://huggingface.co/Lumonopolis"}
+     "license": "Apache 2.0", "page": "https://huggingface.co/Lumonopolis"},
+    {"id": "guard", "engine": "guard", "name": "NSFW Image Detection 384", "maker": "Marqo", "job": "guard",
+     "does": "Checks every AI picture for nudity", "story": "Looks at each picture before you see it. When it is not sure, the picture is left out. It has no off switch.",
+     "license": "Apache 2.0", "page": "https://huggingface.co/Marqo/nsfw-image-detection-384"}
   ]
 }

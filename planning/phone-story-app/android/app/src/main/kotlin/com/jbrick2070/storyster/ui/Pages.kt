@@ -57,7 +57,7 @@ import com.jbrick2070.storyster.sound.Style
 import com.jbrick2070.storyster.story.At
 import com.jbrick2070.storyster.story.Bank
 import com.jbrick2070.storyster.story.Draft
-import com.jbrick2070.storyster.story.Refused
+import com.jbrick2070.storyster.story.Safety
 import com.jbrick2070.storyster.story.Show
 import com.jbrick2070.storyster.story.Source
 import com.jbrick2070.storyster.story.Wire
@@ -129,7 +129,16 @@ class Nav {
     }
     if (app.shelf.trouble.isNotEmpty()) Words(app.shelf.trouble, color = Ink.red)
     Heading("Your shows")
-    if (app.shelf.shows.isEmpty()) Words("Nothing here yet. Start with a classic: it needs no download.", color = Ink.hint)
+    val waiting = app.shelf.checking
+    if (waiting.isNotEmpty()) Words(if (waiting.size == 1) "An older show is being checked with the new safety rules. It comes back here by itself when it passes." else "${waiting.size} older shows are being checked with the new safety rules. What passes comes back here by itself.")
+    var throwing by remember { mutableStateOf<Show?>(null) }
+    throwing?.let { s -> Sure("Delete this show? It cannot be brought back.", "Delete", close = { throwing = null }) { app.shelf.delete(s) } }
+    for (show in app.shelf.held + waiting) Panel {   // without its name, which may be the reason
+        val held = show !in waiting
+        Words(if (held) "Held back by the safety rules" else "Waiting for the safety check", Modifier.weight(1f))
+        Press(Icon.Bin, if (held) "Delete the show that was held back" else "Delete the show that waits", color = Ink.red) { throwing = show }
+    }
+    if (app.shelf.shows.isEmpty() && waiting.isEmpty()) Words("Nothing here yet. Start with a classic: it needs no download.", color = Ink.hint)
     for (show in app.shelf.shows) Panel(press = { app.nav.go(Place.Theater(show.id)) }) {
         val poster by produceState<ImageBitmap?>(null, show.id) { value = withContext(Dispatchers.Default) { runCatching { Poster.of(app, show).asImageBitmap() }.getOrNull() } }
         Box(Modifier.width(112.dp).aspectRatio(16f / 9).clip(round).background(Ink.velvet)) { poster?.let { Image(it, null, Modifier.fillMaxWidth()) } }
@@ -194,7 +203,7 @@ private enum class Fresh { None, Asking, Today, Saved }
     }
     MusicChoice(music) { music = it }
     if (bank.source == Source.typed) {
-        val why = Refused.why(idea)
+        val why = remember(idea) { Safety.shared.held(idea)?.words }
         Field(idea, { idea = it }, bank.prompt, "Story idea", Modifier.bringIntoViewRequester(box), lines = 3)
         Small(why ?: "Say who is in it and what goes wrong. NAMES in capitals are kept.", color = if (why == null) Ink.cream else Ink.red)
         Big("Make the show", Modifier.fillMaxWidth(), enabled = ready && why == null && idea.trim().length >= 8) { start(idea) }
@@ -267,7 +276,7 @@ private class Thanks(val name: String, val by: String, val license: String, val 
 private val thanks = listOf(
     Thanks("Gemma 4 E2B", "Google", "Apache 2.0", "Apache-2.0", "Only if you download it."), Thanks("LiteRT-LM", "Google", "Apache 2.0", "Apache-2.0"),
     Thanks("Kokoro-82M", "hexgrad", "Apache 2.0", "Apache-2.0", "Made smaller, with fewer digits in each number."), Thanks("sherpa-onnx word lists", "the k2-fsa project", "Apache 2.0", "Apache-2.0"),
-    Thanks("LipSync-2D", "Lumonopolis", "Apache 2.0", "Apache-2.0", "Learned from LibriSpeech, FLEURS and Zeroth-Korean, CC BY 4.0, and Common Voice, CC0."), Thanks("Mini Pixel Art", "AnticPan", "MIT", "MIT"),
+    Thanks("LipSync-2D", "Lumonopolis", "Apache 2.0", "Apache-2.0", "Learned from LibriSpeech, FLEURS and Zeroth-Korean, CC BY 4.0, and Common Voice, CC0."), Thanks("Mini Pixel Art", "AnticPan", "MIT", "MIT"), Thanks("NSFW Image Detection 384", "Marqo", "Apache 2.0", "Apache-2.0", "Saved in another file format."),
     Thanks("ONNX Runtime", "Microsoft", "MIT", "MIT"), Thanks("Kotlin, AndroidX, Jetpack Compose and Material Icons", "JetBrains and Google", "Apache 2.0", "Apache-2.0"))
 
 object Release {
@@ -290,6 +299,7 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
     Panel { Column { Words("Version ${Release.number}", bold = true); Small("Source ${BuildConfig.MARK}") } }
     part("Yours, and only yours", "Your ideas, scripts, shows and pictures are made on this phone and stay on it until you share them. There is no account, no ads and no tracking, and we never see any of it, unless you send us a report.")
     part("When it uses the internet", "Only to download an extra AI you ask for, to read the headlines when you choose a news show or add a website, or to send a report you wrote. Everything else works in airplane mode.")
+    part("What it won’t make", "Stories can have crime, ghosts and romance. Explicit sex, nudity, gore, hate, and harm to children or real people are kept out. Every idea, script, headline and picture is checked on this phone, by a list of rules and by the AI writer when you have it. No check is perfect, so please report what gets through.")
     part("Made by AI", "The people, voices and pictures are invented. Any likeness to a real person is chance. AI gets facts wrong, so do not take a story as news.")
     Column {
         Heading("Something wrong?")

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /** Something to tell the person, already in plain words. */
-class Trouble(val words: String) : Exception(words)
+open class Trouble(val words: String) : Exception(words)
 
 @Suppress("EnumEntryName") @Serializable enum class Source { typed, dealt, library, plays, feed }
 @Suppress("EnumEntryName") @Serializable enum class Hand { drama, verbatim }
@@ -32,20 +32,20 @@ sealed interface Material {
     data class Tale(val story: Story) : Material
     data class Passage(val play: Play, val run: Int) : Material
     data class Real(val news: News, val shape: String) : Material
+
+    /** Everything in it, for the safety rules. A play is always one of ours. */
+    val words get() = when (this) { is Idea -> text; is Tale -> story.words; is Real -> news.words; is Passage -> "" }
 }
 
 /** A classic, cut into scenes once on a computer, or a script someone wrote. bridge: what happened since the last scene. */
 @Serializable data class StoryScene(val place: String, val picture: String = "", val `object`: String = "", val bridge: String = "", val text: String = "", val rows: List<ScriptRow>)
-@Serializable data class Story(val id: String, val title: String, val author: String, val year: String, val logline: String, val music: String, val cast: List<CastMember>, val scenes: List<StoryScene>, val own: Boolean? = null)
+@Serializable data class Story(val id: String, val title: String, val author: String, val year: String, val logline: String, val music: String, val cast: List<CastMember>, val scenes: List<StoryScene>, val own: Boolean? = null) {
+    val words get() = (listOf(title, author, logline) + cast.flatMap { listOf(it.name, it.card, it.look ?: "") } + scenes.flatMap { s -> listOf(s.place, s.picture, s.`object`, s.bridge) + s.rows.flatMap { listOf(it.speaker, it.text) } }).filter { it.isNotEmpty() }.joinToString("\n")
+}
 @Serializable data class Speech(val who: String, val lines: List<String>)
 @Serializable data class Play(val id: String, val title: String, val where: String, val place: String, val picture: String, val `object`: String, val music: String, val announce: String, val cast: List<CastMember>, val speeches: List<Speech>, val runs: List<List<Int>>)
 @Serializable private data class StoryIdea(val id: String, val idea: String)
 @Serializable private data class Deck(val who: List<String>, val does: List<String>, val what: List<String>, val where: List<String>)
-
-/** The one thing this app will not make. Everything else is up to whoever holds the phone. */
-object Refused {
-    fun why(asked: String) = if (Regex("\\bporn(o|os|s|y|ography|ographic|star|stars)?\\b", RegexOption.IGNORE_CASE).containsMatchIn(asked)) "Porn is the one thing this app won’t make. Try another idea." else null
-}
 
 /** `built` reads a file that comes with the app; `own` is where added banks live; `cache` keeps the latest news. */
 class Banks(private val built: (String) -> String, private val own: File? = null, private val cache: File? = null) {
@@ -61,10 +61,12 @@ class Banks(private val built: (String) -> String, private val own: File? = null
         val mine = own?.listFiles()?.filter { File(it, "bank.json").exists() }?.sortedBy { File(it, "bank.json").lastModified() } ?: emptyList()
         for ((id, row) in rows + mine.map { it.name to { json.parseToJsonElement(File(it, "bank.json").readText()) } }) {
             try {
-                val bank = json.decodeFromJsonElement<Bank>(row()).copy(id = id)   // the folder is the name an added one is found by
+                val bank = json.decodeFromJsonElement<Bank>(row()).copy(id = id).let { b ->   // the folder is the name an added one is found by
+                    if (!isOwn(b)) b else b.copy(name = if (Safety.shared.held(b.name) == null) b.name else "Held back", credit = if (Safety.shared.held(b.credit) == null) b.credit else "")   // it can still be deleted
+                }
                 if (good.any { it.id == bank.id }) throw Trouble("there are two")
                 if (bank.usesAI && rules(bank)["plan"] == null) throw Trouble("it has no plan rules")
-                if (bank.source != Source.typed && offers(bank).isEmpty()) throw Trouble("it has nothing to offer")
+                if (bank.source != Source.typed && !isOwn(bank) && offers(bank).isEmpty()) throw Trouble("it has nothing to offer")
                 good += bank
             } catch (e: Exception) { bad += "$id: ${e.message}" }
         }
@@ -73,6 +75,8 @@ class Banks(private val built: (String) -> String, private val own: File? = null
 
     fun bank(id: String) = all.firstOrNull { it.id == id }
     fun isOwn(bank: Bank) = bank.id.startsWith("own_")
+    /** The classics and Shakespeare that come with the app, performed as their authors wrote them. Everything else goes through the safety rules. */
+    fun famous(bank: Bank?) = bank != null && !isOwn(bank) && !bank.usesAI
     private fun read(path: String) = if (path.startsWith("own_") && own != null) File(own, path).readText() else built(path)
 
     /** A bank's instructions for the AI, each under its own name. The form of a plan, and how an act is written, are shared. */
@@ -89,10 +93,11 @@ class Banks(private val built: (String) -> String, private val own: File? = null
     /** The latest news this phone has for a bank, or what came with it. */
     fun news(bank: Bank): List<News> {
         cache?.let { File(it, "${bank.id}.json") }?.takeIf { it.exists() }?.let { file ->
-            runCatching { json.decodeFromString<List<News>>(file.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+            runCatching { json.decodeFromString<List<News>>(file.readText()) }.getOrNull()?.filter { it.allowed }?.takeIf { it.isNotEmpty() }?.let { return it }
         }
-        return json.decodeFromString(read("${bank.id}/saved.json"))
+        return saved(bank)
     }
+    private fun saved(bank: Bank) = json.decodeFromString<List<News>>(read("${bank.id}/saved.json")).filter { it.allowed }
     fun feeds(bank: Bank): FeedList = json.decodeFromString(read("${bank.id}/feeds.json"))
     /** Keeps today's news. */
     fun keep(bank: Bank, items: List<News>) {
@@ -102,9 +107,9 @@ class Banks(private val built: (String) -> String, private val own: File? = null
         part.writeText(json.encodeToString(ListSerializer(News.serializer()), items))
         part.renameTo(File(home, "${bank.id}.json"))
     }
-    fun stories(bank: Bank): List<Story> = json.decodeFromString(read("${bank.id}/stories.json"))
+    fun stories(bank: Bank): List<Story> = json.decodeFromString<List<Story>>(read("${bank.id}/stories.json")).filter { !isOwn(bank) || Safety.shared.held(it.words) == null }
     private fun plays(bank: Bank): List<Play> = json.decodeFromString(read("${bank.id}/plays.json"))
-    private fun ideas(bank: Bank): List<StoryIdea> = json.decodeFromString(read("${bank.id}/ideas.json"))
+    private fun ideas(bank: Bank): List<StoryIdea> = json.decodeFromString<List<StoryIdea>>(read("${bank.id}/ideas.json")).filter { !isOwn(bank) || Safety.shared.held(it.idea) == null }
 
     /** What there is to choose from. Cards are dealt fresh each time. */
     fun offers(bank: Bank): List<Offer> = when (bank.source) {
@@ -125,7 +130,7 @@ class Banks(private val built: (String) -> String, private val own: File? = null
     fun material(bank: Bank, choice: String, run: Int? = null): Material = when (bank.source) {
         Source.typed -> {
             val idea = ideas(bank).firstOrNull { it.id == choice }?.idea ?: choice
-            Refused.why(idea)?.let { throw Trouble(it) }
+            Safety.shared.check(idea)
             Material.Idea(idea)
         }
         Source.dealt -> {
@@ -135,7 +140,7 @@ class Banks(private val built: (String) -> String, private val own: File? = null
         }
         Source.library -> Material.Tale(stories(bank).firstOrNull { it.id == choice } ?: throw Trouble("That story is not on this phone."))
         Source.feed -> {   // the list may have been replaced by newer news since it was shown
-            val item = (news(bank) + json.decodeFromString<List<News>>(read("${bank.id}/saved.json"))).firstOrNull { it.key == choice || it.link == choice } ?: throw Trouble("That headline is gone. Pick another.")
+            val item = (news(bank) + saved(bank)).firstOrNull { it.key == choice || it.link == choice } ?: throw Trouble("That headline is gone. Pick another.")
             Material.Real(item, feeds(bank).shapes.randomOrNull() ?: "")
         }
         Source.plays -> {

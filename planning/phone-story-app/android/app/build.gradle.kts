@@ -8,7 +8,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// Big files stay out of the repo. models.properties says where they are on this computer: kokoro, mini, lips and ort.
+// Big files stay out of the repo. models.properties says where they are on this computer: kokoro, mini, lips, guard and ort.
 val places = Properties().apply { rootProject.file("models.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 fun place(name: String) = file(places.getProperty(name) ?: error("models.properties does not say where $name is"))
 val shared = rootProject.file("../writer-test")
@@ -44,12 +44,13 @@ kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget
 /** The same data the iPhone reads, and the models that come inside the app. */
 val gather by tasks.registering(Sync::class) {
     into(made)
-    from(shared) { include("looks.json", "art/**", "banks/banks.json", "banks/*/*.json"); exclude("banks/*/sources.json", "banks/*/notes.json", "banks/*/cuts_*.json") }
+    from(shared) { include("looks.json", "art/**", "banks/banks.json", "banks/*/*.json"); exclude("banks/*/sources.json", "banks/shared/safety_tests.json", "banks/*/notes.json", "banks/*/cuts_*.json") }
     from(shared.resolve("ios/licenses")) { into("licenses") }
     from(place("kokoro")) { include("model.int8.onnx", "tokens.txt", "lexicon-us-en.txt", "lexicon-gb-en.txt"); into("kokoro") }
     from(place("mini").resolve("m-p1")) { include("model.onnx"); into("mini") }
     from(place("mini")) { include("vocab.json", "palette.bin"); into("mini") }
     from(place("lips")) { include("lipsync_student_offline_int8.onnx", "slaney_mel_fb.bin"); into("lipsync") }
+    from(place("guard")) { include("guard.onnx"); into("guard") }
     val voices = place("kokoro").resolve("voices.bin")
     inputs.file(voices)
     doLast {

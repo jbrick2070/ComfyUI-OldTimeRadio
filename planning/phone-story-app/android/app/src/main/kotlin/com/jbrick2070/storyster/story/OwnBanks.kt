@@ -14,17 +14,19 @@ import java.util.UUID
 class OwnBanks(private val folder: File) {
     fun add(ideas: List<String>, name: String): String {
         if (ideas.isEmpty()) throw Trouble("Add at least one idea.")
-        ideas.firstNotNullOfOrNull { Refused.why(it) }?.let { throw Trouble(it) }
+        (listOf(name) + ideas).forEach { Safety.shared.check(it) }
         return save(name, "Your own ideas.", "lightbulb", "typed", "drama", "my_story", "Who is in it, and what goes wrong?", "An original story from your idea, written by AI.",
             mapOf("ideas" to buildJsonArray { ideas.forEachIndexed { i, one -> add(buildJsonObject { put("id", "${i + 1}"); put("idea", one) }) } }.toString()))
     }
     /** `items` is what the website just sent, which is also what the bank offers when there is no internet. */
     fun add(feed: String, name: String, items: List<News>): String {
-        if (items.isEmpty()) throw Trouble("That address sent no news. Look for the website’s RSS link.")
+        Safety.shared.check(name)
+        val fine = items.filter { it.allowed }
+        if (fine.isEmpty()) throw Trouble("That address sent no news. Look for the website’s RSS link.")
         return save(name, "News from a site you added.", "newspaper", "feed", "drama", "news", "", "A made-up story, written by AI from a real headline. The announcer reads the real news at the end.",
-            mapOf("feeds" to json.encodeToString(FeedList(emptyList(), listOf(Feed(name, feed)))), "saved" to json.encodeToString(items)))
+            mapOf("feeds" to json.encodeToString(FeedList(emptyList(), listOf(Feed(name, feed)))), "saved" to json.encodeToString(fine)))
     }
-    fun add(script: Story) = save(script.title, "A script you wrote.", "scroll", "library", "verbatim", null, "", if (script.author.isEmpty()) "Your own script, word for word." else "Written by ${script.author}, word for word.", mapOf("stories" to json.encodeToString(listOf(script))))
+    fun add(script: Story): String { Safety.shared.check(script.words); return save(script.title, "A script you wrote.", "scroll", "library", "verbatim", null, "", if (script.author.isEmpty()) "Your own script, word for word." else "Written by ${script.author}, word for word.", mapOf("stories" to json.encodeToString(listOf(script)))) }
     fun delete(id: String) { if (id.startsWith("own_")) File(folder, id).deleteRecursively() }
 
     private fun save(name: String, line: String, icon: String, source: String, writer: String, rules: String?, prompt: String, credit: String, files: Map<String, String>): String {
@@ -74,6 +76,7 @@ class OwnBanks(private val folder: File) {
 
         /** Reads a script: NAME: words, [SOUND: what], and SCENE: where. A line with no name goes on with the one before. */
         fun story(title: String, author: String, text: String): Story {
+            Safety.shared.check(listOf(title, author, text).joinToString("\n"))   // as it was written; what is left of it after reading is checked when it is added
             val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() && !mark.containsMatchIn(it) }
             fun label(line: String) = line.indexOf(':').takeIf { it > 0 }?.let { speaker(line.take(it)) } ?: casual(line)
             val titled = lines.any { label(it)?.uppercase() == "TITLE" }

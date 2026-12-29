@@ -34,6 +34,9 @@ val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls
         },
         scenes = scenes.map { if (it.picture.isEmpty()) it.copy(picture = it.place) else it })
 
+    /** Every word of it, for the safety rules. */
+    val words: String get() = (listOf(title, logline, credit, opening) + cast.flatMap { listOf(it.name, it.card, it.look ?: "") } + scenes.flatMap { s -> listOf(s.place, s.picture, s.`object`) + s.rows.flatMap { listOf(it.speaker, it.text) } } + listOf(closing, origin?.title ?: "", origin?.outlet ?: "")).filter { it.isNotEmpty() }.joinToString("\n")
+
     /** What is still missing, in words, or null. */
     val fault: String? get() {
         if (title.isEmpty() || opening.isEmpty() || closing.isEmpty() || credit.isEmpty()) return "The title, the credit or the announcer’s words are missing."

@@ -24,6 +24,7 @@ It reads the same JSON as the iPhone: `writer-test/banks`, `looks.json`, `art`. 
 | Effects, rooms | made in code | | none |
 | Pictures | Shadow theater, drawn in code | Mini Pixel Art, 18 MB, ONNX | built in |
 | Mouths, depth | loudness | LipSync-2D, 4 MB, ONNX | built in |
+| Picture check | nothing is drawn without it | Marqo NSFW Image Detection 384, 22 MB, ONNX | built in |
 
 Difference from iPhone: Gemma and Kokoro do not fit in 8 GB together, so on Android the script is finished and saved before the first
 voice speaks. The live screen shows the writing, then the booth.
@@ -87,9 +88,23 @@ Opening a mail app leaves the app, and no page says that is enough, so email alo
 - `ReportRoute` is a plug. First: a form on the developer's side that emails him each report, sent from inside the app.
   Fallback, and when offline: a ready-made email. The flag is also kept with the show and offers to delete it.
 - The form is "Storyster report" in Jeffrey's Google account. Reports made offline wait on the phone and go when the app next can.
-- Play bans sexual content made to gratify, at any age rating, and says the developer must prevent it. Today the app refuses one word.
+- Play bans sexual content made to gratify, at any age rating, and says the developer must prevent it. Since 1.0 (4) the app has the content filter below.
 
 Policy: https://support.google.com/googleplay/android-developer/answer/13985936
+
+## The content filter
+
+The same rules as on iPhone (`writer-test/ios/Safety.swift`), from the same `banks/shared/safety.json`. Kept out: explicit sex and nudity, anything sexual
+with minors, sexual or degrading things about real people, hate, how-to harm, urging suicide, gore and torture. Crime, horror, swearing and romance stay.
+The classics and Shakespeare that come with the app are performed word for word and skip it.
+
+1. `story/Safety.kt`, the word rules: every idea, own bank, own script, headline, reply of the AI, draft and picture description. No rules file, no app.
+2. The same questions as on iPhone, answered by Gemma itself: the idea, each reply before anybody sees it, the whole script, how people look. Only the
+   expected answers let a text through; after three failures the show stops. Without Gemma there is no AI writing, and a script of one's own is checked by the word rules.
+3. `look/Small.kt` `PictureGuard`: every little picture, before it is kept. A held one is drawn again, up to four times, then left out.
+4. `Shelf`: each show is marked with the rules it passed. Older ones wait off the shelf until they are checked, and held ones can only be deleted.
+
+`Trials.kt` runs lists of test texts on the phone (test build only): `am start -n ... --es safety ideas.json`.
 
 ## Rules
 

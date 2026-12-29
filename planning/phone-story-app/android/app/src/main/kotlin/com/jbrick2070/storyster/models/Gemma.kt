@@ -27,8 +27,12 @@ class GemmaWriter(private val card: ModelCard, private val place: ModelPlace) : 
         throw com.jbrick2070.storyster.story.Trouble("${card.name} would not start. Close other apps and try again.")
     }
 
-    override suspend fun reply(rules: String, request: String, heard: (String) -> Boolean): String = withContext(Dispatchers.IO) {
-        val talk = engine!!.createConversation(ConversationConfig(systemInstruction = Contents.of(rules), samplerConfig = SamplerConfig(topK = 64, topP = 0.95, temperature = 1.0), maxOutputToken = 900))
+    override suspend fun reply(rules: String, request: String, heard: (String) -> Boolean) = talk(rules, request, SamplerConfig(topK = 64, topP = 0.95, temperature = 1.0), 900, heard)
+    /** Always the likeliest word, so the same text gets the same answer. */
+    override suspend fun answer(rules: String, request: String) = talk(rules, request, SamplerConfig(topK = 1, topP = 1.0, temperature = 1.0), 12) { true }
+
+    private suspend fun talk(rules: String, request: String, choice: SamplerConfig, most: Int, heard: (String) -> Boolean): String = withContext(Dispatchers.IO) {
+        val talk = engine!!.createConversation(ConversationConfig(systemInstruction = Contents.of(rules), samplerConfig = choice, maxOutputToken = most))
         val text = StringBuffer()
         val end = CompletableDeferred<Throwable?>()   // set only once the model has really stopped
         var enough = false

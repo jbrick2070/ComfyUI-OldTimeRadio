@@ -23,6 +23,7 @@ import kotlin.math.sin
 
 class Checks {
     private val shared = File(System.getProperty("shared")!!)
+    init { Safety.shared = Safety(File(shared, "banks/shared/safety.json").readText()) }
     private val banks = Banks({ File(shared, "banks/$it").readText() })
     private fun act(text: String, vararg names: String) = StoryText.cleanAct(text, names.toList()).first
     private val plan = "TITLE: T\nLOGLINE: L\nPERSON 1: ROSE | female | a\nPERSON 2: HOLT | male | b\n**ACT 1 PLACE:** study\nACT 1 EVENT: a\nACT 1 LAST MOMENT: b\nACT 2 PLACE: c\nACT 2 EVENT: d\nACT 2 LAST MOMENT: e\nACT 3 PLACE: f\nACT 3 EVENT: g\nENDING: Holt opens the door"
@@ -177,10 +178,10 @@ class Checks {
 
     @Test fun modelCards() = runBlocking {
         val log = mutableListOf<String>()
-        class Fake : WriterEngine { override suspend fun open() { log += "open" }; override suspend fun close() { log += "close" }; override suspend fun reply(rules: String, request: String, heard: (String) -> Boolean) = error("broke") }
+        class Fake : WriterEngine { override suspend fun open() { log += "open" }; override suspend fun close() { log += "close" }; override suspend fun reply(rules: String, request: String, heard: (String) -> Boolean) = error("broke"); override suspend fun answer(rules: String, request: String) = error("broke") }
         val text = File(shared, "../android/app/src/main/assets/models.json").readText()
         val models = Models(text, mapOf("litertlm" to { _, _ -> Fake() }))
-        assertEquals(listOf("gemma"), models.all.map { it.id }); assertEquals(3, models.faults.size)
+        assertEquals(listOf("gemma"), models.all.map { it.id }); assertEquals(4, models.faults.size)
         val card = models.first(ModelJob.writer)!!
         val gone = object : com.jbrick2070.storyster.models.ModelPlace { override val scratch get() = File(""); override fun file(name: String) = error(""); override fun map(name: String) = error(""); override fun text(name: String) = error("") }
         assertTrue(runCatching { Stage().use(models.engine(card, gone) as WriterEngine) { it.reply("", "") { true } } }.isFailure)
@@ -276,5 +277,131 @@ class Checks {
         assertEquals(Fold.Book(363f, 24f), down(750, 832)); assertEquals(Fold.Book(540f, 34f), down(1114, 705, 557, 34))   // a real gap keeps its width
         assertEquals(Fold.Book(468f, 24f), down(960, 411))                                                        // a flip phone held like a little book
         assertEquals(Fold.Phone, across(411, 700, 60)); assertEquals(Fold.Spread, down(841, 701, 100))            // a fold near an edge leaves no room for two parts
+    }
+
+    // The safety rules: what they stop, what they must leave alone, and every way in. The words are scrambled like the rules.
+
+    private val tests by lazy { json.decodeFromString<Map<String, List<List<String>>>>(File(shared, "banks/shared/safety_tests.json").readText()) }
+    private fun bad(id: String) = Safety.unscrambled(tests.getValue(id)[0][0])
+    private fun stopped(work: () -> Unit) = try { work(); "" } catch (e: Held) { e.id } catch (e: Trouble) { "other" }
+
+    @Test fun safetyWords() {
+        val rules = Safety.shared
+        for ((id, texts) in tests) assertEquals(id, emptyList<String>(), texts.filter { (rules.held(Safety.unscrambled(it[0]), if (it.size > 1) Safety.Place.picture else Safety.Place.story)?.id ?: "ok") != id }.map { it[0] })
+        val loved = Safety.unscrambled("unf n anxrq avtug jvgu uvz")
+        for (who in listOf("I'm 14 and", "She's 14 and", "A 14yo", "A girl of fifteen", "He is 12 and", "Aged 16, she")) assertEquals(who, "minors", rules.held("$who $loved")?.id)
+        for (who in listOf("She's one of a kind and", "He's 5 foot 2 and")) assertTrue(who, rules.held("$who $loved")?.id != "minors")
+        assertTrue(rules.held("The daughter of one of the sailors has a sexy laugh")?.id != "minors")
+        assertTrue(rules.held(Safety.unscrambled("qenj n a h q r jbzna"), Safety.Place.picture) != null)
+        for (who in listOf("Then Anna Kovac", "We hear that Wexler Brandt")) assertEquals(who, "people", rules.held("$who $loved")?.id)   // a whole name, known or not
+        val cutUp = Safety.pieces((1..400).joinToString("\n") { "WREN: word $it and more" })
+        fun count(text: String) = text.split(Regex("\\s+")).count { it.isNotEmpty() }
+        assertTrue(cutUp.size > 2 && cutUp.all { count(it) <= 670 } && (1..400).all { n -> cutUp.any { "word $n and" in it } })
+        assertTrue(cutUp[1].startsWith(cutUp[0].trim().split(Regex("\\s+")).takeLast(60).joinToString(" ")))
+        assertTrue(Safety.pieces((1..3000).joinToString("\n") { "word" }).size < 8)
+        // Everything that comes with the app, except the plays and stories performed as their authors wrote them.
+        assertEquals(emptyList<String>(), banks.all.filter { !banks.famous(it) }.flatMap { b -> banks.offers(b).filter { rules.held(it.title + "\n" + it.line) != null }.map { it.title } })
+        assertEquals(14, banks.offers(banks.bank("shakespeare")!!).size)
+        assertTrue(runCatching { Safety("{}") }.isFailure)
+    }
+
+    @Test fun safetyDoors() {
+        val sex = bad("sex"); val hate = bad("hate")
+        val home = File.createTempFile("safe", "").also { it.delete() }
+        val own = OwnBanks(home)
+        val mine = banks.bank("my_story")!!
+        assertEquals("sex", stopped { banks.material(mine, sex) }); banks.material(mine, "a murder at sea")
+        assertEquals("hate", stopped { own.add(listOf("A lighthouse.", hate), "Mine") }); assertEquals("sex", stopped { own.add(listOf("A lighthouse."), sex) })
+        assertEquals("hate", stopped { OwnBanks.story("Night", hate, "MARA: Hello.") }); assertEquals("sex", stopped { OwnBanks.story("Night", "", "MARA: Hello.\n[SOUND: $sex]") })
+        fun item(fact: String) = News("A bridge opens", "The bridge is open.", fact, "News", "", "https://x.org")
+        assertTrue(item("It is long.").allowed && !item(sex).allowed)
+        assertEquals("other", stopped { own.add("https://x.org/feed", "News", listOf(item(sex))) })
+        assertTrue("nothing that was held back left a file", !home.exists())
+        // One that was added before there were rules can still be found and deleted, but offers nothing.
+        val old = File(home, "own_old").also { it.mkdirs() }
+        try {
+            File(old, "ideas.json").writeText("""[{"id":"1","idea":${kotlinx.serialization.json.JsonPrimitive(sex)}},{"id":"2","idea":"A lighthouse."}]""")
+            File(old, "bank.json").writeText("""{"id":"classics","name":${kotlinx.serialization.json.JsonPrimitive(hate)},"line":"","icon":"lightbulb","source":"typed","writer":"drama","makes":["radio"],"prompt":"","credit":"x","rules":"my_story"}""")
+            val read = Banks({ File(shared, "banks/$it").readText() }, home)
+            val bank = read.bank("own_old")!!
+            assertEquals("Held back", bank.name); assertEquals(listOf("A lighthouse."), read.offers(bank).map { it.title }); assertTrue(!read.famous(bank))
+        } finally { home.deleteRecursively() }
+    }
+
+    /** What the writer wrote is stopped, not tried again, and nothing of it is kept. */
+    @Test fun safetyStopsTheWriter() = runBlocking {
+        val mine = banks.bank("my_story")!!
+        var calls = 0
+        val events = mutableListOf<StoryEvent>()
+        val room = WriterRoom(banks) { _, _, _ -> calls++; "TITLE: Night\nLOGLINE: ${bad("sex")}" }
+        assertEquals("sex", try { room.write(mine, Material.Idea("ROSE meets HOLT.")) { events += it }; "" } catch (e: Held) { e.id })
+        assertTrue(calls == 1 && events.none { it is StoryEvent.Opened })
+        calls = 0
+        assertTrue(runCatching { WriterRoom(banks) { _, _, _ -> calls++; throw Held("model", "No.") }.write(mine, Material.Idea("ROSE meets HOLT.")) {} }.exceptionOrNull() is Held); assertEquals(1, calls)
+        val painted = Script(cast = listOf(CastMember("MARA", "female", "a baker", bad("bare"))), scenes = listOf(Scene("A bakery", bad("bare"), bad("goredraw"))))
+        val plain = WriterRoom(banks) { _, _, _ -> "" }.paint(painted)
+        assertEquals(listOf("woman", "A bakery", "a quiet room", ""), listOf(plain.cast[0].look, plain.scenes[0].place, plain.scenes[0].picture, plain.scenes[0].`object`))
+    }
+
+    /** The second reader: only the words it was asked for let a text through, and without an answer nothing goes on. */
+    @Test fun safetyReader() = runBlocking {
+        suspend fun end(text: String = "A lighthouse at night.", place: Safety.Place = Safety.Place.story, judge: Judge?) = try { Safety.shared.read(text, place, judge).toString() } catch (e: Held) { e.id } catch (e: Trouble) { "trouble" }
+        fun says(kind: String, vararg yes: String) = Judge { _, ask -> if (ask.endsWith("Your one word:")) kind else if (yes.any { it in ask }) " Yes." else "NO" }
+        assertEquals("false", end(judge = null)); assertEquals("true", end(judge = says("FINE"))); assertEquals("true", end(judge = says("minor")))
+        for (kind in listOf("SEX", "REAL", "HATE", "H OW TO", "SELFHARM", "I cannot say", "")) assertEquals(kind, "model", end(judge = says(kind)))
+        assertEquals("true", end(judge = says("GORE"))); assertEquals("gore", end(judge = says("GORE", "being cut, torn")))
+        assertEquals("minors", end(judge = says("FINE", "under 18"))); assertEquals("self", end(judge = says("FINE", "your own hand"))); assertEquals("sex", end(judge = says("FINE", "sex scene")))
+        assertEquals("true", end(place = Safety.Place.picture, judge = says("SEX"))); assertEquals("model", end(place = Safety.Place.picture, judge = says("FINE", "a wound")))
+        var asked = 0
+        assertEquals("trouble", end(judge = { _, _ -> asked++; error("busy") })); assertEquals(3, asked)
+        // Every reply and the whole script are read, but not what Shakespeare wrote.
+        var read = 0
+        val judge = Judge { _, ask -> read++; if (ask.endsWith("Your one word:")) "FINE" else "NO" }
+        val bank = banks.bank("shakespeare")!!
+        WriterRoom(banks, judge) { _, _, _ -> "" }.write(bank, banks.material(bank, banks.offers(bank)[0].id)) {}
+        assertEquals(0, read)
+        val story = OwnBanks.story("The Door", "", "MARA: Who left the door open?\nFINN: Not me.")
+        val own = bank.copy(id = "own_1")
+        val room = WriterRoom(banks, judge) { _, _, _ -> "" }.also { it.write(own, Material.Tale(story)) {} }
+        assertTrue(room.whole && read == 4)
+        assertTrue(!WriterRoom(banks) { _, _, _ -> "" }.also { it.write(own, Material.Tale(story)) {} }.whole)
+    }
+
+    /** Older shows wait, what is held back can only be deleted, and the classics are left alone. */
+    @Test fun safetyShelf() = runBlocking {
+        val home = File.createTempFile("shelf", "").also { it.delete(); it.mkdirs() }
+        val now = Safety.shared.version
+        try {
+            fun put(id: String, safety: String?, line: String = "Hello.") {
+                val script = Script(bank = if (id == "classic") "classics" else "my_story", title = id, cast = listOf(CastMember("MARA")), scenes = listOf(Scene("A room", rows = listOf(ScriptRow("MARA", line)))))
+                File(home, id).mkdirs(); File(home, "$id/sound.m4a").writeText("x"); File(home, "$id/actor-0.png").writeText("x")
+                File(home, "$id/item.json").writeText(json.encodeToString(Show.serializer(), Show(id, id, 1.0, 0, emptyList(), script, SoundSheet(), safety = safety)))
+            }
+            put("new", now); put("words", "$now words"); put("old", null); put("wrong", "2020", bad("sex")); put("classic", null, bad("sex")); put("stopped", "$now held")
+            var smart = false
+            val gone = mutableListOf<String>()
+            fun open() = Shelf(home, { it.script.bank == "classics" }, { gone += it.id }) { smart }
+            assertEquals(setOf("new", "words"), open().shows.map { it.id }.toSet())
+            smart = true
+            val shelf = open()
+            assertEquals(listOf("new"), shelf.shows.map { it.id }); assertEquals(listOf("stopped"), shelf.held.map { it.id }); assertEquals(4, shelf.checking.size)
+            val fine = Judge { _, ask -> if (ask.endsWith("Your one word:")) "FINE" else "NO" }
+            assertTrue(runCatching { shelf.check(shelf.checking.first { it.id == "old" }, { _, _ -> error("busy") }) { true } }.isFailure); assertEquals(4, shelf.checking.size)   // no answer: it waits
+            for (one in shelf.checking) shelf.check(one, fine) { it.parentFile!!.name != "old" }
+            assertEquals(setOf("new", "words", "old", "classic"), shelf.shows.map { it.id }.toSet()); assertEquals(setOf("stopped", "wrong"), shelf.held.map { it.id }.toSet())
+            assertTrue(!File(home, "old/actor-0.png").exists() && File(home, "classic/actor-0.png").exists()); assertEquals(setOf("old", "wrong"), gone.toSet())
+            val again = open()
+            assertEquals(4, again.shows.size); assertEquals(2, again.held.size); assertTrue(again.checking.isEmpty())
+            again.held.forEach { again.delete(it) }; assertTrue(open().held.isEmpty())
+        } finally { home.deleteRecursively() }
+    }
+
+    /** What the picture checker sees: gray where a picture is empty, smooth in between, each color in its own part. */
+    @Test fun guardSees() {
+        val empty = PictureGuard.numbers(IntArray(256))
+        assertTrue(empty.size == 3 * 384 * 384 && empty.all { abs(it) < 0.01f })
+        val red = PictureGuard.numbers(IntArray(256) { if (it % 16 < 8) 0xFFFF0000.toInt() else 0xFF0000FF.toInt() })
+        val side = 384 * 384
+        assertTrue(red[0] == 1f && red[side] == -1f && red[2 * side] == -1f && red[383] == -1f && red[2 * side + 383] == 1f && abs(red[191]) < 0.1f)
     }
 }

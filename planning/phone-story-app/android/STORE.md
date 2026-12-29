@@ -44,7 +44,7 @@ Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick20
 
 ## Other forms
 
-- Content rating questionnaire, done December 26, 2026: violence, fear, sexual references, strong language, alcohol, tobacco and drug mentions yes, because stories are not filtered. Nothing of it is the app's main purpose, and none is shown in pictures. It gave Mature 17+ in North America, 14 in Brazil, 12 in Germany and Parental guidance in Europe. Target age: 18 and over.
+- Content rating questionnaire, done December 26, 2026: violence, fear, sexual references, strong language, alcohol, tobacco and drug mentions yes. The answers are from before the content filter, and they still hold: mystery, fear, swearing, romance and drinks can come up. Nothing of it is the app's main purpose, and none is shown in pictures. It gave Mature 17+ in North America, 14 in Brazil, 12 in Germany and Parental guidance in Europe. Target age: 18 and over.
 - AI-generated content: yes. Reporting is inside the app, on every show, script and story page, and on the About page.
 - Ads: no. News app: no. Health: no. Government: no. Sign-in: none needed.
 - No foreground service, and no permissions beyond the internet and network state.
@@ -52,7 +52,7 @@ Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick20
 ## Two risks to settle before sending it
 
 1. Google asks for reporting "without needing to exit the app". Done: reports go to a Google Form from inside the app.
-2. Google does not allow sexual content made to gratify, at any age rating, and holds the developer responsible for what an AI app makes. Today the app refuses one word. A reviewer may ask for more.
+2. Google does not allow sexual content made to gratify, at any age rating, and holds the developer responsible for what an AI app makes. Done in 1.0 (4): the same content filter as on iPhone, see `PLAN.md`.
 
 ## Testers
 

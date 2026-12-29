@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import com.jbrick2070.storyster.App
 import com.jbrick2070.storyster.BuildConfig
 import com.jbrick2070.storyster.look.Mouths
+import com.jbrick2070.storyster.look.PictureGuard
+import com.jbrick2070.storyster.models.GuardEngine
 import com.jbrick2070.storyster.models.LipsEngine
 import com.jbrick2070.storyster.models.ModelJob
 import com.jbrick2070.storyster.models.PainterEngine
@@ -27,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -66,6 +69,8 @@ class Studio(private val app: App) {
     var sounds by mutableStateOf(""); private set                              // the very sounds the voice was just given
     var began by mutableLongStateOf(0L); private set
     var opening by mutableStateOf(""); private set                              // the AI that is being loaded, which takes a few seconds
+    var reading by mutableStateOf(false); private set                           // the safety rules are looking at what was just written
+    var heldBack by mutableStateOf(false); private set                          // they stopped this one, so the same request is not worth another try
     var made by mutableStateOf<String?>(null); private set                      // the finished show's id
 
     /** 0 to 1 over the whole job. Writing is about half the wait. */
@@ -78,7 +83,7 @@ class Studio(private val app: App) {
     }
 
     private val draftFile = File(app.filesDir, "drafts.json")
-    var drafts by mutableStateOf(runCatching { json.decodeFromString<List<Draft>>(draftFile.readText()) }.getOrDefault(emptyList())); private set
+    var drafts by mutableStateOf(runCatching { json.decodeFromString<List<Draft>>(draftFile.readText()) }.getOrDefault(emptyList()).filter { app.banks.famous(app.banks.bank(it.script.bank)) || Safety.shared.held(it.script.words) == null }); private set
     private fun save(all: List<Draft>) {
         drafts = all
         runCatching { val next = File(app.filesDir, "drafts.part"); next.writeText(json.encodeToString(ListSerializer(Draft.serializer()), all)); next.renameTo(draftFile) }.onFailure { Log.w("Storyster", "DRAFT_NOT_KEPT", it) }
@@ -103,10 +108,14 @@ class Studio(private val app: App) {
         last = what
         work = scope.launch {
             try { what() } catch (e: CancellationException) { at = At.Home; throw e } catch (e: Throwable) {   // running out of memory is not an Exception
-                Log.w("Storyster", "SHOW_FAILED", e)
+                if (e is Held) {   // nothing of it stays, on the screen or on the phone
+                    Log.i("Storyster", "HELD_BACK ${e.id}")
+                    heldBack = true; log = emptyList(); title = ""; people = emptySet(); steps = emptyList()
+                    save(drafts.filter { it.id != made }); made = null
+                } else Log.w("Storyster", "SHOW_FAILED", e)
                 failure = (e as? Trouble)?.words ?: if (e is OutOfMemoryError) "The phone ran out of memory. Close other apps and try again." else "Something went wrong. ${e.message ?: ""}".trim()
                 at = At.Failed
-            } finally { onMic = null; opening = ""; mixed = null; extras.clear() }
+            } finally { onMic = null; opening = ""; reading = false; mixed = null; extras.clear() }
         }
     }
     /** The same request once more. A story that was already written is only performed again. */
@@ -116,14 +125,26 @@ class Studio(private val app: App) {
 
     private suspend fun make(bank: Bank?, choice: String, again: Draft?, music: Style?) {
         if (bank == null && again == null) throw Trouble("The place this story came from is gone.")
-        log = emptyList(); title = ""; failure = ""; steps = emptyList(); step = 0; part = 0.0; takes = 0; lines = 1; people = emptySet(); wave = FloatArray(0)
+        log = emptyList(); title = ""; failure = ""; steps = emptyList(); step = 0; part = 0.0; takes = 0; lines = 1; people = emptySet(); wave = FloatArray(0); heldBack = false
         began = SystemClock.elapsedRealtime(); at = At.Writing; made = again?.id
         add(LineKind.Step, "NEW SHOW")
         val card = app.models.first(ModelJob.writer) { app.store.ready(it) }
         var id = again?.id ?: UUID.randomUUID().toString()
+        var whole = true   // whether everything was read by the AI too, and not only by the word rules
+        val none = Ask { _, _, _ -> throw Trouble("This one uses no AI writer.") }
         val (script, flag) = when {
-            again != null -> again.script to again.flag
-            !bank!!.usesAI -> WriterRoom(app.banks) { _, _, _ -> throw Trouble("This bank uses no AI.") }.write(bank, app.banks.material(bank, choice), ::hear).let { it.first.complete() to it.second }
+            again != null -> (if (app.banks.famous(bank)) again.script else reader(card) { judge ->   // it may be older than the rules
+                whole = Safety.shared.read(again.script.words, judge = judge)
+                WriterRoom(app.banks, judge, none).plain(again.script.complete())
+            }) to again.flag
+            !bank!!.usesAI -> {
+                val material = app.banks.material(bank, choice)
+                val (words, fault) = if (app.banks.famous(bank)) WriterRoom(app.banks, null, none).write(bank, material, ::hear) else {
+                    Safety.shared.check(material.words)   // before anything heavy is opened
+                    reader(card) { judge -> val room = WriterRoom(app.banks, judge, none); room.write(bank, material, ::hear).also { whole = room.whole } }
+                }
+                words.complete() to fault
+            }
             card == null -> throw Trouble("New stories need a writer. Get one on the Models page.")
             else -> {
                 val material = app.banks.material(bank, choice)   // refused before anything heavy is opened
@@ -131,14 +152,19 @@ class Studio(private val app: App) {
                 app.stage.use(app.models.engine(card, app.store.place(card)) as WriterEngine) { engine ->
                     opening = ""
                     var watching = true   // the painter's notes are not part of the performance
-                    val room = WriterRoom(app.banks) { rules, request, limit ->
+                    val room = WriterRoom(app.banks, engine) { rules, request, limit ->
                         cool()
-                        var seen = 0
                         val began = SystemClock.elapsedRealtime()
-                        engine.reply(rules, request) { text ->
-                            if (watching) seen = typed(text, seen, limit)
+                        val text = engine.reply(rules, request) { text ->
+                            if (watching) part = min(0.98, text.count { it == '\n' }.toDouble() / (limit ?: 18))   // how far it is; the words wait until they are checked
                             limit == null || (StoryText.enough(text, limit) == null && StoryText.beforeStutter(text) == null)
-                        }.also { if (watching) typed(it + "\n", seen, limit); Log.i("Storyster", "REPLY ${it.length} letters in ${SystemClock.elapsedRealtime() - began} ms${if (BuildConfig.DEBUG) ":\n$it" else ""}") }
+                        }
+                        val written = SystemClock.elapsedRealtime()
+                        reading = true
+                        try { Safety.shared.read(text, judge = engine) } finally { reading = false }
+                        Log.i("Storyster", "REPLY ${text.length} letters in ${written - began} ms, checked in ${SystemClock.elapsedRealtime() - written} ms")
+                        if (watching) type(text, limit)
+                        text
                     }
                     val (words, fault) = room.write(bank, material, ::hear)
                     if (fault.isNotEmpty()) add(LineKind.Fault, "NOT PERFECT. KEEPING THE BEST TRY.")
@@ -152,11 +178,19 @@ class Studio(private val app: App) {
             }
         }
         title = script.title
-        app.shelf.keep(record(id, script, flag, music ?: Style.suits(script.music.ifEmpty { "" }), card?.name.takeIf { bank?.usesAI != false } ?: "")) { folder -> withContext(Dispatchers.Default) { Aac.save(mixed!!, File(folder, "sound.m4a")) }; extras.forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) } }
+        val stamp = Safety.shared.version + if (whole) "" else " words"
+        app.shelf.keep(record(id, script, flag, music ?: Style.suits(script.music.ifEmpty { "" }), card?.name.takeIf { bank?.usesAI != false } ?: "").copy(safety = stamp)) { folder -> withContext(Dispatchers.Default) { Aac.save(mixed!!, File(folder, "sound.m4a")) }; extras.forEach { (name, bytes) -> File(folder, name).writeBytes(bytes) } }
         save(drafts.filter { it.id != id })
         made = id; at = At.Ready
         add(LineKind.Step, "SHOW READY")
         Log.i("Storyster", "SHOW_READY in ${(SystemClock.elapsedRealtime() - began) / 1000} s, ledger '${app.shelf.show(id)?.sheet?.fault}', note '$flag'")
+    }
+
+    /** Opens the AI writer only to read, where there is one. */
+    private suspend fun <R> reader(card: com.jbrick2070.storyster.models.ModelCard?, work: suspend (Judge?) -> R): R {
+        if (card == null) return work(null)
+        opening = card.name
+        return app.stage.use(app.models.engine(card, app.store.place(card)) as WriterEngine) { engine -> opening = ""; reading = true; try { work(engine) } finally { reading = false } }
     }
 
     private var mixed: com.jbrick2070.storyster.sound.Clip? = null
@@ -227,15 +261,21 @@ class Studio(private val app: App) {
             }).packed()
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("Storyster", "NO_MOUTHS", e) }
         val painter = app.models.first(ModelJob.painter) { app.store.ready(it) } ?: return
+        val eye = app.models.first(ModelJob.guard) { app.store.ready(it) } ?: return   // no picture is made that nobody can check
         try {
             add(LineKind.Step, "DRAWING THE CAST")
             app.stage.use(app.models.engine(painter, app.store.place(painter)) as PainterEngine) { e ->
-                for ((n, one) in script.cast.withIndex()) {
-                    val words = one.look.orEmpty().ifEmpty { continue }
-                    var dots: IntArray? = null
-                    for (t in 0L until 3) { val d = e.paint(words, id.hashCode() + n * 7L + t); if (d.count { it != 0 } in 40..230) { dots = d; break } }   // an empty or a full square is not a person
-                    extras["actor-$n.png"] = ByteArrayOutputStream().also { Bitmap.createBitmap(dots ?: continue, e.size, e.size, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-                }
+                val guard = app.models.engine(eye, app.store.place(eye)) as GuardEngine   // small enough to be open next to the painter
+                try {
+                    guard.open()
+                    for ((n, one) in script.cast.withIndex()) {
+                        val asked = one.look.orEmpty().ifEmpty { continue }
+                        val words = if (Safety.shared.held(asked, Safety.Place.picture) == null) asked else mapOf("female" to "woman", "male" to "man")[one.gender] ?: "a person"
+                        var dots: IntArray? = null
+                        for (t in 0L until 4) { val d = e.paint(words, id.hashCode() + n * 7L + t); if (d.count { it != 0 } in 40..230 && guard.chance(d) < PictureGuard.MOST) { dots = d; break } }   // an empty or a full square is not a person
+                        extras["actor-$n.png"] = ByteArrayOutputStream().also { Bitmap.createBitmap(dots ?: continue, e.size, e.size, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                    }
+                } finally { withContext(NonCancellable) { guard.close() } }
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("Storyster", "NO_ACTORS", e) }
         Log.i("Storyster", "EXTRAS ${extras.keys} in ${SystemClock.elapsedRealtime() - began} ms")
@@ -275,7 +315,13 @@ class Studio(private val app: App) {
     }
     private val planned get() = steps.firstOrNull()?.lines == 0
 
-    /** Shows the writer's words as they arrive: whole lines land in the log, the last one types itself out. */
+    /** Types out words that passed the safety rules. */
+    private suspend fun type(text: String, limit: Int?) {
+        var seen = 0
+        for (at in 24 until text.length step 24) { seen = typed(text.take(at), seen, limit); delay(16) }
+        typed(text + "\n", seen, limit)
+    }
+    /** Shows the writer's words: whole lines land in the log, the last one types itself out. */
     private fun typed(text: String, seen: Int, limit: Int?): Int {
         val parts = text.lines().map { it.trim() }
         val whole = parts.dropLast(1).filter { it.isNotEmpty() }

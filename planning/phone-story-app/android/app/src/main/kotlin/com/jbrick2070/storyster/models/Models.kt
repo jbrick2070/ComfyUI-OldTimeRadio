@@ -3,6 +3,7 @@
 package com.jbrick2070.storyster.models
 
 import com.jbrick2070.storyster.sound.Take
+import com.jbrick2070.storyster.story.Judge
 import com.jbrick2070.storyster.story.KokoroVoice
 import com.jbrick2070.storyster.story.json
 import kotlinx.coroutines.NonCancellable
@@ -14,7 +15,7 @@ import java.io.File
 import java.nio.ByteBuffer
 
 @Serializable data class ModelFile(val path: String, val bytes: Long, val sha256: String)
-@Suppress("EnumEntryName") @Serializable enum class ModelJob { writer, voice, painter, lips, depth, band }
+@Suppress("EnumEntryName") @Serializable enum class ModelJob { writer, voice, painter, lips, depth, band, guard }
 
 /** address: one exact version, so it can never change under us; "" when the model comes inside the app. extra: room it makes for itself later. */
 @Serializable data class ModelCard(
@@ -31,14 +32,17 @@ interface Engine {
     suspend fun close()
 }
 
-/** Writes. Every request starts fresh, so nothing said before can leak into the next act. `heard` gets the whole reply so far; false stops it there. */
-interface WriterEngine : Engine { suspend fun reply(rules: String, request: String, heard: (String) -> Boolean): String }
+/** Writes, and answers questions about what was written. Every request starts fresh, so nothing said before can leak into the next act. `heard` gets the whole reply so far; false stops it there. */
+interface WriterEngine : Engine, Judge { suspend fun reply(rules: String, request: String, heard: (String) -> Boolean): String }
 
 /** Speaks one line at 24 kHz. */
 interface VoiceEngine : Engine { suspend fun record(text: String, voice: KokoroVoice): Take }
 
 /** Draws one small sprite as ARGB dots, `size` on a side. */
 interface PainterEngine : Engine { val size: Int; suspend fun paint(words: String, seed: Long): IntArray }
+
+/** Looks at a square picture of ARGB dots and says how likely it is that it shows nudity, 0 to 1. */
+interface GuardEngine : Engine { suspend fun chance(dots: IntArray): Float }
 
 /** Says how far a mouth is open for one line at 24 kHz, 0 to 1, 30 times a second. */
 interface LipsEngine : Engine { suspend fun mouths(voice: FloatArray): FloatArray }

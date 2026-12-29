@@ -11,6 +11,9 @@ bundle=app/build/outputs/bundle/release/app-release.aab
 # Only the free Shakespeare text may be sold, so the text inside must be the one made from it.
 grep -q "\"$(unzip -p "$bundle" base/assets/banks/shakespeare/plays.json | shasum -a 256 | cut -d' ' -f1)\"" ../writer-test/banks/shakespeare/sources.json || { echo "This is not the free Shakespeare text. Stop."; exit 1; }
 unzip -l "$bundle" base/assets/banks/shared/say.json > /dev/null || { echo "The word list is missing. Stop."; exit 1; }
+# What this app will not make, and the picture checker.
+cmp -s <(unzip -p "$bundle" base/assets/banks/shared/safety.json) ../writer-test/banks/shared/safety.json || { echo "The safety rules are missing or old. Stop."; exit 1; }
+[ "$(unzip -p "$bundle" base/assets/guard/guard.onnx | shasum -a 256 | cut -d' ' -f1)" = c129876be1225b4a21add47c02d0e02c92a10865631e862fa52291fe3da0c856 ] || { echo "The picture checker is missing or changed. Stop."; exit 1; }
 python3 - "$bundle" <<'P'
 import struct, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:

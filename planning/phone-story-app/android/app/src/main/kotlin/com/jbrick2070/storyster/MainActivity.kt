@@ -17,7 +17,9 @@ class MainActivity : ComponentActivity() {
         app.models   // finds out what is on the phone
         setContent { Storyster(app) }
         app.scope.launch { app.reports.send() }
+        app.recheck()
         if (BuildConfig.APPLICATION_ID.endsWith(".test") && savedInstanceState == null) intent.getStringExtra("bank")?.let { id -> app.banks.bank(id)?.let { app.studio.start(it, intent.getStringExtra("choice") ?: app.banks.offers(it)[0].id) } }   // for tests
+        if (BuildConfig.APPLICATION_ID.endsWith(".test") && savedInstanceState == null) intent.getStringExtra("safety")?.let { Trials.safety(app, it) }
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
 }

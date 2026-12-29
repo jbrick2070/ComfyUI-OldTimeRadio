@@ -21,6 +21,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 /** One real news item. `text` is as published; `fact` is one whole sentence of it, for the announcer. */
 @Serializable data class News(val title: String, val text: String, val fact: String, val outlet: String, val date: String, val link: String) {
     val key get() = "$link $title"   // some feeds give every item the same link
+    val words get() = listOf(title, text, fact, outlet).joinToString("\n")
+    val allowed get() = Safety.shared.held(words) == null
 }
 @Serializable data class Feed(val name: String, val url: String, val keep: Boolean? = null, val skip: List<String>? = null)
 @Serializable data class FeedList(val shapes: List<String> = emptyList(), val feeds: List<Feed>)
@@ -76,7 +78,7 @@ object Wire {
             val body = if (parts.isEmpty()) plain(page) else parts.joinToString(" ")
             if (title.isEmpty() || !(link.startsWith("https://") || link.startsWith("http://")) || body.length < 80 || (feed.skip ?: emptyList()).any { title.contains(it, true) } || sad.containsMatchIn(title)) null
             else News(title, cutTo(body, WORDS), fact(listOf(summary) + parts.ifEmpty { listOf(body) }), feed.name, day(item["pubDate"] ?: item["published"] ?: item["updated"] ?: item["date"] ?: ""), link)
-        }.distinctBy { it.key }
+        }.filter { it.allowed }.distinctBy { it.key }
     }
     private fun Element.kids() = (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }
     private fun Node.inner(): String = (0 until childNodes.length).joinToString("") { i -> childNodes.item(i).let { if (it is Element) "<${it.tagName}>${it.inner()}</${it.tagName}>" else it.nodeValue ?: "" } }
