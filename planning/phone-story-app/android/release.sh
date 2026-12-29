@@ -8,8 +8,8 @@ export JAVA_HOME="${JAVA_HOME_21:-$HOME/Library/Java/JavaVirtualMachines/jbr-21.
 key="${1:-$HOME/Documents/secrets/storyster-upload.jks}"
 # The saved password belongs to the usual key only.
 pass=""
-[ $# -gt 0 ] || pass="$(security find-generic-password -a "$USER" -s storyster-upload-key -w 2>/dev/null || true)"
-[ -n "$pass" ] || [ -t 0 ] || { echo "No password in the Keychain, or the Keychain is locked. The owner runs ./save-password.sh once in Terminal."; exit 1; }
+if [ $# -eq 0 ] && [ -f "$key" ]; then pass="$(security find-generic-password -a "$USER" -s storyster-upload-key -w 2>/dev/null || true)"; fi
+[ -n "$pass" ] || [ -t 0 ] || { echo "The key at $key needs its password, and there is no terminal to ask in. For the usual key, the owner runs ./save-password.sh once."; exit 1; }
 [ -z "$(git status --porcelain .)" ] || { echo "Commit first, so the version mark in the app is true."; exit 1; }
 ./gradlew -q :app:testDebugUnitTest :app:bundleRelease
 bundle=app/build/outputs/bundle/release/app-release.aab
