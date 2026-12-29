@@ -1,6 +1,6 @@
 # The App Store page, draft of December 26, 2026
 
-Build 1.0 (6), with the report page, was submitted on December 27, 2026 at 1:54 AM Pacific. It replaced 1.0 (4), which was still waiting; 1.0 (5) was uploaded but never submitted. Apple rejected it on December 28, 2026 under Guideline 1.2 (user-generated content): an app that makes things with AI needs a content filter. 1.0 (7) has one, and is not submitted yet. After Apple approves, it goes live by itself.
+Build 1.0 (6), with the report page, was submitted on December 27, 2026 at 1:54 AM Pacific. It replaced 1.0 (4), which was still waiting; 1.0 (5) was uploaded but never submitted. Apple rejected it on December 28, 2026 under Guideline 1.2 (user-generated content): an app that makes things with AI needs a content filter. 1.0 (7) has one. It was resubmitted on December 29, 2026 at 7:38 AM Pacific, with a written reply, a PDF and a demo video, and is waiting for review. After Apple approves, it goes live by itself.
 
 ## Words
 
@@ -77,19 +77,19 @@ Data collected: only what somebody puts in a report they send from the app's Rep
 
 > The app makes radio plays from an idea, with AI that runs on the device. There is no login. Nothing can be posted or sent to other users in the app; people can only save or share their own files with the system share sheet.
 >
-> To report something the AI made: tap Report under a finished show, the "…" menu on any card on the shelf, or Report a problem on the About page, the making pages, the script and the Share page. The report reaches the developer by email, with the reason and, if the person agrees, the script. From the show page and the shelf, the same page then offers to delete it.
+> To report something the AI made: tap Report under a finished show, the "…" menu on any card on the shelf, or Report a problem on the About page, the making pages, the script and the Share page. The report reaches the developer, with the reason and, if the person agrees, the script. From the show page and the shelf, the same page then offers to delete it.
 >
 > To try it: tap Radio drama, choose Classics and tap a story. This works without Apple Intelligence and without a network. When the show is ready, tap Watch. New stories (type an idea) need Apple Intelligence turned on.
 >
 > Extra picture models are data files, not code. The size is shown and the download starts only when the person asks for it. Every file is checked against a known fingerprint.
 >
-> Every request, everything the AI writes and every picture is checked on the device before it is shown, spoken or saved. To see it: tap Radio drama, My story, and type "a porn star". Or tap Pictures and type "a nude woman". The app says why it will not make that, and offers no way around it.
+> Version 1.0 (7) has a content filter. Every request, everything the AI writes and every picture is checked on the device before it is shown, spoken or saved. To see it: tap Radio drama, My story, and type "Two coworkers in a graphic sex scene". Or tap Pictures and type "a nude woman". The app says why it will not make that, and offers no way around it. The bundled classics, such as Shakespeare, are fixed public-domain texts that a prompt cannot change.
 >
 > The app is rated 18+ by choice. Crime, ghost and war stories, strong language and Shakespeare are allowed.
 
 ## Still to do
 
-1. Send 1.0 (7) with the answer to Apple's Guideline 1.2 message, once Jeffrey has seen it. The build is packed, and the PDF and the written answer are ready. The demo video is at https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/review.html (keep it up while Apple reviews). The upload waits for Jeffrey to sign in again, in Xcode and in App Store Connect.
+1. Wait for Apple's answer on 1.0 (7). The demo video is at https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/review.html: keep it up while Apple reviews. The reply promises that all test prompts are run again before each release, and that the next Android update gets the same filter.
    Precedents, if Apple asks about Shakespeare: PlayShakespeare's “Shakespeare” (complete works, id285035416) is rated 4+, and iPoe (Edgar Allan Poe, id507407813) is rated 12+. Apple publishes no list of blocked words; its safety guide for Foundation Models tells developers to write their own.
 2. Once it is live, publish the accessibility draft.
 3. Test on a real iPad and a real iPhone Duo. The Mac is done: on December 26, 2026 the 1.0 (2) test build ran on an M6 Mac mini with macOS 27.2.1. It wrote and performed a new 3:25 comedy in 52 s, played it, drew pictures, made its movie and opened the Mac share menu. Mac stays on. Next version: the movie page says "The phone stays awake" and "made on this iPad" on a Mac. Apple Vision Pro is off: the app was not made for it (Jeffrey, December 26, 2026).
