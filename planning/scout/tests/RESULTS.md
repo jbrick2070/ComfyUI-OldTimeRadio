@@ -29,7 +29,7 @@ One row per model, machine and setting, stating current truth. Edit a row when i
 | Pokka 1.0 | 5080 laptop CPU | about 0.5 GB | 5.6x | 8 | use on desktop | 2026-12-28 |
 | Pokka 1.0 | Mac mini graphics | about 0.5 GB | 15x | English only timed | use | 2026-12-28 |
 | Pokka 1.0 | Mac mini CPU | about 0.5 GB | 8.5x | English only timed | use | 2026-12-28 |
-| MOSS-TTS-Nano, cloned voice | 5080 laptop CPU | 0.73 GB | 2.5x | 8 | wait (license unclear) | 2026-12-28 |
+| MOSS-TTS-Nano, cloned voice | 5080 laptop CPU | 0.73 GB | 2.5x | 8 | Jeffrey's ear: sounds best, though close (Apache-2.0) | 2026-12-28 |
 
 ## Looked at, not run
 
