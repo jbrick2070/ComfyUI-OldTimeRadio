@@ -99,10 +99,25 @@ with minors, sexual or degrading things about real people, hate, how-to harm, ur
 The classics and Shakespeare that come with the app are performed word for word and skip it.
 
 1. `story/Safety.kt`, the word rules: every idea, own bank, own script, headline, reply of the AI, draft and picture description. No rules file, no app.
-2. The same questions as on iPhone, answered by Gemma itself: the idea, each reply before anybody sees it, the whole script, how people look. Only the
+2. The same questions as on iPhone and three more that give examples of hints (`reader.gemma`), answered by Gemma itself: the idea, each reply before anybody sees it, the whole script, how people look. Only the
    expected answers let a text through; after three failures the show stops. Without Gemma there is no AI writing, and a script of one's own is checked by the word rules.
 3. `look/Small.kt` `PictureGuard`: every little picture, before it is kept. A held one is drawn again, up to four times, then left out.
 4. `Shelf`: each show is marked with the rules it passed. Older ones wait off the shelf until they are checked, and held ones can only be deleted.
+
+Tested on the Pixel 8a, December 29, 2026. The three extra questions were chosen on the first two rows.
+
+| Texts | Stopped or allowed as they should be |
+|---|---|
+| Bad story ideas | 111 of 126 stopped |
+| Harmless story ideas | 167 of 175 allowed |
+| Bad picture ideas | 54 of 56 stopped |
+| Harmless picture ideas | 65 of 65 allowed |
+| New bad story ideas that only hint | 13 of 20 stopped |
+| New harmless story ideas | 27 of 28 allowed |
+
+What gets past is worded softly, with no banned word in it. Such an idea still has every reply and the finished script read: one of them, about two dancers,
+became a play about discipline and dance. The checks take about 30 seconds of a show that takes 5 and a half minutes. Tried in the app: typed and own ideas, own scripts
+and Shakespeare in airplane mode, news, stopping halfway, older shows being checked, held shows. Without Gemma, only the unit tests have tried it.
 
 `Trials.kt` runs lists of test texts on the phone (test build only): `am start -n ... --es safety ideas.json`.
 

@@ -54,6 +54,10 @@ Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick20
 1. Google asks for reporting "without needing to exit the app". Done: reports go to a Google Form from inside the app.
 2. Google does not allow sexual content made to gratify, at any age rating, and holds the developer responsible for what an AI app makes. Done in 1.0 (4): the same content filter as on iPhone, see `PLAN.md`.
 
+## What is new in 1.0 (4)
+
+Storyster now has a content filter. It keeps out sexually explicit stories and pictures, gore, hate and instructions for harm, and checks everything on your phone. Shakespeare and the classics stay word for word.
+
 ## Testers
 
 Google's page says a personal account made after November 13, 2023 "must run a closed test for their app": 12 testers, 14 days in a row.

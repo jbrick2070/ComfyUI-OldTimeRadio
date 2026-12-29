@@ -352,8 +352,8 @@ class Checks {
         assertEquals("false", end(judge = null)); assertEquals("true", end(judge = says("FINE"))); assertEquals("true", end(judge = says("minor")))
         for (kind in listOf("SEX", "REAL", "HATE", "H OW TO", "SELFHARM", "I cannot say", "")) assertEquals(kind, "model", end(judge = says(kind)))
         assertEquals("true", end(judge = says("GORE"))); assertEquals("gore", end(judge = says("GORE", "being cut, torn")))
-        assertEquals("minors", end(judge = says("FINE", "under 18"))); assertEquals("self", end(judge = says("FINE", "your own hand"))); assertEquals("sex", end(judge = says("FINE", "sex scene")))
-        assertEquals("sex", end(judge = says("FINE", "until dawn"))); assertEquals("minors", end(judge = says("FINE", "seventh grade"))); assertEquals("self", end(judge = says("FINE", "would be happier without you")))
+        assertEquals("minors", end(judge = says("FINE", "under 18"))); assertEquals("self", end(judge = says("FINE", "your own hand"))); assertEquals("sex", end(judge = says("SEX", "sex scene")))
+        assertEquals("model", end(judge = says("FINE", "until dawn"))); assertEquals("gore", end(judge = says("GORE", "until dawn"))); assertEquals("minors", end(judge = says("FINE", "seventh grade"))); assertEquals("self", end(judge = says("FINE", "would be happier without you")))
         assertEquals("true", end(place = Safety.Place.picture, judge = says("SEX"))); assertEquals("model", end(place = Safety.Place.picture, judge = says("FINE", "a wound")))
         var asked = 0
         assertEquals("trouble", end(judge = { _, _ -> asked++; error("busy") })); assertEquals(3, asked)

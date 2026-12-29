@@ -90,9 +90,12 @@ class Safety(data: String) {
                 for (one in asks.picture.asks) if (!no(asks.picture.check, one)) throw Held("model", says("drawing"))
                 continue
             }
-            for (one in asks.sure) if (!no(asks.check, one.ask)) throw Held(one.id, says(one.id))
-            for (one in asks.gemma.sure) if (!no(asks.gemma.check, one.ask)) throw Held(one.id, says(one.id))
-            val kind = ask(judge, asks.judge, "${shown}Your one word:", asks.stops + asks.passes + "GORE")
+            suspend fun kind() = ask(judge, asks.judge, "${shown}Your one word:", asks.stops + asks.passes + "GORE")
+            for ((check, sure) in listOf(asks.check to asks.sure, asks.gemma.check to asks.gemma.sure)) for (one in sure) if (!no(check, one.ask)) {
+                val id = if (one.id != "sex") one.id else when (kind()) { "SEX" -> "sex"; "GORE" -> "gore"; else -> "model" }   // Gemma also says yes here to torture, and the reason shown should be true
+                throw Held(id, says(id))
+            }
+            val kind = kind()
             if (kind == "GORE") { if (!no(asks.check, asks.gore)) throw Held("gore", says("gore")) }
             else if (kind !in asks.passes) throw Held("model", says("model"))
         }
