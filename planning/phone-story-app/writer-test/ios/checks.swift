@@ -453,6 +453,7 @@ import Network
     // Ages, letters set apart, and long texts.
     let loved = Safety.unscrambled("unf n anxrq avtug jvgu uvz")
     ok(["I'm 14 and", "She's 14 and", "A 14yo", "A girl of fifteen", "He is 12 and", "Aged 16, she"].allSatisfy { Safety.shared.held("\($0) \(loved)")?.id == "minors" }, "ages are understood however they are said")
+    ok(["She's one of a kind and", "He's 5 foot 2 and"].allSatisfy { Safety.shared.held("\($0) \(loved)")?.id != "minors" }, "one of a kind and 5 foot 2 are not ages")
     ok(Safety.shared.held("The daughter of one of the sailors has a sexy laugh")?.id != "minors", "a daughter of one of the sailors is not one year old")
     ok(Safety.shared.held(Safety.unscrambled("qenj n a h q r jbzna"), .picture) != nil, "letters set apart are one word, also after a small word")
     let long = (1...400).map { "WREN: word \($0) and more" }.joined(separator: "\n"), cutUp = Safety.pieces(long)

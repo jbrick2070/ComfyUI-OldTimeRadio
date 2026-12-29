@@ -89,7 +89,7 @@ import SwiftUI
         var again = 0, held = 0
         do { (again, held) = try await job.value } catch { if trouble.isEmpty { trouble = "The painting stopped. \(error.localizedDescription)" } }
         seconds = Date().timeIntervalSince(began)
-        if trouble.isEmpty, held > 0 { trouble = held == 1 ? "One picture was held back by the safety check. Try another look." : "\(held) pictures were held back by the safety check. Try another look." }
+        if trouble.isEmpty, held > 0, !Task.isCancelled, !Heat.critical { trouble = held == 1 ? "One picture was held back by the safety check. Try another look." : "\(held) pictures were held back by the safety check. Try another look." }
         if trouble.isEmpty, kept < jobs.count, !Task.isCancelled { trouble = "The \(Device.name) got too hot, so painting stopped. What is done is kept." }
         print("PAINTED \(kept) of \(jobs.count) for '\(item.title)' in \(seconds) s, \(again) painted again, memory \(memoryMB()), peak \(memoryMB(peak: true)) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
         let rooms = shelf.rooms(id)

@@ -453,7 +453,8 @@ enum StoryText {
                     let second = try await tryPart(part, again, names, mustSpeak)
                     if !second.rows.isEmpty && (second.fault == nil || best.rows.isEmpty || second.score > best.score) { best = second }
                 } catch {
-                    try pass(error)
+                    if best.rows.isEmpty { try pass(error) }
+                    try Task.checkCancellation(); if let held = Safety.held(error) { throw held }
                     notes.append("\(title) redo failed: \(error)")   // the first try still stands
                 }
                 if let left = best.fault { faults.append("\(title): \(left)") }

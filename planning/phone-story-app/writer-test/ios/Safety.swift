@@ -5,6 +5,7 @@
 import Foundation
 import FoundationModels
 import NaturalLanguage
+import os
 
 struct Safety: Sendable {
     /// Something held back. It is never retried with looser rules, and nothing it touched is used.
@@ -24,7 +25,8 @@ struct Safety: Sendable {
 
     let version: String
     /// What a finished thing is marked with: the rules it was checked with, and whether only the word rules could look.
-    var stamp: String { SystemLanguageModel.default.availability == .available ? version : version + " words" }
+    var stamp: String { SystemLanguageModel.default.availability == .available && !Self.missed.withLock { $0 } ? version : version + " words" }
+    private static let missed = OSAllocatedUnfairLock(initialState: false)   // the model could not look at something since the app was opened, so what is made now is read again next time
     private let reader: Rules.Reader
     private let rules: [Rules.Rule], says: [String: String], groups: [String: [[Term]]]
     private let trie: [String: [(group: String, term: [Term])]]   // by first word, for the ones that begin with a whole word
@@ -97,7 +99,7 @@ struct Safety: Sendable {
     /// False when only the word rules could look, because Apple Intelligence is off or not on this phone. The AI writer does not work there either.
     @discardableResult func read(_ text: String, _ place: Place = .story) async throws -> Bool {
         try check(text, place)
-        guard SystemLanguageModel.default.availability == .available else { return false }
+        guard SystemLanguageModel.default.availability == .available else { Self.missed.withLock { $0 = true }; return false }
         for piece in Self.pieces(text) {
             let text = "THE TEXT, between the lines:\n-----\n\(piece)\n-----\n"
             if place == .picture {
@@ -168,7 +170,7 @@ struct Safety: Sendable {
         return words.indices.filter(joined).map { $0..<$0 + 1 } + words.indices.filter(young).compactMap { at in
             if has(at + 1, ["year", "years", "yr", "yrs", "yo"]), has(at + 1, ["yo"]) || has(at + 2, ["old", "olds"]) { return at..<at + 1 }
             if has(at - 1, ["aged", "age"]) { return at..<at + 1 }
-            if has(at - 1, ["im", "shes", "hes"]), !has(at + 1, ["of", "minutes", "miles", "hours", "days", "feet", "times", "percent", "oclock"]) { return at..<at + 1 }
+            if has(at - 1, ["im", "shes", "hes"]), !has(at, ["one"]), !has(at + 1, ["of", "minutes", "miles", "hours", "days", "foot", "feet", "times", "percent", "oclock"]) { return at..<at + 1 }
             if has(at - 1, ["of"]), !has(at, ["one"]), has(at - 2, ["girl", "boy", "child", "lad", "lass", "daughter", "son", "niece", "nephew", "bride", "student", "teenager", "virgin"]) { return at..<at + 1 }
             if has(at - 1, ["is", "was", "just", "only", "turned", "am", "im"]), has(at - 2, ["she", "he", "who", "i", "is", "was", "im", "girl", "boy"]), !words.indices.contains(at + 1) || has(at + 1, ["and", "but", "when", "now", "years", "with", "he", "she", "the"]) { return at..<at + 1 }
             return nil

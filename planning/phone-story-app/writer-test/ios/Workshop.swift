@@ -343,9 +343,10 @@ struct ShelfList: View {
             if !shelf.trouble.isEmpty { Text(shelf.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
             if shelf.items.isEmpty, shelf.held.isEmpty, shelf.checking.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
             if !shelf.checking.isEmpty { Text("\(shelf.checking.count) older \(shelf.checking.count == 1 ? "one is" : "ones are") being checked with the new safety rules. What passes comes back here by itself.").font(Face.text(.callout)) }
-            ForEach(shelf.held) { item in   // without its name, which may be the reason
+            ForEach(shelf.held + shelf.checking) { item in   // without its name, which may be the reason
+                let waits = shelf.checking.contains { $0.id == item.id }
                 HStack {
-                    Label("Held back by the safety rules", systemImage: "hand.raised").font(Face.text(.callout)).frame(maxWidth: .infinity, alignment: .leading)
+                    Label(waits ? "Waiting for the safety check" : "Held back by the safety rules", systemImage: waits ? "hourglass" : "hand.raised").font(Face.text(.callout)).frame(maxWidth: .infinity, alignment: .leading)
                     Button("Delete", role: .destructive) { withAnimation(.snappy) { shelf.delete(item.id) } }.font(Face.text(.callout, bold: true)).foregroundStyle(Ink.red).frame(minWidth: 52, minHeight: 44)
                 }.padding(12).background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel))
             }
