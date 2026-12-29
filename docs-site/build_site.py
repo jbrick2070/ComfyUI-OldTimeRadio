@@ -269,6 +269,10 @@ def stage() -> None:
         REPO / "planning/phone-story-app/writer-test/store/privacy.html",
         DOCS / "storyster" / "privacy.html",
     )
+    # The video for Apple's App Review. The answer to Apple links to
+    # storyster/review.html; no page of the site does.
+    for name in ("review.html", "review.mp4"):
+        shutil.copyfile(REPO / "planning/phone-story-app/writer-test/store" / name, DOCS / "storyster" / name)
     # The header logo and the browser-tab icon (named in docs-site/mkdocs.yml).
     (DOCS / "img" / "assets").mkdir(parents=True)
     shutil.copyfile(REPO / "assets" / "otr_icon_400.png", DOCS / "img" / "assets" / "otr_icon_400.png")

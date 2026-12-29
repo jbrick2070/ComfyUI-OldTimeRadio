@@ -21,6 +21,7 @@ on:
       - "workflows/*.jpg"
       - "assets/**"
       - "planning/phone-story-app/writer-test/store/privacy.html"
+      - "planning/phone-story-app/writer-test/store/review.*"
       - ".github/workflows/docs_site.yml"
 
 permissions:
