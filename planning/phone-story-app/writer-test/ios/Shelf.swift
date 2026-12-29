@@ -45,6 +45,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             .filter { file($0.id) != nil }.sorted { $0.made > $1.made }
         let now = Safety.shared.version, half = items.filter { $0.safety == now + " words" && Safety.shared.stamp == now }   // Apple Intelligence was off when they were made, and is on now
         checking = items.filter { $0.safety?.hasPrefix(now) != true }
+        held = items.filter { $0.safety == now + " held" }; items.removeAll { $0.safety == now + " held" }   // once held back they stay so, also when Apple Intelligence is turned off
         items.removeAll { $0.safety?.hasPrefix(now) != true }
         if !(checking + half).isEmpty { Task { await recheck(checking + half) } }
         for item in items where FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
@@ -69,9 +70,9 @@ struct ShelfItem: Codable, Identifiable, Sendable {
             guard !gone.contains(item.id), let old = checking.first(where: { $0.id == item.id }) ?? items.first(where: { $0.id == item.id }) else { continue }
             checking.removeAll { $0.id == item.id }; items.removeAll { $0.id == item.id }
             if bad { print("SHELF held back \(item.title)") }
-            if bad { try? FileManager.default.removeItem(at: MovieShop.folder(item.id)); held.append(item); continue }
-            var fresh = old; fresh.safety = item.safety   // it may have been changed meanwhile
+            var fresh = old; fresh.safety = bad ? Safety.shared.version + " held" : item.safety   // it may have been changed meanwhile
             try? JSONEncoder().encode(fresh).write(to: home.appending(path: "item.json"), options: .atomic)
+            if bad { if onAir == item.id { stop() }; try? FileManager.default.removeItem(at: MovieShop.folder(item.id)); held.append(fresh); continue }
             items.append(fresh); items.sort { $0.made > $1.made }
             if FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
         }

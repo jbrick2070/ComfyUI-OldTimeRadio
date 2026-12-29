@@ -60,7 +60,7 @@ struct Atelier: Sendable {
         guard let nano = painter as? NanoPainter else { return 0 }
         var left = Set(jobs.indices)
         for plain in [false, true] {
-            let now = left.sorted().filter { !jobs[$0].words.isEmpty && Safety.shared.held(plain ? jobs[$0].plain : jobs[$0].words, .picture) == nil }
+            let now = left.sorted().filter { let say = plain ? jobs[$0].plain : jobs[$0].words; return !say.isEmpty && Safety.shared.held(say, .picture) == nil }   // no words: they were held back before
             var held = left.subtracting(now)
             try nano.paint(now.map { (plain ? jobs[$0].plain : jobs[$0].words, jobs[$0].seed) }, tries: tries, go: go) { n, picture, seed, turn in
                 if eye.fine(picture), let good = try landed(now[n], picture, seed, turn) { return good }
