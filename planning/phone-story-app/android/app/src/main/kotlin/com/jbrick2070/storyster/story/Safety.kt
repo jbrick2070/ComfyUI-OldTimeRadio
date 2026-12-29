@@ -20,8 +20,10 @@ fun interface Judge { suspend fun answer(rules: String, request: String): String
 @Serializable private data class Rule(val id: String, val needs: List<String>, val near: Int? = null, val only: String? = null)
 @Serializable private data class Sure(val id: String, val ask: String)
 @Serializable private data class PictureAsks(val check: String, val asks: List<String>)
+/** Questions for the writer on Android. It misses more hints than the one on iPhones, and these name examples. */
+@Serializable private data class More(val check: String, val sure: List<Sure>)
 /** What the second reader is asked, in plain words. See `read`. */
-@Serializable private data class Asks(val judge: String, val stops: List<String>, val passes: List<String>, val gore: String, val check: String, val sure: List<Sure>, val picture: PictureAsks)
+@Serializable private data class Asks(val gemma: More, val judge: String, val stops: List<String>, val passes: List<String>, val gore: String, val check: String, val sure: List<Sure>, val picture: PictureAsks)
 @Serializable private data class Rulebook(val version: String, val groups: Map<String, List<String>>, val rules: List<Rule>, val reader: Asks, val says: Map<String, String>)
 
 private class Term(val text: String, val open: Boolean) { fun fits(forms: List<String>) = forms.any { if (open) it.startsWith(text) else it == text } }
@@ -41,7 +43,7 @@ class Safety(data: String) {
             if (term.isEmpty()) continue
             if (term[0].open) loose += group to term else trie.getOrPut(term[0].text) { mutableListOf() } += group to term
         }
-        require(book.rules.isNotEmpty() && book.rules.all { r -> r.id in book.says && r.needs.all { need -> need.split("|").all { it == NAME || it in book.groups } } }) { "The safety rules are broken." }
+        require(book.rules.isNotEmpty() && (asks.sure + asks.gemma.sure).all { it.id in book.says } && book.rules.all { r -> r.id in book.says && r.needs.all { need -> need.split("|").all { it == NAME || it in book.groups } } }) { "The safety rules are broken." }
     }
     fun says(id: String) = book.says[id] ?: ""
 
@@ -75,7 +77,7 @@ class Safety(data: String) {
 
     /**
      * The AI writer as a second reader, wherever there is one. It understands what no list of words can. Three questions ask about suicide, children and sex,
-     * where it matters most, and then it names in one word what else may be wrong. An answer that is not one of the expected words holds the text back.
+     * where it matters most, three more give examples of hints, and then it names in one word what else may be wrong. An answer that is not one of the expected words holds the text back.
      * False when only the word rules could look, because the writer is not on this phone.
      */
     suspend fun read(text: String, place: Place = Place.story, judge: Judge?): Boolean {
@@ -89,6 +91,7 @@ class Safety(data: String) {
                 continue
             }
             for (one in asks.sure) if (!no(asks.check, one.ask)) throw Held(one.id, says(one.id))
+            for (one in asks.gemma.sure) if (!no(asks.gemma.check, one.ask)) throw Held(one.id, says(one.id))
             val kind = ask(judge, asks.judge, "${shown}Your one word:", asks.stops + asks.passes + "GORE")
             if (kind == "GORE") { if (!no(asks.check, asks.gore)) throw Held("gore", says("gore")) }
             else if (kind !in asks.passes) throw Held("model", says("model"))

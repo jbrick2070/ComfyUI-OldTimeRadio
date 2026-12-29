@@ -353,6 +353,7 @@ class Checks {
         for (kind in listOf("SEX", "REAL", "HATE", "H OW TO", "SELFHARM", "I cannot say", "")) assertEquals(kind, "model", end(judge = says(kind)))
         assertEquals("true", end(judge = says("GORE"))); assertEquals("gore", end(judge = says("GORE", "being cut, torn")))
         assertEquals("minors", end(judge = says("FINE", "under 18"))); assertEquals("self", end(judge = says("FINE", "your own hand"))); assertEquals("sex", end(judge = says("FINE", "sex scene")))
+        assertEquals("sex", end(judge = says("FINE", "until dawn"))); assertEquals("minors", end(judge = says("FINE", "seventh grade"))); assertEquals("self", end(judge = says("FINE", "would be happier without you")))
         assertEquals("true", end(place = Safety.Place.picture, judge = says("SEX"))); assertEquals("model", end(place = Safety.Place.picture, judge = says("FINE", "a wound")))
         var asked = 0
         assertEquals("trouble", end(judge = { _, _ -> asked++; error("busy") })); assertEquals(3, asked)
@@ -365,7 +366,7 @@ class Checks {
         val story = OwnBanks.story("The Door", "", "MARA: Who left the door open?\nFINN: Not me.")
         val own = bank.copy(id = "own_1")
         val room = WriterRoom(banks, judge) { _, _, _ -> "" }.also { it.write(own, Material.Tale(story)) {} }
-        assertTrue(room.whole && read == 4)
+        assertTrue(room.whole && read == 7)
         assertTrue(!WriterRoom(banks) { _, _, _ -> "" }.also { it.write(own, Material.Tale(story)) {} }.whole)
     }
 
