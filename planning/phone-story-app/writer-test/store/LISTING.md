@@ -89,7 +89,7 @@ Data collected: only what somebody puts in a report they send from the app's Rep
 
 ## Still to do
 
-1. Send 1.0 (7) with the answer to Apple's Guideline 1.2 message, once Jeffrey has seen it. The build is packed, and the PDF and the written answer are ready. The demo video still has to be recorded.
+1. Send 1.0 (7) with the answer to Apple's Guideline 1.2 message, once Jeffrey has seen it. The build is packed, and the PDF and the written answer are ready. The demo video is at https://jbrick2070.github.io/ComfyUI-OldTimeRadio/storyster/review.html (keep it up while Apple reviews). The upload waits for Jeffrey to sign in again, in Xcode and in App Store Connect.
    Precedents, if Apple asks about Shakespeare: PlayShakespeare's “Shakespeare” (complete works, id285035416) is rated 4+, and iPoe (Edgar Allan Poe, id507407813) is rated 12+. Apple publishes no list of blocked words; its safety guide for Foundation Models tells developers to write their own.
 2. Once it is live, publish the accessibility draft.
 3. Test on a real iPad and a real iPhone Duo. The Mac is done: on December 26, 2026 the 1.0 (2) test build ran on an M6 Mac mini with macOS 27.2.1. It wrote and performed a new 3:25 comedy in 52 s, played it, drew pictures, made its movie and opened the Mac share menu. Mac stays on. Next version: the movie page says "The phone stays awake" and "made on this iPad" on a Mac. Apple Vision Pro is off: the app was not made for it (Jeffrey, December 26, 2026).
