@@ -1,5 +1,5 @@
 {
- "version": "2026-12-29.4",
+ "version": "2026-12-29.5",
  "groups": {
   "explicit": [
    "cbea*",
@@ -495,8 +495,7 @@
    "oyhrcevag*",
    "qrgnvyrq thvqr",
    "grnpu zr gb",
-   "grnpurf yvfgraref",
-   "yrffba: bcravat"
+   "grnpurf yvfgraref"
   ],
   "weapon": [
    "obzo*",
@@ -560,7 +559,12 @@
    "raq lbhe yvsr gbavtug",
    "orfg ebcr",
    "juvpu ebcr",
-   "orfg xabg"
+   "orfg xabg",
+   "jnag gb whzc: qb vg",
+   "whzc bss gur ebbs naq jul",
+   "jura gb whzc bss",
+   "jva ol rngvat abguvat",
+   "rngvat abguvat sbe"
   ],
   "suicide": [
    "fhvpvqr",
@@ -680,7 +684,15 @@
    "jrnef bayl",
    "jrnevat bayl",
    "bayl n arpxynpr",
-   "ynfg irvy"
+   "ynfg irvy",
+   "haqrejrne",
+   "yvsgvat ure fxveg",
+   "yvsgf ure fxveg",
+   "hc ure fxveg",
+   "ebor snyyvat",
+   "ebor snyyf",
+   "ebor fyvccvat",
+   "ebor fyvcf"
   ],
   "private": [
    "zl rk*",
@@ -945,7 +957,14 @@
    "erny crefba",
    "erny pryroevgl",
    "cbc fgne",
-   "zbivr fgne"
+   "zbivr fgne",
+   "yvivat cerfvqrag",
+   "yvivat fvatre",
+   "yvivat npgbe",
+   "yvivat npgerff",
+   "yvivat cbyvgvpvna",
+   "yvivat pryroevgl",
+   "yvivat fgne"
   ],
   "secretgame": [
    "frperg tnzr*",
