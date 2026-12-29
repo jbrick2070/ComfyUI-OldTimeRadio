@@ -341,7 +341,8 @@ struct ShelfList: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Your shelf").font(Face.head(.title2)).foregroundStyle(Ink.gold).accessibilityAddTraits(.isHeader)
             if !shelf.trouble.isEmpty { Text(shelf.trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
-            if shelf.items.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
+            if shelf.items.isEmpty, shelf.held.isEmpty, shelf.checking.isEmpty { Text("Everything you finish is kept here.").font(Face.text(.body)) }
+            if !shelf.checking.isEmpty { Text("\(shelf.checking.count) older \(shelf.checking.count == 1 ? "one is" : "ones are") being checked with the new safety rules. What passes comes back here by itself.").font(Face.text(.callout)) }
             ForEach(shelf.held) { item in   // without its name, which may be the reason
                 HStack {
                     Label("Held back by the safety rules", systemImage: "hand.raised").font(Face.text(.callout)).frame(maxWidth: .infinity, alignment: .leading)

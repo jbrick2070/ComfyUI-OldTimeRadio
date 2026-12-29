@@ -41,7 +41,7 @@ struct Script: Codable, Sendable {
     }
     /// Every word of it, seen or heard or given to a painter, for the safety rules.
     var words: String {
-        ([title, logline, credit, opening] + cast.flatMap { [$0.name, $0.card, $0.look ?? ""] } + scenes.flatMap { [$0.place, $0.picture, $0.object] + $0.rows.flatMap { [$0.speaker, $0.text] } } + [closing]).filter { !$0.isEmpty }.joined(separator: "\n")
+        ([title, logline, credit, opening] + cast.flatMap { [$0.name, $0.card, $0.look ?? ""] } + scenes.flatMap { [$0.place, $0.picture, $0.object] + $0.rows.flatMap { [$0.speaker, $0.text] } } + [closing, origin?.title ?? "", origin?.outlet ?? ""]).filter { !$0.isEmpty }.joined(separator: "\n")
     }
     /// What is still missing, in words, or nil.
     var fault: String? {

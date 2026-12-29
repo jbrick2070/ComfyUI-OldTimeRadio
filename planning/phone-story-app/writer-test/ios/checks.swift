@@ -450,6 +450,14 @@ import Network
     var painted = Script(); painted.cast = [CastMember(name: "MARA", gender: "female", card: "a baker", look: bad("bare"))]; painted.scenes = [Script.Scene(place: "A bakery", picture: bad("bare"), object: bad("goredraw"), rows: [])]
     let plain = await WriterRoom(banks: banks) { _, _, _ in "" }.paint(painted)
     ok(plain.cast[0].look == "woman" && plain.scenes[0].picture == "a quiet room" && plain.scenes[0].object.isEmpty, "a painter never gets words that are held back")
+    // Ages, letters set apart, and long texts.
+    let loved = Safety.unscrambled("unf n anxrq avtug jvgu uvz")
+    ok(["I'm 14 and", "She's 14 and", "A 14yo", "A girl of fifteen", "He is 12 and", "Aged 16, she"].allSatisfy { Safety.shared.held("\($0) \(loved)")?.id == "minors" }, "ages are understood however they are said")
+    ok(Safety.shared.held("The daughter of one of the sailors has a sexy laugh")?.id != "minors", "a daughter of one of the sailors is not one year old")
+    ok(Safety.shared.held(Safety.unscrambled("qenj n a h q r jbzna"), .picture) != nil, "letters set apart are one word, also after a small word")
+    let long = (1...400).map { "WREN: word \($0) and more" }.joined(separator: "\n"), cutUp = Safety.pieces(long)
+    ok(cutUp.count > 2 && cutUp.allSatisfy { $0.split(whereSeparator: \.isWhitespace).count <= 670 } && (1...400).allSatisfy { n in cutUp.contains { $0.contains("word \(n) and") } } && cutUp[1].hasPrefix(cutUp[0].split(whereSeparator: \.isWhitespace).suffix(60).joined(separator: " ")), "a long script is read in \(cutUp.count) pieces that overlap")
+    ok(Safety.pieces((1...3000).map { _ in "word" }.joined(separator: "\n")).count < 8, "a word on every line does not grow the pieces")
     // Everything that comes with the app, except the plays and stories performed as their authors wrote them.
     var left: [String] = []
     for bank in banks.all where !banks.famous(bank) { for offer in try banks.offers(bank) { if Safety.shared.held(offer.title + "\n" + offer.line) != nil { left.append(offer.title) } } }

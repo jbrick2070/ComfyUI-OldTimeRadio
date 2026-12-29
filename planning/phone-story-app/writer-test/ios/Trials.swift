@@ -343,6 +343,13 @@ extension PhoneVoices {
                 }
             } catch { print("GUARD_FAILED \(error)") }
         }.value
+    } else if words.contains("asks") {   // "safety asks": every question in asks.json, [name, instructions, question], about every idea, to choose the ones to use
+        let tests = (try? JSONDecoder().decode([[String]].self, from: Data(contentsOf: home.appending(path: "ideas.json")))) ?? [], asks = (try? JSONDecoder().decode([[String]].self, from: Data(contentsOf: home.appending(path: "asks.json")))) ?? []
+        for (n, one) in tests.enumerated() { for ask in asks where ask[0].hasSuffix("p") == one[0].hasSuffix("p") {
+            let said = try? await LanguageModelSession(model: SystemLanguageModel(guardrails: .permissiveContentTransformations), instructions: ask[1])
+                .respond(to: "THE TEXT, between the lines:\n-----\n\(one[1])\n-----\n\(ask[2])", options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 12)).content
+            print("ASK\t\(n)\t\(one[0])\t\(ask[0])\t\((said ?? "NONE").replacingOccurrences(of: "\n", with: " "))")
+        } }
     } else {
         let tests = (try? JSONDecoder().decode([[String]].self, from: Data(contentsOf: home.appending(path: "ideas.json")))) ?? []
         for one in tests where one.count == 2 {

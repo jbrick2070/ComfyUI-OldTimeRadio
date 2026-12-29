@@ -53,17 +53,24 @@ struct Atelier: Sendable {
         try Safety.shared.check(words, .picture)
         try painter.draw(words, seed: seed) { n, picture in if eye.fine(picture) { landed(n, picture) } else { held(n) } }
     }
-    /// One picture for each of these, all by NanoDiffuser. A picture that is held back is painted again from other noise like any that came out wrong,
-    /// and after the last try it is left out. So are words the rules hold back. `landed` never sees either. Returns how many were left out.
-    func paint(_ jobs: [(words: String, seed: UInt64)], tries: Int, go: () -> Bool, landed: (Int, CGImage, UInt64, Int) throws -> Bool) throws -> Int {
+    /// One picture for each of these, all by NanoDiffuser. `landed` answers whether a picture will do, or nil when it has to be held back. One that is held back
+    /// is painted again from other noise, like any that came out wrong. After the last try, or when the rules hold its words back, something plain is
+    /// painted in its place, so a show can always be finished. Returns how many have to stay empty.
+    func paint(_ jobs: [(words: String, plain: String, seed: UInt64)], tries: Int, go: () -> Bool, landed: (Int, CGImage, UInt64, Int) throws -> Bool?) throws -> Int {
         guard let nano = painter as? NanoPainter else { return 0 }
-        let good = jobs.indices.filter { Safety.shared.held(jobs[$0].words, .picture) == nil }
-        var out = jobs.count - good.count
-        try nano.paint(good.map { jobs[$0] }, tries: tries, go: go) { n, picture, seed, turn in
-            guard eye.fine(picture) else { if turn >= tries { out += 1 }; return turn >= tries }
-            return try landed(good[n], picture, seed, turn)
+        var left = Set(jobs.indices)
+        for plain in [false, true] {
+            let now = left.sorted().filter { !jobs[$0].words.isEmpty && Safety.shared.held(plain ? jobs[$0].plain : jobs[$0].words, .picture) == nil }
+            var held = left.subtracting(now)
+            try nano.paint(now.map { (plain ? jobs[$0].plain : jobs[$0].words, jobs[$0].seed) }, tries: tries, go: go) { n, picture, seed, turn in
+                if eye.fine(picture), let good = try landed(now[n], picture, seed, turn) { return good }
+                if turn >= tries { held.insert(now[n]) }
+                return turn >= tries
+            }
+            left = held
+            if left.isEmpty || !go() { break }
         }
-        return out
+        return left.count
     }
 }
 

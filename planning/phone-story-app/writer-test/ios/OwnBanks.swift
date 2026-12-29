@@ -38,8 +38,8 @@ enum OwnBanks {
     /// What someone wrote, back in the shape they can change: a script, or one idea on each line. nil for the news.
     @MainActor static func pages(_ bank: Bank) -> Pages? {
         switch bank.source {
-        case .library: return (try? Banks.shared.stories(bank))?.first.map { story in Pages(name: story.title, author: story.author, text: Script.text(story.scenes.map { ($0.place, $0.rows) }), voices: Dictionary(story.cast.map { ($0.name, $0.gender) }) { a, _ in a }, script: true) }
-        case .typed: return (try? Banks.shared.offers(bank)).map { Pages(name: bank.name, author: "", text: $0.map(\.title).joined(separator: "\n"), voices: [:], script: false) }
+        case .library: return Banks.shared.written(bank).story.map { story in Pages(name: story.title, author: story.author, text: Script.text(story.scenes.map { ($0.place, $0.rows) }), voices: Dictionary(story.cast.map { ($0.name, $0.gender) }) { a, _ in a }, script: true) }
+        case .typed: return Pages(name: bank.name, author: "", text: Banks.shared.written(bank).ideas.joined(separator: "\n"), voices: [:], script: false)
         default: return nil
         }
     }

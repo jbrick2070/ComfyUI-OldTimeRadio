@@ -52,18 +52,29 @@ import SwiftUI
         shelf.stop(); Awake.begin()
         defer { show = nil; stopping = false; store.drawing = nil; Awake.end() }
         let began = Date(), folder = ModelStore.folder(.nano)
+        // Apple's model reads what the painter will be told, whenever the show was written. Shakespeare and the classics were read before they went in.
+        var told = [Bool](repeating: true, count: jobs.count)
+        if item.script.flatMap({ Banks.shared.bank($0.bank) }).map(Banks.shared.famous) != true {
+            for n in jobs.indices {
+                do { try await Safety.shared.read(jobs[n].picture.words, .picture) } catch {
+                    if Task.isCancelled { return false }
+                    guard Safety.held(error) != nil else { trouble = error.localizedDescription; return false }
+                    told[n] = false
+                }
+            }
+        }
         let (landings, tell) = AsyncStream.makeStream(of: (PaintRoom.Done, UInt64).self)
-        let job = Task.detached(priority: .userInitiated) {
+        let job = Task.detached(priority: .userInitiated) { [told] in
             defer { tell.finish() }
-            var again = 0, cut = 0
+            var again = 0
             let atelier = try Atelier("nano", folder: folder)
-            let left = try atelier.paint(jobs.map { ($0.words, UInt64($0.picture.seed)) }, tries: PaintRoom.tries, go: { !Task.isCancelled && ProcessInfo.processInfo.thermalState != .critical }) { n, image, seed, turn in
+            let left = try atelier.paint(jobs.enumerated().map { (told[$0] ? $1.words : "", $1.plain, UInt64($1.picture.seed)) }, tries: PaintRoom.tries, go: { !Task.isCancelled && ProcessInfo.processInfo.thermalState != .critical }) { n, image, seed, turn in
                 let one = PaintRoom.finish(image, jobs[n])
                 if !one.good, turn < PaintRoom.tries { again += 1; return false }
-                if !atelier.eye.fine(one.image) { cut += turn >= PaintRoom.tries ? 1 : 0; return turn >= PaintRoom.tries }   // a figure cut out of its background is looked at again
+                guard atelier.eye.fine(one.image) else { return nil }   // a figure cut out of its background is looked at again
                 tell.yield((one, seed)); return true
             }
-            return (again, left + cut)
+            return (again, left)
         }
         var kept = 0
         await withTaskCancellationHandler {

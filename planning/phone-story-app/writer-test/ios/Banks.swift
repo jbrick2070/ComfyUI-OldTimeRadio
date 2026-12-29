@@ -66,6 +66,7 @@ struct Banks: Sendable {
             var row = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             row["id"] = home.lastPathComponent   // the folder is the name it is found by
             if let name = row["name"] as? String, Safety.shared.held(name) != nil { row["name"] = "Held back" }   // it can still be deleted
+            if let credit = row["credit"] as? String, Safety.shared.held(credit) != nil { row["credit"] = "" }
             return row
         }
         for row in rows + mine {
@@ -121,6 +122,9 @@ struct Banks: Sendable {
     /// What people wrote themselves is checked every time it is read, since the rules may be newer than it is.
     func stories(_ bank: Bank) throws -> [Story] { try (read("\(bank.id)/stories.json") as [Story]).filter { !isOwn(bank) || Safety.shared.held($0.words) == nil } }
     private func ideas(_ bank: Bank) throws -> [StoryIdea] { try (read("\(bank.id)/ideas.json") as [StoryIdea]).filter { Safety.shared.held($0.idea) == nil } }
+
+    /// What somebody wrote, all of it, for the page where they can change it. Nothing on it is lost because of a rule.
+    func written(_ bank: Bank) -> (ideas: [String], story: Story?) { (((try? read("\(bank.id)/ideas.json")) as [StoryIdea]? ?? []).map(\.idea), ((try? read("\(bank.id)/stories.json")) as [Story]?)?.first) }
 
     /// What there is to choose from. Cards are dealt fresh each time.
     func offers(_ bank: Bank) throws -> [Offer] {

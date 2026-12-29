@@ -380,7 +380,7 @@ enum StoryText {
     var plan: StoryPlan?
     /// What was stopped is not tried again, and nothing written before it is kept.
     func stopped(_ held: Safety.Held) -> LoopResult { LoopResult(id: id, run: run, seconds: Date().timeIntervalSince(start), calls: calls, plan: nil, rows: [], notes: notes + ["held back: \(held.id)"], error: held.words, raw: [], held: held) }
-    func pass(_ error: any Error) throws { try Task.checkCancellation(); if let held = Safety.held(error) { throw held } }
+    func pass(_ error: any Error) throws { try Task.checkCancellation(); if let held = Safety.held(error) { throw held }; if error is Banks.Trouble { throw error } }
     func done(_ last: String? = nil) -> LoopResult {
         let all = faults + [last].compactMap { $0 }
         let error = all.isEmpty ? nil : all.joined(separator: " ")

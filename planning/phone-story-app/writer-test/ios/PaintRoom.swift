@@ -17,21 +17,23 @@ struct FaceMap: Codable, Equatable, Sendable {
 }
 
 /// One painting to make. `words` is everything the painter is told.
-struct PaintJob: Sendable, Equatable { let picture: Picture, words: String, human: Bool }
+struct PaintJob: Sendable, Equatable { let picture: Picture, words: String, human: Bool; var plain = "" }   // plain: the same painting of something harmless, for when this one is held back
 
 enum PaintRoom {
     static let tries = 3   // a picture that comes out wrong is painted again this many times in all
 
     /// What a look still has to paint for a show, or everything it paints with `all`.
     static func jobs(_ sheet: VisualSheet, _ script: Script?, _ look: Look, maker: String? = nil, all: Bool = false) -> [PaintJob] {
-        sheet.pictures.compactMap { picture in
+        sheet.pictures.compactMap { picture -> PaintJob? in
             guard all || picture.file.isEmpty, let step = look.steps.first(where: { $0.slot == picture.kind.rawValue }), maker == nil || step.maker == maker else { return nil }
             let who = script?.cast.first { "person \($0.name)" == picture.id }, body = who.map { Figure(name: $0.name, look: $0.look ?? "", gender: $0.gender).body }, human = body == .person
             let say = body == .machine || body == .thing ? step.thing ?? step.say : step.say   // a ghost or a hare still has a face
             // The painter reads about 75 word pieces, and how to paint comes last, so a very long description is cut before that is lost.
             let told = human ? Self.sexed(picture.words, who?.gender ?? "") : picture.words, words = told.split(whereSeparator: \.isWhitespace).prefix(38).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " .,;"))
             var one = picture; one.maker = step.maker
-            return PaintJob(picture: one, words: (say ?? "{words}").replacingOccurrences(of: "{words}", with: words), human: human)
+            let plain = human ? Self.sexed("long coat and scarf, calm face", who?.gender ?? "") : picture.kind == .place ? "a quiet room with a lamp" : picture.kind == .object ? "a closed wooden box" : "an old brass machine"
+            func asked(_ words: String) -> String { (say ?? "{words}").replacingOccurrences(of: "{words}", with: words) }
+            return PaintJob(picture: one, words: asked(words), human: human, plain: asked(plain))
         }
     }
 

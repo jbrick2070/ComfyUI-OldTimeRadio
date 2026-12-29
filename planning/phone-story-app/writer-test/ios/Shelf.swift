@@ -11,7 +11,8 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     var script: Script? = nil  // what it was made from: the people, places and words. Older shows have none.
     var sheet: SoundSheet? = nil   // what the voices, sound effects and music did with it
     var app: String? = Release.line   // the version that made it. Older ones have none.
-    var safety: String? = Safety.shared.version   // the rules it was checked with. Older ones have none, and are checked again before they are shown.
+    var safety: String? = Safety.shared.stamp   // the rules it was checked with. Older ones have none, and are checked again before they are shown.
+    var classic: Bool? = nil   // a page of a book that comes with the app, read out word for word
     var reported: Date? = nil   // when somebody told the maker that something is wrong with it
 }
 
@@ -20,7 +21,8 @@ struct ShelfItem: Codable, Identifiable, Sendable {
     private static let root = URL.documentsDirectory.appending(path: "shelf")
 
     private(set) var items: [ShelfItem] = []
-    private(set) var held: [ShelfItem] = []   // from before today's rules, which stop them. They can only be deleted.
+    private(set) var held: [ShelfItem] = []       // from before today's rules, which stop them. They can only be deleted.
+    private(set) var checking: [ShelfItem] = []   // from before today's rules, and not looked at yet
     private(set) var trouble = ""
     private(set) var onAir: UUID?          // what the player holds
     private(set) var playing = false
@@ -41,35 +43,39 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         folders.forEach(Self.settle)
         items = folders.compactMap { try? JSONDecoder().decode(ShelfItem.self, from: Data(contentsOf: $0.appending(path: "item.json"))) }
             .filter { file($0.id) != nil }.sorted { $0.made > $1.made }
-        let older = items.filter { $0.safety != Safety.shared.version }
-        items.removeAll { $0.safety != Safety.shared.version }
-        if !older.isEmpty { Task { await recheck(older) } }
+        let now = Safety.shared.version, half = items.filter { $0.safety == now + " words" && Safety.shared.stamp == now }   // Apple Intelligence was off when they were made, and is on now
+        checking = items.filter { $0.safety?.hasPrefix(now) != true }
+        items.removeAll { $0.safety?.hasPrefix(now) != true }
+        if !(checking + half).isEmpty { Task { await recheck(checking + half) } }
         for item in items where FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
         for item in items where FileManager.default.fileExists(atPath: spoken(item.id, "wav").path) { shrinkVoices(item.id) }
     }
-    /// Things made with older rules stay off the shelf until their words and pictures were looked at again.
+    /// Things made with older rules stay off the shelf until their words and pictures were looked at again. When that cannot be done now, they wait for the next time.
     private func recheck(_ older: [ShelfItem]) async {
         for var item in older {
-            try? FileManager.default.removeItem(at: MovieShop.folder(item.id))   // movies are made again when they are wanted
-            let famous = item.script.flatMap { Banks.shared.bank($0.bank) }.map(Banks.shared.famous) ?? false
-            let line = posterPlan(item.id)?.line ?? "", words = famous ? line : ([item.title] + item.cues.map(\.text) + [item.script?.words ?? "", line]).joined(separator: "\n"), home = folder(item.id)
+            let famous = item.classic == true || item.script.flatMap { Banks.shared.bank($0.bank) }.map(Banks.shared.famous) == true, home = folder(item.id)
+            let line = posterPlan(item.id)?.line ?? "", words = famous ? line : ([item.title] + item.cues.map(\.text) + [item.script?.words ?? "", line]).joined(separator: "\n")
             let files = (FileManager.default.enumerator(at: home, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []).filter { ["png", "jpg"].contains($0.pathExtension) }
-            var whole = true   // false when only part of it could be checked now, so it is checked again next time
-            do { whole = try await Safety.shared.read(words, item.kind == .pictures ? .picture : .story) } catch { if Safety.held(error) != nil { held.append(item) }; continue }
-            let fine = await Task.detached { () -> Bool in
-                guard !files.isEmpty else { return true }
-                guard let eye = try? PictureGuard() else { return false }
-                return files.allSatisfy { file in autoreleasepool { UIImage(contentsOfFile: file.path)?.cgImage.map(eye.fine) ?? false } }
-            }.value
-            guard !gone.contains(item.id) else { continue }
-            if fine {
-                if whole { item.safety = Safety.shared.version }
-                try? JSONEncoder().encode(item).write(to: home.appending(path: "item.json"), options: .atomic)
-                items.append(item); items.sort { $0.made > $1.made }
-                if FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
-            } else { held.append(item) }
+            var bad = false
+            do {
+                let whole = try await Safety.shared.read(words, item.kind == .pictures ? .picture : .story)
+                item.safety = whole ? Safety.shared.version : Safety.shared.version + " words"
+                bad = try await Task.detached {
+                    if files.isEmpty { return false }
+                    let eye = try PictureGuard()
+                    return try files.contains { file in try autoreleasepool { try UIImage(contentsOfFile: file.path)?.cgImage.map(eye.chance) ?? 0 } >= PictureGuard.most }
+                }.value
+            } catch { guard Safety.held(error) != nil else { print("SHELF not checked \(error)"); continue }; bad = true }
+            guard !gone.contains(item.id), let old = checking.first(where: { $0.id == item.id }) ?? items.first(where: { $0.id == item.id }) else { continue }
+            checking.removeAll { $0.id == item.id }; items.removeAll { $0.id == item.id }
+            if bad { print("SHELF held back \(item.title)") }
+            if bad { try? FileManager.default.removeItem(at: MovieShop.folder(item.id)); held.append(item); continue }
+            var fresh = old; fresh.safety = item.safety   // it may have been changed meanwhile
+            try? JSONEncoder().encode(fresh).write(to: home.appending(path: "item.json"), options: .atomic)
+            items.append(fresh); items.sort { $0.made > $1.made }
+            if FileManager.default.fileExists(atPath: full(item.id).path) { shrink(item.id) }
         }
-        print("SHELF checked \(older.count) older things, \(held.count) held back")
+        print("SHELF checked \(older.count) older things, \(held.count) held back, \(checking.count) wait")
     }
     /// If the app was closed in the middle of new music, the record says which sound is its own, so the change is finished or forgotten.
     private static func settle(_ folder: URL) {
@@ -278,7 +284,7 @@ struct ShelfItem: Codable, Identifiable, Sendable {
         do { try FileManager.default.removeItem(at: folder(id)) } catch { trouble = "Could not delete that. \(error.localizedDescription)"; return }
         try? FileManager.default.removeItem(at: MovieShop.folder(id))
         version[id, default: 0] += 1; gone.insert(id); shrinking.remove(id)
-        items.removeAll { $0.id == id }; held.removeAll { $0.id == id }
+        items.removeAll { $0.id == id }; held.removeAll { $0.id == id }; checking.removeAll { $0.id == id }
     }
 
     func toggle(_ id: UUID) {
