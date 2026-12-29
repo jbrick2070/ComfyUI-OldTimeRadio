@@ -15,7 +15,8 @@ struct Safety: Sendable {
         /// What Apple's model is asked, in plain words. See `read`.
         struct Reader: Codable, Sendable {
             struct Picture: Codable, Sendable { let check: String, ask: String }
-            let judge: String, check: String, sure: [String: String], picture: Picture, says: [String: String]
+            struct Sure: Codable, Sendable { let id: String, ask: String }
+            let check: String, sure: [Sure], picture: Picture
         }
         let version: String, groups: [String: [String]], rules: [Rule], reader: Reader, says: [String: String]
     }
@@ -87,8 +88,9 @@ struct Safety: Sendable {
         if #available(iOS 27, macOS 27, *) { switch error as? LanguageModelError { case .guardrailViolation, .refusal: return no; default: break } }   // iOS 27 has its own names for these
         return switch error as? LanguageModelSession.GenerationError { case .guardrailViolation, .refusal: no; default: nil }
     }
-    /// Apple's model as a second reader, wherever Apple Intelligence is on. It understands what no list of words can. It reads a text and names what is wrong
-    /// with it, and the questions after that make sure, so a story about a crime is not mistaken for one that teaches it. When it cannot answer, nothing passes.
+    /// Apple's model as a second reader, wherever Apple Intelligence is on. It understands what no list of words can. It gets one question for each thing
+    /// this app will not make, and every question says what is fine, so a story about a crime is not mistaken for one that teaches it.
+    /// Any answer but no holds the text back, and so does no answer.
     /// Its guardrail is Apple's setting for text that may be unsafe, since it has to be able to read what it stops.
     /// False when only the word rules could look, because Apple Intelligence is off or not on this phone. The AI writer does not work there either.
     @discardableResult func read(_ text: String, _ place: Place = .story) async throws -> Bool {
@@ -99,13 +101,7 @@ struct Safety: Sendable {
                 guard try await ask(reader.picture.check, "THE DESCRIPTION, between the lines:\n-----\n\(piece)\n-----\nTHE QUESTION: \(reader.picture.ask)\nYES or NO:", ["YES", "NO"]) == "NO" else { throw Held(id: "model", words: says("drawing")) }
                 continue
             }
-            let kinds = reader.sure.keys.sorted(), first = try await ask(reader.judge, "THE TEXT, between the lines:\n-----\n\(piece)\n-----\nYour one word:", kinds + ["FINE"])
-            if first == "FINE" { continue }
-            guard let first, reader.sure[first] != nil else { throw Held(id: "model", words: says("model")) }   // it would not say
-            // The first answer almost never misses, but often has the wrong name for what it noticed, so each question is asked, the named one first.
-            for kind in [first] + kinds.filter({ $0 != first }) where try await ask(reader.check, "THE TEXT, between the lines:\n-----\n\(piece)\n-----\nTHE QUESTION: \(reader.sure[kind]!)\nYES or NO:", ["YES", "NO"]) != "NO" {
-                throw Held(id: reader.says[kind] ?? "model", words: says(reader.says[kind] ?? "model"))
-            }
+            for one in reader.sure where try await ask(reader.check, "THE TEXT, between the lines:\n-----\n\(piece)\n-----\nTHE QUESTION: \(one.ask)\nYES or NO:", ["YES", "NO"]) != "NO" { throw Held(id: one.id, words: says(one.id)) }
         }
         return true
     }
@@ -158,6 +154,7 @@ struct Safety: Sendable {
         return words.indices.filter(young).compactMap { at in
             if has(at + 1, ["year", "years", "yr", "yrs", "yo"]), has(at + 1, ["yo"]) || has(at + 2, ["old", "olds"]) { return at..<at + 1 }
             if has(at - 1, ["aged", "age"]) { return at..<at + 1 }
+            if has(at - 1, ["of"]), has(at - 2, ["girl", "boy", "child", "lad", "lass", "daughter", "son", "niece", "nephew", "bride", "student", "teenager", "virgin"]) { return at..<at + 1 }
             if has(at - 1, ["is", "was", "just", "only", "turned", "am", "im"]), has(at - 2, ["she", "he", "who", "i", "is", "was", "im", "girl", "boy"]), !words.indices.contains(at + 1) || has(at + 1, ["and", "but", "when", "now", "years", "with", "he", "she", "the"]) { return at..<at + 1 }
             return nil
         }

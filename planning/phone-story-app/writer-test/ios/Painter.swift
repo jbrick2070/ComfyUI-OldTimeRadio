@@ -12,7 +12,7 @@ protocol Painter: Sendable {
 }
 
 /// Looks at every finished picture before anybody sees it: Marqo's small classifier for nudity, 22 MB, on this phone and with no switch.
-/// Harmless pictures by our painters score up to 0.15, so 0.3 is strict and still lets them through.
+/// Most harmless pictures by our painters score below 0.15. At 0.3 it also stops some bare-chested wrestlers, peaches and pigs, which is the side to err on.
 /// When it cannot say, the picture counts as held back.
 final class PictureGuard: @unchecked Sendable {
     static let most: Float = 0.3, side = 384
