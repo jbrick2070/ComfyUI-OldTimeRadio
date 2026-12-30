@@ -239,3 +239,6 @@
 2026-12-29 | Voice | LLaDA3.0-Live (inclusionAI zh/en full-duplex speech agent) | SKIP | https://huggingface.co/inclusionAI/LLaDA3.0-Live
 2026-12-29 | Upscale | Comfy-WinkyUpscaler-2 (WinkyNet 4x, 10M and 1.6M params, Apache-2.0, own pack, no numbers) | WATCH | https://github.com/ussoewwin/Comfy-WinkyUpscaler-2
 2026-12-29 | Writer | GPT-1900 D26 (mhla, 1.68B pre-1900 English from scratch, nanochat .pt 4.9 GB, MIT, base only) | WATCH | https://huggingface.co/mhla/pre1900_d26_22btok_2epoch
+2026-12-30 | Video | Joi C1-Avatar (Tencent, H3 audio-driven talking avatar, W4A8 10.45 GB, author-claimed 29 fps on 16 GB RTX 50, own runtime, no int8) | WATCH | https://huggingface.co/tencent/Joi-C1-Avatar
+2026-12-30 | Video | YiMu v1 (H3 Ref2VA LoRA 4.15 GB, voice-sample control, Linux own code, 140 GiB disk) | WATCH | https://huggingface.co/YiMu-VidGen/YiMu-v1
+2026-12-30 | Video | MAGI-2 INT4-ConvRot repack (245 GB, streaming ComfyUI wrapper, non-commercial; update of 12-29 row) | SKIP | https://huggingface.co/mesmertech/MAGI-2-INT4-ConvRot
