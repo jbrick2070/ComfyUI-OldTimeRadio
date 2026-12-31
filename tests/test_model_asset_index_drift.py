@@ -78,7 +78,7 @@ def test_profile_usage_counts_resolve_public_video_ids_to_internal_owners():
     assert "ltx25_high_video" not in profiles
     # otr_8gb_video names the internal id; otr_mac16_video saves the public
     # `ltx098_low_video`. Both are counted against the one owner.
-    assert profiles["ltx_8gb"] == ["otr_8gb_video", "otr_mac16_video"]
+    assert profiles["ltx_8gb"] == ["otr_8gb_video", "otr_mac16_video", "otr_mac24_video"]
     assert "ltx098_low_video" not in profiles
 
 

@@ -328,6 +328,8 @@ class FakeSmallTide:
         self.starts += 1
         self._alive = True
 
+    NAME, TAG = "SmallTide", "OTR.smalltide"
+
     def running(self):
         return self._alive
 

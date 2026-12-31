@@ -72,12 +72,12 @@ Anything not listed there is a manual install -- see its row below.
 | `google_omni_video` | nothing on disk | - | - |
 | `humo` | 6 weight file(s) | 14B: `otr_fetch_lane_weights.py humo`; 1.7B: [exact manual download](RUNPOD_INSTALL.md) | - |
 | `ltx25` | 4 weight file(s) | auto at queue time; or `otr_fetch_lane_weights.py ltx25_16gb` / `ltx25_24gb` / `ltx25_blackwell` | - |
-| `ltx_8gb` | 2 weight file(s) | `otr_fetch_lane_weights.py ltx_8gb` | 2 profile(s) |
+| `ltx_8gb` | 2 weight file(s) | `otr_fetch_lane_weights.py ltx_8gb` | 3 profile(s) |
 | `mesh_stage` | 3 weight file(s) | manual download | - |
 | `minimax_h3` | 5 weight file(s) | auto at queue time; or `otr_fetch_lane_weights.py minimax_h3_video` / `minimax_h3_audio_in` | - |
 | `razzle_ltx_8gb` | **not declared in code -- verify** | - | - |
 | `visualizer` | nothing on disk | - | - |
-| `viz_camera` | nothing on disk | - | 3 profile(s) |
+| `viz_camera` | nothing on disk | - | 4 profile(s) |
 | `viz_mandala` | nothing on disk | - | - |
 | `viz_rainbow` | nothing on disk | - | - |
 
@@ -92,9 +92,9 @@ Anything not listed there is a manual install -- see its row below.
 | `google_lyria` | nothing on disk | - | 1 profile(s) |
 | `google_tts` | nothing on disk | - | 1 profile(s) |
 | `indextts2` | **a SEPARATE project + its own venv** | manual, see below | - |
-| `kokoro` | 1 weight file(s) | auto (first-use prefetch: voices + ONNX model; torch model via HF cache) | 22 profile(s) |
+| `kokoro` | 1 weight file(s) | auto (first-use prefetch: voices + ONNX model; torch model via HF cache) | 26 profile(s) |
 | `musicgen` | `facebook/musicgen-small` | auto (HF cache) | - |
-| `stable_audio_3` | 3 weight file(s) | `otr_fetch_lane_weights.py stable_audio_3` | 22 profile(s) |
+| `stable_audio_3` | 3 weight file(s) | `otr_fetch_lane_weights.py stable_audio_3` | 26 profile(s) |
 
 ## Image engines (every shipped workflow picks one)
 

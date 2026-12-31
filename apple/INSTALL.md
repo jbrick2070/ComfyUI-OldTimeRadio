@@ -244,7 +244,9 @@ only the first three are ComfyUI registered folders that an
   `text_encoders`.
 - **The Qwen4 writer** goes in the same LLM folder as three folders of its own:
   `Qwen4-35B-A3B-NVFP4`, `Qwen4-35B-A3B-Dflash2`, and `smalltide-runtime` for the
-  program that runs it.
+  program that runs it. The 24 GB Mac's Qwen4 is one folder there,
+  `Qwen4-35B-A3B-AppleSilicon-24GB-MLX`; oMLX, which runs it, is a program
+  [you install yourself](WRITERS.md#qwen4-on-a-24-gb-mac).
 - **Other writers** (Qwen and the rest of the transformers rows) download as
   ordinary files to `LLM/<org>--<name>/` under your LLM folder -- relocatable
   with an `LLM:` entry. No symlinks, so Windows never asks for Developer Mode.

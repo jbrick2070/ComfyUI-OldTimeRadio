@@ -36,7 +36,8 @@ from nodes._otr_shared.public_engines import resolve_engine_id  # noqa: E402
 from nodes._otr_video_engines import registry as vreg  # noqa: E402
 
 MAC_PROFILES = ("otr_mac16_low", "otr_mac16_still", "otr_mac16_video",
-                "otr_mac16_animatediff")
+                "otr_mac16_animatediff", "otr_mac24_low", "otr_mac24_still",
+                "otr_mac24_video", "otr_mac24_animatediff")
 
 #: Engines a Mac profile must not SELECT BY DEFAULT, with the reason. It is not
 #: visible to ``cp.availability()`` -- which is exactly why this dict exists

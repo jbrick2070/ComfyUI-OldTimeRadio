@@ -73,6 +73,9 @@ meanings were split then so moving the default could not move the alias."""
 QWEN4_LLM = "smalltide:qwen4-35b-a3b-nvfp4"
 """Qwen4-35B-A3B run by SmallTide, ``_otr_smalltide_backend.MODEL_ID``."""
 
+QWEN4_MAC_LLM = "omlx:qwen4-35b-a3b-mlx-24gb"
+"""The same model on a 24 GB Mac, run by oMLX, ``_otr_omlx_backend.MODEL_ID``."""
+
 DEFAULT_LLM = "comfy_native:gemma4-e2b-it-int8-convrot"
 """The writer a freshly dropped node picks and an empty widget falls back to.
 
@@ -172,6 +175,7 @@ class CuratedModel:
         "google_api_http",
         "comfy_textgen",
         "smalltide_http",
+        "omlx_http",
     ]
     vram_fit_tier: Literal["PASS", "WARN", "UNKNOWN", "FAIL"]
     # The basis the fit tags and resident estimates are computed from, written
@@ -208,12 +212,13 @@ class CuratedModel:
     # CLIP and generate loop, not transformers) -- local, but not remote, so a
     # test for "not local" is not a test for "remote"; "smalltide" = a LOCAL
     # model run by SmallTide, a program this pack installs, starts and stops on
-    # this machine (_otr_smalltide_backend) -- the same caution applies.
+    # this machine (_otr_smalltide_backend) -- the same caution applies; "omlx" =
+    # the same on a Mac, run by an oMLX the user installed (_otr_omlx_backend).
     # Default "local" so every pre-existing row and any older fixture that
     # omits the field still constructs unchanged.
     provider: Literal[
         "local", "openrouter", "comfy_credits", "google_api", "comfy_native",
-        "smalltide",
+        "smalltide", "omlx",
     ] = "local"
     # How a MULTIMODAL checkpoint driven text-only is actually loaded.
     #
@@ -562,6 +567,36 @@ CURATED_LLM_MODELS: tuple[CuratedModel, ...] = (
         implied_quant_policy="none",
         hf_repo_id="RadixArk/Qwen4-35B-A3B-NVFP4",
     ),
+    CuratedModel(
+        # The same model on a 24 GB Mac (2026-12-30), run by oMLX. A virtual id for
+        # the same reason; its files are pinned in _otr_omlx_backend.
+        repo_id=QWEN4_MAC_LLM,
+        requires_auth=False,
+        loader_backend="omlx_http",
+        # WARN until an episode is proven on a Mac. On its own it measured 15 GB of
+        # memory and 40 to 45 tok/s on a 24 GB M6 Mac mini.
+        vram_fit_tier="WARN",
+        # The weights, 23,680,867,223 bytes / 2**30. The 8.7 GB of n-gram tables in
+        # them are read from the disk, never held in memory.
+        approx_safetensors_gb=22.05,
+        notes="Qwen4-35B-A3B, a 35B mixture of experts, in Omko's MLX build for Macs "
+        "with 24 GB of memory. Run by oMLX, a free program you install once "
+        "(brew install omlx); this pack downloads the model, starts its own oMLX on "
+        "127.0.0.1 for the script and stops it before the voices and pictures. "
+        "Thinking off. Apple Silicon only. No Quant choice.",
+        prompt_profile="modern",
+        chat_template_kind="transformers_default",
+        stop_tokens=(),
+        # _otr_omlx_backend.WORKING_CONTEXT_CAP.
+        context_window=20224,
+        # The Omko Open Model License 1.0: free, commercial use included, below 10
+        # million US dollars of yearly revenue.
+        license="community",
+        license_audit_status="research_lane",
+        provider="omlx",
+        implied_quant_policy="none",
+        hf_repo_id="omko-ai/Qwen4-35B-A3B-AppleSilicon-24GB-MLX",
+    ),
     # A dropdown row is a promise the model will load. See
     # apple/LLM_PREFLIGHT.md for the seven gates a new row must clear. WARN is
     # information, not an automatic rip (operator 2026-09-06); ripping a row
@@ -789,10 +824,11 @@ SAMPLING_BASELINES = {
     # here. 0.7 is what it was measured at (2026-12-30: a blind reading of three
     # stories, all three preferred over Mistral 5 Nano).
     QWEN4_LLM: (0.7, 0.95, 20),
+    QWEN4_MAC_LLM: (0.7, 0.95, 20),
 }
 
 #: Providers that run on this machine. Everything else is a cloud slot.
-LOCAL_PROVIDERS = frozenset({"local", "comfy_native", "smalltide"})
+LOCAL_PROVIDERS = frozenset({"local", "comfy_native", "smalltide", "omlx"})
 
 #: A local model with no published baseline (a model found in the cache that
 #: the catalog does not curate). The "balanced"
@@ -1280,6 +1316,8 @@ def build_dropdown_choices(
         elif provider == "smalltide":
             # Two model folders and a program, installed by the same preflight.
             on_disk = _smalltide_writer_on_disk()
+        elif provider == "omlx":
+            on_disk = _omlx_writer_on_disk()
         elif provider != "local":
             # Remote lane (OpenRouter / Comfy Credits / Google API): listed
             # so a saved graph's handle stays a live combo choice. generate()
@@ -1338,6 +1376,18 @@ def _smalltide_writer_on_disk() -> bool:
             from ._otr_smalltide_install import on_disk
         except ImportError:  # pragma: no cover -- flat import
             from _otr_smalltide_install import on_disk  # type: ignore
+        return on_disk()
+    except Exception:  # noqa: BLE001 -- say not on disk; the preflight decides
+        return False
+
+
+def _omlx_writer_on_disk() -> bool:
+    """:func:`_smalltide_writer_on_disk` for the Mac's Qwen4 writer."""
+    try:
+        try:
+            from ._otr_omlx_backend import on_disk
+        except ImportError:  # pragma: no cover -- flat import
+            from _otr_omlx_backend import on_disk  # type: ignore
         return on_disk()
     except Exception:  # noqa: BLE001 -- say not on disk; the preflight decides
         return False
@@ -2139,6 +2189,10 @@ def writer_fit_line(repo_id: str) -> str:
                      "separate program the pack downloads and runs; needs Windows x64, "
                      "an NVIDIA RTX 30 series or newer card with 16 GB, and about 16 GB "
                      "of free system memory; min_p and repetition_penalty do not apply")
+    elif provider == "omlx":
+        parts.append("run by oMLX, a separate free program you install once (brew "
+                     "install omlx); needs a Mac with Apple Silicon and 24 GB of memory; "
+                     "min_p and repetition_penalty do not apply")
     else:
         try:
             basis = float(getattr(curated, "approx_safetensors_gb", 0.0) or 0.0)
@@ -2408,7 +2462,7 @@ def resolve_context_cap(
     pin = (_hard_vram_context_limit() if context_pin is _CONTEXT_PIN_UNSET
            else normalized_context_pin(context_pin))
     row = _by_repo_id().get(model_id) if isinstance(model_id, str) else None
-    if getattr(row, "provider", "local") in ("comfy_native", "smalltide"):
+    if getattr(row, "provider", "local") in ("comfy_native", "smalltide", "omlx"):
         # No config.json to scan: the row carries the working cap, because
         # ComfyUI sizes the KV cache for prompt + budget up front. The loader
         # clamps it to the decoder's native window once the model is loaded.
@@ -2677,6 +2731,8 @@ _MEASURED_DOWNLOAD_BYTES: "dict[str, int]" = {
     # The model, its draft model and the SmallTide zip:
     # _otr_smalltide_install.DOWNLOAD_BYTES, which a test holds this to.
     QWEN4_LLM: 47_730_913_935,
+    # The weights, their license and the tokenizer: _otr_omlx_backend.DOWNLOAD_BYTES.
+    QWEN4_MAC_LLM: 23_704_799_071,
 }
 
 

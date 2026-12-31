@@ -423,6 +423,11 @@ def warm_profile_writer_models(profile: dict, _snapshot_download=None) -> None:
             say("SKIP", "writer: %s" % model_id,
                 "SmallTide and its model files; installed at first Queue by the preflight")
             continue
+        if provider == "omlx":
+            say("SKIP", "writer: %s" % model_id,
+                "its model files are fetched at first Queue by the preflight; oMLX itself "
+                "is yours to install (brew install omlx)")
+            continue
         if provider != "local":
             say("SKIP", "writer: %s" % model_id,
                 "provider %s has no local Hub payload" % provider)

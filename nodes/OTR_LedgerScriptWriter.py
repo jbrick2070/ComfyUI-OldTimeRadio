@@ -757,7 +757,7 @@ class _SlotScheduler:
             provider = ""
         return {
             # Every local provider binds a schema lazily: transformers, and
-            # the Comfy-native and SmallTide writers, whose entries speak the
+            # the Comfy-native and the two Qwen4 writers, whose entries speak the
             # same generate().
             "_otr_local_schema_binding": provider in _otr_model_catalog.LOCAL_PROVIDERS,
             "_otr_openrouter": provider == "openrouter",
@@ -794,13 +794,15 @@ class _SlotScheduler:
         repetition_penalty. The two slots can hold different models, so the
         baseline is per slot, never one number for the episode.
 
-        The Qwen4 writer takes neither widget value: SmallTide has no min_p, and
+        The Qwen4 writers take neither widget value: SmallTide has no min_p, and
         a repetition penalty switches its draft model off, which is most of its
-        speed. Both are sent as "off", and the widgets' tooltips say so."""
+        speed; the Mac's runs with the same settings. Both are sent as "off", and
+        the widgets' tooltips say so."""
         baseline = _otr_model_catalog.sampling_baseline(self.ids[slot])
         top_p, top_k = (baseline[1], baseline[2]) if baseline else (None, None)
         knobs = {**self.sampling, "top_p": top_p, "top_k": top_k}
-        if self.ids[slot] == _otr_model_catalog.QWEN4_LLM:
+        if self.ids[slot] in (_otr_model_catalog.QWEN4_LLM,
+                              _otr_model_catalog.QWEN4_MAC_LLM):
             knobs.update(min_p=0.0, repetition_penalty=1.0)
         return knobs
 

@@ -79,6 +79,7 @@ GALLERY_GROUPS = [
     ("otr_16gb_", "NVIDIA, 16 GB"),
     ("otr_24gb_", "NVIDIA, 24 GB and up"),
     ("otr_mac16_", "Apple Silicon, 16 GB"),
+    ("otr_mac24_", "Apple Silicon, 24 GB and up"),
     ("otr_amd_", "AMD"),
     ("otr_cloud_", "Comfy Cloud (paid, optional)"),
     ("otr_google_", "Google Gemini (your own API key)"),

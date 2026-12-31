@@ -235,13 +235,14 @@ def test_every_curated_local_row_is_pass_tier():
     """
     # 2026-09-26: the Comfy-native E4B is WARN (an episode, but no workflow
     # ships it). The native E2B and 12B, and Qwen4 through SmallTide, were WARN
-    # until their episodes and are PASS now.
+    # until their episodes and are PASS now. Qwen4 on a Mac is WARN until its own.
     allowed_warn = {
         catalog.QWEN_LLM,
         catalog.DEFAULT_LLM_NF4,
         "unsloth/Llama-3.2-3B-Instruct",
         "Qwen/Qwen3.8-27B",
         "comfy_native:gemma4-e4b-it-int8-convrot",
+        catalog.QWEN4_MAC_LLM,
     }
     offenders = [
         f"{row.repo_id} (tier={row.vram_fit_tier})"

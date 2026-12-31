@@ -33,6 +33,7 @@ Do not grep `episode_canon.json` for engine names: it records none, and matches 
 | 10-15 GB NVIDIA (RTX 4070, 3080) | an `otr_8gb_*` workflow -- or try an `otr_16gb_*` one at your own risk |
 | 16 GB NVIDIA and up (RTX 5080, 3090, 4090) | an `otr_16gb_*` workflow; `otr_24gb_foley` targets a 24 GB card |
 | Apple Silicon, 16 GB | an `otr_mac16_*` workflow |
+| Apple Silicon, 24 GB and up | an `otr_mac24_*` workflow, once oMLX is installed (see apple/WRITERS.md); every `otr_mac16_*` one runs there too |
 | AMD / ROCm | `otr_amd_still` -- PROVEN end to end on a Radeon AI PRO R9700 under ROCm 7.2 (see apple/ROCM.md) |
 | no GPU, or not sure | `otr_canonical` -- it resolves the device at run time |
 
@@ -108,6 +109,15 @@ Video engines they select: `ltx25_foley_24gb`
 | `otr_mac16_low` | viz_camera | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
 | `otr_mac16_still` | still_motion | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
 | `otr_mac16_video` | ltx098_low_video | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
+
+## Apple Silicon (24 GB)  --  4 workflow(s), 4 shipping
+
+| row | video | voice | music | image | extra install | confidence | install recipe |
+|---|---|---|---|---|---|---|---|
+| `otr_mac24_animatediff` | animatediff15_lightning_video | kokoro | stable_audio_3 | sd15 | ComfyUI-AnimateDiff-Evolved | `shipping` | complete; Python <=3.13 |
+| `otr_mac24_low` | viz_camera | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
+| `otr_mac24_still` | still_motion | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
+| `otr_mac24_video` | ltx098_low_video | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
 
 ## AMD / ROCm  --  1 workflow(s), 1 shipping
 

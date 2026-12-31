@@ -671,6 +671,150 @@
       }
     },
     {
+      "id": "otr_mac24_low",
+      "display_name": "Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, sd15 stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
+      "platform": "mac",
+      "device_backend": "mps",
+      "gpu_vendor": "apple",
+      "ships": true,
+      "deltas": {
+        "audio.voice_device": "mps",
+        "features.act_count": "3",
+        "features.num_characters": 3,
+        "image.dtype_policy": "no_fp8_no_fp4",
+        "llm.attn_impl": "eager",
+        "llm.creative_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.device": "mps",
+        "llm.quant_policy": "none",
+        "llm.technical_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.vram_ceiling_gb": 18.0,
+        "role_overrides.announcer_image": "sd15",
+        "role_overrides.announcer_visual": "viz_mxc_cpu",
+        "role_overrides.character_image": "sd15",
+        "role_overrides.character_visual": "viz_camera",
+        "role_overrides.music_image": "sd15",
+        "role_overrides.music_visual": "viz_green",
+        "slot_overrides.announcer_voice_engine": "kokoro",
+        "slot_overrides.char_voice_engine": "kokoro",
+        "slot_overrides.music_engine": "stable_audio_3",
+        "video.device_policy": "mps"
+      },
+      "preflight": {
+        "required_models": [
+          "v1-5-pruned-emaonly-fp16.safetensors"
+        ]
+      }
+    },
+    {
+      "id": "otr_mac24_still",
+      "display_name": "Apple Silicon, 24 GB and up -- a still image with motion, minted by SD 1.5. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
+      "platform": "mac",
+      "device_backend": "mps",
+      "gpu_vendor": "apple",
+      "ships": true,
+      "deltas": {
+        "audio.voice_device": "mps",
+        "features.act_count": "3",
+        "features.num_characters": 3,
+        "image.dtype_policy": "no_fp8_no_fp4",
+        "llm.attn_impl": "eager",
+        "llm.creative_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.device": "mps",
+        "llm.quant_policy": "none",
+        "llm.technical_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.vram_ceiling_gb": 18.0,
+        "role_overrides.announcer_image": "sd15",
+        "role_overrides.announcer_visual": "still_motion",
+        "role_overrides.character_image": "sd15",
+        "role_overrides.character_visual": "still_motion",
+        "role_overrides.music_image": "sd15",
+        "role_overrides.music_visual": "still_motion",
+        "slot_overrides.announcer_voice_engine": "kokoro",
+        "slot_overrides.char_voice_engine": "kokoro",
+        "slot_overrides.music_engine": "stable_audio_3",
+        "video.device_policy": "mps"
+      },
+      "preflight": {
+        "required_models": [
+          "v1-5-pruned-emaonly-fp16.safetensors"
+        ]
+      }
+    },
+    {
+      "id": "otr_mac24_video",
+      "display_name": "Apple Silicon, 24 GB and up -- real video diffusion on LTX 0.9.8 -- the only video engine that downloads itself. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
+      "platform": "mac",
+      "device_backend": "mps",
+      "gpu_vendor": "apple",
+      "ships": true,
+      "deltas": {
+        "audio.voice_device": "mps",
+        "features.act_count": "3",
+        "features.num_characters": 3,
+        "image.dtype_policy": "no_fp8_no_fp4",
+        "llm.attn_impl": "eager",
+        "llm.creative_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.device": "mps",
+        "llm.quant_policy": "none",
+        "llm.technical_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.vram_ceiling_gb": 18.0,
+        "render.canvas_h": 288,
+        "render.canvas_w": 512,
+        "role_overrides.announcer_image": "sd15",
+        "role_overrides.announcer_visual": "ltx098_low_video",
+        "role_overrides.character_image": "sd15",
+        "role_overrides.character_visual": "ltx098_low_video",
+        "role_overrides.music_image": "sd15",
+        "role_overrides.music_visual": "ltx098_low_video",
+        "slot_overrides.announcer_voice_engine": "kokoro",
+        "slot_overrides.char_voice_engine": "kokoro",
+        "slot_overrides.music_engine": "stable_audio_3",
+        "video.device_policy": "mps"
+      },
+      "preflight": {
+        "required_models": [
+          "v1-5-pruned-emaonly-fp16.safetensors"
+        ]
+      }
+    },
+    {
+      "id": "otr_mac24_animatediff",
+      "display_name": "Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
+      "platform": "mac",
+      "device_backend": "mps",
+      "gpu_vendor": "apple",
+      "ships": true,
+      "deltas": {
+        "audio.voice_device": "mps",
+        "features.act_count": "3",
+        "features.num_characters": 3,
+        "image.dtype_policy": "no_fp8_no_fp4",
+        "llm.attn_impl": "eager",
+        "llm.creative_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.device": "mps",
+        "llm.quant_policy": "none",
+        "llm.technical_model": "omlx:qwen4-35b-a3b-mlx-24gb",
+        "llm.vram_ceiling_gb": 18.0,
+        "render.canvas_h": 288,
+        "render.canvas_w": 512,
+        "role_overrides.announcer_image": "sd15",
+        "role_overrides.announcer_visual": "animatediff15_lightning_video",
+        "role_overrides.character_image": "sd15",
+        "role_overrides.character_visual": "animatediff15_lightning_video",
+        "role_overrides.music_image": "sd15",
+        "role_overrides.music_visual": "animatediff15_lightning_video",
+        "slot_overrides.announcer_voice_engine": "kokoro",
+        "slot_overrides.char_voice_engine": "kokoro",
+        "slot_overrides.music_engine": "stable_audio_3",
+        "video.device_policy": "mps"
+      },
+      "preflight": {
+        "required_models": [
+          "v1-5-pruned-emaonly-fp16.safetensors"
+        ]
+      }
+    },
+    {
       "id": "otr_amd_still",
       "display_name": "AMD ROCm (an outside tester published an episode from this workflow on a Radeon AI PRO R9700 under ROCm 7.2, 2026-09-14, no edits). A still image with motion, Kokoro voices, Stable Audio 3. quant_policy is 'none' because bitsandbytes on ROCm is unmeasured -- see apple/ROCM.md.",
       "status": "shipping",

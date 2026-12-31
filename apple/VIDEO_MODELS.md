@@ -199,6 +199,7 @@ folder and in the template gallery:
 | 8 GB NVIDIA | `otr_8gb_video.json` | `ltx098_low_video` |
 | 16 GB+ NVIDIA | `otr_16gb_video.json` | `ltx25_high_video` |
 | Mac 16 GB | `otr_mac16_video.json` | `ltx098_low_video` |
+| Mac 24 GB | `otr_mac24_video.json` | `ltx098_low_video` |
 | Comfy Cloud (cheap, 1/3/5-act) | `otr_cloud_low*.json` | `cloud_vidu_q2_pro_fast_720p` |
 | Comfy Cloud (deluxe Foley) | `otr_cloud_deluxe_3act.json` | `cloud_ltx25_foley_plus` |
 | Comfy Cloud (deluxe audio-in) | `otr_cloud_deluxe_audio_in_3act.json` | `cloud_ltx25_audio_in` |

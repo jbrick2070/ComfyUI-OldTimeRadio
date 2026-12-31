@@ -1062,6 +1062,13 @@ def load_llm(
                 "request_slot, not load_llm. Pick a transformers model for a "
                 "standalone script."
             )
+        from ._otr_omlx_backend import is_omlx_writer
+        if is_omlx_writer(_stripped_model_id):
+            raise ModelLoaderError(
+                f"{_stripped_model_id} is run by oMLX: it loads through "
+                "request_slot, not load_llm. Pick a transformers model for a "
+                "standalone script."
+            )
 
         # S1 platform-portability (2026-07-10): resolve the EXPLICIT runtime
         # policy (None = the nv50 16 GB baseline). policy.device wins over the
@@ -1808,7 +1815,8 @@ def load_llm(
 
 
 def _stop_smalltide(why: str) -> None:
-    """End the Qwen4 writer's server, if this process ever started one.
+    """End the Qwen4 writer's server, if this process ever started one -- SmallTide,
+    or oMLX on a Mac, whose writer is that module's with another program behind it.
 
     Not keyed on the cache entry: a server that is still starting, or one whose
     call was abandoned, is in no entry and still holds 11 GB of the card. The
@@ -2210,11 +2218,11 @@ def request_slot(
                   if isinstance(model_id, str) else model_id)
     _early_row = _otr_catalog._by_repo_id().get(normalized) if isinstance(normalized, str) else None
     _early_backend = getattr(_early_row, "loader_backend", None)
-    # A Comfy-native writer (plan row 0n) and the SmallTide one are local but
+    # A Comfy-native writer (plan row 0n) and the two Qwen4 ones are local but
     # have no HF snapshot, so they take the no-HF normalization too; neither is
     # remote-dispatched below.
     if _early_backend in ("openrouter_http", "comfy_credits_http", "google_api_http",
-                          "comfy_textgen", "smalltide_http"):
+                          "comfy_textgen", "smalltide_http", "omlx_http"):
         normalized = _otr_catalog.validate_model_id(model_id)
         _hub_root = None
     else:
@@ -2293,10 +2301,11 @@ def request_slot(
     # gate, the pinned ComfyUI file instead of a snapshot, and ComfyUI's own
     # CLIP loader instead of load_llm.
     _native = getattr(_virtual_row, "loader_backend", None) == "comfy_textgen"
-    # THE SMALLTIDE WRITER takes the same path again, with its own three steps:
-    # no VRAM estimate (SmallTide fits its experts to the free memory it finds),
-    # its own pinned files, and a server started in place of a load.
+    # THE QWEN4 WRITERS (SmallTide, and oMLX on a Mac) take the same path again,
+    # with their own three steps: no VRAM estimate (the program manages its own
+    # memory), their own pinned files, and a server started in place of a load.
     _smalltide = getattr(_virtual_row, "loader_backend", None) == "smalltide_http"
+    _omlx = getattr(_virtual_row, "loader_backend", None) == "omlx_http"
 
     # Steps 3-5, HOISTED (A1, 2026-07-27): the context cap and THE policy
     # admission calculation, once, before every local-lane cache read and
@@ -2309,7 +2318,7 @@ def request_slot(
     ctx_verdict = _otr_catalog.resolve_context_cap(
         normalized, hub_root=_hub_root, context_pin=_context_pin,
     )
-    if not _native and not _smalltide:
+    if not _native and not _smalltide and not _omlx:
         _assert_policy_admits_vram(normalized, ctx_verdict, _policy)
 
         # Capability-gate architecture support before cache/download work. A
@@ -2348,6 +2357,9 @@ def request_slot(
         from ._otr_smalltide_install import ensure_installed
         ensure_installed(getattr(_policy, "device", ""),
                          cancel=raise_if_processing_interrupted)
+    elif _omlx:
+        from ._otr_omlx_backend import ensure_installed
+        ensure_installed(cancel=raise_if_processing_interrupted)
     # PASS THE PROGRESS BAR. auto_download_if_missing has accepted a
     # progress_pbar since it was written and forwards it into
     # snapshot_download as a tqdm_class, but NO caller ever supplied one --
@@ -2414,6 +2426,12 @@ def request_slot(
                 normalized, policy=_policy, context_verdict=ctx_verdict,
                 still_wanted=lambda: _current_cache_epoch() == _my_cache_epoch,
             )
+        elif _omlx:
+            from ._otr_omlx_backend import load_omlx_writer
+            cache_entry = load_omlx_writer(
+                normalized, policy=_policy, context_verdict=ctx_verdict,
+                still_wanted=lambda: _current_cache_epoch() == _my_cache_epoch,
+            )
         else:
             with _on_cuda_device(getattr(_policy, "device", "")):
                 cache_entry = load_llm(
@@ -2451,7 +2469,7 @@ def request_slot(
             "a model this orphaned call may still be using",
             slot, normalized,
         )
-        if _smalltide:
+        if _smalltide or _omlx:
             # No later teardown would find a server that is in no cache.
             cache_entry["model"].retire("its load was abandoned")
     return cache_entry

@@ -222,7 +222,14 @@ def _end_with_this_process(process):
 
 
 class _Server:
-    """One SmallTide process: started once, stopped once, never reused."""
+    """One writer program: started once, stopped once, never reused. What differs
+    between SmallTide and the Mac's oMLX (``_otr_omlx_backend``) is in the class
+    attributes and in ``_launch``, ``_is_ours``, ``_owns_port``, ``_ready`` and
+    ``_kill``."""
+
+    NAME = "SmallTide"
+    TAG = "OTR.smalltide"
+    FIRST_START = "a first start also packs the model, 18 GB, once"
 
     def __init__(self, device=""):
         self.device = device
@@ -246,18 +253,22 @@ class _Server:
         if process is not None:
             started = time.monotonic()
             if process.poll() is None:
-                process.kill()
+                self._kill(process)
             try:
                 process.wait(timeout=20)
-                log.info("[OTR.smalltide] server stopped (%s) in %.1f s", why,
+                log.info("[%s] server stopped (%s) in %.1f s", self.TAG, why,
                          time.monotonic() - started)
             except Exception as exc:  # noqa: BLE001 -- say it; the job may still end it
-                log.warning("[OTR.smalltide] the server (pid %s) did not stop: %s",
-                            process.pid, exc)
+                log.warning("[%s] the server (pid %s) did not stop: %s",
+                            self.TAG, process.pid, exc)
         elif not already:
-            log.debug("[OTR.smalltide] a start was called off (%s)", why)
+            log.debug("[%s] a start was called off (%s)", self.TAG, why)
         if release_job is not None:
             release_job()
+
+    @staticmethod
+    def _kill(process):
+        process.kill()
 
     def _log_tail(self) -> str:
         try:
@@ -329,37 +340,45 @@ class _Server:
                                          "starting")
                 code = process.poll()
                 if code is not None:
-                    raise SmallTideError("SmallTide ended with code %s while starting. Its "
-                                         "log (%s) ends: %s"
-                                         % (code, self._log_path, self._log_tail()))
-                if self._answers() and self._owns_port(process.pid):
+                    raise SmallTideError("%s ended with code %s while starting. Its log "
+                                         "(%s) ends: %s" % (self.NAME, code, self._log_path,
+                                                            self._log_tail()))
+                if self._answers() and self._owns_port(process.pid) and self._ready():
                     break
                 now = time.monotonic()
                 if now - started > _START_LIMIT_SECONDS:
-                    raise SmallTideError("SmallTide did not answer within %d minutes. Its "
-                                         "log (%s) ends: %s"
-                                         % (_START_LIMIT_SECONDS // 60, self._log_path,
-                                            self._log_tail()))
+                    raise SmallTideError("%s did not answer within %d minutes. Its log "
+                                         "(%s) ends: %s"
+                                         % (self.NAME, _START_LIMIT_SECONDS // 60,
+                                            self._log_path, self._log_tail()))
                 if now - said >= 15:
                     said = now
-                    log.info("[OTR.smalltide] still starting after %.0f s (a first start "
-                             "also packs the model, 18 GB, once)", now - started)
+                    log.info("[%s] still starting after %.0f s (%s)", self.TAG,
+                             now - started, self.FIRST_START)
                 time.sleep(_POLL_SECONDS)
         except BaseException:
             self.stop("start failed")
             raise
-        log.info("[OTR.smalltide] ready in %.1f s", time.monotonic() - started)
+        log.info("[%s] ready in %.1f s", self.TAG, time.monotonic() - started)
 
     def _answers(self) -> bool:
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=2)
         try:
             connection.request("GET", "/health")
             answer = json.loads(connection.getresponse().read() or b"{}")
-            return answer.get("status") == "ok" and answer.get("model") == _SERVED_MODEL
+            return self._is_ours(answer)
         except (OSError, ValueError, http.client.HTTPException):
             return False
         finally:
             connection.close()
+
+    @staticmethod
+    def _is_ours(answer) -> bool:
+        return answer.get("status") == "ok" and answer.get("model") == _SERVED_MODEL
+
+    def _ready(self) -> bool:
+        """SmallTide answers only once the model is loaded."""
+        return True
 
     def _owns_port(self, pid) -> bool:
         """The answer came from our process, not from another SmallTide."""
@@ -460,16 +479,18 @@ class _Stream:
                 kind, value = self._events.get(timeout=_POLL_SECONDS)
             except queue.Empty:
                 if not self._server.running():
-                    raise SmallTideError("SmallTide stopped while writing. Its log ends: %s"
-                                         % self._server._log_tail()) from None
+                    raise SmallTideError("%s stopped while writing. Its log ends: %s"
+                                         % (self._server.NAME,
+                                            self._server._log_tail())) from None
                 if time.monotonic() - last > _STALL_LIMIT_SECONDS:
-                    raise SmallTideError("SmallTide wrote nothing for %d seconds"
-                                         % _STALL_LIMIT_SECONDS) from None
+                    raise SmallTideError("%s wrote nothing for %d seconds"
+                                         % (self._server.NAME,
+                                            _STALL_LIMIT_SECONDS)) from None
                 continue
             last = time.monotonic()
             if kind == "error":
-                raise SmallTideError("SmallTide failed while writing (%s). Its log ends: %s"
-                                     % (value, self._server._log_tail()))
+                raise SmallTideError("%s failed while writing (%s). Its log ends: %s"
+                                     % (self._server.NAME, value, self._server._log_tail()))
             yield kind, value
             if kind == "finish":
                 return
@@ -547,6 +568,9 @@ class SmallTideAdapter:
     latched stop does not, and a full budget is filled exactly, so the writer's own
     halt classification reads the truth."""
 
+    SERVER = _Server
+    CONTEXT_CAP = WORKING_CONTEXT_CAP
+
     def __init__(self, tokenizer, device=""):
         from types import SimpleNamespace
         self.tokenizer = tokenizer
@@ -568,6 +592,9 @@ class SmallTideAdapter:
 
     # -- the server's life -------------------------------------------------- #
 
+    def _new_server(self):
+        return _Server(self._device)
+
     def ensure_running(self):
         """The server, started if it is not running. Refused once retired, so a call
         left over from a released writer can never take the card back."""
@@ -579,9 +606,9 @@ class SmallTideAdapter:
             if server is not None and server.running():
                 return server
             died = server is not None and not server._stopped
-            server = self._server = _Server(self._device)
+            server = self._server = self._new_server()
         if died:
-            log.warning("[OTR.smalltide] the server had died; starting it again")
+            log.warning("[%s] the server had died; starting it again", server.TAG)
         server.start()
         return server
 
@@ -627,8 +654,8 @@ class SmallTideAdapter:
         import torch
 
         if unsupported:
-            raise TypeError("SmallTideAdapter.generate() does not support %s"
-                            % ", ".join(sorted(unsupported)))
+            raise TypeError("%s.generate() does not support %s"
+                            % (type(self).__name__, ", ".join(sorted(unsupported))))
         if input_ids is None:
             raise TypeError("input_ids is required")
         ids = torch.as_tensor(input_ids).detach().to("cpu")
@@ -642,7 +669,7 @@ class SmallTideAdapter:
         if int(num_beams or 1) != 1:
             raise ValueError("beam search is not supported (num_beams=%r)" % num_beams)
         if float(min_p or 0.0) > 0.0:
-            raise ValueError("SmallTide has no min_p; pass 0 (got %r)" % min_p)
+            raise ValueError("%s has no min_p; pass 0 (got %r)" % (self.SERVER.NAME, min_p))
         if max_new_tokens is None or int(max_new_tokens) < 1:
             raise ValueError("max_new_tokens must be a positive int")
         prompt = [int(t) for t in ids[0].tolist()]
@@ -668,7 +695,7 @@ class SmallTideAdapter:
                 streamer.end()
             return output.tensor()
         except BaseException as exc:
-            log.warning("[OTR.smalltide] generate() stopped by %s: %s",
+            log.warning("[%s] generate() stopped by %s: %s", self.SERVER.TAG,
                         type(exc).__name__, exc)
             if not isinstance(exc, Exception):
                 # Cancel. Nobody will release the writer after it, so free the card now.
@@ -699,10 +726,11 @@ class SmallTideAdapter:
             body = {
                 "prompt": prompt_text + (schema.committed if schema is not None else written),
                 "max_tokens": output.remaining, "temperature": temperature,
-                "thinking_temperature": temperature, "top_p": top_p, "top_k": top_k,
+                "top_p": top_p, "top_k": top_k,
                 "repetition_penalty": repetition_penalty, "stream": True,
                 # A new draw each time: the same seed would repeat the refused text.
-                "seed": (seed + requests) % (2 ** 31)}
+                "seed": (seed + requests) % (2 ** 31),
+                **self._own_fields(temperature)}
             requests += 1
             reason, broke = None, False
             with _Stream(self.ensure_running(), body) as stream:
@@ -738,11 +766,11 @@ class SmallTideAdapter:
                     self._give_up(schema, len(prompt), output)
                 output.write(schema.fill())
             if reason not in (None, "stop", "length"):
-                raise SmallTideError("SmallTide ended a request with %r, which this "
-                                     "writer does not know" % (reason,))
+                raise SmallTideError("%s ended a request with %r, which this writer does "
+                                     "not know" % (self.SERVER.NAME, reason))
             if reason == "length" and output.count == before:
-                raise SmallTideError("SmallTide reached its context limit without writing "
-                                     "anything")
+                raise SmallTideError("%s reached its context limit without writing anything"
+                                     % self.SERVER.NAME)
         if schema is not None and schema.complete:
             wrong = schema.check()
             if wrong:
@@ -750,9 +778,14 @@ class SmallTideAdapter:
                                      "(%s); this is a bug in OTR" % wrong)
             output.end_of_text()
         seconds = max(1e-6, time.monotonic() - started)
-        log.info("[OTR.smalltide] wrote %d tokens in %.1f s (%.0f tok/s), %d request(s)%s",
-                 output.count, seconds, output.count / seconds, requests,
+        log.info("[%s] wrote %d tokens in %.1f s (%.0f tok/s), %d request(s)%s",
+                 self.SERVER.TAG, output.count, seconds, output.count / seconds, requests,
                  ", %d refused by the schema" % schema.tries_total if schema is not None else "")
+
+    @staticmethod
+    def _own_fields(temperature) -> dict:
+        """What this server's request has beyond the common ones."""
+        return {"thinking_temperature": temperature}
 
     def _before_special(self, piece):
         """``piece`` up to a control token, and whether it held one. A token mask never
@@ -763,15 +796,14 @@ class SmallTideAdapter:
                 return piece[: min(places)], True
         return piece, False
 
-    @staticmethod
-    def _compare_counts(ours, usage):
+    def _compare_counts(self, ours, usage):
         theirs = int(usage.get("prompt_tokens") or 0)
         if theirs and abs(theirs - ours) > 8:
-            log.warning("[OTR.smalltide] this prompt is %d tokens here and %d on the server; "
-                        "the tokenizer and the model files may not match", ours, theirs)
+            log.warning("[%s] this prompt is %d tokens here and %d on the server; the "
+                        "tokenizer and the model files may not match", self.SERVER.TAG,
+                        ours, theirs)
 
-    @staticmethod
-    def _give_up(schema, prompt_tokens, output):
+    def _give_up(self, schema, prompt_tokens, output):
         from ._otr_generation_budget import GenerationDegeneracyError
         raise GenerationDegeneracyError(
             "the Qwen4 writer could not continue this document inside its schema after %d "
@@ -779,7 +811,7 @@ class SmallTideAdapter:
             halt_reason="schema_unsatisfied", raw_completion=schema.committed,
             prompt_tokens=prompt_tokens, generated_tokens=output.count,
             requested_output_tokens=output.budget, effective_output_tokens=output.budget,
-            context_cap=WORKING_CONTEXT_CAP, ended_with_eos=False)
+            context_cap=self.CONTEXT_CAP, ended_with_eos=False)
 
 
 # --------------------------------------------------------------------------- #
@@ -791,22 +823,10 @@ _current = None
 _current_lock = threading.Lock()
 
 
-def load_smalltide_writer(model_id, *, policy=None, context_verdict=None,
-                          still_wanted=None):
-    """Start the server and return the cache entry OTR's generation factories consume.
-
-    ``still_wanted()`` is asked just before the start: a call that was abandoned while
-    its files were downloading must not take the card from the caller after it."""
+def start_as_current(adapter, still_wanted=None):
+    """Make ``adapter`` the one that may hold a server, and start it. Everything that
+    releases the writer finds it here, whichever program runs it."""
     global _current
-    if not is_smalltide_writer(model_id):
-        raise ValueError("%r is not the SmallTide writer id" % (model_id,))
-    from . import _otr_smalltide_install as install
-    from transformers import AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(
-        str(install.tokenizer_dir()), local_files_only=True, trust_remote_code=False)
-    device = str(getattr(policy, "device", "") or "").strip()
-    adapter = SmallTideAdapter(tokenizer, device)
     with _current_lock:
         if still_wanted is not None and not still_wanted():
             raise SmallTideError("this request for the Qwen4 writer was abandoned")
@@ -819,6 +839,24 @@ def load_smalltide_writer(model_id, *, policy=None, context_verdict=None,
         adapter.retire("its start failed")
         raise
     adapter._arm_idle_stop()
+
+
+def load_smalltide_writer(model_id, *, policy=None, context_verdict=None,
+                          still_wanted=None):
+    """Start the server and return the cache entry OTR's generation factories consume.
+
+    ``still_wanted()`` is asked just before the start: a call that was abandoned while
+    its files were downloading must not take the card from the caller after it."""
+    if not is_smalltide_writer(model_id):
+        raise ValueError("%r is not the SmallTide writer id" % (model_id,))
+    from . import _otr_smalltide_install as install
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(
+        str(install.tokenizer_dir()), local_files_only=True, trust_remote_code=False)
+    device = str(getattr(policy, "device", "") or "").strip()
+    adapter = SmallTideAdapter(tokenizer, device)
+    start_as_current(adapter, still_wanted)
     log.info("[OTR.smalltide] the min_p and repetition_penalty widgets do not apply to "
              "this writer; every other setting does")
     cap = min(int(getattr(context_verdict, "value", None) or WORKING_CONTEXT_CAP),

@@ -23,6 +23,7 @@ fits its own tier. Which one depends on which workflow you opened:
 | 24 GB NVIDIA (`otr_24gb_*`) | **Gemma 4 12B run by ComfyUI itself** (`comfy_native:gemma4-12b-int8-convrot`, about 12.1 GB download) |
 | 8 GB NVIDIA and the canonical | **Gemma 4 E2B run by ComfyUI itself** (`comfy_native:gemma4-e2b-it-int8-convrot`, about 5.2 GB download) |
 | 16 GB Mac, AMD | **one Qwen row** (`Qwen/Qwen3.5-4B`). Mac loads full (`none`). There is no `:nf4` picker entry. |
+| 24 GB Mac (`otr_mac24_*`) | **Qwen4-35B-A3B run by oMLX** (`omlx:qwen4-35b-a3b-mlx-24gb`, about 23.7 GB download). [Install oMLX first](#qwen4-on-a-24-gb-mac) |
 | Comfy Cloud cheap (`otr_cloud_low*`) | creative **Sonnet 5** (`anthropic/claude-sonnet-5`), tech **GPT 5.6 Luna** (`openai/gpt-5.6-luna`) |
 | Comfy Cloud deluxe (`otr_cloud_deluxe_3act`) | creative **Sonnet 5** (`anthropic/claude-sonnet-5`), tech **GPT 5.6 Luna** (`openai/gpt-5.6-luna`) |
 | Google, your own key (`otr_google_still`) | creative **Gemini Flash** (`gemini-flash-latest`), tech **Gemini Flash-Lite** (`gemini-flash-lite-latest`) |
@@ -62,7 +63,7 @@ is still in the 16 GB dropdown, and it is the one to pick there if you have no
 room for Qwen4. On an 8 GB card the E2B turned a one-act writing phase from 6.5
 minutes into 1.9.
 
-**Mac and AMD stay on `Qwen/Qwen3.5-4B`** until the ComfyUI-native writer is
+**A 16 GB Mac and AMD stay on `Qwen/Qwen3.5-4B`** until the ComfyUI-native writer is
 proven on that hardware. Qwen is the writer every Mac episode used, and the AMD
 workflow ships it too -- though [MACHINES.md](MACHINES.md) marks this writer's
 AMD cell `?`, because the Radeon tester's artifacts attest the engines that emit
@@ -100,7 +101,8 @@ headroom for a larger creative one.
 This is the advertised list, exactly as the dropdown spells it. You can still
 pick any of them. What the workflows *ship*: the ComfyUI-native Gemma 4 E2B on
 8 GB NVIDIA and in the canonical, Qwen4-35B-A3B on 16 GB NVIDIA, the
-ComfyUI-native Gemma 4 12B on 24 GB, and Qwen 3.5 4B on Mac and AMD.
+ComfyUI-native Gemma 4 12B on 24 GB, Qwen4-35B-A3B again on a 24 GB Mac, and
+Qwen 3.5 4B on a 16 GB Mac and AMD.
 
 | What the dropdown says | Download | Fits | Licence | Worth knowing |
 |---|---|---|---|---|
@@ -108,6 +110,7 @@ ComfyUI-native Gemma 4 12B on 24 GB, and Qwen 3.5 4B on Mac and AMD.
 | `comfy_native:gemma4-e4b-it-int8-convrot` | 8.1 GB | not rated (run by ComfyUI itself) | Apache 2.0 | The same path, a size up: ~84 tok/s on an RTX 5080, one episode. No workflow ships it. |
 | `comfy_native:gemma4-12b-int8-convrot` | 12.1 GB | not rated (run by ComfyUI itself) | Apache 2.0 | **The 24 GB NVIDIA writer**, and the 16 GB one until 2026-12-30. Gemma 4 12B run by ComfyUI itself: ~41 tok/s on an RTX 5080, four times the NF4 row below, ~13.5 GB peak -- too big for an 8 GB card. Works inside ComfyUI only. |
 | `smalltide:qwen4-35b-a3b-nvfp4` | 47.7 GB, plus 18.2 GB written on first start | not rated (run by SmallTide) | Apache 2.0 | **The 16 GB NVIDIA writer.** Qwen4-35B-A3B, by far the largest writer that runs on a 16 GB card. [How it works and what it needs](#the-qwen4-writer-and-the-program-that-runs-it). |
+| `omlx:qwen4-35b-a3b-mlx-24gb` | 23.7 GB | not rated (run by oMLX) | Omko Open Model License 1.0: free below 10 million US dollars of yearly revenue | **The 24 GB Mac writer.** The same Qwen4-35B-A3B in a build made for Macs. [What it needs](#qwen4-on-a-24-gb-mac). |
 | `Qwen/Qwen3.5-4B` | 9.3 GB | `mac16-tight` `nv8-nf4` `nv16` `nv24` | Apache 2.0 | **The one Qwen**, and the Mac and AMD default. NVIDIA loads NF4 (`nv8-nf4`). Mac / CPU load full (`mac16-tight`). There is no second Qwen row. |
 | `unsloth/Llama-3.2-3B-Instruct` | 6.4 GB | `mac16` `nv8` `nv16` `nv24` | Llama 3.2 Community | **The no-quantization row.** It is the one to pick if your machine has no `bitsandbytes` -- AMD above all. Nobody has published an episode with it yet. |
 | `mistralai/Mistral-Nemo-Instruct-2407` | 24.5 GB | `nv16-nf4` `nv24-nf4` | Apache 2.0 | Not what any workflow ships -- an earlier writer, still proven on 16 GB+ NVIDIA, and the pack's audio regression baseline. |
@@ -144,7 +147,7 @@ and the tooltip lists every writer like this:
 | `gated` | Needs a Hugging Face account and an accepted licence before it will download. |
 | A missing tag | Do not pick it on that machine. Mistral-Nemo's `fits nv16-nf4 nv24-nf4` has no `nv8`, so an 8 GB card should leave it alone. |
 | `fit not rated` | The ComfyUI-native rows. The tags do not rate them; the table above says where each was proven. |
-| `run by SmallTide` | The Qwen4 row. Its line says in words what it needs. |
+| `run by SmallTide`, `run by oMLX` | The two Qwen4 rows. Each line says in words what it needs. |
 
 **The size is the download everywhere; the fit tags are the part that changes
 by machine.** On NVIDIA the pack loads these models 4-bit, so a 24 GB download
@@ -167,8 +170,9 @@ The recorded result of running `google/gemma-4-E2B-it` on a 16 GB Mac is out of
 memory. On a Mac that is a hard reboot, not a failed render. Leave it off a
 Mac workflow even though the dropdown still lists it.
 
-**On a Mac, use the Mac workflows' writer.** `Qwen/Qwen3.5-4B` is what the Mac
-workflows ship with and what every episode published on an M4 used. The
+**On a Mac, use the Mac workflows' writer.** `Qwen/Qwen3.5-4B` is what the 16 GB
+Mac workflows ship with and what every episode published on an M4 used. A Mac with
+24 GB can run [Qwen4](#qwen4-on-a-24-gb-mac) instead. The
 canonical's ComfyUI-native writer does run on a Mac, on the CPU, at about one
 token a second.
 
@@ -218,6 +222,46 @@ Deleting the three folders removes it completely.
 `OTR_SMALLTIDE_DIR` to the folder holding your `smalltide-cli` before starting
 ComfyUI. On a machine that cannot run it, the run stops before any download and
 says why. Nothing is substituted.
+
+### Qwen4 on a 24 GB Mac
+
+`omlx:qwen4-35b-a3b-mlx-24gb` is the same model for a Mac with Apple Silicon and
+24 GB of memory or more. Omko packed it for Macs, and
+[oMLX](https://github.com/jundot/omlx), a free Apache 2.0 program, runs it. The
+`otr_mac24_*` workflows select it.
+
+**You install oMLX once.** In Terminal:
+
+```
+brew install omlx
+```
+
+The oMLX app from its own site works too. The pack looks for either and needs
+version 0.8.5 or newer. Without it, the run stops before any download and says
+this.
+
+| | |
+|---|---|
+| Needs | Apple Silicon, 24 GB of memory, oMLX 0.8.5 or newer, about 25 GB of disk |
+| Measured | M6 Mac mini with 24 GB, 2026-12-30: 40 to 45 tokens a second, about 15 GB of memory, 15 to 60 s to start |
+| First use | Downloads 23.7 GB. A complete copy you already have in oMLX's own model folder is used where it is |
+
+**The pack runs its own copy of the server.** It starts oMLX on this computer only
+(`127.0.0.1`), with its own settings, and stops it when the script is done, before
+the voices and pictures need the memory, on Cancel, and after two minutes without
+work. An oMLX you run yourself is never touched, and neither are its settings.
+
+**Close other programs first.** While the script is being written about a tenth of a
+24 GB Mac's memory is left. If an oMLX of your own holds a model at the same time,
+unload it first: two do not fit.
+
+`min_p`, `repetition_penalty`, the Quant choice and `llm_vram_ceiling_gb` do not
+apply to it.
+
+**The license is the maker's own**, the Omko Open Model License 1.0: free,
+commercial use included, while your yearly revenue is below 10 million US dollars.
+The pack downloads the model to your Mac from its maker, and the license file comes
+with it. [What it says, in short](model-license-omko-ai--qwen4-35b-a3b-applesilicon-24gb-mlx.md).
 
 ---
 

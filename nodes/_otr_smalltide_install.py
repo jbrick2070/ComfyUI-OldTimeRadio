@@ -338,10 +338,11 @@ def verified_executable() -> Path:
     return path
 
 
-def _missing_files() -> list:
-    """``(repo, revision, name, size, sha256, destination)`` for every absent file."""
+def _missing_files(groups=None) -> list:
+    """``(repo, revision, name, size, sha256, destination)`` for every absent file.
+    ``groups`` is ``(repo, revision, files, folder)`` each; this writer's by default."""
     missing = []
-    for repo, revision, files, folder in (
+    for repo, revision, files, folder in groups or (
             (MODEL_REPO, MODEL_REVISION, MODEL_FILES, model_dir()),
             (DRAFT_REPO, DRAFT_REVISION, DRAFT_FILES, draft_dir())):
         for name, size, sha in files:
@@ -521,10 +522,19 @@ def ensure_installed(device="", *, cancel=None):
         _install_runtime(cancel)
     if not missing:
         return
+    download(missing, model_dir().parent, cancel=cancel)
+    if _missing_files():
+        raise SmallTideInstallError("the Qwen4 writer's files are still incomplete after the "
+                                    "download; press Run again to resume it")
 
+
+def download(missing, base: Path, *, cancel=None):
+    """Fetch and verify every ``_missing_files`` item. ``base`` is the LLM folder they
+    go under; what is on its way sits beside them, so it moves without a copy."""
     from ._otr_visual_asset_download import fetch_verified
-    log.info("[OTR.smalltide] first use of the Qwen4 writer: downloading %d files, %.1f GB "
-             "(Apache 2.0), into %s", len(missing), total / 1e9, model_dir().parent)
+    total = sum(item[3] for item in missing)
+    log.info("[OTR.smalltide] first use of the Qwen4 writer: downloading %d files, %.1f GB, "
+             "into %s", len(missing), total / 1e9, base)
     try:
         from comfy.utils import ProgressBar
         bar = ProgressBar(1000)
@@ -541,16 +551,13 @@ def ensure_installed(device="", *, cancel=None):
                 log.info("[OTR.smalltide] DOWNLOAD %s bytes=%d/%d, all files %.1f/%.1f GB",
                          _name, done, expected, (_before + done) / 1e9, total / 1e9)
 
-        staging = model_dir().parent / ".otr-download" / repo.split("/", 1)[1]
+        staging = base / ".otr-download" / repo.split("/", 1)[1]
         fetch_verified({"repo_id": repo, "filename": name}, destination,
                        {"commit": revision, "size": size, "sha256": sha},
                        fetch=_fetch_from_hub(staging), cancel=cancel, progress=progress)
         # Published by a hard link, so this frees the name and not the bytes.
         (staging / name).unlink(missing_ok=True)
         done_before += size
-    if _missing_files():
-        raise SmallTideInstallError("the Qwen4 writer's files are still incomplete after the "
-                                    "download; press Run again to resume it")
-    shutil.rmtree(model_dir().parent / ".otr-download", ignore_errors=True)
+    shutil.rmtree(base / ".otr-download", ignore_errors=True)
     if bar is not None:
         bar.update_absolute(1000)

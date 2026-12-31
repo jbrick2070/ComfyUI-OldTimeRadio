@@ -53,6 +53,7 @@ LANE_BY_LOADER_BACKEND: dict[str, str] = {
     "comfy_textgen": LANE_TRANSFORMERS,
     # The same meaning for the SmallTide writer: this machine runs it.
     "smalltide_http": LANE_TRANSFORMERS,
+    "omlx_http": LANE_TRANSFORMERS,
 }
 
 _DEVICES = ("cuda", "cpu", "mps")

@@ -110,7 +110,9 @@ def card_for_profile(profile: dict) -> Card:
         brand, tier = "NVIDIA", "%d GB%s" % (gb, "+" if gb >= 24 else "")
     elif vendor == "apple":
         mac = re.search(r"mac(\d+)", pid)
-        brand, tier = "MAC", ("%s GB" % mac.group(1)) if mac else "APPLE SILICON"
+        brand = "MAC"
+        tier = ("%s GB%s" % (mac.group(1), "+" if int(mac.group(1)) >= 24 else "")
+                if mac else "APPLE SILICON")
     elif vendor == "amd":
         brand, tier = "AMD", "RADEON"
     elif vendor == "none" and "cloud" in pid:

@@ -508,6 +508,8 @@ def _resolve_slot(inputs, slot, custom, kind):
 #: ``_otr_smalltide_backend.MODEL_ID``, spelled here because this file loads with
 #: no package around it (its isolation tests); a test holds the two together.
 _SMALLTIDE_WRITER = "smalltide:qwen4-35b-a3b-nvfp4"
+#: ``_otr_omlx_backend.MODEL_ID``, the same way.
+_OMLX_WRITER = "omlx:qwen4-35b-a3b-mlx-24gb"
 
 
 def _native_writer_lookup():
@@ -660,6 +662,7 @@ def plan_prompt(prompt, unique_id, *, resolve_video, freeze_video,
     downloads. Mixed replay/live writers behind one validator are ambiguous.
     """
     result = {"engines": set(), "writer_models": set(), "smalltide_device": None,
+              "omlx_writer": False,
               "skipped": [], "replay": False}
     if unique_id is None or not str(unique_id).strip():
         result["skipped"].append("legacy call without live prompt context")
@@ -704,6 +707,8 @@ def plan_prompt(prompt, unique_id, *, resolve_video, freeze_video,
                 if picked.split(" ", 1)[0] == _SMALLTIDE_WRITER:
                     device = inputs.get("llm_device")
                     result["smalltide_device"] = device if isinstance(device, str) else ""
+                elif picked.split(" ", 1)[0] == _OMLX_WRITER:
+                    result["omlx_writer"] = True
                 elif picked.strip():
                     picks.append(picked)
             elif picked is not None:
@@ -1845,6 +1850,11 @@ def ensure_prompt_visual_assets(prompt, unique_id):
         from ._otr_smalltide_install import ensure_installed
         ensure_installed(resolve_device(plan["smalltide_device"], fallback="cuda"),
                          cancel=model_management.throw_exception_if_processing_interrupted)
+    if plan["omlx_writer"]:
+        from comfy import model_management
+        from ._otr_omlx_backend import ensure_installed as ensure_omlx_installed
+        ensure_omlx_installed(
+            cancel=model_management.throw_exception_if_processing_interrupted)
     engines = plan["engines"] & _COVERED
     writer_models = set(plan.get("writer_models") or ())
     if not engines and not writer_models:

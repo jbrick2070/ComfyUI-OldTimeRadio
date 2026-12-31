@@ -36,6 +36,8 @@ NATIVE_12B = "comfy_native:gemma4-12b-int8-convrot"
 #: The 16 GB NVIDIA writer since 2026-12-30 (operator: "Make Qwen4-35B-A3B the
 #: default writer for ALL NVIDIA 16 GB paths"). Other tiers keep theirs.
 QWEN4 = "smalltide:qwen4-35b-a3b-nvfp4"
+#: The 24 GB Mac writer: the same Qwen4, run by oMLX. The 16 GB Mac keeps SMALL.
+QWEN4_MAC = "omlx:qwen4-35b-a3b-mlx-24gb"
 STALE = (
     "Qwen/Qwen2.5-14B",
     "Qwen/Qwen2.5-14B-Instruct",
@@ -146,6 +148,9 @@ def test_shipping_writer_split_is_one_writer_for_each_tier():
         elif pid.startswith("otr_8gb_"):
             assert creative == NATIVE, pid
             assert technical == NATIVE, pid
+        elif pid.startswith("otr_mac24_"):
+            assert creative == QWEN4_MAC, pid
+            assert technical == QWEN4_MAC, pid
         elif pid.startswith(("otr_mac16_", "otr_amd_")):
             assert creative == SMALL, pid
             assert technical == SMALL, pid
@@ -192,6 +197,9 @@ def test_shipping_variant_widgets_carry_the_live_label():
             assert SMALL not in text, pid
         elif pid.startswith("otr_8gb_"):
             assert native_label in text, pid
+            assert SMALL not in text, pid
+        elif pid.startswith("otr_mac24_"):
+            assert QWEN4_MAC in text, pid
             assert SMALL not in text, pid
         else:
             assert qwen_label in text, pid

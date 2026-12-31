@@ -253,6 +253,7 @@ _GROUPS = (
     ("otr_16gb_", "16 GB NVIDIA"),
     ("otr_24gb_", "24 GB NVIDIA"),
     ("otr_mac16_", "Apple Silicon (16 GB)"),
+    ("otr_mac24_", "Apple Silicon (24 GB)"),
     ("otr_amd_", "AMD / ROCm"),
     ("otr_cloud_", "Cloud"),
     ("otr_google_", "Cloud"),
@@ -267,7 +268,7 @@ def _group(profile_id: str) -> str:
 
 
 _ORDER = ["8 GB NVIDIA", "16 GB NVIDIA", "24 GB NVIDIA", "Apple Silicon (16 GB)",
-          "AMD / ROCm", "Cloud", "Any machine"]
+          "Apple Silicon (24 GB)", "AMD / ROCm", "Cloud", "Any machine"]
 
 
 #: ENGINE -> the third-party ComfyUI node pack it needs, and whether its weights
@@ -349,6 +350,8 @@ def render() -> str:
     A("| 16 GB NVIDIA and up (RTX 5080, 3090, 4090) | an `otr_16gb_*` workflow; "
       "`otr_24gb_foley` targets a 24 GB card |")
     A("| Apple Silicon, 16 GB | an `otr_mac16_*` workflow |")
+    A("| Apple Silicon, 24 GB and up | an `otr_mac24_*` workflow, once oMLX is installed "
+      "(see apple/WRITERS.md); every `otr_mac16_*` one runs there too |")
     A("| AMD / ROCm | `otr_amd_still` -- PROVEN end to end on a Radeon AI PRO R9700 "
       "under ROCm 7.2 (see apple/ROCM.md) |")
     A("| no GPU, or not sure | `otr_canonical` -- it resolves the device at run time |")

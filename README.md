@@ -184,6 +184,7 @@ pressing **Run** is the whole path.
 | NVIDIA, 10 to 15 GB | Minutes. The defaults are proven both above and below you, so run the canonical as shipped. No pre-set workflow exists for this class yet. |
 | NVIDIA, 8 GB | Minutes for the canonical (21 on an RTX 4060 laptop). Every 8 GB workflow published from a clean Node Manager install on 2026-09-27; the LTX 2.5 lanes run here too, in hours rather than minutes. Measured times are under [A workflow pre-set for your machine](#a-workflow-pre-set-for-your-machine). |
 | Apple Silicon, 16 GB | **It runs.** Every Mac workflow published a finished episode on a 16 GB M4 on 2026-09-13 -- the writer is Qwen3.5-4B, unquantized. Open an `otr_mac16_*` workflow: the canonical now ships the ComfyUI-native writer, which is not yet proven on a Mac. Tens of minutes. Read [apple/MAC.md](apple/MAC.md) first anyway: memory is unified, so an out-of-memory here can reboot the machine, and the fit has no margin for anything else running. |
+| Apple Silicon, 24 GB or more | Everything the 16 GB Mac runs, plus a bigger writer: the `otr_mac24_*` workflows use Qwen4-35B-A3B through oMLX, which you [install once](apple/WRITERS.md#qwen4-on-a-24-gb-mac). On an M6 Mac mini it wrote a three-scene script in four and a half minutes (2026-12-30). |
 | No GPU at all | About twenty minutes, and it works -- measured, not assumed. Start ComfyUI with `--cpu`. |
 | AMD | **It runs.** First full episode off a Radeon on 2026-09-14 -- RDNA4 (R9700), Ubuntu 24.04, ROCm 7.2, clean pass. Still tier only, and RDNA3 / Windows / 8 GB are untested. [apple/ROCM.md](apple/ROCM.md) has the receipt and what is still open. |
 
@@ -532,7 +533,9 @@ a separate program the pack downloads, starts and stops itself. It needs Windows
 and an RTX 30 series or newer card; on Linux pick
 `comfy_native:gemma4-12b-int8-convrot` in both writer dropdowns.
 [apple/WRITERS.md](apple/WRITERS.md#the-qwen4-writer-and-the-program-that-runs-it)
-has the details.
+has the details. A Mac with 24 GB can run the same model: the `otr_mac24_*`
+workflows use it through [oMLX](https://github.com/jundot/omlx), a free program you
+[install once](apple/WRITERS.md#qwen4-on-a-24-gb-mac), and it is a 23.7 GB download.
 [apple/MACHINES.md](apple/MACHINES.md) says which other writers fit
 your machine, and the pack refuses before downloading if you pick one that
 will not.
@@ -639,7 +642,8 @@ what kind it is; the first three are ComfyUI registered folders that
   Audio 3 with its text encoder -- go in ComfyUI's own `text_encoders` and
   `checkpoints` folders, like any other ComfyUI model.
 - **The Qwen4 writer** of the 16 GB workflows lands in the same LLM folder, as
-  `Qwen4-35B-A3B-NVFP4`, `Qwen4-35B-A3B-Dflash2` and `smalltide-runtime`.
+  `Qwen4-35B-A3B-NVFP4`, `Qwen4-35B-A3B-Dflash2` and `smalltide-runtime`. The
+  24 GB Mac's is one folder there, `Qwen4-35B-A3B-AppleSilicon-24GB-MLX`.
 - **Other writers** (Qwen and the rest) land as ordinary files in
   **`LLM/<org>--<name>/`** under your LLM folder. No symlinks, so Windows never
   asks for Developer Mode; a copy already in the Hugging Face cache keeps working.
@@ -921,8 +925,9 @@ added.
 The pack is [MIT](LICENSE). It is built on ComfyUI and the open-weight LTX, Wan,
 HuMo, AnimateDiff, Z-Image-Turbo, Lumina, Kokoro, Stable Audio,
 Qwen and Gemma ecosystems, plus the optional MOSS-Image, Chatterbox, Bark,
-MusicGen and IndexTTS2 engines, and SmallTide with RadixArk's Qwen4 build for the
-16 GB writer -- thanks to all of their authors. The workflows
+MusicGen and IndexTTS2 engines, SmallTide with RadixArk's Qwen4 build for the
+16 GB writer, and oMLX with Omko's Qwen4 build for the 24 GB Mac -- thanks to all
+of their authors. The workflows
 and recipes the lanes follow are credited by name, with links, in
 [Workflow sources and acknowledgments](#workflow-sources-and-acknowledgments).
 

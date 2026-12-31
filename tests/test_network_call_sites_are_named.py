@@ -69,6 +69,9 @@ NETWORK_CALLERS = {
         "talks to the SmallTide server this pack starts, on 127.0.0.1 only: a "
         "health check and one streamed completion. It needs the raw connection, "
         "because closing it is what stops a generation midway"),
+    "nodes/_otr_omlx_backend.py": (
+        "asks the oMLX server this pack starts on a Mac, on 127.0.0.1 only, to "
+        "load its model; everything else goes through the module above"),
 }
 
 

@@ -11,6 +11,19 @@ workflows/otr_mac16_video.json        ltx098 video diffusion
 workflows/otr_mac16_animatediff.json  SD 1.5 motion from the prompt
 ```
 
+A Mac with 24 GB or more has four of its own. They are the same four with a much
+bigger writer, Qwen4-35B-A3B, which needs
+[oMLX installed first](WRITERS.md#qwen4-on-a-24-gb-mac):
+
+```
+workflows/otr_mac24_low.json
+workflows/otr_mac24_still.json
+workflows/otr_mac24_video.json
+workflows/otr_mac24_animatediff.json
+```
+
+The 16 GB graphs run on a bigger Mac too, and need nothing installed.
+
 Start with `otr_mac16_low` if you want the fastest proof that it works at all.
 Each is the canonical with Mac-appropriate dropdowns already saved. The
 canonical itself also runs, but its writer runs on the CPU here, at about one
@@ -41,8 +54,9 @@ This is why the Mac column is conservative, and why lanes that merely *fit* on a
 
 Counter-intuitive but consistently true: the lane most likely to push a 16 GB Mac
 over is the language model writing the script, not anything that draws pixels.
-The Mac graph enforces a **10 GB ceiling** on it for that reason, and ships
-`Qwen/Qwen3.5-4B` unquantized.
+The 16 GB Mac graphs enforce a **10 GB ceiling** on it for that reason, and ship
+`Qwen/Qwen3.5-4B` unquantized. The 24 GB graphs' writer holds about 15 GB while it
+writes, and is gone before the voices and pictures start.
 
 **Close other applications before a run.** A browser with many tabs is a real
 factor on a 16 GB machine, and it is the cheapest thing you can change.

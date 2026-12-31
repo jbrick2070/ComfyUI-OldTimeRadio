@@ -87,6 +87,7 @@ THINKING_SUPPRESSED_IDS = frozenset({
     "Qwen/Qwen3.5-4B",
     "Qwen/Qwen3.8-27B",
     "RadixArk/Qwen4-35B-A3B-NVFP4",     # tokenizer-compat/chat_template.jinja
+    "omko-ai/Qwen4-35B-A3B-AppleSilicon-24GB-MLX",      # the same template file
 })
 
 

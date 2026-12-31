@@ -97,6 +97,9 @@ ALLOWED_EXECUTABLES = {
     # The one program the pack also INSTALLS. _otr_smalltide_install pins the
     # exact file by SHA-256 and hashes it again before every start.
     "smalltide-cli": "the Qwen4 writer's server, on 127.0.0.1 only",
+    # Installed by the user, under the name Homebrew or its Mac app gives it.
+    "omlx": "the Qwen4 writer's server on a Mac, on 127.0.0.1 only",
+    "omlx-cli": "the same, from the oMLX Mac app",
 }
 
 #: basename PREFIX -> why. For tools whose PACKAGING puts a version or a

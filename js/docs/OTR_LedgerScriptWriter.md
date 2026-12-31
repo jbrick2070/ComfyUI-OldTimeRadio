@@ -136,6 +136,7 @@ Writers -- download size and where each fits:
 - comfy_native:gemma4-e4b-it-int8-convrot: about 8.1 GB; run by ComfyUI itself; fit not rated by these tags
 - comfy_native:gemma4-12b-int8-convrot: about 12.1 GB; run by ComfyUI itself; fit not rated by these tags
 - smalltide:qwen4-35b-a3b-nvfp4: about 47.7 GB; plus 18.2 GB written on first start; run by SmallTide, a separate program the pack downloads and runs; needs Windows x64, an NVIDIA RTX 30 series or newer card with 16 GB, and about 16 GB of free system memory; min_p and repetition_penalty do not apply
+- omlx:qwen4-35b-a3b-mlx-24gb: about 23.7 GB; run by oMLX, a separate free program you install once (brew install omlx); needs a Mac with Apple Silicon and 24 GB of memory; min_p and repetition_penalty do not apply
 nv8 / nv16 / nv24: fits an NVIDIA card of that many GB at full precision; -nf4: only as a 4-bit load; mac16: a 16 GB Apple Silicon Mac; -tight: fits with nothing to spare. Sizes are the one-time download, not the memory it uses while running.
 
 **Writer - structure** (`technical_model`) -- a choice from the dropdown.
@@ -154,6 +155,7 @@ Writers -- download size and where each fits:
 - comfy_native:gemma4-e4b-it-int8-convrot: about 8.1 GB; run by ComfyUI itself; fit not rated by these tags
 - comfy_native:gemma4-12b-int8-convrot: about 12.1 GB; run by ComfyUI itself; fit not rated by these tags
 - smalltide:qwen4-35b-a3b-nvfp4: about 47.7 GB; plus 18.2 GB written on first start; run by SmallTide, a separate program the pack downloads and runs; needs Windows x64, an NVIDIA RTX 30 series or newer card with 16 GB, and about 16 GB of free system memory; min_p and repetition_penalty do not apply
+- omlx:qwen4-35b-a3b-mlx-24gb: about 23.7 GB; run by oMLX, a separate free program you install once (brew install omlx); needs a Mac with Apple Silicon and 24 GB of memory; min_p and repetition_penalty do not apply
 nv8 / nv16 / nv24: fits an NVIDIA card of that many GB at full precision; -nf4: only as a 4-bit load; mac16: a 16 GB Apple Silicon Mac; -tight: fits with nothing to spare. Sizes are the one-time download, not the memory it uses while running.
 
 **Cloud writer - OpenRouter A** (`openrouter_slot_a_model`) -- a choice from the dropdown.

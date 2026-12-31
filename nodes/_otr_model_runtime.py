@@ -130,6 +130,18 @@ class SmallTideBackend:
         _otr_model_loader.unload_llm()
 
 
+class OmlxBackend(SmallTideBackend):
+    """The Qwen4 writer on a Mac, run by oMLX."""
+
+    def load(self, repo_id: str, row: Any, policy: Any = None) -> dict[str, Any]:
+        from . import _otr_model_catalog as catalog
+        from ._otr_omlx_backend import ensure_installed, load_omlx_writer
+        ensure_installed(cancel=_otr_model_loader.raise_if_processing_interrupted)
+        return load_omlx_writer(
+            repo_id, policy=policy, context_verdict=catalog.resolve_context_cap(
+                repo_id, context_pin=catalog._hard_vram_context_limit()))
+
+
 class TransformersSafetensorsBackend(_LegacyTransformersBackendBase):
     """Adapter for the `transformers_safetensors` backend literal.
 
@@ -218,6 +230,8 @@ BACKENDS_BY_KEY: dict[str, Any] = {
     "comfy_textgen": ComfyTextgenBackend(),
     # Local, in a SmallTide process this pack starts and stops.
     "smalltide_http": SmallTideBackend(),
+    # The same on a Mac, in an oMLX process this pack starts and stops.
+    "omlx_http": OmlxBackend(),
 }
 
 

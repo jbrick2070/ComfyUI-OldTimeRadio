@@ -78,7 +78,9 @@ MACHINES = (
               "`comfy_native:gemma4-12b-int8-convrot` in both writer dropdowns: "
               "the writer this one ships needs Windows and an RTX 30 series card or newer"},
     {"key": "mac16", "label": "Mac 16 GB", "workflow": "otr_mac16_video",
-     "blurb": "Apple Silicon, unified memory"},
+     "blurb": "Apple Silicon, unified memory. With 24 GB or more, "
+              "`workflows/otr_mac24_video.json` has a bigger writer, and needs "
+              "[oMLX installed first](WRITERS.md#qwen4-on-a-24-gb-mac)"},
     {"key": "amd", "label": "AMD ROCm", "workflow": "otr_amd_still",
      "blurb": "Windows or Linux -- and read \u0022What the words mean\u0022 at the foot of this page before trusting any AMD cell"},
     {"key": "cpu", "label": "CPU only", "workflow": "otr_cloud_low",
@@ -373,7 +375,7 @@ def writer_rows() -> list:
     rows = []
     for m in cat._active_curated_models():
         provider = getattr(m, "provider", "local")
-        if provider in ("comfy_native", "smalltide"):
+        if provider in ("comfy_native", "smalltide", "omlx"):
             # Plan row 0n: listed here once an episode qualifies it on a
             # machine class; until then its tooltip line claims none either.
             continue

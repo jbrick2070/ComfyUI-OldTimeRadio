@@ -130,12 +130,12 @@ artifact supports, not what a model card claims. KV cache is not free.
 
 | Field | Meaning |
 |---|---|
-| `repo_id` | Dropdown identity. Hugging Face `org/name`, a `comfy_native:` id for a writer ComfyUI runs itself, or a `smalltide:` id for one SmallTide runs. A `:nf4` suffix is a retired alias for validation only -- it is not a COMBO row. |
+| `repo_id` | Dropdown identity. Hugging Face `org/name`, a `comfy_native:` id for a writer ComfyUI runs itself, or a `smalltide:` or `omlx:` id for one SmallTide or oMLX runs. A `:nf4` suffix is a retired alias for validation only -- it is not a COMBO row. |
 | `hf_repo_id` | Real Hugging Face repo when `repo_id` is an alias (and the repo that holds a Comfy-native writer's file). Empty means `repo_id` is the HF id. |
 | `implied_quant_policy` | When set (`none` / `bnb_nf4` / `platform`), the pick owns Quant. `platform` is what Qwen uses (NF4 on NVIDIA, full elsewhere). Empty means the widget still decides. |
 | `requires_auth` | Whether Hugging Face actually gates it. Measure it; do not copy the previous row. |
-| `loader_backend` | Dispatch key. `transformers_safetensors` for an ordinary causal LM; `comfy_textgen` for a writer ComfyUI runs itself; `smalltide_http` for one SmallTide runs. |
-| `provider` | `local` (transformers), `comfy_native` (ComfyUI's own loader, still local), `smalltide` (a program on this machine, still local), or a cloud provider. |
+| `loader_backend` | Dispatch key. `transformers_safetensors` for an ordinary causal LM; `comfy_textgen` for a writer ComfyUI runs itself; `smalltide_http` for one SmallTide runs; `omlx_http` for one oMLX runs. |
+| `provider` | `local` (transformers), `comfy_native` (ComfyUI's own loader, still local), `smalltide` or `omlx` (a program on this machine, still local), or a cloud provider. |
 | `vram_fit_tier` | Honesty at choose-time. |
 | `approx_safetensors_gb` | The basis the fit tags and VRAM estimates are computed from, written as a download size. It is not the download on every row; the tooltip's size comes from the measured bytes in `_MEASURED_DOWNLOAD_BYTES` -- add your row there too. |
 
@@ -212,6 +212,14 @@ What such a writer must get right, because nothing else will:
    when our process owns that port.
 4. **The program is a pinned download.** Its hash is checked before every start,
    `nodes/_otr_shared/proc.py` names it, and SECURITY.md says that it is run.
+
+`omlx:qwen4-35b-a3b-mlx-24gb` is the same model on a Mac, and
+`nodes/_otr_omlx_backend.py` holds only what differs: which files, which machines,
+how oMLX is started, and when it is ready. The adapter, the schema and every release
+path are the SmallTide writer's own code. Two rules change. The program is one the
+user installed, so its version is checked instead of its hash. And macOS ends no
+child with its parent, so each start writes the server's process id down, and the
+next start ends that process if it is still ours and has lost its parent.
 
 ### A writer must ship safetensors weights
 

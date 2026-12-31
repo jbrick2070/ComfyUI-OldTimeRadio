@@ -60,7 +60,7 @@ def test_every_dropdown_label_is_the_bare_id():
 
 
 #: Rows added after the change. They never had a badged label to migrate.
-ADDED_SINCE = (C.QWEN4_LLM,)      # 2026-12-30
+ADDED_SINCE = (C.QWEN4_LLM, C.QWEN4_MAC_LLM)      # 2026-12-30
 
 
 def test_the_old_labels_name_exactly_todays_options():

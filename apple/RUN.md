@@ -18,7 +18,7 @@ instead**: the canonical's writer runs on the CPU there and is very slow.
 
 If you would rather have a workflow pre-set for your hardware, the other entries in
 the same list are exactly that -- the canonical with its dropdowns set for one
-machine (`otr_8gb_still`, `otr_16gb_video`, `otr_mac16_low`, ...).
+machine (`otr_8gb_still`, `otr_16gb_video`, `otr_mac16_low`, `otr_mac24_low`, ...).
 [MACHINES.md](MACHINES.md#which-workflow-do-i-open) names the one for your machine.
 
 **Want the simple form instead of the node graph?** Open **`otr_app`** from the

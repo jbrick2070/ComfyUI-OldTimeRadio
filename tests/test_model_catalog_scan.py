@@ -124,6 +124,10 @@ def test_curated_set_is_a_tuple_of_curated_model():
             assert entry.repo_id.startswith("smalltide:")
             assert entry.loader_backend == "smalltide_http"
             assert "/" in entry.hf_repo_id
+        elif entry.provider == "omlx":              # the same on a Mac
+            assert entry.repo_id.startswith("omlx:")
+            assert entry.loader_backend == "omlx_http"
+            assert "/" in entry.hf_repo_id
         else:
             assert "/" in entry.repo_id
             # transformers_gptq_int4 stays in the accepted set even though

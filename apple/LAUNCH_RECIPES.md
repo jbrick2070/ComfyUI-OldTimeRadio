@@ -34,6 +34,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 - [otr_mac16_low](#otr_mac16_low)
 - [otr_mac16_still](#otr_mac16_still)
 - [otr_mac16_video](#otr_mac16_video)
+- [otr_mac24_animatediff](#otr_mac24_animatediff)
+- [otr_mac24_low](#otr_mac24_low)
+- [otr_mac24_still](#otr_mac24_still)
+- [otr_mac24_video](#otr_mac24_video)
 
 ## otr_16gb_animatediff
 
@@ -1170,6 +1174,166 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
 - master_hash: `4a5de10beb759690d412a236f5002c1512858c9d4d2ee31c8ade529e8d07d1a8`
+
+### ComfyUI launch
+
+- args: `(none)`
+- sage_attention: False
+
+### Environment
+
+- Windows hosts: set `PYTHONUTF8=1` (cp1252 consoles crash the prestartup banner otherwise).
+- Models root override: `OTR_COMFYUI_MODELS_ROOT` (the `C:\ComfyUI-Models` default in _otr_hf_env/_otr_models_root is a Windows-only convenience).
+
+### Music (per bank; only My Story takes its own)
+
+- `media_archive`: small-group jazz quartet, relaxed swing (fixed)
+- `original`: salsa conjunto at 100 BPM, clave-driven (fixed)
+- `public_domain`: Chicago house at 122 BPM, soulful and steady (fixed)
+- `scifi_news_pro`: Detroit techno at 128 BPM, hypnotic machine funk (fixed)
+- `shakespeare`: chosen by the source's year; its own default is Elizabethan consort music
+- `my_story`: the `music_style` widget on `OTR_StableAudioTheme` (blank = the house radio orchestra). Every other bank keeps its genre whatever is typed.
+
+### Required key NAMES (values are NEVER stored here)
+
+- (none)
+
+### Install pointers
+
+- default PyPI torch wheels (Metal/MPS included)
+- ffmpeg on PATH (mac: ensure libx264 + aac encoders are in the build).
+
+### Preflight models
+
+- v1-5-pruned-emaonly-fp16.safetensors
+
+## otr_mac24_animatediff
+
+- file: `workflows/otr_mac24_animatediff.json`
+- workflow: `otr_mac24_animatediff` (Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- status: shipping
+- platform/backend/vendor: mac/mps/apple
+- master_hash: `e4b9f128ba0f54e0f37d5bd2757ed5095e4cf5da618a4d6a9eee5bc650a0fb03`
+
+### ComfyUI launch
+
+- args: `(none)`
+- sage_attention: False
+
+### Environment
+
+- Windows hosts: set `PYTHONUTF8=1` (cp1252 consoles crash the prestartup banner otherwise).
+- Models root override: `OTR_COMFYUI_MODELS_ROOT` (the `C:\ComfyUI-Models` default in _otr_hf_env/_otr_models_root is a Windows-only convenience).
+
+### Music (per bank; only My Story takes its own)
+
+- `media_archive`: small-group jazz quartet, relaxed swing (fixed)
+- `original`: salsa conjunto at 100 BPM, clave-driven (fixed)
+- `public_domain`: Chicago house at 122 BPM, soulful and steady (fixed)
+- `scifi_news_pro`: Detroit techno at 128 BPM, hypnotic machine funk (fixed)
+- `shakespeare`: chosen by the source's year; its own default is Elizabethan consort music
+- `my_story`: the `music_style` widget on `OTR_StableAudioTheme` (blank = the house radio orchestra). Every other bank keeps its genre whatever is typed.
+
+### Required key NAMES (values are NEVER stored here)
+
+- (none)
+
+### Install pointers
+
+- default PyPI torch wheels (Metal/MPS included)
+- ffmpeg on PATH (mac: ensure libx264 + aac encoders are in the build).
+
+### Preflight models
+
+- v1-5-pruned-emaonly-fp16.safetensors
+
+## otr_mac24_low
+
+- file: `workflows/otr_mac24_low.json`
+- workflow: `otr_mac24_low` (Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, sd15 stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- status: shipping
+- platform/backend/vendor: mac/mps/apple
+- master_hash: `6b5eb7dcbdf1d92a88320628b72833e69b28c3f5ee0aab51ee5d7fc488219245`
+
+### ComfyUI launch
+
+- args: `(none)`
+- sage_attention: False
+
+### Environment
+
+- Windows hosts: set `PYTHONUTF8=1` (cp1252 consoles crash the prestartup banner otherwise).
+- Models root override: `OTR_COMFYUI_MODELS_ROOT` (the `C:\ComfyUI-Models` default in _otr_hf_env/_otr_models_root is a Windows-only convenience).
+
+### Music (per bank; only My Story takes its own)
+
+- `media_archive`: small-group jazz quartet, relaxed swing (fixed)
+- `original`: salsa conjunto at 100 BPM, clave-driven (fixed)
+- `public_domain`: Chicago house at 122 BPM, soulful and steady (fixed)
+- `scifi_news_pro`: Detroit techno at 128 BPM, hypnotic machine funk (fixed)
+- `shakespeare`: chosen by the source's year; its own default is Elizabethan consort music
+- `my_story`: the `music_style` widget on `OTR_StableAudioTheme` (blank = the house radio orchestra). Every other bank keeps its genre whatever is typed.
+
+### Required key NAMES (values are NEVER stored here)
+
+- (none)
+
+### Install pointers
+
+- default PyPI torch wheels (Metal/MPS included)
+- ffmpeg on PATH (mac: ensure libx264 + aac encoders are in the build).
+
+### Preflight models
+
+- v1-5-pruned-emaonly-fp16.safetensors
+
+## otr_mac24_still
+
+- file: `workflows/otr_mac24_still.json`
+- workflow: `otr_mac24_still` (Apple Silicon, 24 GB and up -- a still image with motion, minted by SD 1.5. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- status: shipping
+- platform/backend/vendor: mac/mps/apple
+- master_hash: `607b112b6f36f225cca9473d2656e0cbc733cf82b6c2c48d5076a03182e09279`
+
+### ComfyUI launch
+
+- args: `(none)`
+- sage_attention: False
+
+### Environment
+
+- Windows hosts: set `PYTHONUTF8=1` (cp1252 consoles crash the prestartup banner otherwise).
+- Models root override: `OTR_COMFYUI_MODELS_ROOT` (the `C:\ComfyUI-Models` default in _otr_hf_env/_otr_models_root is a Windows-only convenience).
+
+### Music (per bank; only My Story takes its own)
+
+- `media_archive`: small-group jazz quartet, relaxed swing (fixed)
+- `original`: salsa conjunto at 100 BPM, clave-driven (fixed)
+- `public_domain`: Chicago house at 122 BPM, soulful and steady (fixed)
+- `scifi_news_pro`: Detroit techno at 128 BPM, hypnotic machine funk (fixed)
+- `shakespeare`: chosen by the source's year; its own default is Elizabethan consort music
+- `my_story`: the `music_style` widget on `OTR_StableAudioTheme` (blank = the house radio orchestra). Every other bank keeps its genre whatever is typed.
+
+### Required key NAMES (values are NEVER stored here)
+
+- (none)
+
+### Install pointers
+
+- default PyPI torch wheels (Metal/MPS included)
+- ffmpeg on PATH (mac: ensure libx264 + aac encoders are in the build).
+
+### Preflight models
+
+- v1-5-pruned-emaonly-fp16.safetensors
+
+## otr_mac24_video
+
+- file: `workflows/otr_mac24_video.json`
+- workflow: `otr_mac24_video` (Apple Silicon, 24 GB and up -- real video diffusion on LTX 0.9.8 -- the only video engine that downloads itself. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- status: shipping
+- platform/backend/vendor: mac/mps/apple
+- master_hash: `9aa87c1e87fb7df95d0e5907bb2a2b6e2578b932cf2bf83af2a9b796503a2c3d`
 
 ### ComfyUI launch
 

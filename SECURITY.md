@@ -29,7 +29,7 @@ that in mind.
   downloaded is imported. Python dependencies are the ones in
   `requirements.txt`, installed by ComfyUI Manager or by you. There is one
   downloaded program, described under Programs it starts: SmallTide, which
-  runs the Qwen4 writer.
+  runs the Qwen4 writer on Windows.
 - **It runs no shell.** In the package the registry distributes, every
   process the pack starts goes through one module
   (`nodes/_otr_shared/proc.py`) that takes an argument list, refuses
@@ -66,6 +66,7 @@ that in mind.
 | `vm_stat`, `sysctl` | free and total memory | macOS only |
 | `blender` | the `mesh_stage` video engine | only if you select that engine and point `OTR_BLENDER_EXE` at Blender |
 | `smalltide-cli` | the Qwen4 writer's server (see below) | only if the Qwen4 writer is selected, until the script is written |
+| `omlx` | the Mac Qwen4 writer's server (see below) | macOS only, if that writer is selected, until the script is written |
 | `python` | the Chatterbox voice engine's worker, run by the interpreter in that engine's own folder (`chatterbox`, in ComfyUI's root, outside this pack) | only if you select that engine and that folder exists; `OTR_CHATTERBOX_VENV` names a different interpreter |
 
 The ffmpeg used is the one on your machine or the one the `imageio-ffmpeg`
@@ -88,6 +89,15 @@ Cancel, after two idle minutes and when ComfyUI closes
 your own build instead; its hash is then not checked. Pick any other writer and
 none of this happens.
 
+**oMLX is one you install.** The Mac's Qwen4 writer
+(`omlx:qwen4-35b-a3b-mlx-24gb`) uses the oMLX already on your Mac, from Homebrew or
+its own app; the pack never downloads it. It is started the same way: on
+`127.0.0.1`, at a random port, without a login, with a settings folder of the pack's
+own under `~/Library/Caches/ComfyUI-OldTimeRadio`, and with none of your keys in its
+environment. It is ended at the same moments. The model's repository also holds
+Python files; the pack does not download them and never gives them to oMLX
+(`nodes/_otr_omlx_backend.py`). An oMLX you run yourself is left alone.
+
 The IndexTTS2 voice engine is in the GitHub tree and is left out of the
 registry package. It starts its own worker process directly, outside the
 module above, and only if you select that engine.
@@ -101,7 +111,8 @@ module above, and only if you select that engine.
   the LTX 2.5 files included (two community repositories,
   `joeygambino/LTX-2.5-Quantized` and `yuvraj108c/LTX-2.5`), and Kokoro's model, config and voice files, its ONNX export and the
   Whisper speech-detection model (`nodes/_otr_model_pins.py`), and the Qwen4
-  writer's two repositories (`nodes/_otr_smalltide_install.py`). A pinned
+  writers' repositories (`nodes/_otr_smalltide_install.py`,
+  `nodes/_otr_omlx_backend.py`). A pinned
   file already on disk is used with no network call; Kokoro's voice files
   and ONNX model, once in the models folder, are used as they are, and a
   copy found in the Hugging Face cache is checked first. From the

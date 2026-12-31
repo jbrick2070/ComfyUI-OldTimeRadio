@@ -286,7 +286,9 @@ Gemma, use a cloud slot. That is not the same as what the pack ships.
 the SmallTide program, on the 16 GB NVIDIA workflows; Gemma 4 run by ComfyUI
 itself elsewhere on NVIDIA -- the 12B
 (`comfy_native:gemma4-12b-int8-convrot`) on 24 GB, the E2B (`comfy_native:gemma4-e2b-it-int8-convrot`) on 8 GB NVIDIA and the
-canonical; Qwen 3.5 as one transformers row on the Mac and AMD workflows.
+canonical; the same Qwen4 (`omlx:qwen4-35b-a3b-mlx-24gb`), run by the oMLX program,
+on the 24 GB Mac workflows; Qwen 3.5 as one transformers row on the 16 GB Mac and
+AMD workflows.
 
 **A new row reaches every workflow on restart.** The writer dropdowns read
 the catalog when ComfyUI registers the node, so the canonical workflow and
