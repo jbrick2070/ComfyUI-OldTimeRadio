@@ -32,7 +32,7 @@ from nodes import _otr_smalltide_backend as st  # noqa: E402
 from nodes import _otr_smalltide_install as install  # noqa: E402
 from nodes import _otr_visual_assets as va  # noqa: E402
 from nodes._otr_smalltide_grammar import (  # noqa: E402
-    MAX_NUMBER_CHARS, MAX_TRIES_PER_SPOT, WHOLE_VALUE_TRIES, SchemaStream)
+    KEY_TRIES, MAX_NUMBER_CHARS, MAX_TRIES_PER_SPOT, WHOLE_VALUE_TRIES, SchemaStream)
 
 
 # --------------------------------------------------------------------------- #
@@ -176,9 +176,40 @@ def test_after_enough_whole_tries_the_legal_part_is_kept(tok):
     assert WHOLE_VALUE_TRIES <= stream.tries_total <= MAX_TRIES_PER_SPOT
 
 
+def test_white_space_is_not_progress(tok):
+    """Live, 2026-12-30: "{", a line break, a key the schema does not have. Each space
+    was kept and counted as progress, so the tries began again up to 64 times."""
+    stream = SchemaStream(_constraint(tok, Doc))
+    stream.feed("{")
+    for tried in range(1, KEY_TRIES + 1):
+        assert stream.feed('\n  "play_name": 1')[1]
+        assert stream.committed == "{"
+        stream.ask_again()
+        assert stream.tries_here == tried
+
+
 class Loose(BaseModel):
     text: str
     n: float
+
+
+def test_a_key_the_model_keeps_getting_wrong_is_written_for_it(tok):
+    """A prompt that does not name the keys: the model never writes them, and a mask
+    would have made it. The values stay the model's own."""
+    stream = SchemaStream(_constraint(tok, Loose))
+    stream.feed("{")
+    for _ in range(KEY_TRIES):
+        assert stream.committed in ("{", '{"'), "no key yet"
+        assert stream.feed(' "wrong_name": 1')[1]
+        stream.ask_again()
+        stream.fill()
+    assert stream.committed == '{"text":"', "the key, and all that must follow it"
+    assert not stream.feed('The Bell"')[1]
+    # One key is left, so the schema leaves no choice: nothing to ask three times.
+    stream.fill()
+    assert stream.committed == '{"text":"The Bell","n":'
+    assert not stream.feed("1.5}")[1]
+    assert stream.complete and stream.check() is None
 
 
 def test_a_raw_line_break_in_a_string_is_spelled_the_way_json_allows(tok):
@@ -396,7 +427,7 @@ def test_the_real_structured_factory_enforces_the_schema_through_a_refusal(tok, 
     outside the schema never reaches the caller, and the second request picks up
     exactly where the legal text ended."""
     from nodes._otr_constrained_generate import make_constrained_generate_fn
-    good = json.dumps(LEGAL)
+    good = json.dumps(LEGAL, separators=(",", ":"))
 
     def first(body):
         return ([_rest(good.replace("heroic", "gloomy"), _asked_from(body))], "stop")
@@ -415,7 +446,7 @@ def test_the_real_structured_factory_enforces_the_schema_through_a_refusal(tok, 
     assert Doc.model_validate_json(text).model_dump() == LEGAL
     assert len(fake.bodies) == 2
     asked = _asked_from(fake.bodies[1])
-    assert good.startswith(asked) and asked.rstrip().endswith(('"mood":', '"mood": "'))
+    assert good.startswith(asked) and asked.endswith('"mood":"')
     assert "<think></think>" in fake.bodies[0]["prompt"], "thinking is off"
 
 
@@ -441,10 +472,14 @@ def test_a_control_token_in_a_schema_answer_is_refused(tok, smalltide):
 
 def test_a_document_that_cannot_be_finished_is_a_rerollable_failure(tok, smalltide):
     from nodes._otr_generation_budget import GenerationDegeneracyError
+
+    class Mood(BaseModel):
+        mood: Literal["heroic", "calm"]
+
     adapter, fake = smalltide((["###"], "stop"))
     with pytest.raises(GenerationDegeneracyError) as caught:
         adapter.generate(_ids(tok, "p"), max_new_tokens=200,
-                         prefix_allowed_tokens_fn=_constraint(tok, Doc))
+                         prefix_allowed_tokens_fn=_constraint(tok, Mood))
     assert caught.value.halt_reason == "schema_unsatisfied"
     assert len(fake.bodies) <= MAX_TRIES_PER_SPOT + 1
 

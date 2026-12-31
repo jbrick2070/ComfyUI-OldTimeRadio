@@ -1370,8 +1370,9 @@ def default_llm_option() -> str:
 def default_writer_for_host(vendor: str | None = None) -> str:
     """The writer a fresh node or an empty widget falls back to ON THIS MACHINE.
 
-    :data:`DEFAULT_LLM` everywhere it is proven; :data:`QWEN_LLM` on Apple and
-    AMD, where the ComfyUI-native writer has not run yet (operator 2026-09-26:
+    :data:`QWEN4_LLM` on a 16 GB NVIDIA card that can run it, like every 16 GB
+    workflow (operator 2026-12-30); :data:`DEFAULT_LLM` everywhere else it is
+    proven; :data:`QWEN_LLM` on Apple and AMD, where the ComfyUI-native writer has not run yet (operator 2026-09-26:
     the Mac does not change until it is confirmed). Composer QA on c1d071c4
     found a fresh node and an emptied widget on those machines falling back to
     the native writer while their shipped workflows pin Qwen. ``vendor`` is the
@@ -1385,13 +1386,29 @@ def default_writer_for_host(vendor: str | None = None) -> str:
             vendor = _vendor()
         except Exception:  # noqa: BLE001 -- no ComfyUI core: not Apple/AMD as far as we know
             vendor = "unknown"
-    return QWEN_LLM if vendor in ("apple", "amd") else DEFAULT_LLM
+    if vendor in ("apple", "amd"):
+        return QWEN_LLM
+    if vendor == "nvidia" and _is_16gb_nvidia_host():
+        return QWEN4_LLM
+    return DEFAULT_LLM
+
+
+def _is_16gb_nvidia_host() -> bool:
+    """Does the 16 GB NVIDIA default apply here? Never raises: INPUT_TYPES asks."""
+    try:
+        try:
+            from ._otr_smalltide_install import is_16gb_nvidia_host
+        except ImportError:  # pragma: no cover -- flat import
+            from _otr_smalltide_install import is_16gb_nvidia_host  # type: ignore
+        return is_16gb_nvidia_host()
+    except Exception:  # noqa: BLE001 -- unreadable: not known to be one
+        return False
 
 
 def fresh_llm_option() -> str:
     """The exact COMBO label a newly dropped writer node should save on this
-    machine: the default writer's label (the canonical's), or Qwen's on Apple
-    and AMD -- see :func:`default_writer_for_host`. The bare id, like every
+    machine: the canonical's writer, Qwen4 on a 16 GB NVIDIA card, or Qwen 3.5
+    on Apple and AMD -- see :func:`default_writer_for_host`. The bare id, like every
     label since 2026-10-14."""
     return default_writer_for_host()
 

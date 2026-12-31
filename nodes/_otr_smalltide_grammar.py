@@ -15,12 +15,17 @@ so an illegal character never reaches the caller of ``generate()``.
 
 WHY ASKING AGAIN IS ENFORCEMENT AND NOT A GUESS. Drawing from the model until the
 draw is legal is rejection sampling: what is kept is the model's own choice among
-the legal ones. Nothing is invented and no value is chosen for the model. (It is not
-token-for-token what a mask gives: a mask commits a wrong answer's first letters.) The one thing written without asking is
-text the schema leaves no choice about (the opening brace, the colon after a key,
-the rest of a key once only one key fits), exactly what a mask would force.
+the legal ones. No value is ever chosen for the model. (It is not token-for-token
+what a mask gives: a mask commits a wrong answer's first letters.) Two things are
+written without asking. One is text the schema leaves no choice about (the opening
+brace, the colon after a key, the rest of a key once only one key fits), exactly
+what a mask would force. The other is a KEY the model keeps getting wrong: a prompt
+that does not name the schema's keys gets the model's own names for ever, so after
+:data:`KEY_TRIES` refusals the next key in schema order is written. Key order means
+nothing in JSON, and the value is still the model's.
 
-COMMIT POINTS. A key, an enum value, a pattern, a number and an escape are judged
+COMMIT POINTS. White space between tokens is final only once what follows it is: it
+is not progress. A key, an enum value, a pattern, a number and an escape are judged
 WHOLE: text inside one is held back until it is finished, and a break inside one
 goes back to where it started. Committing its legal prefix instead would let the
 first few letters of a wrong answer pick the right one (``hero`` from "heroes"
@@ -44,6 +49,7 @@ MAX_WHITESPACE_RUN = 64
 MAX_NUMBER_CHARS = 32
 
 #: How often one spot is asked for again before the wider settings, and in all.
+KEY_TRIES = 3
 WHOLE_VALUE_TRIES = 6
 MAX_TRIES_PER_SPOT = 24
 #: All the asking again one document may cost.
@@ -77,6 +83,36 @@ def _tops(parser):
         yield from _tops(stack[-1])
         return
     yield parser
+
+
+def _waiting_keys(parser):
+    """``(key, characters of it already written)`` for every key an object is waiting
+    for here, in schema order. An opening quote counts as one character."""
+    from lmformatenforcer.jsonschemaparser import (
+        ObjectParsingStage, ObjectParsingState, StringParsingState)
+
+    options = getattr(parser, "parsers", None)
+    if options is not None:
+        for option in options:
+            yield from _waiting_keys(option)
+        return
+    stack = getattr(parser, "object_stack", None) or []
+    if not stack:
+        return
+    top, prefix = stack[-1], None
+    if isinstance(top, ObjectParsingState):
+        if top.current_stage == ObjectParsingStage.PARSING_KEY_OR_END:
+            owner, prefix, written = top, "", 0
+    elif len(stack) > 1 and isinstance(top, StringParsingState):
+        owner = stack[-2]
+        if (isinstance(owner, ObjectParsingState) and not top.seen_closing_quote
+                and owner.current_stage == ObjectParsingStage.PARSING_KEY_VALUE_SEPARATOR):
+            prefix, written = top.parsed_string, 1 + len(top.parsed_string)
+    if prefix is None or owner.is_dictionary:
+        return
+    for key in owner.schema_object.properties:
+        if key not in owner.existing_keys and key.startswith(prefix):
+            yield key, written
 
 
 def _barred_in_number(states) -> str:
@@ -283,11 +319,11 @@ class SchemaStream:
 
     # -- the stream -------------------------------------------------------- #
 
-    def _commit(self, text, state) -> str:
+    def _commit(self, text, state, progress=True) -> str:
         self.committed += text
         self._state = self._committed_state = state
         self._pending = ""
-        if text:
+        if text and progress:
             self.tries_here = 0
         return text
 
@@ -310,11 +346,11 @@ class SchemaStream:
                 final += self._commit(self._pending, state)
                 self.complete = True
                 return final, False
-            if not self._held(state):
+            if not self._held(state) and (state[1] or char not in WHITESPACE):
                 final += self._commit(self._pending, state)
         self._state = state
         if broke:
-            if self._pending and not state[2] and (
+            if self._pending.strip(WHITESPACE) and not state[2] and (
                     self.tries_here >= WHOLE_VALUE_TRIES or _is_full_number(state[0])):
                 # The whole value was asked for often enough: keep the legal part
                 # and let the schema narrow the rest, as a token mask would. A
@@ -335,6 +371,10 @@ class SchemaStream:
         choice. Whitespace between tokens is not a choice worth asking about."""
         self._roll_back()
         state, text = self._state, ""
+        if self.tries_here >= KEY_TRIES:
+            state, text = self._next_key()
+        # A character the schema forces is not the model getting anywhere.
+        progress = bool(text)
         while not self.complete:
             allowed = set(self._allowed(state))
             if not state[1]:
@@ -350,7 +390,21 @@ class SchemaStream:
             state = following
             if self._finished(state):
                 self.complete = True
-        return self._commit(text, state) if text else ""
+        return self._commit(text, state, progress) if text else ""
+
+    def _next_key(self):
+        """``(state, text)`` after writing the first unwritten key in schema order, or
+        the present state and "" when no object is waiting for a key here."""
+        for key, written in _waiting_keys(self._state[0]):
+            state, text = self._state, ""
+            for char in json.dumps(key, ensure_ascii=False)[written:]:
+                state = self._step(state, char)
+                if state is None:
+                    break
+                text += char
+            else:
+                return state, text
+        return self._state, ""
 
     def end(self):
         """The model stopped by itself. Returns ``(text that became final, broke)``;

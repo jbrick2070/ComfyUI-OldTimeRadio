@@ -79,7 +79,8 @@ them back (`pip install jieba pypinyin cn2an ordered-set`, `pip install fugashi 
 
 Change nothing else in the workflow. You need an NVIDIA card with 8 GB or more, a 16 GB
 Apple Silicon Mac, or just a CPU (start ComfyUI with `--cpu`; slow but it works),
-plus about 25 GB of free disk. On a Mac or a CPU, read [the engines](#the-engines)
+plus about 25 GB of free disk (about 70 GB more for the `otr_16gb_*` workflows'
+writer). On a Mac or a CPU, read [the engines](#the-engines)
 first: the episodes measured there (2026-09-13) used the Qwen writer -- the
 `otr_mac16_*` workflows ship it -- and the canonical's native writer is not yet
 proven on either. No account, no API key, nothing paid. If a step
@@ -523,6 +524,14 @@ an RTX 5080 -- five to twelve times the writers it replaced. The Mac and AMD
 workflows ship `Qwen/Qwen3.5-4B` until that path is proven there, and a
 CPU-only run with the native writer has not been measured; pick Qwen in both
 writer dropdowns for the measured CPU path.
+The 16 GB NVIDIA workflows ship the largest one: `smalltide:qwen4-35b-a3b-nvfp4`
+(Qwen4-35B-A3B), 47.7 GB to download plus 18.2 GB it writes once, about 118 tokens
+a second on an RTX 5080. It is run by [SmallTide](https://github.com/raspy135/SmallTide),
+a separate program the pack downloads, starts and stops itself. It needs Windows
+and an RTX 30 series or newer card; on Linux pick
+`comfy_native:gemma4-12b-int8-convrot` in both writer dropdowns.
+[apple/WRITERS.md](apple/WRITERS.md#the-qwen4-writer-and-the-program-that-runs-it)
+has the details.
 [apple/MACHINES.md](apple/MACHINES.md) says which other writers fit
 your machine, and the pack refuses before downloading if you pick one that
 will not.
@@ -622,12 +631,14 @@ names `comfyui-animatediff-evolved`, and its errors panel leads to Node Manager.
 -- either through the engine's own library and the Hugging Face cache, or through
 `OTR_WorkflowValidator`, a node inside the workflow that looks at what you actually
 picked and pulls only that, before the writer runs. Where a file lands depends on
-what kind it is; the first two are ComfyUI registered folders that
+what kind it is; the first three are ComfyUI registered folders that
 `extra_model_paths.yaml` can move:
 
 - **ComfyUI-native weights** -- the default native Gemma writer, and Stable
   Audio 3 with its text encoder -- go in ComfyUI's own `text_encoders` and
   `checkpoints` folders, like any other ComfyUI model.
+- **The Qwen4 writer** of the 16 GB workflows lands in the same LLM folder, as
+  `Qwen4-35B-A3B-NVFP4`, `Qwen4-35B-A3B-Dflash2` and `smalltide-runtime`.
 - **Other writers** (Qwen and the rest) land as ordinary files in
   **`LLM/<org>--<name>/`** under your LLM folder. No symlinks, so Windows never
   asks for Developer Mode; a copy already in the Hugging Face cache keeps working.
@@ -909,7 +920,8 @@ added.
 The pack is [MIT](LICENSE). It is built on ComfyUI and the open-weight LTX, Wan,
 HuMo, AnimateDiff, Z-Image-Turbo, Lumina, Kokoro, Stable Audio,
 Qwen and Gemma ecosystems, plus the optional MOSS-Image, Chatterbox, Bark,
-MusicGen and IndexTTS2 engines -- thanks to all of their authors. The workflows
+MusicGen and IndexTTS2 engines, and SmallTide with RadixArk's Qwen4 build for the
+16 GB writer -- thanks to all of their authors. The workflows
 and recipes the lanes follow are credited by name, with links, in
 [Workflow sources and acknowledgments](#workflow-sources-and-acknowledgments).
 

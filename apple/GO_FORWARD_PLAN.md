@@ -641,6 +641,28 @@ different proof.
 
 ## 2. CODE -- decided, in order
 
+### 0u. Qwen4-35B-A3B, the 16 GB NVIDIA writer -- code landed 2026-12-30; live proof open
+
+Operator: "Make Qwen4-35B-A3B the default writer for ALL NVIDIA 16 GB paths."
+Both slots of every `otr_16gb_*` workflow name `smalltide:qwen4-35b-a3b-nvfp4`, and
+`default_writer_for_host` gives it to a fresh or emptied writer on a 16 GB NVIDIA
+card that can run it. Every other tier, the canonical and every saved workflow
+keep the writer they had.
+
+**Design** (kibitz-runs/2026-12-30-qwen4-writer): SmallTide v0.4.4 runs as a
+loopback server the pack owns (`_otr_smalltide_install.py`, `_otr_smalltide_backend.py`).
+It has no schema enforcement and no token mask to reach, so
+`_otr_smalltide_grammar.py` checks the text as it streams, keeps the legal part and
+asks again from there. A key the model misses three times is written for it; a value
+never is.
+
+**OWED:**
+1. A published episode through `otr/obs/`, then the catalog row's fit goes from
+   WARN to PASS.
+2. Linux x86-64: SmallTide publishes no build, so an `otr_16gb_*` workflow stops
+   there and asks for another writer.
+3. No comparison of its stories with the native 12B's has been made.
+
 ### 0t. Final audit 2026-11-19 -- code landed (2.3.53 + follow-ups); what is left
 
 The report is `C:\Users\jeffr\Documents\ComfyUI\otr_reviews\OTR-final-audit-and-coding-plan.md`.

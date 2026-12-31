@@ -200,7 +200,8 @@ def _resolve_inputs(
     # stamp -- catalog._strip_label_suffix is the single normalization
     # point. An empty widget value (e.g. an old workflow with a shorter
     # widgets_values vector) falls back to THIS machine's default writer
-    # (Qwen on Apple/AMD, the ComfyUI-native writer elsewhere).
+    # (Qwen 3.5 on Apple/AMD, Qwen4 on a 16 GB NVIDIA card, the ComfyUI-native
+    # writer elsewhere).
     _host_default = _otr_model_catalog.default_writer_for_host()
     creative_writing_model = _otr_model_catalog._canonical_qwen_id(
         str(creative_writing_model or _host_default)

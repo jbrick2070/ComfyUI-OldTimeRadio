@@ -204,7 +204,9 @@ partial download or a second copy all change what actually moves):
 | Voices — Kokoro | ~523 KB a voice, plus a ~326 MB model | voices as the first Kokoro episode starts; the model then too under `kokoro-onnx` (Python 3.13), else at the first voice line (`hexgrad/Kokoro-82M`) |
 
 Other workflows select other writers, and the writer is the biggest single
-file: the 16 GB and 24 GB graphs use native Gemma 4 12B (~11.2 GiB), the Mac
+download: the 16 GB NVIDIA graphs use Qwen4-35B-A3B (~44.4 GiB, plus ~17 GiB
+written once on the first start, and Windows only), the 24 GB graphs use native
+Gemma 4 12B (~11.2 GiB), the Mac
 and AMD graphs use `Qwen/Qwen3.5-4B` (~8.7 GiB), and the cloud graphs download
 no writer at all. [WRITERS.md](WRITERS.md) has every writer and what it costs.
 
@@ -232,14 +234,17 @@ That stores a token in your Hugging Face config. **Do not paste a token into a
 workflow widget** — no node here asks for one, and a token saved in a
 workflow travels with it.
 
-**Where it lands depends on what kind of file it is.** Four mechanisms, and
-only the first two are ComfyUI registered folders that an
+**Where it lands depends on what kind of file it is.** Five mechanisms, and
+only the first three are ComfyUI registered folders that an
 `extra_model_paths.yaml` entry can move:
 
 - **ComfyUI-native weights** go in ComfyUI's own model categories, like any
   other ComfyUI model. The native Gemma writer is one file in `text_encoders`;
   Stable Audio 3 is a file in `checkpoints` plus its text encoder in
   `text_encoders`.
+- **The Qwen4 writer** goes in the same LLM folder as three folders of its own:
+  `Qwen4-35B-A3B-NVFP4`, `Qwen4-35B-A3B-Dflash2`, and `smalltide-runtime` for the
+  program that runs it.
 - **Other writers** (Qwen and the rest of the transformers rows) download as
   ordinary files to `LLM/<org>--<name>/` under your LLM folder -- relocatable
   with an `LLM:` entry. No symlinks, so Windows never asks for Developer Mode.

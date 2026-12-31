@@ -38,10 +38,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_animatediff
 
 - file: `workflows/otr_16gb_animatediff.json`
-- workflow: `otr_16gb_animatediff` (16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, moss_image stills, Kokoro voices, Stable Audio 3. Writer Gemma 4 12B, run by ComfyUI itself (comfy_native, 12.1 GB int8). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_16gb_animatediff` (16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `4a550066142cf6c3bc61a84ba7610c6823e377db0ed6ca8d7a460f25a9485e56`
+- master_hash: `cc96b677cd050fcedf34636b386f2dd80fd052e416821718467c2a51952bd4b3`
 
 ### ComfyUI launch
 
@@ -80,10 +80,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_foley
 
 - file: `workflows/otr_16gb_foley.json`
-- workflow: `otr_16gb_foley` (16 GB NVIDIA -- video that generates its own sound, mixed under the voices. Lane ltx25_foley_16gb (mix4x8-13.8GB) through the stock UNETLoader/CLIPLoader; every weight is ungated and downloads itself at queue time (about 25 GB, no Hugging Face token). moss_image stills, Kokoro voices, Stable Audio 3. Writer Gemma 4 12B, run by ComfyUI itself (comfy_native, 12.1 GB int8). MEASURED on an RTX 5080 Laptop 2026-09-23: one 97-frame 1664x960 clip with foley in 205.3 s.)
+- workflow: `otr_16gb_foley` (16 GB NVIDIA -- video that generates its own sound, mixed under the voices. Lane ltx25_foley_16gb (mix4x8-13.8GB) through the stock UNETLoader/CLIPLoader; every weight is ungated and downloads itself at queue time (about 25 GB, no Hugging Face token). moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). MEASURED on an RTX 5080 Laptop 2026-09-23: one 97-frame 1664x960 clip with foley in 205.3 s.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `5f55710f6b7aabc469762543f6478043e1288e10af311030d89a4af20e470cc8`
+- master_hash: `5ae62345d0c92065609c2fbce96424a78e0e7db1f257d433a004779e126fefdf`
 
 ### ComfyUI launch
 
@@ -124,10 +124,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_foley_flux3_ref
 
 - file: `workflows/otr_16gb_foley_flux3_ref.json`
-- workflow: `otr_16gb_foley_flux3_ref` (16 GB NVIDIA -- the foley lane with every character still painted from that character's reference picture, so faces hold from beat to beat: FLUX 3 Klein with references (flux3_klein_ref) for character stills, plain FLUX 3 Klein for the announcer and music stills. Built for My Story with your own photos (the built-in story ships its author's), and it keeps a generated portrait's face on any story. Same lane as otr_16gb_foley (ltx25_foley_16gb), Kokoro voices, Stable Audio 3, Writer Gemma 4 12B. MEASURED on an RTX 5080 Laptop 2026-10-20: the 3-act My Story demo, both leads from reference pictures, 5:48 in 5 h 15 min.)
+- workflow: `otr_16gb_foley_flux3_ref` (16 GB NVIDIA -- the foley lane with every character still painted from that character's reference picture, so faces hold from beat to beat: FLUX 3 Klein with references (flux3_klein_ref) for character stills, plain FLUX 3 Klein for the announcer and music stills. Built for My Story with your own photos (the built-in story ships its author's), and it keeps a generated portrait's face on any story. Same lane as otr_16gb_foley (ltx25_foley_16gb), Kokoro voices, Stable Audio 3, Writer Qwen4-35B-A3B run by SmallTide. MEASURED on an RTX 5080 Laptop 2026-10-20, written by Gemma 4 12B: the 3-act My Story demo, both leads from reference pictures, 5:48 in 5 h 15 min.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `140240fd8d24ba338bcf2f3c52007b370cc51c74ed87093949f47f1d50b244c7`
+- master_hash: `e1affec3c7d4ffaf141c979c119e646328822ba668810890ff70504414c68d01`
 
 ### ComfyUI launch
 
@@ -168,10 +168,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_foley_open
 
 - file: `workflows/otr_16gb_foley_open.json`
-- workflow: `otr_16gb_foley_open` (16 GB NVIDIA -- the foley lane with every model open weights: ltx25_foley_16gb video, FLUX 3 Klein stills from text (no reference pictures), Kokoro voices, Stable Audio 3, Writer Gemma 4 12B, and the 1080p step done by ffmpeg (Lanczos + unsharp, no model) instead of NVIDIA RTX Video Super Resolution, a closed SDK -- the most faithful of the three upscalers measured in apple/UPSCALERS.md. Radio Play Studio's contest default (operator 2026-10-21: "yes, switch to off").)
+- workflow: `otr_16gb_foley_open` (16 GB NVIDIA -- the foley lane with every model open weights: ltx25_foley_16gb video, FLUX 3 Klein stills from text (no reference pictures), Kokoro voices, Stable Audio 3, Writer Qwen4-35B-A3B run by SmallTide, and the 1080p step done by ffmpeg (Lanczos + unsharp, no model) instead of NVIDIA RTX Video Super Resolution, a closed SDK -- the most faithful of the three upscalers measured in apple/UPSCALERS.md. Radio Play Studio's contest default (operator 2026-10-21: "yes, switch to off").)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `ed2e57cc958639e208e98d8778690391b376d4588873bfacf9055e2f32edd395`
+- master_hash: `5f093f9b976b4965805d624831f1eaf597496a40903910a3224f73a757312616`
 
 ### ComfyUI launch
 
@@ -212,10 +212,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_foley_open_flux3_ref
 
 - file: `workflows/otr_16gb_foley_open_flux3_ref.json`
-- workflow: `otr_16gb_foley_open_flux3_ref` (16 GB NVIDIA -- the open-weights foley lane with every character still painted from that character's reference picture: FLUX 3 Klein with references (flux3_klein_ref) for character stills, plain FLUX 3 Klein for the announcer and music stills, ltx25_foley_16gb video, Kokoro voices, Stable Audio 3, Writer Gemma 4 12B, and the 1080p step done by ffmpeg (Lanczos + unsharp, no model) instead of NVIDIA RTX Video Super Resolution, a closed SDK. The reference twin of otr_16gb_foley_open, so Radio Play Studio's My Story runs it (operator 2026-10-21: "use reference photos ... no VSR").)
+- workflow: `otr_16gb_foley_open_flux3_ref` (16 GB NVIDIA -- the open-weights foley lane with every character still painted from that character's reference picture: FLUX 3 Klein with references (flux3_klein_ref) for character stills, plain FLUX 3 Klein for the announcer and music stills, ltx25_foley_16gb video, Kokoro voices, Stable Audio 3, Writer Qwen4-35B-A3B run by SmallTide, and the 1080p step done by ffmpeg (Lanczos + unsharp, no model) instead of NVIDIA RTX Video Super Resolution, a closed SDK. The reference twin of otr_16gb_foley_open, so Radio Play Studio's My Story runs it (operator 2026-10-21: "use reference photos ... no VSR").)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `be0e8154c248c19b6912cf3728b5920d086d9e9efd43bed1ea4fc6b0575c77d6`
+- master_hash: `627d4d574fb286feaf5da7f828c0cb70cb53664b5651640aca48715c3448eff9`
 
 ### ComfyUI launch
 
@@ -256,10 +256,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_low
 
 - file: `workflows/otr_16gb_low.json`
-- workflow: `otr_16gb_low` (16 GB NVIDIA -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, moss_image stills, Kokoro voices, Stable Audio 3. Writer Gemma 4 12B, run by ComfyUI itself (comfy_native, 12.1 GB int8). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_16gb_low` (16 GB NVIDIA -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `867bd02dd80ea2a5a7c76036701d353ebe5c36bc0fde009d81da9e17bc5be33f`
+- master_hash: `ba2f567e5e2ef55d677fad01b97cf1c60e5df802fb25ddbe6321a4ef3d6c6301`
 
 ### ComfyUI launch
 
@@ -296,10 +296,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_mime
 
 - file: `workflows/otr_16gb_mime.json`
-- workflow: `otr_16gb_mime` (16 GB NVIDIA -- a silent performance: the video's own sound carries its beats, with the voices and music muted there. Lane ltx25_mime_16gb on the same mix4x8-13.8GB DiT as the 16 GB foley lane, moss_image stills, Kokoro voices, Stable Audio 3. Writer Gemma 4 12B, run by ComfyUI itself (comfy_native, 12.1 GB int8).)
+- workflow: `otr_16gb_mime` (16 GB NVIDIA -- a silent performance: the video's own sound carries its beats, with the voices and music muted there. Lane ltx25_mime_16gb on the same mix4x8-13.8GB DiT as the 16 GB foley lane, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `cb698658c3f262463afb862614abad60493b75dc9749c178cd48bb8449afde4d`
+- master_hash: `86caf8d2854e549d17e3ff8cdc53a87221da6ab71ffcbb166c0305bc21f175a6`
 
 ### ComfyUI launch
 
@@ -340,10 +340,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_still
 
 - file: `workflows/otr_16gb_still.json`
-- workflow: `otr_16gb_still` (16 GB NVIDIA -- a still image with motion, minted by MOSS-Image. Lane still_motion, moss_image stills, Kokoro voices, Stable Audio 3. Writer Gemma 4 12B, run by ComfyUI itself (comfy_native, 12.1 GB int8). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_16gb_still` (16 GB NVIDIA -- a still image with motion, minted by MOSS-Image. Lane still_motion, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `de3c5e879945935a0a18e2fd10dc60be8701ce9d90a81cc24e71380650e0a4d6`
+- master_hash: `d5f26aa0051c573b9a3cf0a96e4d63591dbe554975c2fb771b03bef98c71ab7b`
 
 ### ComfyUI launch
 
@@ -380,10 +380,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_video
 
 - file: `workflows/otr_16gb_video.json`
-- workflow: `otr_16gb_video` (16 GB NVIDIA -- real video diffusion, silent picture under the voices. Lane ltx25_high_video on the same mix4x8-13.8GB DiT the 16 GB foley and mime lanes load, through the stock UNETLoader/CLIPLoader; every weight is ungated and downloads itself at queue time (about 25 GB, no Hugging Face token). moss_image stills, Kokoro voices, Stable Audio 3. Writer Gemma 4 12B, run by ComfyUI itself (comfy_native, 12.1 GB int8).)
+- workflow: `otr_16gb_video` (16 GB NVIDIA -- real video diffusion, silent picture under the voices. Lane ltx25_high_video on the same mix4x8-13.8GB DiT the 16 GB foley and mime lanes load, through the stock UNETLoader/CLIPLoader; every weight is ungated and downloads itself at queue time (about 25 GB, no Hugging Face token). moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
-- master_hash: `5267f1e929207a9071bab59392f3f2b7ac8556374b610743533ff6c2fbb61794`
+- master_hash: `32cd96003eb0eda0a60b953e8ead10b0e22a4fbb9aaeea6a01a377e8a72e3178`
 
 ### ComfyUI launch
 

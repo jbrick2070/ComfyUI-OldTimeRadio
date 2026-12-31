@@ -19,7 +19,8 @@ fits its own tier. Which one depends on which workflow you opened:
 
 | Workflow | Both slots ship |
 |---|---|
-| 16 GB and 24 GB NVIDIA (`otr_16gb_*`, `otr_24gb_*`) | **Gemma 4 12B run by ComfyUI itself** (`comfy_native:gemma4-12b-int8-convrot`, about 12.1 GB download) |
+| 16 GB NVIDIA (`otr_16gb_*`) | **Qwen4-35B-A3B run by SmallTide** (`smalltide:qwen4-35b-a3b-nvfp4`, about 47.7 GB download, plus 18.2 GB written on first start). Windows x64 and an RTX 30 series or newer card; [on Linux, pick another writer](#the-qwen4-writer-and-the-program-that-runs-it) |
+| 24 GB NVIDIA (`otr_24gb_*`) | **Gemma 4 12B run by ComfyUI itself** (`comfy_native:gemma4-12b-int8-convrot`, about 12.1 GB download) |
 | 8 GB NVIDIA and the canonical | **Gemma 4 E2B run by ComfyUI itself** (`comfy_native:gemma4-e2b-it-int8-convrot`, about 5.2 GB download) |
 | 16 GB Mac, AMD | **one Qwen row** (`Qwen/Qwen3.5-4B`). Mac loads full (`none`). There is no `:nf4` picker entry. |
 | Comfy Cloud cheap (`otr_cloud_low*`) | creative **Sonnet 5** (`anthropic/claude-sonnet-5`), tech **GPT 5.6 Luna** (`openai/gpt-5.6-luna`) |
@@ -31,23 +32,34 @@ cheap pair -- Sonnet 5 to write, Luna for JSON -- and bill Credits rather than
 VRAM. The Google workflow bills your own Google key instead. Leaving those
 dropdowns alone is still the right answer there.
 
-**Since 2026-09-26 every NVIDIA workflow writes with Gemma 4 run by ComfyUI
-itself** -- the 12B wherever it fits, the E2B on 8 GB. ComfyUI's own loader
+**Since 2026-12-30 the 16 GB NVIDIA workflows write with Qwen4-35B-A3B**, and a
+fresh writer node on a 16 GB NVIDIA card starts on it too. It is run by a
+separate program the pack downloads, starts and stops;
+[its own section](#the-qwen4-writer-and-the-program-that-runs-it) says how. It is
+about three times as fast as the 12B it replaced there. It won all three blind
+story comparisons it was put in, against Mistral 5 Nano; nobody has compared its
+stories with the 12B's. A workflow you saved before keeps the writer you saved.
+
+**The other NVIDIA workflows write with Gemma 4 run by ComfyUI itself** (since
+2026-09-26) -- the 12B on 24 GB, the E2B on 8 GB. ComfyUI's own loader
 opens one int8 file from Comfy-Org and ComfyUI's own generate loop writes the
 script, so ComfyUI loads and unloads it like any other model -- no
-transformers, no bitsandbytes, no Quant choice. Both fetch themselves the first
-time you press Run, with no token. Measured in canonical episodes:
+transformers, no bitsandbytes, no Quant choice. All of them fetch themselves the
+first time you press Run, with no token. Measured in canonical episodes, except
+Qwen4, which was measured on its own:
 
 | writer | RTX 4060 8 GB | RTX 5080 16 GB | peak |
 |---|---|---|---|
-| Gemma 4 12B, ComfyUI-native (16/24 GB workflows) | does not fit | ~41 tok/s | ~13.5 GB |
+| Qwen4-35B-A3B, SmallTide (16 GB workflows) | not tried | ~118 tok/s | ~10.9 GB |
+| Gemma 4 12B, ComfyUI-native (24 GB workflows) | does not fit | ~41 tok/s | ~13.5 GB |
 | Gemma 4 E2B, ComfyUI-native (8 GB workflows, canonical) | ~63 tok/s | ~124 tok/s | ~5 GB |
-| Gemma 4 12B NF4 through transformers (what 16 GB shipped before) | does not fit | ~10 tok/s | ~7.3 GB |
+| Gemma 4 12B NF4 through transformers (what 16 GB shipped until 2026-09-26) | does not fit | ~10 tok/s | ~7.3 GB |
 | Qwen3.5-4B NF4 through transformers (what 8 GB shipped before) | ~13 tok/s | ~14-17 tok/s | ~4.3 GB |
 
-The 12B is where it fits because it tells the better story (the operator's
-call); the ComfyUI path makes it four times faster than the same 12B under
-bitsandbytes. On an 8 GB card the E2B turned a one-act writing phase from 6.5
+The 12B tells a better story than the E2B (the operator's call), and the
+ComfyUI path makes it four times faster than the same 12B under bitsandbytes. It
+is still in the 16 GB dropdown, and it is the one to pick there if you have no
+room for Qwen4. On an 8 GB card the E2B turned a one-act writing phase from 6.5
 minutes into 1.9.
 
 **Mac and AMD stay on `Qwen/Qwen3.5-4B`** until the ComfyUI-native writer is
@@ -92,8 +104,8 @@ workflow *ships*, and Qwen 3.5 4B is what the Mac and AMD workflows ship.
 |---|---|---|---|---|
 | `comfy_native:gemma4-e2b-it-int8-convrot` | 5.2 GB | not rated (run by ComfyUI itself) | Apache 2.0 | **The 8 GB NVIDIA and canonical writer.** Gemma 4 E2B run by ComfyUI itself (its own loader and generate loop), already int8. About 63 tok/s on an 8 GB RTX 4060, 124 on an RTX 5080; episodes published on both. Works inside ComfyUI only. Unproven on Mac and AMD so far. |
 | `comfy_native:gemma4-e4b-it-int8-convrot` | 8.1 GB | not rated (run by ComfyUI itself) | Apache 2.0 | The same path, a size up: ~84 tok/s on an RTX 5080, one episode. No workflow ships it. |
-| `comfy_native:gemma4-12b-int8-convrot` | 12.1 GB | not rated (run by ComfyUI itself) | Apache 2.0 | **The 16 and 24 GB NVIDIA writer.** Gemma 4 12B run by ComfyUI itself: ~41 tok/s on an RTX 5080, four times the NF4 row below, ~13.5 GB peak -- too big for an 8 GB card. Works inside ComfyUI only. |
-| `smalltide:qwen4-35b-a3b-nvfp4` | 47.7 GB, plus 18.2 GB written on first start | not rated (run by SmallTide) | Apache 2.0 | Qwen4-35B-A3B, by far the largest writer that runs on a 16 GB card. [How it works and what it needs](#the-qwen4-writer-and-the-program-that-runs-it). |
+| `comfy_native:gemma4-12b-int8-convrot` | 12.1 GB | not rated (run by ComfyUI itself) | Apache 2.0 | **The 24 GB NVIDIA writer**, and the 16 GB one until 2026-12-30. Gemma 4 12B run by ComfyUI itself: ~41 tok/s on an RTX 5080, four times the NF4 row below, ~13.5 GB peak -- too big for an 8 GB card. Works inside ComfyUI only. |
+| `smalltide:qwen4-35b-a3b-nvfp4` | 47.7 GB, plus 18.2 GB written on first start | not rated (run by SmallTide) | Apache 2.0 | **The 16 GB NVIDIA writer.** Qwen4-35B-A3B, by far the largest writer that runs on a 16 GB card. [How it works and what it needs](#the-qwen4-writer-and-the-program-that-runs-it). |
 | `Qwen/Qwen3.5-4B` | 9.3 GB | `mac16-tight` `nv8-nf4` `nv16` `nv24` | Apache 2.0 | **The one Qwen**, and the Mac and AMD default. NVIDIA loads NF4 (`nv8-nf4`). Mac / CPU load full (`mac16-tight`). There is no second Qwen row. |
 | `unsloth/Llama-3.2-3B-Instruct` | 6.4 GB | `mac16` `nv8` `nv16` `nv24` | Llama 3.2 Community | **The no-quantization row.** It is the one to pick if your machine has no `bitsandbytes` -- AMD above all. Nobody has published an episode with it yet. |
 | `mistralai/Mistral-Nemo-Instruct-2407` | 24.5 GB | `nv16-nf4` `nv24-nf4` | Apache 2.0 | Not what any workflow ships -- an earlier writer, still proven on 16 GB+ NVIDIA, and the pack's audio regression baseline. |
