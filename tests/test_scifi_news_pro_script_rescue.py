@@ -324,3 +324,18 @@ def test_a_title_in_underscores_is_still_a_script():
                   ("SCENE 1: a room", "__SCENE 1: a room__"), ("MUSIC: theme down", ()))
     raw, _script, told = ladder(ScriptedWriter(*[marked] * 4))
     assert raw == marked and told["salvaged"]
+
+
+@pytest.mark.parametrize("written, printed", [
+    ("DR. ELARA VASquez", "DR. ELARA VASQUEZ"),
+    ("Elara VASquez", "Elara Vasquez"),
+    ("VASquez", "Vasquez"),
+    ("Ronald McDonald", "Ronald McDonald"),
+    ("Dr. Li DiMarco", "Dr. Li DiMarco"),
+    ("MAREN OLSTADT", "MAREN OLSTADT"),
+    ("HAL 9000", "HAL 9000"),
+])
+def test_a_cast_name_is_printed_in_one_case(written, printed):
+    shape = scifi_news_pro.CastShape(
+        name=written, role="r", want="w", pressure="p", register="plain")
+    assert shape.name == printed

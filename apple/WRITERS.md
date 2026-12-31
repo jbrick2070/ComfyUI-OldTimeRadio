@@ -244,7 +244,7 @@ this.
 |---|---|
 | Needs | Apple Silicon, 24 GB of memory, oMLX 0.8.5 or newer, about 25 GB of disk |
 | Measured | M6 Mac mini with 24 GB, 2026-12-30: 40 to 45 tokens a second, about 15 GB of memory, 15 to 60 s to start |
-| In an episode | `otr_mac24_low`, three acts, published 2026-12-31 on the same Mac: 1,065 words, about four minutes of writing, 19 minutes for the whole 6.6-minute episode |
+| In an episode | `otr_mac24_low`, three acts, published 2026-12-31 on the same Mac: 1,065 words, about four minutes of writing, 19 minutes for the whole 6.6-minute episode. `otr_mac24_still`, one act, the same night: 1,055 words, 16 minutes for 8.2 |
 | First use | Downloads 23.7 GB. A complete copy you already have in oMLX's own model folder is used where it is |
 
 **The pack runs its own copy of the server.** It starts oMLX on this computer only

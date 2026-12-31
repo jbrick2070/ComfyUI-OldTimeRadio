@@ -357,6 +357,18 @@ class Pitch(BaseModel):
 MAX_SPEAKING_CAST = 10
 
 
+_HALF_CAPITALS = re.compile(r"\b[A-Z]{3,}[a-z]+\b")
+
+
+def _one_case(name: str) -> str:
+    """``DR. ELARA VASquez`` -> ``DR. ELARA VASQUEZ``. Qwen4 sometimes drops out of
+    capitals in mid-word, and this name is what the captions and credits print
+    (live, 2026-12-31)."""
+    capitals = _HALF_CAPITALS.sub("", name).isupper()
+    return _HALF_CAPITALS.sub(
+        lambda word: word[0].upper() if capitals else word[0].capitalize(), name)
+
+
 class CastShape(BaseModel):
     """Canonical structural cast-name source."""
 
@@ -383,7 +395,7 @@ class CastShape(BaseModel):
             raise ValueError("cast name must not be blank")
         if value.strip().casefold() == ANNOUNCER_NAME.casefold():
             raise ValueError("cast name must never collide with ANNOUNCER")
-        return value.strip()
+        return _one_case(value.strip())
 
 
 class Treatment(BaseModel):

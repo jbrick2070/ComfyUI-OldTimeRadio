@@ -1399,10 +1399,10 @@
     {
       "workflows": "otr_mac24_*",
       "hardware": "Mac mini M6, 24 GB unified, Apple Silicon (MPS)",
-      "episodes": 1,
+      "episodes": 3,
       "date": "2026-12-31",
-      "scope": "otr_mac24_low exactly as shipped, three acts, bank scifi_news_pro; Qwen4-35B-A3B through oMLX 0.8.6rc1 for both writer slots, Kokoro voices, Stable Audio 3; the still, video and animatediff graphs share the writer and have not been run on 24 GB",
-      "evidence": "397.7 s 1920x1080 h264 + aac, 1,065 words, 1155 s in ComfyUI, lowest free memory 7 %, obs_publish OK, no traceback"
+      "scope": "otr_mac24_low exactly as shipped, three acts, and otr_mac24_still twice, one act; bank scifi_news_pro; Qwen4-35B-A3B through oMLX 0.8.6rc1 for both writer slots, Kokoro voices, Stable Audio 3. otr_mac24_video was started and stopped: one act made 132 shots at about 97 s each. otr_mac24_animatediff has not been run on 24 GB",
+      "evidence": "low: 397.7 s 1920x1080 h264 + aac, 1,065 words, 1155 s in ComfyUI, lowest free memory 7 %. still: 491.9 s, 1,055 words, SD 1.5 pictures, none black, 979 s in ComfyUI, lowest free memory 11 % (the first still episode, 757.8 s, had two black pictures: PBUG-20261231-03). All obs_publish OK, no traceback"
     }
   ],
   "measurements": [

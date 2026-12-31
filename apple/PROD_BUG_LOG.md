@@ -17983,4 +17983,41 @@ not promote it to the Bug Bible on this evidence alone.
 - evidence: 5080, 2026-07-14 to 2026-12-31: 44 episode folders carry a card's name as the title ("The Apprentice's Number" and "The Last Reading" 9 times each, "The Caretaker's Clause" 8, "The Borrowed Voice" 4). On 2026-12-30 two different writers on the Mac gave the same article the same title, the card's.
 - cause: the treatment writes the title, and the pitch it was shown held the card's name in `frame_card`. A name like "The Last Reading" reads as a finished title, so the writer copied it.
 - fix: the treatment is shown the pitch without `frame_card`. The card still shapes the pitch and stays in the record.
-- status: FIXED in code with unit proof (`test_the_treatment_never_sees_the_dealt_cards_name`); no episode has been made since the fix.
+- status: FIXED. Live 2026-12-31 on the 24 GB Mac, `otr_mac24_still`: "The Taurus Littrow Protocol" and "The Iceworm Window", neither a card's name. Unit proof `test_the_treatment_never_sees_the_dealt_cards_name`.
+
+## PBUG-20261231-02 -- The Qwen4 writer on the 5080 sometimes drops to a tenth of its speed and stays there
+- evidence: 5080, 2026-12-31, `otr_16gb_still` on 2.3.78, published as night_operator_20261231_001950: from 00:22:31 the writer fell from about 125 tokens a second to 10-17 between two nearly identical requests. 18 slow requests cost about 3 min 20 s of the 27 minutes. Seen again outside an episode at 00:46 and 00:49.
+- cause: NOT KNOWN. While it is slow, moving 96 experts from memory to the card takes 60-120 ms instead of about 15, the server uses under one processor core instead of seven, and the card reads fully busy. A freshly started server was fast right away, twice.
+- ruled out by measurement: Windows background throttling, an empty free-memory list, thread pinning, process priority, the card's power state and link, the disk, the processor clock, and screen, sleep or power events.
+- status: OPEN. No restart was built in: it would hide the fault. If it comes back, record a slow spell with `SMALLTIDE_DOORBELL_PROF=1`.
+
+## PBUG-20261231-03 -- Some pictures in a Mac episode were black
+- evidence: 24 GB Mac, 2026-12-31, `otr_mac24_still`, published as taurus_littrow_20261231_004636: 2 of 49 pictures were black, on screen 0 to 9.5 s and 646 to 659 s. Nothing in the log said so.
+- cause: SD 1.5 in fp16 turns to NaN on Apple's GPU, at random, around the eighth step. In a test 12 of 15 pictures broke. Looking at the layers one by one made it go away, so it is not an overflow in one of them.
+- fix: on a Mac the model runs in bf16 (31 of 31 whole, and a third faster). Other cards keep the format ComfyUI picks. A picture that comes out broken is now named in the log on every machine (6f508760d).
+- status: FIXED. Live the same night on the same Mac: iceworm_window_20261231_023704, about 30 pictures, none black.
+
+## PBUG-20261231-04 -- One unfinished row threw away a whole shot-planner reply
+- evidence: 5080 and Mac, 2026-12-31. On the Mac each of three batches was cut off at the length limit, "0 of 15 beats parsed" twice and "0 of 13" once, and asked for again from the start.
+- cause: Qwen4 writes about 150 tokens for a beat where the limit counts on 110, and a reply that ends in mid-row did not parse as a whole.
+- fix: the finished rows are kept and the retry asks only for the rest. The limit stays: the Gemma writers set memory aside for it (8a50f1969, 265966d16).
+- status: FIXED. Live the same night on the Mac: "8 of 15 beats parsed", and the retry brought the rest.
+
+## PBUG-20261231-05 -- A Mac's Qwen4 server outlived the ComfyUI that started it
+- evidence: 24 GB Mac, 2026-12-31: a ComfyUI ended outright left its oMLX server running with 15 GB, and the Mac crawled.
+- cause: the server was stopped only by code inside ComfyUI, which does not run when ComfyUI is killed.
+- fix: a small watch program waits for either of the two and ends the pack's own server (e7f58bded).
+- status: FIXED. Live 2026-12-31 on the same Mac: ComfyUI killed in mid-script, its server gone 4 s later, the owner's own oMLX still running.
+
+## PBUG-20261231-06 -- A badly laid out script ended a SciFi News episode
+- evidence: 24 GB Mac, 2026-12-31 01:58, `otr_mac24_still`: "markup ladder exhausted ... salvage also refused: closing MUSIC line missing" after four attempts and 85 s. The first was a whole play with one bad heading, "SCENE 1 continues:". The third was no script: the writer argued with the repair request.
+- cause: three together. The rescue read only the last attempt. It refused rows that were there but in the wrong place. And a repair request quoted the draft as if it were somebody else's text, which Qwen4 argued with or refused.
+- measured: 42 scripts on the 5080, seven stories six times each: 22 first drafts were refused, half of them for a second opening cue. Of the 24 refused drafts the old rescue could deliver 12, the new parser all. Asked to repair the same drafts 44 times each way, the old request brought back no script 7 times, the new one never.
+- fix: every attempt is read and the one that loses the least is used; misplaced rows are kept with a receipt; the draft goes back as the writer's own turn; a second opening cue is no defect. The rescue writes no spoken word (85f7e19b1, 265966d16).
+- status: FIXED. Live the same night on the Mac, the same workflow and story source: published as iceworm_window_20261231_023704. The rescue itself has unit proof and the 24 real drafts; no live episode has needed it since.
+
+## PBUG-20261231-07 -- A character's name fell out of capitals in mid-word
+- evidence: 24 GB Mac, 2026-12-31, iceworm_window_20261231_023704: captions and credits say "DR. ELARA VASquez". None of the 2,681 episode records on the 5080 has one.
+- cause: Qwen4 wrote the name so in the story plan, and the plan's spelling is what gets printed.
+- fix: a word that starts in three or more capitals and ends in small letters takes the case of the rest of the name.
+- status: FIXED in code with unit proof; not seen live since.
