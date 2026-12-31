@@ -885,6 +885,11 @@ _RSS_FRAGMENT_BLOCK_OR_BREAK_RE = re.compile(
     r"""(?:[^"'<>]|"[^"]*"|'[^']*')*>""",
     re.IGNORECASE,
 )
+# The Conversation ends each article with its authors' names and funding.
+_RSS_FRAGMENT_SMALL_PRINT_RE = re.compile(
+    r"""<p\b[^<>]*\bclass=["']fine-print["'][^<>]*>.*?</p>""",
+    re.IGNORECASE | re.DOTALL,
+)
 _RSS_FRAGMENT_ANY_TAG_RE = re.compile(
     r"""<(?:[^"'<>]|"[^"]*"|'[^']*')*>"""
 )
@@ -900,6 +905,7 @@ def _extract_rss_fragment_text(fragment: str) -> str:
     normalizer.
     """
     text = fragment or ""
+    text = _RSS_FRAGMENT_SMALL_PRINT_RE.sub(" ", text)
     text = _RSS_FRAGMENT_BLOCK_OR_BREAK_RE.sub(" ", text)
     text = _RSS_FRAGMENT_ANY_TAG_RE.sub("", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -937,11 +943,25 @@ def _select_rss_content(entry) -> tuple[str, int | None, int]:
     return best_text, best_index, len(raw)
 
 
+#: Thin content gives the writer too little to extrapolate from -- the story
+#: ends up generic rather than grounded in real science. Anything below this
+#: many characters is left out of the re-rank pool.
+CONTENT_FLOOR = 400
+
+
 def _select_news_body(candidate: dict, fetched_body: str) -> tuple[str, str]:
-    """Choose the most complete clean body with stable route tie-breaking."""
+    """Choose the most complete clean body with stable route tie-breaking.
+
+    A feed that carries the whole article beats the scraped page even when the
+    page is longer: the extra length is contact boxes and other headlines.
+    Measured 2026-12-30 over the shipped feeds, a whole copy is 68% or more of
+    the page's length and a teaser 39% or less, so half tells them apart.
+    """
     rss = str(candidate.get("rss_full") or "")
     article = str(fetched_body or "")
     summary = str(candidate.get("summary") or "")
+    if len(rss) >= max(CONTENT_FLOOR, len(article) / 2, len(summary)):
+        return rss, "rss_full"
     # max() keeps the first member on ties: RSS, then linked article, then
     # summary. The route for a selected summary records whether a URL existed.
     choices = (
@@ -1099,6 +1119,20 @@ def _fetch_science_news(max_feeds=10,  # kept: max_feeds is API stability arg; c
             "`custom_premise` widget, and the run does not touch RSS at all."
         )
 
+    # Sister feeds (ScienceDaily, MIT) list the same story; offer it once.
+    seen_links: set[str] = set()
+    unique_pool = []
+    for item in pool:
+        link = item.get("link")
+        if link and link in seen_links:
+            continue
+        seen_links.add(link)
+        unique_pool.append(item)
+    if len(unique_pool) < len(pool):
+        log.info("[NewsFetcher] Dropped %d repeat(s) listed by more than one feed",
+                 len(pool) - len(unique_pool))
+    pool = unique_pool
+
     # 2026-04-29: history-aware deduplication + LLM-curated ranking.
     # 1) drop any candidate whose URL is in news_history.json (back-to-
     #    back runs do not pick the same article).
@@ -1172,11 +1206,6 @@ def _fetch_science_news(max_feeds=10,  # kept: max_feeds is API stability arg; c
     # ceiling. The LLM stays warm for NewsSummary which fires next, so the
     # re-rank's GPU time is not wasted.
     #
-    # Thin content (<400 chars) gives the writer too little to
-    # extrapolate from -- the story ends up generic rather than
-    # grounded in real science. Anything below the floor is excluded
-    # from the re-rank pool.
-    CONTENT_FLOOR = 400
     MAX_ATTEMPTS = 5
 
     def _resolve_body(candidate: dict) -> dict:

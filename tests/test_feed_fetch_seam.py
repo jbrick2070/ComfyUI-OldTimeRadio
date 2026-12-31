@@ -227,6 +227,61 @@ class TestRssFragmentTextExtraction:
             article,
         ) == (expected_text, expected_route)
 
+    @pytest.mark.parametrize("rss_chars,page_chars,route", (
+        (4400, 5000, "rss_full"),     # whole article; the page adds clutter
+        (2500, 5000, "rss_full"),
+        (1900, 5000, "url_scrape"),   # a teaser
+        (300, 450, "url_scrape"),     # too thin to stand on its own
+    ))
+    def test_a_whole_feed_article_beats_a_longer_page(
+            self, rss_chars, page_chars, route):
+        from nodes import story_orchestrator as so
+
+        body, chosen = so._select_news_body(
+            {"rss_full": "r" * rss_chars, "summary": "s" * 90,
+             "link": "https://e.invalid"},
+            "a" * page_chars,
+        )
+        assert chosen == route
+        assert body[0] == ("r" if route == "rss_full" else "a")
+
+    def test_author_funding_notes_are_not_part_of_the_article(self):
+        from nodes import story_orchestrator as so
+
+        assert so._extract_rss_fragment_text(
+            '<p>Aging is shaped by genes.</p>\n<p class="fine-print"><em>'
+            "<span>A. Author receives funding from NIH.</span></em></p>"
+        ) == "Aging is shaped by genes."
+
+    def test_a_story_listed_by_two_feeds_is_offered_once(self, monkeypatch):
+        from nodes import story_orchestrator as so
+
+        entries = [
+            {"title": f"Story {index}", "summary": "summary",
+             "published": "2026-12-30", "link": f"https://example.com/{index}"}
+            for index in range(3)
+        ]
+        monkeypatch.setitem(sys.modules, "feedparser", types.SimpleNamespace(
+            parse=lambda _document: types.SimpleNamespace(
+                entries=entries, feed={"title": "Fixture Feed"})))
+        monkeypatch.setattr(
+            ff, "fetch_feed", lambda _url: types.SimpleNamespace(text="<rss/>"))
+        monkeypatch.setattr(so, "SCIENCE_NEWS_FEEDS", [
+            "https://example.com/all", "https://example.com/topic"])
+        monkeypatch.setattr(so, "_load_news_history", lambda: set())
+        monkeypatch.setattr(so, "_record_news_usage", lambda **_kwargs: None)
+        fetched_links = []
+
+        def fetch_article(link, timeout):
+            fetched_links.append(link)
+            return "article detail " * 40
+
+        monkeypatch.setattr(so, "_fetch_full_article", fetch_article)
+        so._fetch_science_news()
+
+        assert sorted(fetched_links) == [
+            f"https://example.com/{index}" for index in range(3)]
+
     def test_fetch_full_article_preserves_tail_past_12000_chars(
             self, monkeypatch):
         from nodes import story_orchestrator as so
