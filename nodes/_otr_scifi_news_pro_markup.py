@@ -29,6 +29,7 @@ __all__ = [
     "SpeakerRoster",
     "build_speaker_roster",
     "normalize_scifi_news_pro_markup_text",
+    "least_lost",
     "parse_scifi_news_pro_markup",
     "render_defects",
     "speaker_identity_key",
@@ -45,6 +46,8 @@ _RE_SCENE = re.compile(r"^SCENE\s+(\d{1,2}):\s*(.+)$", re.IGNORECASE)
 _RE_SCENE_WORDED = re.compile(r"^SCENE\s+\d{1,2}\b([^:]*):\s*(.+)$", re.IGNORECASE)
 #: How a finished sentence ends, closing quotes and brackets included.
 _RE_SENTENCE_END = re.compile("[.!?\u2026\u2014\u3002\uff01\uff1f\u0964][\"'\u201d\u2019)\\]*_\u300d]*$")
+#: ``SCENE 1 - Bo: We have to leave.`` -- what stands between the number and the colon.
+_RE_DASHED_NAME = re.compile("\\s*[-\u2013\u2014]\\s*(.+?)\\s*")
 _RE_CODA = re.compile(r"^CODA:\s*(.+)$", re.IGNORECASE)
 #: THE TERMINAL DELIMITER DOES NOT DEMAND A PERIOD NOBODY ASKED FOR
 #: (PBUG-20260815-03).
@@ -932,9 +935,12 @@ class _Parse:
 
     def on_worded_scene(self, line: str, words: str, setting: str, no: int) -> None:
         """A heading that says more than its number: the drama goes on under it.
-        Unless what it says is a cast member's name; then the row is their line."""
-        speaker = words.strip(" -\u2013\u2014,()[]")
-        if speaker and self.roster.names_a_cast_member(speaker):
+        Unless it is a cast member's name and a whole sentence; then the row is
+        their line."""
+        dashed = _RE_DASHED_NAME.fullmatch(words)
+        speaker = dashed.group(1) if dashed else ""
+        if (speaker and self.roster.names_a_cast_member(speaker)
+                and _RE_SENTENCE_END.search(setting)):
             if self.salvage:
                 self.resolutions.append(f"line {no}: scene number before {speaker!r} ignored")
                 self.on_speaker(speaker, setting, no)
@@ -1187,6 +1193,42 @@ class _Parse:
             self.skeleton(detail, no)
 
 
+def _cut_off(row: str) -> bool:
+    """Did the writer run out of room in the middle of this last row? A MUSIC cue needs
+    no full stop, and a script without capitals (Thai, Arabic) may not write one."""
+    if _RE_MUSIC.match(row) or _RE_SENTENCE_END.search(row):
+        return False
+    letters = [c for c in row if c.isalpha()]
+    return not letters or letters[-1].lower() != letters[-1].upper()
+
+
+def _copies(rows: "list[str]", plain: "list[str]") -> "list[list[str]]":
+    """The reply, split where a script starts again: at a TITLE below a scene."""
+    copies, start, in_scenes = [], 0, False
+    for i, row in enumerate(plain):
+        if _RE_SCENE_WORDED.match(row):
+            in_scenes = True
+        elif in_scenes and _RE_TITLE.match(row):
+            copies.append(rows[start:i])
+            start, in_scenes = i, False
+    return copies + [rows[start:]]
+
+
+def least_lost(scripts: "list[ParsedScript]") -> int:
+    """Which of several rescued readings to perform: not a stub with under half the
+    words of the longest, then the fewest rows lost, the fewest moved, the latest. A
+    line said thirty times counts once, or a writer stuck in a loop would be the
+    longest."""
+    words = [sum(len(text.split()) for text in
+                 {line.text for scene in script.scenes for line in scene.lines})
+             for script in scripts]
+    return min(range(len(scripts)), key=lambda i: (
+        2 * words[i] < max(words),
+        len(scripts[i].adopted_speakers) + len(scripts[i].dropped_rows),
+        len(scripts[i].speaker_resolutions),
+        -i))
+
+
 def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
                                 salvage: bool = False) -> (
         "tuple[ParsedScript | None, tuple[ParseDefect, ...]]"):
@@ -1230,19 +1272,20 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
     cut_off = ""
     if salvage:
         plain = [_normalize_line(row.strip())[0] for row in rows]
-        scene_at = next((i for i, row in enumerate(plain) if _RE_SCENE.match(row)), len(rows))
-        again = next((i for i in range(scene_at, len(rows)) if _RE_TITLE.match(plain[i])), None)
-        if again is not None:
-            # Written twice in one reply. One of them is the episode.
-            for part in (rows[:again] + ["END."], rows[again:]):
-                script, _why = parse_scifi_news_pro_markup(
-                    "\n".join(part), cast_names, extra_aliases, salvage=True)
-                if script is not None:
-                    return replace(script, dropped_rows=script.dropped_rows + (
-                        f"line {again + 1}: the script starts again; one copy is used",)), ()
+        copies = _copies(rows, plain)
+        if len(copies) > 1:
+            # Written more than once in one reply. One of them is the episode.
+            scripts = [script for script, _why in (
+                parse_scifi_news_pro_markup("\n".join(copy), cast_names, extra_aliases,
+                                            salvage=True) for copy in copies)
+                if script is not None]
+            if scripts:
+                script = scripts[least_lost(scripts)]
+                return replace(script, dropped_rows=script.dropped_rows + (
+                    f"the script was written {len(copies)} times; one copy is used",)), ()
         last = max((i for i, row in enumerate(plain) if row), default=-1)
         if (last >= 0 and not any(_RE_END.match(row) for row in plain)
-                and not _RE_SENTENCE_END.search(plain[last])):
+                and _cut_off(plain[last])):
             cut_off = f"line {last + 1}: cut off in mid-row: {plain[last][:80]}"
             rows = rows[:last]
     p = _Parse(cast_names, extra_aliases, salvage)

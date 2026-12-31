@@ -276,10 +276,15 @@ def test_half_a_sentence_is_never_spoken():
     assert script is None and any("CODA" in str(d) for d in defects)
 
 
-def test_a_cut_off_closing_cue_is_not_used():
-    script = rescue("\n".join(PLAY[:8]) + "\nMUSIC: th")
-    assert script.music_close == "theme up"
-    assert any("cut off" in row for row in script.dropped_rows)
+def test_a_closing_cue_needs_no_full_stop():
+    script = rescue(play(("END.", ())))
+    assert script.music_close == "theme down" and not script.dropped_rows
+
+
+@pytest.mark.parametrize("last", ["\u0645\u0627\u0630\u0627 \u061f", "\u0e08\u0e1a\u0e41\u0e25\u0e49\u0e27"])
+def test_a_coda_in_arabic_or_thai_is_not_taken_for_half_a_sentence(last):
+    text = "\n".join((*PLAY[:6], "MUSIC: theme down", PLAY[6], f"CODA: {last}"))
+    assert rescue(text).coda == last
 
 
 def test_a_script_written_twice_is_played_once():
@@ -291,6 +296,35 @@ def test_a_script_begun_again_uses_the_whole_copy():
     script = rescue("\n".join(PLAY[:5] + PLAY))
     assert spoken(script) == [("Ada", "We begin the work."), ("Bo", "And we end it.")]
     assert script.coda == "The end."
+
+
+def test_a_first_copy_that_broke_off_is_not_the_one_played():
+    script = rescue("\n".join(PLAY[:7] + ("CODA: And so the last thing that the",) + PLAY))
+    assert script.coda == "The end."
+
+
+def test_a_short_first_copy_does_not_beat_the_rewrite():
+    short = (*PLAY[:5], *PLAY[6:9], "Let me redo that with both characters.")
+    assert ("Bo", "And we end it.") in spoken(rescue("\n".join(short + PLAY)))
+
+
+def test_two_copies_with_worded_headings_are_played_once():
+    once = play(("SCENE 1: a room", "SCENE 1 - a room: night"), ("END.", ()))
+    script = rescue("\n".join((once, once, "END.")))
+    assert len(script.scenes) == 1 and script.announcer_outro == ("That was a test.",)
+
+
+def test_a_script_begun_a_thousand_times_is_refused_not_a_crash():
+    script, _defects = parse("\n".join(PLAY[:4] * 1500), CAST, salvage=True)
+    assert script is None
+
+
+@pytest.mark.parametrize("heading", [
+    "SCENE 2 (Bo): the lab", "SCENE 2, Ada: a quiet lab", "SCENE 2 - Ada: later that night"])
+def test_a_heading_that_names_somebody_is_not_spoken(heading):
+    script = rescue(play(("Bo: And we end it.", (heading, "Bo: And we end it."))))
+    assert [scene.n for scene in script.scenes] == [1, 2]
+    assert spoken(script) == [("Ada", "We begin the work."), ("Bo", "And we end it.")]
 
 
 def test_a_coda_in_mid_play_does_not_end_it():
@@ -316,6 +350,14 @@ def test_a_stub_is_not_chosen_over_a_whole_play():
     stub = play(("Ada: We begin the work.", "Ada: Yes."), ("Bo: And we end it.", "Bo: No."),
                 ("MUSIC: theme down", ()))
     raw, _script, _told = ladder(ScriptedWriter(whole, stub, stub, stub))
+    assert raw == whole
+
+
+def test_a_writer_stuck_in_a_loop_is_not_chosen_over_a_whole_play():
+    whole = play(("Bo: And we end it.", ("(a beat)", "Bo: And we end it.")))
+    loop = play(("Ada: We begin the work.", ("Ada: Again, again, again.",) * 30
+                 + ("(a beat)", "(a beat)", "(a beat)")))
+    raw, _script, _told = ladder(ScriptedWriter(loop, whole, whole, whole))
     assert raw == whole
 
 

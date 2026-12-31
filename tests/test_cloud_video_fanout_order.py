@@ -60,10 +60,13 @@ class _CloudFanStub:
     def render_clip(self, request, prepared):
         sid = str(request.get("shot_id") or "")
         # Later ledger rows finish FIRST so a completion-order commit
-        # would scramble the episode.
-        delay = {"shot_0000": 0.18, "shot_0001": 0.08, "shot_0002": 0.0}.get(
-            sid, 0.0)
-        time.sleep(delay)
+        # would scramble the episode. Each waits for the next one to land; a
+        # fixed head start was lost on a busy computer. The limit is for
+        # episodes where the next shot is not in flight.
+        later = {"shot_0000": "shot_0001", "shot_0001": "shot_0002"}.get(sid)
+        limit = time.monotonic() + (1.0 if self.provider_side else 0.0)
+        while later and later not in _FINISH and time.monotonic() < limit:
+            time.sleep(0.005)
         with _LOCK:
             _FINISH.append(sid)
         return {"raw": True}

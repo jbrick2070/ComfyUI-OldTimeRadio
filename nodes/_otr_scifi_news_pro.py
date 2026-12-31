@@ -78,6 +78,7 @@ try:
         _strip_role_parenthetical,
         build_speaker_roster,
         normalize_scifi_news_pro_markup_text,
+        least_lost,
         parse_scifi_news_pro_markup,
         render_defects,
         speaker_identity_key,
@@ -115,6 +116,7 @@ except ImportError:  # pragma: no cover -- flat test/standalone load
         _strip_role_parenthetical,
         build_speaker_roster,
         normalize_scifi_news_pro_markup_text,
+        least_lost,
         parse_scifi_news_pro_markup,
         render_defects,
         speaker_identity_key,
@@ -3679,9 +3681,8 @@ def _run_markup_ladder(
     #
     # THE LAW settles which: an audit may improve a story, it may NEVER fail
     # one. So every draft is re-read in salvage mode and the one that loses the
-    # least is used: not a stub with under half the words of the longest, then the
-    # fewest rows lost, the fewest moved, the latest (before 2026-12-31 only the LAST
-    # was read, and an episode died with a nearly perfect first draft) -- unplaceable
+    # least is used (before 2026-12-31 only the LAST was read, and an episode died
+    # with a nearly perfect first draft) -- unplaceable
     # speakers are adopted as real characters, unlabelled rows that nobody
     # could perform are dropped, and a mid-scene ANNOUNCER stops closing the
     # show early. Every one of those decisions is recorded on the artifact
@@ -3699,12 +3700,7 @@ def _run_markup_ladder(
     ]
     usable = [row for row in readings if row[2] is not None]
     if usable:
-        most_words = max(row[2].character_word_count for row in usable)
-        attempt, raw, salvaged, _none = min(usable, key=lambda row: (
-            2 * row[2].character_word_count < most_words,
-            len(row[2].adopted_speakers) + len(row[2].dropped_rows),
-            len(row[2].speaker_resolutions),
-            -row[0]))
+        attempt, raw, salvaged, _none = usable[least_lost([row[2] for row in usable])]
         # That attempt's row is REWRITTEN rather than a new row appended: no
         # fifth LLM call happened, and `PassAttemptTrace` documents real
         # calls. It keeps its `parse_defects`, so the receipt still shows

@@ -1675,11 +1675,8 @@ def derive_creative_directives(
         if llm_fn is not None:
             attempt_fn = llm_fn
             budget = directive_budget
+            asking = batch
             for attempt in range(max_reseed + 1):
-                # A reseed asks only for what is still missing or came back empty,
-                # so a reply that was cut off leaves a shorter one to write.
-                asking = [b for b in batch if not any(
-                    directives.get(b["beat_id"], {}).get(k) for k in _DIRECTIVE_KEYS)]
                 prompt = (_build_batch_prompt(asking, meta, ledger, setting)
                           if batch_preserves_dialogue
                           else _build_nonverbal_batch_prompt(
@@ -1704,8 +1701,15 @@ def derive_creative_directives(
                         directives[bid] = row
                 # Break only on FULL batch coverage -- a partial reply (e.g. 14
                 # of 15 beats) must spend its remaining reseed budget before
-                # the missing beats drop to the deterministic collapse guard.
-                if directives and all(bid in directives for bid in expected):
+                # the missing beats drop to the deterministic collapse guard. A
+                # reseed asks only for the rows still missing or empty, so a reply
+                # that was cut off leaves a shorter one to write. A picture prompt
+                # is an answer too, except on a silent lane, which never uses it.
+                answers = _DIRECTIVE_KEYS + (
+                    ("text_prompt",) if batch_preserves_dialogue else ())
+                asking = [b for b in batch if not any(
+                    directives.get(b["beat_id"], {}).get(k) for k in answers)]
+                if not asking:
                     break
                 if attempt < max_reseed:
                     # SAY WHICH FAILURE IT IS: "empty/unparseable" covers three
@@ -1717,7 +1721,7 @@ def derive_creative_directives(
                               "(%d of %d beats parsed, reply %d chars, "
                               "budget %d tokens)"
                               % (shape, expected[:1], attempt + 1, max_reseed,
-                                 len(directives), len(expected),
+                                 len(batch) - len(asking), len(batch),
                                  len(str(raw or "")), budget))
                     warnings.append(detail)
                     log.warning("[shot_lock] %s", detail)

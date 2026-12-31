@@ -523,7 +523,9 @@ def test_one_broken_row_does_not_cost_the_others(raw, found):
     assert set(sl._parse_directives(raw, ["b1", "b2", "b3"])) == found
 
 
-def test_a_row_that_came_back_empty_is_asked_for_with_the_missing_ones():
+@pytest.mark.parametrize("rest, again", [
+    (', {"be', [2, 3]), (", %s]" % json.dumps(_row(3)), [2])], ids=["cut-off", "whole"])
+def test_a_row_that_came_back_empty_is_asked_for_again(rest, again):
     beats = [dict(_char_beat()[0], beat_id="b%d" % n) for n in (1, 2, 3)]
     led, asked = _char_ledger(), []
 
@@ -531,11 +533,11 @@ def test_a_row_that_came_back_empty_is_asked_for_with_the_missing_ones():
         wanted = [n for n in (1, 2, 3) if '"beat_id": "b%d"' % n in prompt]
         asked.append(wanted)
         if len(wanted) == 3:
-            return json.dumps([_row(1), {"beat_id": "b2", "action": "x"}])[:-1] + ', {"be'
+            return json.dumps([_row(1), {"beat_id": "b2", "action": "x"}])[:-1] + rest
         return json.dumps([_row(n) for n in wanted])
 
     creative, _warns = sl.derive_creative_directives(beats, led["meta"], led, llm_fn=llm)
-    assert asked == [[1, 2, 3], [2, 3]]
+    assert asked == [[1, 2, 3], again]
     assert creative["b2"]["motion"] == "move 2"
 
 
