@@ -63,6 +63,9 @@ def _hard_mock_loader_paths(monkeypatch, tmp_path):
     Per the plan: missing any of these patches risks pytest triggering
     a real 24 GB Mistral-Nemo download or a real from_pretrained GPU load.
     """
+    # What a test puts in the shared cache is taken out again after it.
+    for key in ("model_id", "slot", "cache_entry"):
+        monkeypatch.setitem(loader.LLM_CACHE, key, None)
     # Disk-space check returns plenty.
     monkeypatch.setattr(catalog, "_free_disk_bytes_for", lambda _p: 500 * 1024**3)
     # auto_download_if_missing test seam: no-op snapshot_download.

@@ -131,7 +131,7 @@ def is_omlx_writer(model_id) -> bool:
 def program() -> "Path | None":
     """The oMLX command, or None when it is not installed."""
     for place in (shutil.which("omlx"),) + _USUAL_PLACES:
-        if place and os.path.isfile(place):
+        if place and os.path.isfile(place) and os.access(place, os.X_OK):
             return Path(place)
     return None
 
@@ -298,7 +298,7 @@ def end_leftovers():
                 if process.ppid() > 1:
                     continue
                 log.info("[OTR.omlx] ending a server an earlier ComfyUI left running")
-                process.kill()
+                _OmlxServer._kill(process)
                 process.wait(timeout=20)
             elif folder.name != str(os.getpid()) and psutil.pid_exists(int(folder.name)):
                 continue                    # another ComfyUI, between two servers

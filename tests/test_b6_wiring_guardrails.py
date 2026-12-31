@@ -62,10 +62,10 @@ def test_request_slot_uses_check_vram_fit_pre_download(monkeypatch):
     from nodes import _otr_model_catalog as catalog
     from nodes import _otr_model_loader as loader
 
-    # Reset loader cache so the assertion is clean.
-    loader.LLM_CACHE.update(
-        {"model_id": None, "slot": None, "cache_entry": None}
-    )
+    # An empty cache for this test, and the one before it back afterwards: the
+    # stand-in writer must not reach a later test's unload.
+    for key in ("model_id", "slot", "cache_entry"):
+        monkeypatch.setitem(loader.LLM_CACHE, key, None)
 
     download_calls: list[str] = []
     fit_calls: list[str] = []

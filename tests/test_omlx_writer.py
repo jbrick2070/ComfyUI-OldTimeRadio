@@ -235,6 +235,7 @@ def test_only_an_orphan_of_ours_is_ended(
         kill=lambda: killed.append(1), wait=lambda timeout: None)
     monkeypatch.setattr(psutil, "Process", lambda pid: process)
     monkeypatch.setattr(psutil, "pid_exists", lambda pid: comfy_runs)
+    monkeypatch.setattr(mac._OmlxServer, "_kill", staticmethod(lambda p: p.kill()))
     theirs = mac._servers_folder() / "4141"
     theirs.mkdir(parents=True)
     (theirs / "server.json").write_text('{"pid": 4242, "started": 100.0}')
@@ -248,6 +249,7 @@ def test_a_leftover_that_will_not_end_stays_noted(a_mac, monkeypatch):
 
     monkeypatch.setattr(psutil, "Process", lambda pid: types.SimpleNamespace(
         create_time=lambda: 100.0, ppid=lambda: 1, kill=refuse))
+    monkeypatch.setattr(mac._OmlxServer, "_kill", staticmethod(lambda p: p.kill()))
     theirs = mac._servers_folder() / "4141"
     theirs.mkdir(parents=True)
     (theirs / "server.json").write_text('{"pid": 4242, "started": 100.0}')
@@ -327,8 +329,17 @@ def test_the_preflight_installs_it_before_anything_runs(
     asked = []
     monkeypatch.setattr(mac, "ensure_installed", lambda device="", cancel=None: asked.append(1))
     monkeypatch.setattr(install, "ensure_installed", lambda *a, **k: pytest.fail("SmallTide"))
+    monkeypatch.setattr(mac, "host_problem", lambda: None)
     va.ensure_prompt_visual_assets(prompt, "63")
     assert len(asked) == planned
+    if planned:                     # a machine that cannot run it: before the other slot's
+        monkeypatch.setattr(mac, "host_problem", lambda: "not on this machine")
+        for slot in ("creative_writing_model", "technical_model"):
+            if prompt["1"]["inputs"][slot] != mac.MODEL_ID:
+                prompt["1"]["inputs"][slot] = st.MODEL_ID
+        with pytest.raises(RuntimeError, match="not on this machine"):
+            va.ensure_prompt_visual_assets(prompt, "63")
+        assert len(asked) == planned
 
 
 def test_both_slots_share_one_server_and_a_release_ends_it(monkeypatch, tok):  # noqa: F811

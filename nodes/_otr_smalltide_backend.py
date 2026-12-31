@@ -581,6 +581,7 @@ class SmallTideAdapter:
         self._retired = False
         self._lock = threading.Lock()       # guards the three fields around it
         self._call = threading.Lock()       # held for one generate()
+        self._ending = threading.Lock()     # held until a server that is ending has ended
         self._idle = None
         self._special = tuple(sorted(
             {str(t) for t in tokenizer.get_added_vocab()}, key=len, reverse=True))
@@ -613,11 +614,13 @@ class SmallTideAdapter:
         return server
 
     def stop(self, why):
-        """End the server. The next request starts a new one."""
-        with self._lock:
-            server, self._server = self._server, None
-        if server is not None:
-            server.stop(why)
+        """End the server. The next request starts a new one. Whoever asks while it is
+        already ending waits for that: the card is free when this returns."""
+        with self._ending:
+            with self._lock:
+                server, self._server = self._server, None
+            if server is not None:
+                server.stop(why)
 
     def retire(self, why="the writer was released"):
         """End the server for good."""

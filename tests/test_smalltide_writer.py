@@ -558,6 +558,33 @@ def test_cancel_stops_the_server_and_the_next_call_starts_it_again(
     assert fake.starts == 2
 
 
+def test_a_release_during_an_idle_stop_waits_until_the_server_is_gone(tok, smalltide):
+    """Otherwise the picture model would start while the writer still holds the card."""
+    adapter, fake = smalltide((["Hi"], "stop"))
+    adapter.generate(_ids(tok, "abc"), max_new_tokens=5)
+    ending, let_go, order = threading.Event(), threading.Event(), []
+    real = fake.stop
+
+    def slow_stop(why):
+        ending.set()
+        let_go.wait(10)
+        real(why)
+        order.append("gone")
+
+    fake.stop = slow_stop
+    idle = threading.Thread(target=adapter._stop_if_idle)
+    idle.start()
+    assert ending.wait(10)
+    release = threading.Thread(target=lambda: (adapter.retire(), order.append("released")))
+    release.start()
+    release.join(0.3)
+    assert release.is_alive()
+    let_go.set()
+    idle.join(10)
+    release.join(10)
+    assert order == ["gone", "released"]
+
+
 def test_an_idle_server_is_stopped_and_a_busy_one_is_not(tok, smalltide, monkeypatch):
     monkeypatch.setattr(st, "IDLE_STOP_SECONDS", 0.15)
     adapter, fake = smalltide((["a"], "stop"))

@@ -1842,6 +1842,13 @@ def ensure_prompt_visual_assets(prompt, unique_id):
     # not cost a download (PBUG-20260925-02).
     _refuse_missing_node_packs(plan["engines"])
     _refuse_unmet_boot_contracts(plan["engines"])
+    if plan["omlx_writer"]:
+        # Asked before the other slot's writer is fetched: a machine that cannot run
+        # one of the two must not download the other first.
+        from ._otr_omlx_backend import host_problem
+        problem = host_problem()
+        if problem:
+            raise RuntimeError(problem)
     if plan["smalltide_device"] is not None:
         # The Qwen4 writer is not a ComfyUI model file, so it has its own pinned
         # installer. It says whether this machine can run it before it fetches.
