@@ -5922,6 +5922,8 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
         _beat_progress = NodeProgress(len(outline.beats), "writer beats")
         #: Every character line committed so far, for the repeat check.
         _spoken_lines: "list[str]" = []
+        #: Why each character line that could not be written failed.
+        _missing_lines: "list[str]" = []
         for _beat_index, beat in enumerate(outline.beats):
             _beat_progress.at(_beat_index)
             traits = (beat.mood or "").strip() or DEFAULT_TRAITS
@@ -6007,6 +6009,9 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                     # Python authors no prose here and the freeze contract
                     # ("text non-empty OR skip=True with a reason") is met by
                     # its existing owner, not by a second one invented here.
+                    # A writer that no longer answers is not that case: compose_line
+                    # raises WriterStoppedError, which is not caught here, and the
+                    # episode ends instead of going out with its lines missing.
                     try:
                         def _write_line(request):
                             with slot_scheduler.helper_context("compose_line"):
@@ -6038,6 +6043,7 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                                 in getattr(_line_exc, "attempts", ()) or ()
                             ) or "(none recorded)",
                         )
+                        _missing_lines.append(str(_line_exc))
                         line_res = _OTRLC.LineResult(
                             text="",
                             compose_flags=("line_composition_failed",),
@@ -6263,6 +6269,9 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
             _OTRL.patch_line_fields(led.data, beat.beat_id, _line_fields)
             led.save()
         _beat_progress.finish()
+        _OTRLC.stop_if_most_lines_are_missing(
+            _missing_lines, len(_spoken_lines),
+            resolved["creative_writing_model"])
 
         if _verbatim_entries:
             if _verbatim_cursor != len(_verbatim_entries):

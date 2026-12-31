@@ -20,7 +20,7 @@ import pytest
 from nodes import _otr_cast_coverage_repair as repair
 from nodes import _otr_freeze_cascade as freeze_cascade
 from nodes._otr_ledger_freeze import cast_coverage_gaps
-from nodes._otr_line_composer import LineCompositionFailedError, LineResult
+from nodes._otr_line_composer import LineResult, WriterStoppedError
 from nodes._otr_shakespeare_sources import cast_presence_from_text
 
 MARIA_SCENE_TEXT = """[Enter Sir Toby, Sir Andrew, and Fabian.]
@@ -80,11 +80,9 @@ class _Led:
         self.data = data
 
 
-def _creative_fn(text_or_exc):
+def _creative_fn(text):
     def generate(messages, *, temperature, max_new_tokens, stop=None):
-        if isinstance(text_or_exc, Exception):
-            raise text_or_exc
-        return text_or_exc
+        return text
     return generate
 
 
@@ -308,10 +306,14 @@ def test_composition_exhaustion_leaves_the_row_untouched():
     before = [dict(r) for r in data["lines"]]
     led = _Led(data)
 
+    def refuses_this_line(messages, *, temperature, max_new_tokens, stop=None):
+        if len(messages) > 1:       # a line request; "are you there?" is one message
+            raise RuntimeError("the service refused this request")
+        return "ready"
+
     receipt = repair.repair_zero_coverage_cast(
         led,
-        creative_fn=_creative_fn(
-            LineCompositionFailedError([("", "empty")], None)),
+        creative_fn=refuses_this_line,
         canon_header="", style_descriptor="", source_bank_id="shakespeare",
         meta=data["meta"],
     )
@@ -321,6 +323,25 @@ def test_composition_exhaustion_leaves_the_row_untouched():
     assert data["lines"] == before
     # The gate must still fire -- a failed repair is not silently accepted.
     assert ("c03", "MARIA") in cast_coverage_gaps(data)
+
+
+def test_a_writer_that_is_gone_ends_the_episode_with_its_own_reason(monkeypatch):
+    """The freeze gate refuses a cast member without a voice anyway; this names why."""
+    from nodes import _otr_line_composer as composer
+    monkeypatch.setattr(composer, "WRITER_WAIT_SECONDS", 0.0)
+    data = _base_ledger()
+    data["lines"].append({
+        "line_id": "b003", "beat_id": "b003", "char_id": "c03",
+        "speaker": "MARIA", "text": "", "skip": True, "compose_flags": [],
+    })
+
+    def gone(messages, *, temperature, max_new_tokens, stop=None):
+        raise RuntimeError("no credits left")
+
+    with pytest.raises(WriterStoppedError, match="no credits left"):
+        repair.repair_zero_coverage_cast(
+            _Led(data), creative_fn=gone, canon_header="", style_descriptor="",
+            source_bank_id="shakespeare", meta=data["meta"])
 
 
 def test_an_empty_composed_line_counts_as_failure_not_success():

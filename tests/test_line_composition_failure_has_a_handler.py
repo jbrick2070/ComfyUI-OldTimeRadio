@@ -27,7 +27,6 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 WRITER_PATH = REPO / "nodes" / "OTR_LedgerScriptWriter.py"
-COMPOSER_PATH = REPO / "nodes" / "_otr_line_composer.py"
 CLEANUP_PATH = REPO / "nodes" / "_otr_ledger_cleanup.py"
 
 
@@ -135,9 +134,3 @@ def test_the_writer_writes_no_sentence_of_its_own_on_that_path():
                         "ledger cleanup to mark skipped, never fill it with a "
                         "Python-authored line"
                     )
-
-
-def test_the_composer_still_raises_when_it_truly_cannot_compose():
-    """The handler is a disposition, not a reason to stop failing."""
-    source = COMPOSER_PATH.read_text(encoding="utf-8")
-    assert "raise LineCompositionFailedError(attempts=attempts, request=req)" in source

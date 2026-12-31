@@ -606,9 +606,11 @@ def unrepeated(first: Any, heard_lines: Sequence[str],
     try:
         second = compose_again()
     except Exception as exc:  # noqa: BLE001 -- judged by name below
-        # The first line stands when the model could not write another; a
-        # billing, credential or provider failure is the writer's to report.
-        if type(exc).__name__ != "LineCompositionFailedError":
+        # The first line stands when the model could not write another, also when
+        # the writer stopped answering: this ask is optional, and the next line
+        # finds that out. Anything else is a defect and is raised.
+        if type(exc).__name__ not in (
+                "LineCompositionFailedError", "WriterStoppedError"):
             raise
         log.warning("[ComposeExchange] the second ask failed (%s)",
                     type(exc).__name__)
