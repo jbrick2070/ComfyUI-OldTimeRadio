@@ -289,7 +289,7 @@ def test_each_machine_offers_only_the_choices_its_column_allows():
               "choices": ["Qwen/Qwen3.5-4B", "mistralai/Mistral-Nemo-Instruct-2407",
                           "openrouter:slot-a", "comfy_native:gemma4-e2b-it-int8-convrot"]}
     mac = {r["key"]: r["choices"] for r in relevant_choices([stills, writer], "mac16")}
-    assert mac["stills"] == ["cloud_flux_pro", "sd15", "some_new_engine"], "unmeasured is not no"
+    assert mac["stills"] == ["cloud_flux_pro", "moss_image", "sd15", "some_new_engine"], "unmeasured is not no"
     assert "mistralai/Mistral-Nemo-Instruct-2407" not in mac["writer"]
     assert "openrouter:slot-a" in mac["writer"] and "comfy_native:gemma4-e2b-it-int8-convrot" in mac["writer"]
     big = {r["key"]: r["choices"] for r in relevant_choices([stills, writer], "nvidia16")}
@@ -300,8 +300,8 @@ def test_each_machine_offers_only_the_choices_its_column_allows():
         [dict(writer, default="comfy:slot-a")], "comfy_cloud")}
     assert cloud["writer"] == ["openrouter:slot-a"] or set(cloud["writer"]) == {"openrouter:slot-a"}
     # A row never loses the value it starts on.
-    kept = relevant_choices([dict(stills, default="moss_image")], "mac16")[0]
-    assert "moss_image" in kept["choices"]
+    kept = relevant_choices([dict(stills, default="flux3_klein")], "mac16")[0]
+    assert "flux3_klein" in kept["choices"]
 
 
 def test_the_choices_file_covers_every_machine_column():

@@ -826,7 +826,9 @@ def native_requests(engines, *, folder_paths, zimage=None, ltx=None, sa3=None,
     requests = []
     seen = set()
 
-    def add(category, token, *, explicit="", authority=None):
+    def add(category, token, *, explicit="", authority=None, without=""):
+        # `without`: how to run with this file absent, told to a person whose
+        # machine cannot reach the download.
         token = str(token)
         loader_token = os.path.basename(token)
         # Two lanes of one family share files (every 16 GB LTX 2.5 lane loads
@@ -869,7 +871,8 @@ def native_requests(engines, *, folder_paths, zimage=None, ltx=None, sa3=None,
                     raise VisualAssetError("unusable existing native entry for %s/%s; "
                                            "preserved, no path repair" % (category, loader_token))
         requests.append({"category": category, "token": loader_token,
-                         "spec": dict(spec) if spec else None, "path": path})
+                         "spec": dict(spec) if spec else None, "path": path,
+                         "without": without})
 
     if "z_image_turbo" in engines:
         if zimage is None:
@@ -1001,7 +1004,12 @@ def native_requests(engines, *, folder_paths, zimage=None, ltx=None, sa3=None,
         add("diffusion_models", token, explicit=str(env.get(moss.MODEL_ENV) or ""))
         lora, _verified = moss._resolve_lora_name()
         if lora:
-            add("loras", lora)
+            # A full path must be the file the loader finds; a relative one names
+            # a subfolder of `loras`, which the resolver has already matched.
+            wanted = str(env.get(moss.LORA_ENV) or "").strip()
+            add("loras", lora, explicit=wanted if os.path.isabs(wanted) else "",
+                without="To run without it, at 25 steps a picture, set %s=off and "
+                        "restart ComfyUI." % moss.LORA_ENV)
         for category, key, default in (
             ("text_encoders", moss.CLIP_ENV, moss._DEFAULT_CLIP),
             ("vae", moss.VAE_ENV, moss._DEFAULT_VAE),
@@ -1970,10 +1978,11 @@ def _acquire(requests, *, folder_paths, cancel, reresolve):
                 raise
             except Exception as exc:
                 status = getattr(getattr(exc, "response", None), "status_code", None)
-                raise VisualAssetError("visual weight metadata failed (%s, HTTP %s) for %s/%s; "
-                                       "no token acquisition or fallback" %
-                                       (type(exc).__name__, status, item["spec"]["repo_id"],
-                                        item["spec"]["filename"])) from None
+                raise VisualAssetError(("visual weight metadata failed (%s, HTTP %s) for %s/%s; "
+                                        "no token acquisition or fallback. %s" %
+                                        (type(exc).__name__, status, item["spec"]["repo_id"],
+                                         item["spec"]["filename"],
+                                         item.get("without") or "")).strip()) from None
             meta = item["metadata"]
             log.info("[OTR.assets] PLAN %s/%s revision=%s bytes=%d sha256=%s",
                      item["spec"]["repo_id"], item["spec"]["filename"],

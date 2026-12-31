@@ -79,7 +79,7 @@ MACHINES = (
               "the writer this one ships needs Windows and an RTX 30 series card or newer"},
     {"key": "mac16", "label": "Mac 16 GB", "workflow": "otr_mac16_video",
      "blurb": "Apple Silicon, unified memory. With 24 GB or more, "
-              "`workflows/otr_mac24_video.json` has a bigger writer, and needs "
+              "`workflows/otr_mac24_video.json` has a bigger writer and a better picture model, and needs "
               "[oMLX installed first](WRITERS.md#qwen4-on-a-24-gb-mac)"},
     {"key": "amd", "label": "AMD ROCm", "workflow": "otr_amd_still",
      "blurb": "Windows or Linux -- and read \u0022What the words mean\u0022 at the foot of this page before trusting any AMD cell"},

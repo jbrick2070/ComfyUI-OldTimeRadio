@@ -85,7 +85,7 @@ English, Español, Português, Italiano, Français, हिन्दी, 日本�
 | NVIDIA, 10 to 15 GB | Minutes. Run the default workflow as shipped. |
 | NVIDIA, 8 GB | Minutes for the default workflow. The LTX 2.5 video lanes run here too, in hours rather than minutes. |
 | Apple Silicon, 16 GB | It runs, in tens of minutes, from an `otr_mac16_` workflow. Read [Apple Silicon](../../apple/MAC.md) first. |
-| Apple Silicon, 24 GB or more | The same, or an `otr_mac24_` workflow with a bigger writer, once [oMLX is installed](../../apple/WRITERS.md#qwen4-on-a-24-gb-mac). |
+| Apple Silicon, 24 GB or more | The same, or an `otr_mac24_` workflow with a bigger writer and a better picture model, once [oMLX is installed](../../apple/WRITERS.md#qwen4-on-a-24-gb-mac). |
 | AMD | It runs on Linux with ROCm. [AMD](../../apple/ROCM.md) has what is proven and what is still open. |
 | No GPU at all | Slow, but it works. Start ComfyUI with `--cpu`, and read the [full README](../../README.md#the-engines) first. |
 

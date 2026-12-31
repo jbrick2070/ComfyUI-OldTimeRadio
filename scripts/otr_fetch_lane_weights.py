@@ -99,13 +99,13 @@ LANE_INFO = {
     "stable_audio_3": (3.46, "THE MUSIC MODEL. Sits on the shared path, so "
                              "without it EVERY profile fails at the music node."),
     "ltx_8gb": (16.13, "LTX 2b distilled + T5 encoder. Real video diffusion."),
-    "sd15": (1.99, "IMAGE model, SD 1.5 fp16. The Mac rows' still engine."),
+    "sd15": (1.99, "IMAGE model, SD 1.5 fp16. The 16 GB Mac rows' still engine."),
     "flux3_klein": (10.26, "IMAGE model, FLUX 3 Image Klein int8 + Qwen3-VL-4B "
                            "int8 encoder + Flux 2 VAE. The 8 GB NVIDIA and 24 GB "
                            "foley rows' still engine (FLUX Kommunity License)."),
     "moss_image": (12.67, "IMAGE model, MOSS-Image SFT int8 + its 4-step LoRA + "
                           "Qwen3.5-9B w4a8 encoder + small Flux 2 VAE. The 16 GB "
-                          "NVIDIA rows' still engine (Apache-2.0)."),
+                          "NVIDIA and 24 GB Mac rows' still engine (Apache-2.0)."),
     "qwen_image_21": (16.10, "IMAGE model, Qwen-Image 2.1 int8 + Qwen3-VL-8B int8 "
                              "encoder + VAE. Opt-in; no shipped workflow selects it "
                              "(Qwen Research License: non-commercial only)."),

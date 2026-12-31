@@ -114,10 +114,10 @@ Video engines they select: `ltx25_foley_24gb`
 
 | row | video | voice | music | image | extra install | confidence | install recipe |
 |---|---|---|---|---|---|---|---|
-| `otr_mac24_animatediff` | animatediff15_lightning_video | kokoro | stable_audio_3 | sd15 | ComfyUI-AnimateDiff-Evolved | `shipping` | complete; Python <=3.13 |
-| `otr_mac24_low` | viz_camera | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
-| `otr_mac24_still` | still_motion | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
-| `otr_mac24_video` | ltx098_low_video | kokoro | stable_audio_3 | sd15 | none | `shipping` | complete; Python <=3.13 |
+| `otr_mac24_animatediff` | animatediff15_lightning_video | kokoro | stable_audio_3 | moss_image | ComfyUI-AnimateDiff-Evolved | `shipping` | complete; Python <=3.13 |
+| `otr_mac24_low` | viz_camera | kokoro | stable_audio_3 | moss_image | none | `shipping` | complete; Python <=3.13 |
+| `otr_mac24_still` | still_motion | kokoro | stable_audio_3 | moss_image | none | `shipping` | complete; Python <=3.13 |
+| `otr_mac24_video` | ltx098_low_video | kokoro | stable_audio_3 | moss_image | none | `shipping` | complete; Python <=3.13 |
 
 ## AMD / ROCm  --  1 workflow(s), 1 shipping
 
@@ -198,7 +198,7 @@ The honest use of these numbers is COMPARATIVE -- which lane is heavier than whi
 
 * humo is PROVEN on the RTX 5080 (32 published episodes across humo_14B_169, humo_1.7B_169, humo_1.7B and humo) and is a RunPod lab candidate elsewhere. Every node class resolves on a rented pod with no patching, and the public `humo` fetch lane now owns all five 14B files (26.7356 GiB) with pinned revisions, sizes, SHA-256 values, and atomic `.part` handling. Only the remote canonical receipt remains.
 
-* Image engine defaults: flux3_klein for every NVIDIA workflow (operator 2026-10-18; proven on the 8 GB 4060); z_image_turbo stays the shared default (AMD, and otr_canonical, which runs on any machine); sd15 remains the practical Mac image engine. flux3_klein is int8 ConvRot on every card; for z_image_turbo the weight follows the card: nvfp4 on Blackwell, bf16 on Ampere/Ada. AnimateDiff accepts no init still, so the 8 GB NVIDIA episode planner does not download or gate on an image engine for that video path.
+* Image engine defaults: flux3_klein for the 8 GB NVIDIA workflows (operator 2026-10-18; proven on the 8 GB 4060) and moss_image for the 16 GB ones (operator 2026-10-19); z_image_turbo stays the shared default (AMD, and otr_canonical, which runs on any machine); sd15 remains the 16 GB Mac's image engine, and the 24 GB Mac workflows paint with moss_image (2026-12-31). flux3_klein is int8 ConvRot on every card; for z_image_turbo the weight follows the card: nvfp4 on Blackwell, bf16 on Ampere/Ada. AnimateDiff accepts no init still, so the 8 GB NVIDIA episode planner does not download or gate on an image engine for that video path.
 
 ## What is NOT here
 

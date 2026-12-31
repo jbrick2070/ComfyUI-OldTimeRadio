@@ -10,7 +10,7 @@ You never need all the weights in this workflow. One workflow ships; the dropdow
 |---|---|---|
 | 8 GB NVIDIA | RTX 4060 / 3070 / 2080 class | `workflows/otr_8gb_video.json` |
 | 16 GB+ NVIDIA | RTX 5080 / 4080 / 3090 class. On Linux also pick `comfy_native:gemma4-12b-int8-convrot` in both writer dropdowns: the writer this one ships needs Windows and an RTX 30 series card or newer | `workflows/otr_16gb_video.json` |
-| Mac 16 GB | Apple Silicon, unified memory. With 24 GB or more, `workflows/otr_mac24_video.json` has a bigger writer, and needs [oMLX installed first](WRITERS.md#qwen4-on-a-24-gb-mac) | `workflows/otr_mac16_video.json` |
+| Mac 16 GB | Apple Silicon, unified memory. With 24 GB or more, `workflows/otr_mac24_video.json` has a bigger writer and a better picture model, and needs [oMLX installed first](WRITERS.md#qwen4-on-a-24-gb-mac) | `workflows/otr_mac16_video.json` |
 | AMD ROCm | Windows or Linux -- and read "What the words mean" at the foot of this page before trusting any AMD cell | `workflows/otr_amd_still.json` |
 | CPU only | no GPU at all | `workflows/otr_cloud_low.json` |
 
@@ -77,7 +77,7 @@ You never need all the weights in this workflow. One workflow ships; the dropdow
 | `lumina_image` | **auto** | 10.0 GiB | **OOM** | **proven** | not offered | ? | not offered |
 | `flux3_klein` | **auto** | 10.3 GiB | **proven** | **proven** | not offered | ? | not offered |
 | `flux3_klein_ref` | **auto** | 10.3 GiB | **proven** | **proven** | not offered | ? | not offered |
-| `moss_image` | **auto** | 12.7 GiB | **proven** | **proven** | not offered | ? | not offered |
+| `moss_image` | **auto** | 12.7 GiB | **proven** | **proven** | ? | ? | not offered |
 | `flux_gen1` | **auto** | 16.1 GiB | **OOM** | **proven** | not offered | ? | not offered |
 | `qwen_image_21` | **auto** | 16.1 GiB | ? | **proven** | not offered | ? | not offered |
 | `z_image_turbo` | **auto** | 19.3 GiB | **proven** | **proven** | not offered | **proven** | not offered |

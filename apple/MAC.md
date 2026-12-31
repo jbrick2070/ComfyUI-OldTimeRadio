@@ -12,7 +12,7 @@ workflows/otr_mac16_animatediff.json  SD 1.5 motion from the prompt
 ```
 
 A Mac with 24 GB or more has four of its own. They are the same four with a much
-bigger writer, Qwen4-35B-A3B, which needs
+bigger writer, Qwen4-35B-A3B, and a newer picture model, MOSS-Image. The writer needs
 [oMLX installed first](WRITERS.md#qwen4-on-a-24-gb-mac):
 
 ```
@@ -72,7 +72,12 @@ renders from the prompt alone and fetches its own weights on first use, about
 code, so install it from Node Manager yourself and restart ComfyUI.
 [MACHINES.md](MACHINES.md#which-workflow-do-i-open) lists every pick that needs it.
 
-Z-Image-Turbo is what the NVIDIA graphs use and is a ~19 GB download; leaving it
+The 24 GB graphs paint with **MOSS-Image** instead: a 12.7 GB download, ungated, no
+account, fetched on first use, on ComfyUI's own nodes. It needs ComfyUI v0.42.0 or
+newer and takes 30 to 60 seconds a picture on an M6 Mac mini; `sd15` in the three
+image dropdowns is the quick way back. It has not been tried on a 16 GB Mac.
+
+Z-Image-Turbo is what the canonical graph uses and is a ~19 GB download; leaving it
 selected on a Mac with a still-consuming video lane starts that download. If you
 did not mean to, that is the usual cause.
 

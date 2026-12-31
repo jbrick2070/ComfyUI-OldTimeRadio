@@ -163,10 +163,14 @@ CAPABILITIES = {
                                "qwen3vl-4b-int8-convrot", "flux2-vae"]},
     # MOSS-Image SFT (2026-10-19): int8 ConvRot 5.4 GB diffusion + 0.6 GB 4-step
     # LoRA (2026-12-31) + 7.3 GB Qwen3.5-9B w4a8 encoder (offloaded before
-    # sampling) + 0.25 GB small Flux 2 VAE. Declared cuda only: unmeasured on mps/cpu here. Needs ComfyUI core
-    # >= v0.42.0 (checked by the adapter's assert_usable and core_problem).
+    # sampling) + 0.25 GB small Flux 2 VAE. mps since 2026-12-31: on a 24 GB M6
+    # Mac mini (ComfyUI 0.50.0, torch 2.15.0) core unpacks the int8 model layer by
+    # layer on the Metal GPU and keeps the encoder on the CPU: about 60 s a
+    # 1472x832 still and 30 s an 832x480 one, loading included. Unmeasured on a
+    # 16 GB Mac and on cpu. Needs ComfyUI core >= v0.42.0 (checked by the
+    # adapter's assert_usable and core_problem).
     "moss_image": {"required_toolchain": None, "requires_sidecar": False,
-        "device_backends": ["cuda"], "requires_vendor": None,
+        "device_backends": ["cuda", "mps"], "requires_vendor": None,
         "needs_fp8_te": False, "needs_fp4_te": False,
         "practical_without_gpu": False, "sidecar_conditional": False,
         "model_requirements": ["moss-image-sft-int8-convrot", "moss-sft-4step-lora",

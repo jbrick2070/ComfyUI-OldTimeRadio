@@ -150,10 +150,55 @@ def test_env_overrides_reach_the_25_step_recipe(monkeypatch, no_moss_env):
 def test_the_25_step_dials_leave_the_4_step_recipe_alone_and_say_so(
         monkeypatch, no_moss_env, caplog):
     monkeypatch.setenv("OTR_MOSS_STEPS", "50")
-    with caplog.at_level("WARNING", logger="OTR.image.moss_image"):
-        p = ireg.get_engine("moss_image")._params({"prompt": "a fox"})
+    monkeypatch.setattr(MI, "_installed_unets", lambda: [_UNET])
+    monkeypatch.setattr(MI, "_core_problem", lambda mapping=None: None)
+    monkeypatch.setattr("folder_paths.get_filename_list",
+                        lambda c: [_LORA] if c == "loras" else [], raising=False)
+    engine = ireg.get_engine("moss_image")
+    p = engine._params({"prompt": "a fox"})
     assert (p["steps"], p["cfg"]) == (4, 1.0)
+    with caplog.at_level("WARNING", logger="OTR.image.moss_image"):
+        engine.assert_usable({}, {"role": "character_image"})
     assert "OTR_MOSS_STEPS" in caplog.text and MI.LORA_ENV in caplog.text
+
+
+def test_switching_the_recipe_or_a_file_repaints_the_stills(monkeypatch, no_moss_env):
+    """The dispatcher keys a finished still on engine_version, and the recipe is
+    chosen by the environment, so the version has to carry it."""
+    engine = ireg.get_engine("moss_image")
+    seen = [engine.engine_version, engine.engine_version]
+    assert seen[0] == seen[1] and seen[0].startswith("2.")
+    for var, value in ((MI.LORA_ENV, "mine.safetensors"), (MI.LORA_ENV, "off"),
+                       ("OTR_MOSS_STEPS", "40"), (MI.VAE_ENV, "other_vae.safetensors")):
+        monkeypatch.setenv(var, value)
+        seen.append(engine.engine_version)
+    assert len(set(seen)) == 5
+
+
+def test_a_full_lora_path_the_loader_cannot_reach_is_refused(
+        monkeypatch, no_moss_env, tmp_path):
+    """Only a file in the `loras` folder can load, so a path elsewhere must not
+    quietly become the pinned download of the same name."""
+    mine = tmp_path / _LORA
+    mine.write_bytes(b"x")
+    monkeypatch.setenv(MI.LORA_ENV, str(mine))
+    with pytest.raises(VA.VisualAssetError, match="explicit weight path disagrees"):
+        VA.planned_downloads({"moss_image"}, env={MI.LORA_ENV: str(mine)})
+    # A relative name is a subfolder of `loras`, which stays allowed.
+    monkeypatch.setenv(MI.LORA_ENV, "moss/" + _LORA)
+    assert ("loras", _LORA) in VA.planned_downloads(
+        {"moss_image"}, env={MI.LORA_ENV: "moss/" + _LORA})
+
+
+def test_a_machine_that_cannot_reach_the_lora_is_told_how_to_run_without_it(monkeypatch):
+    def offline(*_args, **_kwargs):
+        raise ConnectionError("no network")
+    monkeypatch.setattr(VA, "_pin_metadata", offline)
+    item = {"category": "loras", "token": _LORA, "path": None,
+            "spec": dict(VA.MANIFEST[("loras", _LORA)]),
+            "without": "To run without it, set OTR_MOSS_LORA=off."}
+    with pytest.raises(VA.VisualAssetError, match="OTR_MOSS_LORA=off"):
+        VA._acquire([item], folder_paths=None, cancel=lambda: None, reresolve=None)
 
 
 def test_the_25_step_recipe_downloads_no_lora(monkeypatch, no_moss_env):
@@ -259,6 +304,17 @@ def test_the_queue_time_gate_passes_a_current_core(monkeypatch):
     monkeypatch.setattr(WB, "node_class_mappings",
                         lambda m=None: m if m is not None else mapping)
     VA._refuse_missing_node_packs({"moss_image"})
+
+
+def test_the_24_gb_mac_paints_with_moss_and_the_16_gb_one_does_not():
+    """Measured on a 24 GB M6 only (2026-12-31), so the 16 GB rows keep the 2 GB
+    model that has published episodes there."""
+    from nodes._otr_shared import workflow_rows as cp
+    assert "mps" in ireg.CAPABILITIES["moss_image"]["device_backends"]
+    for size, engine in (("mac24", "moss_image"), ("mac16", "sd15")):
+        for way in ("low", "still", "video", "animatediff"):
+            roles = cp.load_workflow_row("otr_%s_%s" % (size, way))["role_overrides"]
+            assert {v for k, v in roles.items() if k.endswith("_image")} == {engine}, (size, way)
 
 
 def test_base_checkpoints_are_never_auto_picked(monkeypatch):

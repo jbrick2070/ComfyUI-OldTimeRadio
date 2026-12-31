@@ -380,9 +380,18 @@ change.
 - The Comfy-native Gemma 4 int8 writers (E2B / E4B / 12B) stay off the Mac
   workflows: about 7x slower than the Qwen bf16 writer there. Qwen3.5-4B
   bf16 remains the Mac writer.
-- The same holds for every int8_convrot weight the pack ships (FLUX 3 Klein,
+- ~~The same holds for every int8_convrot weight the pack ships (FLUX 3 Klein,
   MOSS-Image, the MiniMax H3 int8 lanes): their `device_backends` of
-  `["cuda"]` is now a measured fact on Apple Silicon, not just "unmeasured".
+  `["cuda"]` is now a measured fact on Apple Silicon, not just "unmeasured".~~
+  **Wrong, corrected 2026-12-31.** Only the text model was measured, and picture
+  and video models take another path: where Metal has no int8 multiply, core
+  unpacks each layer on the GPU as it runs it (`get_disabled_quant_formats` in
+  `comfy/ops.py`). MOSS-Image int8 paints that way on a 24 GB M6 (ComfyUI 0.50.0,
+  torch 2.15.0): 7.8 s a step at 1472x832, about 60 s a picture with loading, at
+  a 12 GB footprint. LTX 2.5's 13.8 GB w4a8 build loads and samples too, but not
+  usefully: 16 to 25 s a step for a ONE-second 832x480 clip, at a 19 GB
+  footprint that pushed the machine into swap. FLUX 3 Klein and the H3 lanes are
+  unmeasured there.
 - Revisit when PyTorch implements `aten::_int_mm` for MPS
   (https://github.com/pytorch/pytorch/issues/141287). A bf16 Comfy-native
   Gemma build would avoid the op, at roughly twice the memory; unmeasured.

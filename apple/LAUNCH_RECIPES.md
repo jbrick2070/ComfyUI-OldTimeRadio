@@ -1210,10 +1210,10 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_mac24_animatediff
 
 - file: `workflows/otr_mac24_animatediff.json`
-- workflow: `otr_mac24_animatediff` (Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- workflow: `otr_mac24_animatediff` (Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon. moss_image stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
-- master_hash: `e4b9f128ba0f54e0f37d5bd2757ed5095e4cf5da618a4d6a9eee5bc650a0fb03`
+- master_hash: `05f14836b7669630fec0188bdfd6a213043c83f9f6ec9ec3abefe86e69266982`
 
 ### ComfyUI launch
 
@@ -1246,14 +1246,18 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ### Preflight models
 
 - v1-5-pruned-emaonly-fp16.safetensors
+- moss_image_sft_int8_convrot.safetensors
+- qwen3.5_9b_w4a8_gptq.safetensors
+- moss_sft_4step_rank_64_lora_comfyui.safetensors
+- flux2-vae_small.safetensors
 
 ## otr_mac24_low
 
 - file: `workflows/otr_mac24_low.json`
-- workflow: `otr_mac24_low` (Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, sd15 stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- workflow: `otr_mac24_low` (Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
-- master_hash: `6b5eb7dcbdf1d92a88320628b72833e69b28c3f5ee0aab51ee5d7fc488219245`
+- master_hash: `132be2c4dd8c5d3465c747c3856b0d2ffd73a39dd8aaae1c582496365aaaa235`
 
 ### ComfyUI launch
 
@@ -1285,15 +1289,18 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 
 ### Preflight models
 
-- v1-5-pruned-emaonly-fp16.safetensors
+- moss_image_sft_int8_convrot.safetensors
+- qwen3.5_9b_w4a8_gptq.safetensors
+- moss_sft_4step_rank_64_lora_comfyui.safetensors
+- flux2-vae_small.safetensors
 
 ## otr_mac24_still
 
 - file: `workflows/otr_mac24_still.json`
-- workflow: `otr_mac24_still` (Apple Silicon, 24 GB and up -- a still image with motion, minted by SD 1.5. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- workflow: `otr_mac24_still` (Apple Silicon, 24 GB and up -- a still image with motion, minted by MOSS-Image. moss_image stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
-- master_hash: `607b112b6f36f225cca9473d2656e0cbc733cf82b6c2c48d5076a03182e09279`
+- master_hash: `88e860735817c6d5ce0d7da10304756f66e00ce6a06938fd8c2e8a37cb229d35`
 
 ### ComfyUI launch
 
@@ -1325,15 +1332,18 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 
 ### Preflight models
 
-- v1-5-pruned-emaonly-fp16.safetensors
+- moss_image_sft_int8_convrot.safetensors
+- qwen3.5_9b_w4a8_gptq.safetensors
+- moss_sft_4step_rank_64_lora_comfyui.safetensors
+- flux2-vae_small.safetensors
 
 ## otr_mac24_video
 
 - file: `workflows/otr_mac24_video.json`
-- workflow: `otr_mac24_video` (Apple Silicon, 24 GB and up -- real video diffusion on LTX 0.9.8 -- the only video engine that downloads itself. SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- workflow: `otr_mac24_video` (Apple Silicon, 24 GB and up -- real video diffusion on LTX 0.9.8 -- the only video engine that downloads itself. moss_image stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
-- master_hash: `9aa87c1e87fb7df95d0e5907bb2a2b6e2578b932cf2bf83af2a9b796503a2c3d`
+- master_hash: `0b011d007761832d367aa6a7ceb45e6495c130a4c3f8898078a6d51b3796afd0`
 
 ### ComfyUI launch
 
@@ -1365,4 +1375,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 
 ### Preflight models
 
-- v1-5-pruned-emaonly-fp16.safetensors
+- moss_image_sft_int8_convrot.safetensors
+- qwen3.5_9b_w4a8_gptq.safetensors
+- moss_sft_4step_rank_64_lora_comfyui.safetensors
+- flux2-vae_small.safetensors

@@ -46,6 +46,7 @@ module scope. torch / comfy are lazy inside ``render_image`` (via wrapper_bridge
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 
@@ -222,10 +223,23 @@ class MossImageEngine:
     commercial_clean = True          # Apache-2.0, ungated Comfy-Org repackage
     requires_flag = None
     required_inputs = ("text_prompt",)
-    engine_version = "2"             # 2: the 4-step recipe (2026-12-31)
+    #: 2: the 4-step recipe (2026-12-31). `engine_version` below adds what the
+    #: environment picks, because the dispatcher's still cache key sees nothing else
+    #: of it: without that, switching the recipe would serve yesterday's pictures.
+    base_engine_version = "2"
     accepts_reference_image = False  # text-to-image only
 
     _TERMINAL = "decode"
+
+    @property
+    def engine_version(self) -> str:
+        """The base version plus a digest of the files and the recipe in use."""
+        params = self._params({})
+        parts = [str(params[key]) for key in (
+            "unet_name", "unet_dtype", "clip_name", "vae_name", "lora_name", "steps",
+            "cfg", "sampler_name", "scheduler", "sigmas")]
+        digest = hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+        return f"{self.base_engine_version}.{digest[:8]}"
 
     def _params(self, request):
         """Pure: sampler params from the request + env. Seed, prompt and canvas
@@ -252,11 +266,6 @@ class MossImageEngine:
             recipe = {"steps": _FAST_SIGMAS.count(","), "cfg": 1.0,
                       "sampler_name": _FAST_SAMPLER, "scheduler": "",
                       "sigmas": _FAST_SIGMAS}
-            ignored = [n for n in _FULL_RECIPE_ENVS if otr_env.get(n, "").strip()]
-            if ignored:
-                log.warning("[OTR.image.moss_image] %s tune(s) the 25-step recipe "
-                            "and do(es) nothing here; set %s=off to use it",
-                            ", ".join(ignored), LORA_ENV)
         else:
             recipe = {"steps": _eint("OTR_MOSS_STEPS", 25),
                       "cfg": _efloat("OTR_MOSS_CFG", 2.5),
@@ -411,6 +420,11 @@ class MossImageEngine:
                 f"another file there, or to off for the 25-step recipe",
                 kind="image",
             )
+        ignored = [n for n in _FULL_RECIPE_ENVS if lora and otr_env.get(n, "").strip()]
+        if ignored:
+            log.warning("[OTR.image.moss_image] %s tune(s) the 25-step recipe and "
+                        "do(es) nothing here; set %s=off to use it",
+                        ", ".join(ignored), LORA_ENV)
         return self.name
 
     def prepare(self, host_caps, profile, session_ctx):  # pragma: no cover - GPU
