@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import inspect
 import json
+import random
 from pathlib import Path
 
 import pytest
@@ -324,13 +325,22 @@ def test_a_cpu_host_draws_only_the_lanes_that_run_without_a_gpu():
     assert L.still_pool(CPU)[0] == ()
 
 
-def test_a_mac_is_never_handed_moss_by_a_random_draw():
-    """MOSS-Image ran on a 24 GB Mac; the draw cannot tell a 16 GB one apart, so
-    it stays a choice made by hand there and part of the draw on NVIDIA."""
-    eligible, left_out = L.still_pool(MAC)
-    assert eligible == ("sd15",)
-    assert "pick it by hand" in left_out["moss_image"]
+def test_a_mac_draws_moss_only_when_it_is_ticked():
+    """MOSS-Image ran on a 24 GB Mac and the draw cannot tell a 16 GB one apart,
+    so an open draw there leaves it out. Ticking it is a choice, and is kept."""
+    pool = L.still_pool(MAC)
+    assert pool[0] == ("sd15",)
+    assert "only when you tick it" in pool[1]["moss_image"]
     assert "moss_image" in L.still_pool(NVIDIA)[0]
+
+    def draw(*ticked):
+        return L._draw("still_model", pool, {}, random.Random, ticked)
+    assert draw()["eligible_order"] == ["sd15"]
+    assert draw("moss_image")["selected"] == "moss_image"
+    both = draw("moss_image", "sd15")
+    assert both["eligible_order"] == ["moss_image", "sd15"] and "left_out" not in both
+    with pytest.raises(L.LaneRollError, match="none of the ticked"):
+        draw("ideogram4_local")
 
 
 def test_a_model_this_comfyui_is_too_old_for_is_not_drawn(monkeypatch):

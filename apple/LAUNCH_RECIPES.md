@@ -42,7 +42,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_animatediff
 
 - file: `workflows/otr_16gb_animatediff.json`
-- workflow: `otr_16gb_animatediff` (16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_16gb_animatediff` (16 GB NVIDIA -- AnimateDiff motion. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
 - master_hash: `cc96b677cd050fcedf34636b386f2dd80fd052e416821718467c2a51952bd4b3`
@@ -472,7 +472,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_8gb_animatediff
 
 - file: `workflows/otr_8gb_animatediff.json`
-- workflow: `otr_8gb_animatediff` (8 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Gemma 4 E2B, run by ComfyUI itself (comfy_native, 5.2 GB int8). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_8gb_animatediff` (8 GB NVIDIA -- AnimateDiff motion. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Gemma 4 E2B, run by ComfyUI itself (comfy_native, 5.2 GB int8). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
 - master_hash: `efc6164ef0dad10f1a3948e127d24cec7a6bccc3611cfbfbf79af31d376b6399`
@@ -1050,7 +1050,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_mac16_animatediff
 
 - file: `workflows/otr_mac16_animatediff.json`
-- workflow: `otr_mac16_animatediff` (Apple Silicon -- AnimateDiff Lightning, the variant proven on Apple Silicon (the haunted lane is OOM here). SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Proven on a 16 GB M4.)
+- workflow: `otr_mac16_animatediff` (Apple Silicon -- AnimateDiff Lightning, the variant proven on Apple Silicon (the haunted lane is OOM here), which consumes no still. Kokoro voices, Stable Audio 3, no upscaler. Proven on a 16 GB M4.)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
 - master_hash: `5c7d3860c6a23bcddfc080ec9de2659ff248380a84f715d8af4d4854e920d5d2`
@@ -1090,7 +1090,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_mac16_low
 
 - file: `workflows/otr_mac16_low.json`
-- workflow: `otr_mac16_low` (Apple Silicon -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, sd15 stills, Kokoro voices, Stable Audio 3. Writer Qwen3.5-4B at a 10.0 GB ceiling. Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_mac16_low` (Apple Silicon -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen3.5-4B at a 10.0 GB ceiling. Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
 - master_hash: `2b7a8a21d65278a85a10a32726f6c8bcc698898cd245f1b5a83dda2cdd7bf961`

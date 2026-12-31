@@ -145,6 +145,12 @@ _FIT_WORDS = {
 }
 
 
+#: Why an engine that can run here is missing from an open draw: it declares
+#: ``roll_backends`` without this device. Ticking it is picking it by hand, so
+#: `_draw` puts it back for a person who did.
+_ONLY_IF_TICKED = "is drawn on this kind of machine only when you tick it"
+
+
 class LaneRollError(_ROLLS.RollError):
     """A switch is on and could not roll. Always loud, never a fallback."""
 
@@ -330,12 +336,8 @@ def still_pool(host=None) -> "tuple[tuple[str, ...], dict]":
     host = live_host() if host is None else host
 
     def roll_reason(engine):
-        """An engine may keep the draw to the devices it was proven on across
-        their whole range (``roll_backends``); a person can still pick it."""
         only = getattr(engine, "roll_backends", None)
-        if only and host["device_backend"] not in only:
-            return "is not drawn at random on this kind of machine; pick it by hand"
-        return None
+        return _ONLY_IF_TICKED if only and host["device_backend"] not in only else None
 
     def core_reason(engine):
         """A model this ComfyUI is too old for would be drawn here and then
@@ -346,9 +348,9 @@ def still_pool(host=None) -> "tuple[tuple[str, ...], dict]":
     def reason_for(name, engine):
         return _first_reason(
             lambda: _host_reason(ireg.CAPABILITIES, name, host),
-            lambda: roll_reason(engine),
             lambda: core_reason(engine),
             lambda: None if name in assets._COVERED else _adapter_reason(engine),
+            lambda: roll_reason(engine),    # last: it means "everything else passed"
         )
 
     eligible, left_out = [], {}
@@ -571,7 +573,9 @@ def _draw(surface, pool, env, rng_factory, ticked=()) -> dict:
     switch, seed_env, _ledger_key, noun = SURFACES[surface]
     eligible, left_out = pool
     if ticked:
-        left_out = {k: v for k, v in left_out.items() if k in ticked}
+        eligible = [*eligible, *(k for k, v in left_out.items() if v == _ONLY_IF_TICKED)]
+        left_out = {k: v for k, v in left_out.items()
+                    if k in ticked and v != _ONLY_IF_TICKED}
         eligible = [e for e in eligible if e in ticked]
     order = tuple(sorted(set(eligible)))
     if not order:

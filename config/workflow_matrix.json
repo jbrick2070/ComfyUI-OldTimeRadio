@@ -136,7 +136,7 @@
     },
     {
       "id": "otr_8gb_animatediff",
-      "display_name": "8 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Gemma 4 E2B, run by ComfyUI itself (comfy_native, 5.2 GB int8). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
+      "display_name": "8 GB NVIDIA -- AnimateDiff motion. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Gemma 4 E2B, run by ComfyUI itself (comfy_native, 5.2 GB int8). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
       "device_backend": "cuda",
       "gpu_vendor": "nvidia",
       "ships": true,
@@ -490,7 +490,7 @@
     },
     {
       "id": "otr_16gb_animatediff",
-      "display_name": "16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
+      "display_name": "16 GB NVIDIA -- AnimateDiff motion. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
       "device_backend": "cuda",
       "gpu_vendor": "nvidia",
       "ships": true,
@@ -528,7 +528,7 @@
     },
     {
       "id": "otr_mac16_low",
-      "display_name": "Apple Silicon -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, sd15 stills, Kokoro voices, Stable Audio 3. Writer Qwen3.5-4B at a 10.0 GB ceiling. Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
+      "display_name": "Apple Silicon -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen3.5-4B at a 10.0 GB ceiling. Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
       "platform": "mac",
       "device_backend": "mps",
       "gpu_vendor": "apple",
@@ -635,7 +635,7 @@
     },
     {
       "id": "otr_mac16_animatediff",
-      "display_name": "Apple Silicon -- AnimateDiff Lightning, the variant proven on Apple Silicon (the haunted lane is OOM here). SD 1.5 stills, Kokoro voices, Stable Audio 3, no upscaler. Proven on a 16 GB M4.",
+      "display_name": "Apple Silicon -- AnimateDiff Lightning, the variant proven on Apple Silicon (the haunted lane is OOM here), which consumes no still. Kokoro voices, Stable Audio 3, no upscaler. Proven on a 16 GB M4.",
       "platform": "mac",
       "device_backend": "mps",
       "gpu_vendor": "apple",
