@@ -129,6 +129,12 @@ SLUG_PROVENANCE: Dict[Tuple[str, str], ProvenanceRecord] = {
     ("openai/gpt-5.6-sol-pro", "comfy"):       _catalog(_COMFY_RUN),
     ("anthropic/claude-sonnet-5", "comfy"):    _catalog(_COMFY_RUN),
     ("anthropic/claude-opus-4.7", "comfy"):    _catalog(_COMFY_RUN),
+    ("deepseek/deepseek-v4-flash", "comfy"):   _catalog(_COMFY_RUN),
+    ("anthropic/claude-haiku-4.5", "comfy"):   _catalog(_COMFY_RUN),
+    ("mistralai/mistral-medium-3-5", "comfy"): _catalog(_COMFY_RUN),
+    ("x-ai/grok-4.5", "comfy"):                _catalog(_COMFY_RUN),
+    ("anthropic/claude-opus-5", "comfy"):      _catalog(_COMFY_RUN),
+    ("anthropic/claude-fable-5", "comfy"):     _catalog(_COMFY_RUN),
 
     # --- google_api text -----------------------------------------------------
     # Pointers (`*-latest`) carry no version claim and are excluded from this
@@ -315,6 +321,18 @@ EVERGREEN_EXEMPTIONS: Dict[Tuple[str, str], str] = {
     ("anthropic/claude-sonnet-5", "comfy"):
         "Comfy partner catalog is a pinned curated list; pointer support unverified",
     ("anthropic/claude-opus-4.7", "comfy"):
+        "Comfy partner catalog is a pinned curated list; pointer support unverified",
+    ("deepseek/deepseek-v4-flash", "comfy"):
+        "Comfy partner catalog is a pinned curated list; pointer support unverified",
+    ("anthropic/claude-haiku-4.5", "comfy"):
+        "Comfy partner catalog is a pinned curated list; pointer support unverified",
+    ("mistralai/mistral-medium-3-5", "comfy"):
+        "Comfy partner catalog is a pinned curated list; pointer support unverified",
+    ("x-ai/grok-4.5", "comfy"):
+        "Comfy partner catalog is a pinned curated list; pointer support unverified",
+    ("anthropic/claude-opus-5", "comfy"):
+        "Comfy partner catalog is a pinned curated list; pointer support unverified",
+    ("anthropic/claude-fable-5", "comfy"):
         "Comfy partner catalog is a pinned curated list; pointer support unverified",
 
     # --- Comfy image selectors are DISPLAY NAMES, not versioned slugs --------

@@ -442,6 +442,41 @@ def test_reasoning_effort_for_slug_matches_credits_defaults():
     assert occ.reasoning_effort_for_slug("openai/gpt-5.5") is None
 
 
+@pytest.mark.parametrize("slug, effort, sends_temperature", [
+    ("deepseek/deepseek-v4-flash", "none", True),
+    ("mistralai/mistral-medium-3-5", "none", True),
+    ("anthropic/claude-haiku-4.5", None, True),
+    ("x-ai/grok-4.5", "low", True),
+    ("anthropic/claude-opus-5", "low", False),
+    ("anthropic/claude-fable-5", "low", False),
+])
+def test_the_december_writers_are_offered_and_asked_the_right_way(
+        comfy_on, monkeypatch, slug, effort, sends_temperature):
+    """A writer left at its own high thinking setting spends the reply on
+    hidden reasoning, and some refuse a temperature."""
+    captured = {}
+
+    def _fake_post(*, url, bearer, payload, timeout_s):
+        captured["payload"] = payload
+        return {"status_code": 200,
+                "json": {"choices": [{"message": {"content": "{}"}}]},
+                "text": ""}
+
+    monkeypatch.setattr(occ, "_post_comfy_chat_completion", _fake_post)
+    for slot in ("a", "b"):
+        assert slug in cat.comfy_catalog_dropdown_choices(slot)
+    occ.set_auth(api_key="key-abc")
+    occ.set_slot_bindings(slot_a=slug)
+    backend = occ.ComfyCreditsBackend()
+    entry = backend.load(occ.SLOT_A_ID, types.SimpleNamespace(context_window=8192))
+    backend.generate(entry, [{"role": "user", "content": "hi"}],
+                     temperature=0.7, max_new_tokens=64)
+    sent = captured["payload"]
+    assert sent["model"] == slug
+    assert sent.get("reasoning_effort") == effort
+    assert ("temperature" in sent) is sends_temperature
+
+
 def test_backend_generate_requires_auth(comfy_on, monkeypatch):
     monkeypatch.setattr(
         occ, "_post_comfy_chat_completion",

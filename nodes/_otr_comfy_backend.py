@@ -112,6 +112,14 @@ COMFY_GPT_LUNA_PRO = "openai/gpt-5.6-luna-pro"
 COMFY_GPT_SOL = "openai/gpt-5.6-sol"
 COMFY_GPT_SOL_PRO = "openai/gpt-5.6-sol-pro"
 COMFY_CLAUDE_SONNET_5 = "anthropic/claude-sonnet-5"
+# Added 2026-12-30 from the live OpenRouterLLMNode menu; optional picks, no
+# workflow default moved.
+COMFY_CLAUDE_OPUS_5 = "anthropic/claude-opus-5"
+COMFY_CLAUDE_FABLE_5 = "anthropic/claude-fable-5"
+COMFY_CLAUDE_HAIKU = "anthropic/claude-haiku-4.5"
+COMFY_GROK_4_5 = "x-ai/grok-4.5"
+COMFY_DEEPSEEK_V4_FLASH = "deepseek/deepseek-v4-flash"
+COMFY_MISTRAL_MEDIUM = "mistralai/mistral-medium-3-5"
 
 # Recommended slugs (the dropdown lead + the resolution fallback). Cheap
 # Comfy Cloud graphs pin Sonnet 5 creative / Luna technical. Deluxe pins
@@ -168,6 +176,12 @@ COMFY_LLM_MODELS: tuple[str, ...] = (
     COMFY_GPT_SOL_PRO,                # ChatGPT  -- optional pro twin
     COMFY_CLAUDE_SONNET_5,            # Claude   -- shipping cheap-cloud creative (effort=low)
     "anthropic/claude-opus-4.7",      # Claude   -- UPPER, kept on the combo
+    COMFY_DEEPSEEK_V4_FLASH,          # DeepSeek -- cheapest, long context (effort=none)
+    COMFY_CLAUDE_HAIKU,               # Claude   -- cheap, fast
+    COMFY_MISTRAL_MEDIUM,             # Mistral  -- mid (effort=none)
+    COMFY_GROK_4_5,                   # Grok     -- mid (always thinks; effort=low)
+    COMFY_CLAUDE_OPUS_5,              # Claude   -- UPPER (effort=low)
+    COMFY_CLAUDE_FABLE_5,             # Claude   -- premium (always thinks; effort=low)
 )
 
 # OpenRouterLLMNode widgets spell disable as ``off``. This backend posts the
@@ -179,9 +193,24 @@ _COMFY_REASONING_OFF = frozenset({
     COMFY_GPT_TERRA_PRO,
     COMFY_GPT_LUNA,
     COMFY_GPT_LUNA_PRO,
+    # Both think at high effort unless told not to (OpenRouter's model list,
+    # 2026-12-30).
+    COMFY_DEEPSEEK_V4_FLASH,
+    COMFY_MISTRAL_MEDIUM,
 })
-_COMFY_REASONING_LOW_REQUIRED = frozenset({COMFY_CLAUDE_SONNET_5})
-_COMFY_NO_TEMPERATURE = frozenset({COMFY_CLAUDE_SONNET_5})
+# Grok 4.5 and Fable 5 cannot stop thinking; Opus 5 is kept like Sonnet 5.
+_COMFY_REASONING_LOW_REQUIRED = frozenset({
+    COMFY_CLAUDE_SONNET_5,
+    COMFY_CLAUDE_OPUS_5,
+    COMFY_CLAUDE_FABLE_5,
+    COMFY_GROK_4_5,
+})
+# These take no temperature.
+_COMFY_NO_TEMPERATURE = frozenset({
+    COMFY_CLAUDE_SONNET_5,
+    COMFY_CLAUDE_OPUS_5,
+    COMFY_CLAUDE_FABLE_5,
+})
 
 # NO TOKEN CAPS (operator, 2026-09-28: "no caps ... remove that whole
 # feature"; PBUG-20260928-02), the same as the OpenRouter lane: a per-run
