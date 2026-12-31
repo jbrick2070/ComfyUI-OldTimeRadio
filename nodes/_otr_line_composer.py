@@ -628,7 +628,7 @@ def _wait_for_the_writer(creative_fn, *, temperature, writer: "str | None",
             error = f"{type(exc).__name__}: {exc}"
         else:
             log.warning("[OTR_LineComposer] the writer answers (after %.0f s); asking "
-                        "for the line once more", time.monotonic() - began)
+                        "for the line again", time.monotonic() - began)
             return
         if time.monotonic() - began >= WRITER_WAIT_SECONDS:
             raise WriterStoppedError(
@@ -1190,11 +1190,11 @@ def compose_line(
 
     Raises LineCompositionFailedError when this one line cannot be had, and
     WriterStoppedError when the writer no longer answers at all."""
-    def _draft(attempts: int) -> str:
+    def _draft() -> str:
         return compose_line_draft(
             creative_fn=creative_fn,
             req=req,
-            max_attempts=attempts,
+            max_attempts=max_attempts,
             base_temperature=base_temperature,
             max_new_tokens_cap=max_new_tokens_cap,
             stop_strings=stop_strings,
@@ -1203,14 +1203,14 @@ def compose_line(
         )
 
     try:
-        cleaned = _draft(max_attempts)
+        cleaned = _draft()
     except LineCompositionFailedError as exc:
         if not exc.call_error:
             raise
         _wait_for_the_writer(
             creative_fn, temperature=base_temperature, writer=creative_repo_id,
             speaker=req.speaker, error=exc.call_error)
-        cleaned = _draft(1)
+        cleaned = _draft()
     compose_flags: tuple[str, ...] = ()
     validation_findings: tuple[dict, ...] = ()
 

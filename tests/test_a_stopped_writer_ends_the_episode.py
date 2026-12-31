@@ -73,12 +73,16 @@ def test_one_line_the_writer_refuses_is_only_one_line(clock):
     writer = _writer(GONE, GONE, "ready", GONE)
     with pytest.raises(LC.LineCompositionFailedError):
         _compose(writer)
-    assert len(writer.asked) == 4 and clock[0] == 100
+    assert len(writer.asked) == 5 and clock[0] == 100
 
 
 def test_a_drop_that_is_over_before_the_first_question_costs_no_line(clock):
     assert _compose(_writer(GONE, GONE, "ready", LINE)).text == LINE
     assert clock[0] == 100
+
+
+def test_an_empty_reply_right_after_an_outage_costs_no_line(clock):
+    assert _compose(_writer(GONE, GONE, "ready", "", LINE)).text == LINE
 
 
 def test_a_failed_request_is_out_of_memory_before_the_next_one(clock):
@@ -103,7 +107,7 @@ def test_a_failed_request_is_out_of_memory_before_the_next_one(clock):
             _compose(creative_fn)
     finally:
         gc.enable()
-    assert alive == [0, 0, 0, 0]
+    assert alive == [0, 0, 0, 0, 0]
 
 
 def test_a_writer_that_answers_with_nothing_is_not_asked_whether_it_is_there(clock):
@@ -175,8 +179,10 @@ def test_the_script_loop_counts_its_missing_lines_and_checks_them():
     bodies = [n.body for n in ast.walk(tree) if isinstance(getattr(n, "body", None), list)]
     here = next(b for b in bodies if any(
         isinstance(s, ast.Expr) and s.value is checks[0] for s in b))
-    assert any(isinstance(s, ast.For) and ast.unparse(s.iter) == "enumerate(outline.beats)"
-               for s in here)
+    loop, check = (next(n for n, s in enumerate(here) if test(s)) for test in (
+        lambda s: isinstance(s, ast.For) and ast.unparse(s.iter) == "enumerate(outline.beats)",
+        lambda s: isinstance(s, ast.Expr) and s.value is checks[0]))
+    assert check > loop
     counted = [n for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler)
                and any(isinstance(c, ast.Call) and getattr(c.func, "attr", "") == "append"
                        and getattr(c.func.value, "id", "") == "_missing_lines"
