@@ -242,3 +242,6 @@
 2026-12-30 | Video | Joi C1-Avatar (Tencent, H3 audio-driven talking avatar, W4A8 10.45 GB, author-claimed 29 fps on 16 GB RTX 50, own runtime, no int8) | WATCH | https://huggingface.co/tencent/Joi-C1-Avatar
 2026-12-30 | Video | YiMu v1 (H3 Ref2VA LoRA 4.15 GB, voice-sample control, Linux own code, 140 GiB disk) | WATCH | https://huggingface.co/YiMu-VidGen/YiMu-v1
 2026-12-30 | Video | MAGI-2 INT4-ConvRot repack (245 GB, streaming ComfyUI wrapper, non-commercial; update of 12-29 row) | SKIP | https://huggingface.co/mesmertech/MAGI-2-INT4-ConvRot
+2026-12-31 | Video | comfyui-h3-audio-drive-auto (lebao-arch, MIT H3 audio-drive nodes, long-audio windows, lip-sync score, author-measured ~13 min per 27 s on 3090 Ti, no new model) | WATCH | https://github.com/lebao-arch/comfyui-h3-audio-drive-auto
+2026-12-31 | Video | MAGI-2 ComfyUI files (Alissonerdx, 105-128 GiB QTIP for 12-16 GB cards, no int8; update of 12-29 row) | SKIP | https://huggingface.co/Alissonerdx/MAGI-2-ComfyUI
+2026-12-31 | Image | DreamLite2 (ByteDance, 0.39B t2i + edit + multi-ref, 4-step Mobile, bf16, CC BY-NC, diffusers only, no int8) | WATCH | https://huggingface.co/ByteDance/DreamLite2
