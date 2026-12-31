@@ -325,14 +325,16 @@ logging.getLogger("huggingface_hub.file_download").setLevel(logging.WARNING)
 SCIENCE_NEWS_FEEDS = [
     # -- Open-access: full article text fetchable, no paywall --
     "https://www.sciencedaily.com/rss/all.xml",           # Best: full articles, open
-    "https://www.eurekalert.org/rss/technology_engineering.xml",  # Press releases, open
-    "https://www.eurekalert.org/rss/space.xml",           # Press releases, open
-    "https://www.eurekalert.org/rss/biology.xml",         # Press releases, open
-    "https://www.eurekalert.org/rss/chemistry_physics.xml", # Press releases, open
-    "https://www.eurekalert.org/rss/earth_environment.xml", # Press releases, open
+    # Topic feeds: only a feed's first six articles are read, so each of these
+    # brings stories that all.xml does not reach.
+    "https://www.sciencedaily.com/rss/computers_math.xml",   # Computing + AI, open
+    "https://www.sciencedaily.com/rss/space_time.xml",       # Space, open
+    "https://www.sciencedaily.com/rss/plants_animals.xml",   # Biology, open
+    "https://www.sciencedaily.com/rss/matter_energy.xml",    # Chemistry + physics, open
+    "https://www.sciencedaily.com/rss/earth_climate.xml",    # Earth + environment, open
     # -- Government / institutional (fully open) --
     "https://www.nasa.gov/rss/dyn/breaking_news.rss",     # NASA, open
-    "https://www.nih.gov/news-events/news-releases.xml",  # NIH, open
+    "https://www.nih.gov/news-releases/feed.xml",         # NIH, open
     "https://www.nsf.gov/rss/rss_www_news.xml",           # NSF, open
     # -- UCLA Newsroom (open-access institutional research) --
     "https://newsroom.ucla.edu/cats/health_+_behavior.xml",      # Best: full content:encoded in RSS
@@ -341,8 +343,8 @@ SCIENCE_NEWS_FEEDS = [
     # -- Open journalism (full text accessible) --
     "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",  # BBC, open
     "https://feeds.arstechnica.com/arstechnica/science",  # Ars, open
-    "https://theconversation.com/us/science/rss",         # The Conversation, open
-    "https://cosmosmagazine.com/feed/",                   # Cosmos, open
+    "https://theconversation.com/us/technology/articles.atom",  # The Conversation (science + tech), open
+    "https://www.futurity.org/feed/",                     # Futurity (university research), open
     # -- MIT News (open-access university research feeds) --
     "https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml",  # MIT AI, open
     "https://news.mit.edu/topic/mitmachine-learning-rss.xml",          # MIT machine learning, open
@@ -353,7 +355,7 @@ SCIENCE_NEWS_FEEDS = [
     "https://news.mit.edu/topic/mitsynthetic-biology-rss.xml",         # MIT synthetic biology, open
     "https://news.mit.edu/topic/mitmedia-lab-0-rss.xml",               # MIT Media Lab, open
     # -- Carnegie Mellon (open-access university research feeds) --
-    "https://www.ri.cmu.edu/feed/",                       # CMU Robotics Institute, open
+    "https://www.ri.cmu.edu/news/feed/",                  # CMU Robotics Institute, open
     "https://www.cs.cmu.edu/news/feed.rss",               # CMU School of Computer Science, open
     "https://blog.ml.cmu.edu/feed/",                      # ML@CMU research blog (low-volume), open
     "https://hcii.cmu.edu/taxonomy/term/72/feed",         # CMU HCII human-computer interaction, open

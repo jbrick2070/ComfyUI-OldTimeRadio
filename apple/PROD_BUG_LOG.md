@@ -17971,3 +17971,9 @@ not promote it to the Bug Bible on this evidence alone.
 - cause: the four source readers ask for five fields in one JSON object with room for 520 tokens (400 for news). The writers before Qwen4 fitted; Qwen4 writes longer notes, and a retry gets the same limit.
 - fix: one limit for all four, 2,048 tokens (`INTERPRETER_MAX_NEW_TOKENS` in `nodes/_otr_source_payload.py`). A writer that fitted before stops by itself at the same place.
 - status: FIXED. Live 2026-12-30 on 6d88c4a95, 5080: all four readers, run on Qwen4 through the writer's own slot code, finished on the first try. The same Poe text took 859 tokens and gave 13 key terms and three names; a Shakespeare scene took 658. Unit proof in `tests/test_source_payload_chunk3.py`. No whole episode has been made since the fix.
+
+## PBUG-20261230-02 -- Nine of the 29 science news feeds had gone dead, and every run skipped them
+- evidence: 5080, 2026-12-30, the news step's own fetcher run live against all 29: eight answered 404 (five EurekAlert, NIH, The Conversation, the CMU Robotics Institute) and Cosmos answered 403. The step warns about each and goes on with the rest, so no episode failed; the pool was just smaller.
+- cause: the sites moved or dropped the addresses. Nothing reads the warnings when other feeds still answer.
+- fix: NIH, The Conversation and CMU at their new addresses; five ScienceDaily topic feeds for the EurekAlert subjects; Futurity for Cosmos. Phys.org also answers but its articles carry the editors' names and bios, which a writer can turn into characters, so it was left out.
+- status: FIXED. Live the same day through the same fetcher: 29 of 29 answered, and the whole news step ran on them. Feeds die again: rerun a live read of `SCIENCE_NEWS_FEEDS` when the "Feed failed" warnings pile up.
