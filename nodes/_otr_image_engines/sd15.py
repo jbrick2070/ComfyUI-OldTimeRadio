@@ -163,6 +163,25 @@ def _resolve_ckpt_name(style_id: str = "") -> str:
             or _DEFAULT_CKPT)
 
 
+def _steady_on_a_mac(node_id, outputs) -> None:
+    """Have the checkpoint's model compute in bf16 on a Mac's GPU.
+
+    In fp16, the checkpoint's own format, SD 1.5 turns to NaN on Metal around step 8
+    of 20, and a NaN latent decodes to a BLACK picture. Measured 2026-12-31 on an M6
+    Mac mini (macOS 27.2, torch 2.15): 12 of 15 pictures black in fp16, 0 of 31 in
+    bf16, which was also a third faster (7 s against 11), and 0 of 6 in fp32 (15 s).
+    AnimateDiff's clips from the same checkpoint were whole in fp16. Every other GPU
+    keeps the format ComfyUI picked."""
+    if node_id != "ckpt":
+        return
+    import comfy.model_management as mm
+    import torch
+    model = outputs[0]
+    if mm.is_device_mps(model.load_device) and model.model_dtype() == torch.float16:
+        model.set_model_compute_dtype(
+            torch.bfloat16 if mm.should_use_bf16(model.load_device) else torch.float32)
+
+
 def _installed(name: str) -> bool:
     """True iff ComfyUI can actually see ``name`` as a checkpoint. Asks
     folder_paths, never the filesystem, so extra_model_paths.yaml is honoured."""
@@ -350,7 +369,8 @@ class SD15Engine:
             # is part of the SAME checkpoint as the UNet, so dropping the "clip"
             # output would evict the model the sampler is holding. That split is
             # correct for z_image (separate 7.7 GB encoder file) and WRONG here.
-            images = _wb.run_graph(graph, classes, terminal=self._TERMINAL)[0]
+            images = _wb.run_graph(graph, classes, terminal=self._TERMINAL,
+                                   on_result=_steady_on_a_mac)[0]
             frames = _wb.images_to_uint8(images)          # (B,H,W,3) uint8
         finally:
             _wb.reclaim_idle_models(reason="sd15 post-decode")

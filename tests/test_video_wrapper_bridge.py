@@ -179,6 +179,18 @@ def test_images_to_uint8_from_float_numpy():
     assert single.shape == (1, 4, 4, 3)
 
 
+def test_a_broken_picture_is_said_and_the_others_are_untouched(caplog):
+    np = pytest.importorskip("numpy")
+    img = np.full((3, 4, 4, 3), 0.5, dtype="float32")
+    whole = wb.images_to_uint8(img)
+    assert not caplog.records
+    img[1, :2] = np.nan
+    out = wb.images_to_uint8(img)
+    assert "1 of 3 pictures" in caplog.text
+    assert (out[[0, 2]] == whole[[0, 2]]).all() and (out[1, 2:] == whole[1, 2:]).all()
+    assert (out[1, :2] == 0).all() and np.isnan(img[1, 0, 0, 0])     # the input is kept
+
+
 # --- ffmpeg cmd builders (pure) -------------------------------------------- #
 def test_ffmpeg_silent_cmd_contract():
     cmd = wb.ffmpeg_silent_mp4_cmd("o.mp4", 832, 480, 25)

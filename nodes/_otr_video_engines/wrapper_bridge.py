@@ -739,11 +739,18 @@ def images_to_uint8(images):
     # frame, the temporaries are one frame's worth; the bytes are identical
     # (same clip, same *255+0.5, same truncating cast).
     out = np.empty(arr.shape, dtype=np.uint8)
+    broken = 0
     for i in range(arr.shape[0]):
         frame = np.clip(arr[i], 0.0, 1.0)
+        if np.isnan(frame.sum()):
+            broken += 1
+            np.nan_to_num(frame, copy=False)
         frame *= 255.0
         frame += 0.5
         out[i] = frame.astype(np.uint8)
+    if broken:
+        _LOG.warning("[OTR video] %d of %d pictures came out of the model broken (NaN) and "
+                     "are black where they are", broken, arr.shape[0])
     return out
 
 

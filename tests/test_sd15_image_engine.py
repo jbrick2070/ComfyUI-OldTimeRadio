@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import sys
+import types
 
 import pytest
 
@@ -258,3 +259,42 @@ def test_the_default_checkpoint_is_the_ungated_archive_copy():
     """`stabilityai/*` historically gated its SD 1.5 repo behind a terms click,
     which breaks the auto-install property. The Comfy-Org archive does not."""
     assert S._DEFAULT_CKPT == "v1-5-pruned-emaonly-fp16.safetensors"
+
+
+# ---------------------------------------------------------------------------
+# The black pictures on a Mac (2026-12-31)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("device, stored, bf16_works, computes_in", [
+    ("mps", "float16", True, "bfloat16"),
+    ("mps", "float16", False, "float32"),       # a macOS too old for bf16
+    ("mps", "float32", True, None),             # not the format that breaks
+    ("cuda", "float16", True, None),            # every other GPU keeps its own
+])
+def test_only_a_mac_is_moved_off_fp16_and_the_render_does_it(
+        monkeypatch, device, stored, bf16_works, computes_in):
+    """In fp16 SD 1.5 turns to NaN on Metal, which decodes to a black picture: 2 of 49
+    in a published episode, most of them in a test of its own."""
+    np, torch = pytest.importorskip("numpy"), pytest.importorskip("torch")
+    from nodes._otr_video_engines import wrapper_bridge as wb
+    comfy, mm = types.ModuleType("comfy"), types.ModuleType("comfy.model_management")
+    comfy.model_management = mm
+    mm.is_device_mps = lambda dev: dev == "mps"
+    mm.should_use_bf16 = lambda dev: bf16_works
+    monkeypatch.setitem(sys.modules, "comfy", comfy)
+    monkeypatch.setitem(sys.modules, "comfy.model_management", mm)
+    asked = []
+    model = types.SimpleNamespace(
+        load_device=device, model_dtype=lambda: getattr(torch, stored),
+        set_model_compute_dtype=asked.append)
+
+    def run_graph(graph, classes, *, terminal, on_result):
+        for node_id in graph:
+            on_result(node_id, (model, None, None) if node_id == "ckpt" else (None,))
+        return (np.zeros((1, 8, 8, 3), dtype="float32"),)
+
+    monkeypatch.setattr(wb, "resolve_graph_classes", lambda specs, mapping=None: {})
+    monkeypatch.setattr(wb, "run_graph", run_graph)
+    monkeypatch.setattr(wb, "reclaim_idle_models", lambda reason="": None)
+    S.SD15Engine().render_image({"prompt": "a radio", "width": 768, "height": 432})
+    assert asked == ([getattr(torch, computes_in)] if computes_in else [])
