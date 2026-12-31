@@ -887,7 +887,8 @@ detail in its comments.
 | ByteDance | [AnimateDiff-Lightning: `comfyui/animatediff_lightning_workflow.json`](https://huggingface.co/ByteDance/AnimateDiff-Lightning/blob/main/comfyui/animatediff_lightning_workflow.json) | The Lightning lane's graph: its loader and sampler settings (8 steps, cfg 1.0, euler, sgm_uniform) and its layout with no LoRA. |
 | Lightricks | [ComfyUI-LTXVideo: `ltxvideo-i2v-distilled.json`](https://github.com/Lightricks/ComfyUI-LTXVideo/blob/864ffa6183ba39a9d799c465465d157f7cf93ba0/example_workflows/low_level/ltxvideo-i2v-distilled.json) (removed upstream in January 2026; linked at its last version) and [LTX-Video: `configs/ltxv-2b-0.9.8-distilled.yaml`](https://github.com/Lightricks/LTX-Video/blob/main/configs/ltxv-2b-0.9.8-distilled.yaml) | The distilled sigma schedule, offered as an opt-in setting on the 8 GB LTX lane. |
 | Black Forest Labs | [flux-3-image-klein-comfy: `workflows/flux3_klein_int8_t2i.json`](https://huggingface.co/black-forest-labs/flux-3-image-klein-comfy/blob/main/workflows/flux3_klein_int8_t2i.json) (gated: sign in and accept the licence on Hugging Face) | The FLUX 3 Klein still recipe: 16 steps, cfg 1.0, euler, simple, with ModelSamplingFlux. |
-| Comfy-Org | [Template `image_moss_image_t2i`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_moss_image_t2i.json) | The MOSS-Image recipe: 25 steps, cfg 2.5, er_sde, simple. |
+| Comfy-Org | [Template `image_moss_image_t2i`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_moss_image_t2i.json) | The MOSS-Image graph, and its 25-step recipe (cfg 2.5, er_sde, simple), which runs with `OTR_MOSS_LORA=off`. |
+| lvladikov | [MOSS-SFT-Distill-4step-LoRA](https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA) (Apache-2.0) | The MOSS-Image recipe the workflows run: 4 steps, cfg 1, euler, on the LoRA's own four noise levels. |
 | Comfy-Org | [Template `image_qwen_image_2_1_t2i`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_qwen_image_2_1_t2i.json) | The Qwen-Image 2.1 recipe: int8 ConvRot model, 25 steps, cfg 1, euler, simple. |
 | Comfy-Org | [Template `image_ideogram4_t2i`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_ideogram4_t2i.json) | The local Ideogram 4 graph, its canvas arithmetic, and the three-key caption schema from its magic-prompt subgraph. |
 | Comfy-Org | [Template `llm_gemma4_text_gen`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/llm_gemma4_text_gen.json) | The Comfy-native Gemma 4 writer: a stock CLIPLoader feeding core TextGenerate. |
@@ -924,8 +925,8 @@ added.
 
 The pack is [MIT](LICENSE). It is built on ComfyUI and the open-weight LTX, Wan,
 HuMo, AnimateDiff, Z-Image-Turbo, Lumina, Kokoro, Stable Audio,
-Qwen and Gemma ecosystems, plus the optional MOSS-Image, Chatterbox, Bark,
-MusicGen and IndexTTS2 engines, SmallTide with RadixArk's Qwen4 build for the
+Qwen and Gemma ecosystems, plus the optional MOSS-Image (with lvladikov's
+4-step LoRA), Chatterbox, Bark, MusicGen and IndexTTS2 engines, SmallTide with RadixArk's Qwen4 build for the
 16 GB writer, and oMLX with Omko's Qwen4 build for the 24 GB Mac -- thanks to all
 of their authors. The workflows
 and recipes the lanes follow are credited by name, with links, in

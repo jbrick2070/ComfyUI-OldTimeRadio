@@ -106,7 +106,7 @@ Anything not listed there is a manual install -- see its row below.
 | `flux_gen1` | 1 weight file(s) | manual download | - |
 | `ideogram4_local` | 9 weight file(s) | manual download | - |
 | `lumina_image` | 3 weight file(s) | manual download | - |
-| `moss_image` | 3 weight file(s) | `otr_fetch_lane_weights.py moss_image` | - |
+| `moss_image` | 4 weight file(s) | `otr_fetch_lane_weights.py moss_image` | - |
 | `qwen_image_21` | 3 weight file(s) | `otr_fetch_lane_weights.py qwen_image_21` | - |
 | `sd15` | 1 weight file(s); `Comfy-Org/stable-diffusion-v1-5-archive` | `otr_fetch_lane_weights.py sd15` | - |
 | `z_image_turbo` | 3 weight file(s) | manual download | - |
@@ -252,6 +252,7 @@ So where a lane appears in the one-command list above, **the fetcher is authorit
 
 - `flux2-vae_small.safetensors`
 - `moss_image_sft_int8_convrot.safetensors`
+- `moss_sft_4step_rank_64_lora_comfyui.safetensors`
 - `qwen3.5_9b_w4a8_gptq.safetensors`
 
 **`qwen_image_21`** -- `nodes/_otr_image_engines/qwen_image_21.py`

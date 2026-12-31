@@ -338,7 +338,8 @@ Two sets, measured on different days and different graphs, and both are real. Th
 measured through the app on 2026-10-19, the day it was added, on the episodes those runs happened
 to write. The second is the pack's regression round of 2026-10-23 (`planning/regression/ROUNDS.md`),
 run by a harness with whatever else was open; by then the 16 GB video and stills workflows paint
-with MOSS-Image, which takes longer per still, and those episodes ran about three minutes. The
+with MOSS-Image at 25 steps, which took longer per still (it paints in 4 since 2026-12-31), and
+those episodes ran about three minutes. The
 time on each filming card is the second set, scaled by the acts you set.
 
 | Job | 2026-10-19, through the app | 2026-10-23 regression round |

@@ -156,6 +156,13 @@ _PINNED_SOURCES = (
     ("vae", "Comfy-Org/MOSS-Image", "vae/flux2-vae_small.safetensors",
      "3284a1dbb351e3396d70f39f2a71cbf6ed2ef1bb", 249_521_340,
      "d8d52ba036475f5fb07c8b435e176d3d97ebfa82f0d1a1c317f9cc1e25bd013b"),
+    # The 4-step LoRA that recipe runs on since 2026-12-31: Apache-2.0, public
+    # and ungated (Hub API gated:false, read 2026-12-31). This is the author's
+    # ComfyUI file, not the diffusers one beside it.
+    ("loras", "lvladikov/MOSS-SFT-Distill-4step-LoRA",
+     "moss_sft_4step_rank_64_lora_comfyui.safetensors",
+     "a4d7d0e0fdb301ff373ef5db0dc3a51294d6a18c", 594_633_680,
+     "173c30d319b18d7dfda78e53883a8953d747696a5ad17dae06d389891c0c5628"),
     # QWEN-IMAGE 2.1, added 2026-11-22 (operator: "an image model can fulfil
     # announcer, character or music slot"). Comfy-Org/Qwen-Image-2.1 is Comfy's
     # own repackage of Alibaba Qwen's weights: public and ungated (Hub API
@@ -981,8 +988,9 @@ def native_requests(engines, *, folder_paths, zimage=None, ltx=None, sa3=None,
             add(category, os.path.basename(explicit or default), explicit=explicit)
     if "moss_image" in engines:
         # ASK THE ADAPTER, exactly as for flux3_klein above: `_resolve_unet_name`
-        # is what assert_usable and the loader share; the encoder and the small
-        # Flux 2 VAE follow the env-or-default basename rule.
+        # is what assert_usable and the loader share, and `_resolve_lora_name`
+        # likewise ("" = the 25-step recipe, which loads none); the encoder and
+        # the small Flux 2 VAE follow the env-or-default basename rule.
         if moss is None:
             raise VisualAssetError("moss_image adapter resolution is unavailable")
         token, verified = moss._resolve_unet_name()
@@ -991,6 +999,9 @@ def native_requests(engines, *, folder_paths, zimage=None, ltx=None, sa3=None,
                                    "that the native loader cannot resolve; no "
                                    "replacement/path repair")
         add("diffusion_models", token, explicit=str(env.get(moss.MODEL_ENV) or ""))
+        lora, _verified = moss._resolve_lora_name()
+        if lora:
+            add("loras", lora)
         for category, key, default in (
             ("text_encoders", moss.CLIP_ENV, moss._DEFAULT_CLIP),
             ("vae", moss.VAE_ENV, moss._DEFAULT_VAE),

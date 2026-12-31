@@ -161,15 +161,15 @@ CAPABILITIES = {
         "practical_without_gpu": False, "sidecar_conditional": False,
         "model_requirements": ["flux3-image-klein-int8-convrot",
                                "qwen3vl-4b-int8-convrot", "flux2-vae"]},
-    # MOSS-Image SFT (2026-10-19): int8 ConvRot 5.4 GB diffusion + 7.3 GB
-    # Qwen3.5-9B w4a8 encoder (offloaded before sampling) + 0.25 GB small Flux 2
-    # VAE. Declared cuda only: unmeasured on mps/cpu here. Needs ComfyUI core
+    # MOSS-Image SFT (2026-10-19): int8 ConvRot 5.4 GB diffusion + 0.6 GB 4-step
+    # LoRA (2026-12-31) + 7.3 GB Qwen3.5-9B w4a8 encoder (offloaded before
+    # sampling) + 0.25 GB small Flux 2 VAE. Declared cuda only: unmeasured on mps/cpu here. Needs ComfyUI core
     # >= v0.42.0 (checked by the adapter's assert_usable and core_problem).
     "moss_image": {"required_toolchain": None, "requires_sidecar": False,
         "device_backends": ["cuda"], "requires_vendor": None,
         "needs_fp8_te": False, "needs_fp4_te": False,
         "practical_without_gpu": False, "sidecar_conditional": False,
-        "model_requirements": ["moss-image-sft-int8-convrot",
+        "model_requirements": ["moss-image-sft-int8-convrot", "moss-sft-4step-lora",
                                "qwen3.5-9b-w4a8-gptq", "flux2-vae-small"]},
     # Qwen-Image 2.1 (2026-11-22): int8 ConvRot 7.3 GB diffusion + 9.4 GB
     # Qwen3-VL-8B int8 encoder (offloaded before sampling) + 0.7 GB VAE. Declared

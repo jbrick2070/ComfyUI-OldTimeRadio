@@ -124,7 +124,8 @@ except Exception:  # noqa: BLE001
     pass
 
 # MOSS-Image SFT (LOCAL weights, 2026-10-19) -- OPT-IN (default_roles=()).
-# commercial_clean=True (Apache-2.0; Comfy-Org/MOSS-Image is ungated). Needs
+# commercial_clean=True (Apache-2.0; Comfy-Org/MOSS-Image and the 4-step LoRA's
+# repo are ungated). Needs
 # ComfyUI >= v0.42.0. Greyed by assert_usable until the diffusion model is
 # installed. Own guard.
 try:  # pragma: no cover - trivial guard

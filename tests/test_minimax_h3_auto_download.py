@@ -322,6 +322,8 @@ def test_only_the_pinned_sources_carry_a_pin():
         ("diffusion_models", "moss_image_sft_int8_convrot.safetensors"),
         ("text_encoders", "qwen3.5_9b_w4a8_gptq.safetensors"),
         ("vae", "flux2-vae_small.safetensors"),
+        # ... and the 4-step LoRA it samples with since 2026-12-31.
+        ("loras", "moss_sft_4step_rank_64_lora_comfyui.safetensors"),
         # Qwen-Image 2.1 (2026-11-22); all three are its own Comfy-Org rows.
         ("diffusion_models", "qwen_image_2.1_int8_convrot.safetensors"),
         ("text_encoders", "qwen3vl_8b_int8_convrot.safetensors"),

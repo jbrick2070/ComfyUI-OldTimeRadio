@@ -103,9 +103,9 @@ LANE_INFO = {
     "flux3_klein": (10.26, "IMAGE model, FLUX 3 Image Klein int8 + Qwen3-VL-4B "
                            "int8 encoder + Flux 2 VAE. The 8 GB NVIDIA and 24 GB "
                            "foley rows' still engine (FLUX Kommunity License)."),
-    "moss_image": (12.11, "IMAGE model, MOSS-Image SFT int8 + Qwen3.5-9B w4a8 "
-                          "encoder + small Flux 2 VAE. The 16 GB NVIDIA rows' "
-                          "still engine (Apache-2.0)."),
+    "moss_image": (12.67, "IMAGE model, MOSS-Image SFT int8 + its 4-step LoRA + "
+                          "Qwen3.5-9B w4a8 encoder + small Flux 2 VAE. The 16 GB "
+                          "NVIDIA rows' still engine (Apache-2.0)."),
     "qwen_image_21": (16.10, "IMAGE model, Qwen-Image 2.1 int8 + Qwen3-VL-8B int8 "
                              "encoder + VAE. Opt-in; no shipped workflow selects it "
                              "(Qwen Research License: non-commercial only)."),
@@ -261,11 +261,14 @@ LANES = {
         _PINNED["flux2-vae.safetensors"],
     ],
     # MOSS-IMAGE SFT (2026-10-19): the 16 GB NVIDIA still engine (operator, by
-    # eye, after an A/B against Klein). All three files are `_PINNED_SOURCES` rows from Comfy-Org's
-    # ungated Apache-2.0 repackage, so this lane and the queue-time preflight
-    # cannot pin different bytes.
+    # eye, after an A/B against Klein), four steps a still since 2026-12-31. The
+    # model, encoder and VAE are Comfy-Org's ungated Apache-2.0 repackage and the
+    # LoRA its author's own ungated Apache-2.0 repo; all four are
+    # `_PINNED_SOURCES` rows, so this lane and the queue-time preflight cannot
+    # pin different bytes.
     "moss_image": [
         _PINNED["moss_image_sft_int8_convrot.safetensors"],
+        _PINNED["moss_sft_4step_rank_64_lora_comfyui.safetensors"],
         _PINNED["qwen3.5_9b_w4a8_gptq.safetensors"],
         _PINNED["flux2-vae_small.safetensors"],
     ],

@@ -1,9 +1,10 @@
 """MOSS-Image SFT: an opt-in local still engine that fetches its own weights.
 
-The pack ships no weights. The three files come from Comfy-Org's ungated
-Apache-2.0 repackage ``Comfy-Org/MOSS-Image`` at an exact pinned revision.
-These tests pin the registry shape, the licence flags, Comfy's template recipe,
-the nothing-installed download set and the fail-closed gate. No GPU, no network.
+The pack ships no weights. Three files come from Comfy-Org's ungated Apache-2.0
+repackage ``Comfy-Org/MOSS-Image`` and the 4-step LoRA from its author's own
+ungated Apache-2.0 repo, each at an exact pinned revision. These tests pin the
+registry shape, the licence flags, the two recipes, the nothing-installed
+download set and the fail-closed gate. No GPU, no network.
 """
 from __future__ import annotations
 
@@ -16,6 +17,8 @@ from nodes._otr_image_engines.registry import EngineUnusable
 
 _REPO = "Comfy-Org/MOSS-Image"
 _REVISION = "3284a1dbb351e3396d70f39f2a71cbf6ed2ef1bb"
+_LORA = "moss_sft_4step_rank_64_lora_comfyui.safetensors"
+_UNET = "moss_image_sft_int8_convrot.safetensors"
 
 #: (category, basename) -> (size, sha256), read off the Hub API 2026-10-19.
 _PINS = {
@@ -29,12 +32,12 @@ _PINS = {
         249_521_340,
         "d8d52ba036475f5fb07c8b435e176d3d97ebfa82f0d1a1c317f9cc1e25bd013b"),
 }
-_SET = set(_PINS)
+_SET = set(_PINS) | {("loras", _LORA)}
 
 
 @pytest.fixture
 def no_moss_env(monkeypatch):
-    for var in (MI.MODEL_ENV, MI.CLIP_ENV, MI.VAE_ENV, "OTR_MOSS_STEPS",
+    for var in (MI.MODEL_ENV, MI.CLIP_ENV, MI.VAE_ENV, MI.LORA_ENV, "OTR_MOSS_STEPS",
                 "OTR_MOSS_CFG", "OTR_MOSS_SAMPLER", "OTR_MOSS_SCHEDULER",
                 "OTR_MOSS_WIDTH", "OTR_MOSS_HEIGHT", "OTR_MOSS_UNET_DTYPE"):
         monkeypatch.delenv(var, raising=False)
@@ -67,7 +70,47 @@ def test_every_fetched_file_is_pinned_to_comfys_repackage():
         ("vae", "flux2-vae_small.safetensors")][1]
 
 
-def test_the_recipe_is_comfys_template(no_moss_env):
+def test_the_lora_is_pinned_to_its_authors_comfyui_file():
+    assert VA.MANIFEST[("loras", _LORA)] == {
+        "repo_id": "lvladikov/MOSS-SFT-Distill-4step-LoRA", "filename": _LORA,
+        "revision": "a4d7d0e0fdb301ff373ef5db0dc3a51294d6a18c", "size": 594_633_680,
+        "sha256": "173c30d319b18d7dfda78e53883a8953d747696a5ad17dae06d389891c0c5628"}
+
+
+def test_the_default_recipe_is_four_steps_on_the_loras_own_noise_levels(no_moss_env):
+    eng = ireg.get_engine("moss_image")
+    p = eng._params({"prompt": "a fox", "seed": 7, "width": 1010, "height": 700})
+    assert (p["lora_name"], p["steps"], p["cfg"], p["sampler_name"]) == (
+        _LORA, 4, 1.0, "euler")
+    assert (p["width"], p["height"]) == (1008, 704)           # nearest 16
+    g = eng._build_graph(p, lambda node, slot: ("wire", node, slot))
+    assert g["clip"]["inputs"]["type"] == "moss_image"
+    # No ComfyUI scheduler lands on these four levels, so they are typed in.
+    assert g["sigmas"]["inputs"]["sigmas"] == "1.0, 0.91, 0.717, 0.024, 0.0"
+    assert g["lora"]["inputs"] == {"model": ("wire", "unet", 0), "lora_name": _LORA,
+                                   "strength_model": 1.0}
+    # The guider samples the model WITH the LoRA, and reads no negative at cfg 1.
+    assert g["guider"]["inputs"] == {"model": ("wire", "lora", 0),
+                                     "conditioning": ("wire", "pos", 0)}
+    assert "neg" not in g and "ksampler" not in g
+    assert g["noise"]["inputs"]["noise_seed"] == 7
+    assert g["decode"]["inputs"]["samples"] == ("wire", "sampler", 0)
+    assert set(eng._node_candidates(p)) == set(g) == set(eng._node_candidates())
+    assert eng._node_candidates()["latent"] == ("EmptyFlux2LatentImage",)
+
+
+def test_every_wire_of_both_recipes_lands_on_a_node_in_the_graph(monkeypatch, no_moss_env):
+    eng = ireg.get_engine("moss_image")
+    for lora in ("", "off"):
+        monkeypatch.setenv(MI.LORA_ENV, lora)
+        g = eng._build_graph(eng._params({"prompt": "a fox"}), lambda n, s: ("wire", n, s))
+        wired = {v[1] for node in g.values() for v in node["inputs"].values()
+                 if isinstance(v, tuple)}
+        assert wired == set(g) - {"decode"}, lora or "default"
+
+
+def test_the_25_step_recipe_is_comfys_template(monkeypatch, no_moss_env):
+    monkeypatch.setenv(MI.LORA_ENV, "off")
     eng = ireg.get_engine("moss_image")
     p = eng._params({"prompt": "a fox", "seed": 7, "width": 1010, "height": 700})
     assert (p["steps"], p["cfg"], p["sampler_name"], p["scheduler"]) == (
@@ -94,13 +137,47 @@ def test_the_default_negative_carries_no_content_guardrail(no_moss_env):
     assert "nsfw" not in p["negative"].lower()
 
 
-def test_env_overrides_reach_the_params(monkeypatch, no_moss_env):
+def test_env_overrides_reach_the_25_step_recipe(monkeypatch, no_moss_env):
+    monkeypatch.setenv(MI.LORA_ENV, "off")
     monkeypatch.setenv("OTR_MOSS_STEPS", "50")
     monkeypatch.setenv("OTR_MOSS_CFG", "3")
     monkeypatch.setenv("OTR_MOSS_SAMPLER", "euler")
     p = ireg.get_engine("moss_image")._params({"prompt": "a fox"})
     assert (p["steps"], p["cfg"], p["sampler_name"]) == (50, 3.0, "euler")
     assert (p["width"], p["height"]) == (1024, 1024)
+
+
+def test_the_25_step_dials_leave_the_4_step_recipe_alone_and_say_so(
+        monkeypatch, no_moss_env, caplog):
+    monkeypatch.setenv("OTR_MOSS_STEPS", "50")
+    with caplog.at_level("WARNING", logger="OTR.image.moss_image"):
+        p = ireg.get_engine("moss_image")._params({"prompt": "a fox"})
+    assert (p["steps"], p["cfg"]) == (4, 1.0)
+    assert "OTR_MOSS_STEPS" in caplog.text and MI.LORA_ENV in caplog.text
+
+
+def test_the_25_step_recipe_downloads_no_lora(monkeypatch, no_moss_env):
+    monkeypatch.setenv(MI.LORA_ENV, "off")
+    assert VA.planned_downloads({"moss_image"}) == set(_PINS)
+
+
+def test_a_lora_in_a_subfolder_keeps_its_loader_name(monkeypatch, no_moss_env):
+    monkeypatch.setattr("folder_paths.get_filename_list",
+                        lambda c: ["moss/" + _LORA] if c == "loras" else [], raising=False)
+    assert MI._resolve_lora_name() == ("moss/" + _LORA, True)
+    monkeypatch.setenv(MI.LORA_ENV, "other.safetensors")
+    assert MI._resolve_lora_name() == ("other.safetensors", False)
+
+
+def test_unusable_until_the_lora_is_installed(monkeypatch, no_moss_env):
+    monkeypatch.setattr(MI, "_installed_unets", lambda: [_UNET])
+    monkeypatch.setattr(MI, "_core_problem", lambda mapping=None: None)
+    monkeypatch.setattr("folder_paths.get_filename_list", lambda c: [], raising=False)
+    engine = ireg.get_engine("moss_image")
+    with pytest.raises(EngineUnusable, match="4-step LoRA"):
+        engine.assert_usable({}, {"role": "character_image"})
+    monkeypatch.setenv(MI.LORA_ENV, "off")
+    assert engine.assert_usable({}, {"role": "character_image"}) == "moss_image"
 
 
 def test_snap_floors_and_rounds_to_16():
@@ -120,6 +197,8 @@ def test_usable_when_installed(monkeypatch, no_moss_env):
     monkeypatch.setattr(MI, "_installed_unets",
                         lambda: ["moss_image_sft_int8_convrot.safetensors"])
     monkeypatch.setattr(MI, "_core_problem", lambda mapping=None: None)
+    monkeypatch.setattr("folder_paths.get_filename_list",
+                        lambda c: [_LORA] if c == "loras" else [], raising=False)
     assert ireg.get_engine("moss_image").assert_usable(
         {}, {"role": "character_image"}) == "moss_image"
 
@@ -156,8 +235,10 @@ def test_the_core_probe_is_the_moss_image_clip_type():
 
 def _full_core(types):
     mapping = _core(types)
-    mapping.update({n: object for n in ("UNETLoader", "VAELoader", "CLIPTextEncode",
-                                        "KSampler", "VAEDecode")})
+    mapping.update({n: object for n in (
+        "UNETLoader", "VAELoader", "CLIPTextEncode", "VAEDecode", "LoraLoaderModelOnly",
+        "RandomNoise", "BasicGuider", "KSamplerSelect", "ManualSigmas",
+        "SamplerCustomAdvanced")})
     return mapping
 
 
