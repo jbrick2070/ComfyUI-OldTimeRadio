@@ -17989,6 +17989,7 @@ not promote it to the Bug Bible on this evidence alone.
 - evidence: 5080, 2026-12-31, `otr_16gb_still` on 2.3.78, published as night_operator_20261231_001950: from 00:22:31 the writer fell from about 125 tokens a second to 10-17 between two nearly identical requests. 18 slow requests cost about 3 min 20 s of the 27 minutes. Seen again outside an episode at 00:46 and 00:49.
 - cause: NOT KNOWN. While it is slow, moving 96 experts from memory to the card takes 60-120 ms instead of about 15, the server uses under one processor core instead of seven, and the card reads fully busy. A freshly started server was fast right away, twice.
 - ruled out by measurement: Windows background throttling, an empty free-memory list, thread pinning, process priority, the card's power state and link, the disk, the processor clock, and screen, sleep or power events.
+- not to be confused with: a loaded processor. While a full test run used it (14 test programs at once), scripts took 80 to 180 s instead of 12 to 35, and the speed was back the moment the tests ended (2026-12-31, 02:58 to 03:13). No test run was active in the slow episode.
 - status: OPEN. No restart was built in: it would hide the fault. If it comes back, record a slow spell with `SMALLTIDE_DOORBELL_PROF=1`.
 
 ## PBUG-20261231-03 -- Some pictures in a Mac episode were black
@@ -18013,8 +18014,9 @@ not promote it to the Bug Bible on this evidence alone.
 - evidence: 24 GB Mac, 2026-12-31 01:58, `otr_mac24_still`: "markup ladder exhausted ... salvage also refused: closing MUSIC line missing" after four attempts and 85 s. The first was a whole play with one bad heading, "SCENE 1 continues:". The third was no script: the writer argued with the repair request.
 - cause: three together. The rescue read only the last attempt. It refused rows that were there but in the wrong place. And a repair request quoted the draft as if it were somebody else's text, which Qwen4 argued with or refused.
 - measured: 42 scripts on the 5080, seven stories six times each: 22 first drafts were refused, half of them for a second opening cue. Of the 24 refused drafts the old rescue could deliver 12, the new parser all. Asked to repair the same drafts 44 times each way, the old request brought back no script 7 times, the new one never.
-- fix: every attempt is read and the one that loses the least is used; misplaced rows are kept with a receipt; the draft goes back as the writer's own turn; a second opening cue is no defect. The rescue writes no spoken word (85f7e19b1, 265966d16).
-- status: FIXED. Live the same night on the Mac, the same workflow and story source: published as iceworm_window_20261231_023704. The rescue itself has unit proof and the 24 real drafts; no live episode has needed it since.
+- fix: every attempt is read and the one that loses the least is used; misplaced rows are kept with a receipt; the draft goes back as the writer's own turn; a second opening cue is no defect. The rescue writes no spoken word (85f7e19b1, 265966d16, 89608c1a9, 45931bec7).
+- after: 42 more scripts, all delivered: 24 on the first try (20 before), 13 on the second, 3 on the third, 1 on the fourth, 1 by the rescue.
+- status: FIXED, in 2.3.79. Live the same night on the Mac, the same workflow and story source: published as iceworm_window_20261231_023704. No live episode has needed the rescue since.
 
 ## PBUG-20261231-07 -- A character's name fell out of capitals in mid-word
 - evidence: 24 GB Mac, 2026-12-31, iceworm_window_20261231_023704: captions and credits say "DR. ELARA VASquez". None of the 2,681 episode records on the 5080 has one.
