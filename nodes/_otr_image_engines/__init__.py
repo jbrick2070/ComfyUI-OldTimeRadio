@@ -85,7 +85,7 @@ except Exception:  # noqa: BLE001
 # checkpoint through CheckpointLoaderSimple, no split files and no text-encoder
 # download. It is the only local image engine that fits 16 GB of Apple Silicon
 # unified memory; every Z-Image variant fails there (bf16 OOMs, int8_convrot
-# hits an unimplemented aten::_int_mm on MPS, nvfp4 is NVIDIA-only). Its own
+# hit an unimplemented aten::_int_mm on MPS that September, nvfp4 is NVIDIA-only). Its own
 # guard, so a quirk in one adapter never blocks another from registering.
 try:  # pragma: no cover - trivial guard
     from . import sd15 as _sd15  # noqa: F401

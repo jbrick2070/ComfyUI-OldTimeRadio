@@ -111,3 +111,16 @@ def test_the_live_gate_still_refuses_a_missing_weight(monkeypatch):
         _gate()._assert_profile_models_present(row, {}, offline=False)
     assert "PREFLIGHT FAIL" in str(exc.value)
     assert _UNFETCHED in str(exc.value)
+
+
+def test_the_lora_of_a_recipe_that_is_switched_off_is_not_required(monkeypatch):
+    """OTR_MOSS_LORA=off is the documented way to paint without the 4-step LoRA
+    on a machine that cannot reach that download, so the gate must let it by --
+    and must still ask for the file when the recipe is on."""
+    from nodes._otr_image_engines import moss_image
+    row = _row_declaring(monkeypatch, moss_image._DEFAULT_LORA)
+    monkeypatch.delenv(moss_image.LORA_ENV, raising=False)
+    with pytest.raises(SystemExit):
+        _gate()._assert_profile_models_present(row, {}, offline=False)
+    monkeypatch.setenv(moss_image.LORA_ENV, "off")
+    assert _gate()._assert_profile_models_present(row, {}, offline=False) == []

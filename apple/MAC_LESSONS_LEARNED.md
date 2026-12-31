@@ -355,7 +355,7 @@ while this host had only 8.5 GB free.  The loader raised
 continued local trial requires an explicit storage-cleanup decision; do not
 silently delete model caches merely to make a qualification run proceed.
 
-## 11. int8 / int8_convrot weights do NOT run on the Metal GPU (M6, 2026-11-19)
+## 11. int8 / int8_convrot TEXT models do not run on the Metal GPU; picture models do (M6, 2026-11-19, corrected 2026-12-31)
 
 **Measured on a Mac mini M6 (16 GB unified, macOS 27.3), Comfy Desktop's
 ComfyUI 0.46.0, torch 2.12.1, with Comfy-Org's pinned

@@ -8,8 +8,8 @@ Silicon box. Measured 2026-09-07 on a Mac mini M4, every Z-Image variant failed:
                                           load, it died in the KSampler)
   z_image_turbo_int8_convrot   5.78 GB  -> NotImplementedError: the operator
                                           'aten::_int_mm' is not implemented
-                                          for MPS. int8 matmul does not exist
-                                          on Metal.
+                                          for MPS. (Newer cores unpack int8
+                                          on the GPU; not tried again.)
   z_image_turbo_nvfp4          4.51 GB  -> Blackwell-native fp4, NVIDIA only.
 
 SD 1.5 fp16 is 1.99 GB from the UNGATED ``Comfy-Org/stable-diffusion-v1-5-archive``,

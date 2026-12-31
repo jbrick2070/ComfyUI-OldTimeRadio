@@ -285,8 +285,11 @@ and the reasoning behind each; this section is the shape of the answer, not a
 second copy of it. Three buckets, and they must not blur:
 
 **Really NVIDIA-only (WILL NOT RUN).** `ideogram4_local` and both `minimax_*`
-need `nvfp4` artifacts, and their int8 fallback hits `aten::_int_mm`, which is
-unimplemented on MPS. None of these is a paperwork problem.
+need `nvfp4` artifacts, and their int8 fallback hit `aten::_int_mm`, which is
+unimplemented on MPS. None of these is a paperwork problem. (Newer cores unpack
+int8 picture and video models on the Metal GPU instead: MOSS-Image runs that way
+on a 24 GB Mac, `MAC_LESSONS_LEARNED.md` section 11. These three have not been
+tried again.)
 
 **Blocked by size, not by Metal (OOM RISK).** `z_image_turbo` loads fully on
 Metal and dies in the KSampler about 300 MB short of a 20.13 GiB ceiling --
@@ -378,7 +381,7 @@ Knobs: `OTR_SD15_CKPT`, `OTR_SD15_MAX_SIDE`, `OTR_SD15_WIDTH` / `_HEIGHT`
 | variant | size | result |
 | --- | --- | --- |
 | `z_image_turbo_bf16` | 12.31 GB | **MPS OOM.** Both models loaded (`full load: True`), died in the KSampler needing ~20.4 GiB of a 20.13 GiB ceiling |
-| `z_image_turbo_int8_convrot` | 5.78 GB | **`NotImplementedError: 'aten::_int_mm' is not implemented for MPS`.** There is no int8 matmul on Metal at all |
+| `z_image_turbo_int8_convrot` | 5.78 GB | **`NotImplementedError: 'aten::_int_mm' is not implemented for MPS`.** There is no int8 matmul on Metal at all. (Measured before ComfyUI unpacked int8 picture models on the GPU; not tried again since) |
 | `z_image_turbo_nvfp4` | 4.51 GB | Blackwell-native fp4 -- NVIDIA only |
 
 ```

@@ -429,6 +429,7 @@ def _assert_profile_models_present(profile_name, schemas, offline=False) -> list
         sys.path.insert(0, str(REPO_ROOT))
     from nodes._otr_shared.workflow_rows import WorkflowError, load_workflow_row
     from nodes._otr_shared.public_engines import resolve_engine_id
+    from nodes._otr_image_engines import moss_image
     from nodes._otr_visual_assets import VisualAssetError, planned_downloads
     try:
         profile = load_workflow_row(profile_name)
@@ -461,6 +462,10 @@ def _assert_profile_models_present(profile_name, schemas, offline=False) -> list
                                 in planned_downloads({engine}))
         except VisualAssetError:
             continue
+    # OTR_MOSS_LORA=off paints without the 4-step LoRA, so a machine that
+    # cannot reach that download must not be refused for lacking it.
+    if not moss_image._resolve_lora_name()[0]:
+        self_fetched.add(moss_image._DEFAULT_LORA)
     required = [n for n in required if os.path.basename(str(n)) not in self_fetched]
     if not required:
         return []

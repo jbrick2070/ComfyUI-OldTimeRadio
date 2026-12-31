@@ -324,6 +324,24 @@ def test_a_cpu_host_draws_only_the_lanes_that_run_without_a_gpu():
     assert L.still_pool(CPU)[0] == ()
 
 
+def test_a_mac_is_never_handed_moss_by_a_random_draw():
+    """MOSS-Image ran on a 24 GB Mac; the draw cannot tell a 16 GB one apart, so
+    it stays a choice made by hand there and part of the draw on NVIDIA."""
+    eligible, left_out = L.still_pool(MAC)
+    assert eligible == ("sd15",)
+    assert "pick it by hand" in left_out["moss_image"]
+    assert "moss_image" in L.still_pool(NVIDIA)[0]
+
+
+def test_a_model_this_comfyui_is_too_old_for_is_not_drawn(monkeypatch):
+    """The gate would refuse it right after the draw, so it is left out before."""
+    from nodes._otr_image_engines import moss_image
+    monkeypatch.setattr(moss_image, "_core_problem", lambda mapping=None: "Update ComfyUI")
+    eligible, left_out = L.still_pool(NVIDIA)
+    assert "moss_image" not in eligible and eligible
+    assert left_out["moss_image"] == "Update ComfyUI"
+
+
 def test_a_mac_draws_only_lanes_that_list_metal():
     from nodes._otr_video_engines import registry as vreg
     eligible, left_out = L.video_pool(MAC)

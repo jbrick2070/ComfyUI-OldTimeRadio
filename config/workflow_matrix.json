@@ -174,7 +174,7 @@
     },
     {
       "id": "otr_16gb_low",
-      "display_name": "16 GB NVIDIA -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
+      "display_name": "16 GB NVIDIA -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
       "device_backend": "cuda",
       "gpu_vendor": "nvidia",
       "allow_sidecars": true,
@@ -490,7 +490,7 @@
     },
     {
       "id": "otr_16gb_animatediff",
-      "display_name": "16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
+      "display_name": "16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.",
       "device_backend": "cuda",
       "gpu_vendor": "nvidia",
       "ships": true,
@@ -672,7 +672,7 @@
     },
     {
       "id": "otr_mac24_low",
-      "display_name": "Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
+      "display_name": "Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
       "platform": "mac",
       "device_backend": "mps",
       "gpu_vendor": "apple",
@@ -788,7 +788,7 @@
     },
     {
       "id": "otr_mac24_animatediff",
-      "display_name": "Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon. moss_image stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
+      "display_name": "Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon, which consumes no still. Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).",
       "platform": "mac",
       "device_backend": "mps",
       "gpu_vendor": "apple",

@@ -296,8 +296,10 @@ That single check was right three times on 2026-09-08:
 
 And the counter-example that keeps the rule honest -- `z_image_turbo` is
 genuinely unusable on a Mac, but **not for the reason its row implies**: bf16 is
-simply too large for 16 GB, and its int8 variant dies on
-`aten::_int_mm`, which PyTorch's MPS backend does not implement. Real limits
+simply too large for 16 GB, and its int8 variant died on
+`aten::_int_mm`, which PyTorch's MPS backend does not implement (newer ComfyUI
+cores unpack int8 picture models on the GPU instead, which is how MOSS-Image runs
+on a 24 GB Mac; Z-Image has not been tried again). Real limits
 exist; they are just rarely the ones a bare `["cuda"]` is standing in for.
 
 **A row that was never tested should say so:**

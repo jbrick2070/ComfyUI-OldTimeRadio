@@ -228,6 +228,10 @@ class MossImageEngine:
     #: of it: without that, switching the recipe would serve yesterday's pictures.
     base_engine_version = "2"
     accepts_reference_image = False  # text-to-image only
+    #: A random still draw picks it on NVIDIA only: the one Mac it was measured on
+    #: has 24 GB, and the draw cannot tell that Mac from a 16 GB one. The dropdown
+    #: offers it on every Mac.
+    roll_backends = ("cuda",)
 
     _TERMINAL = "decode"
 

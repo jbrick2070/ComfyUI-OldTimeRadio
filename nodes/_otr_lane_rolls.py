@@ -329,9 +329,25 @@ def still_pool(host=None) -> "tuple[tuple[str, ...], dict]":
         import _otr_visual_assets as assets  # type: ignore
     host = live_host() if host is None else host
 
+    def roll_reason(engine):
+        """An engine may keep the draw to the devices it was proven on across
+        their whole range (``roll_backends``); a person can still pick it."""
+        only = getattr(engine, "roll_backends", None)
+        if only and host["device_backend"] not in only:
+            return "is not drawn at random on this kind of machine; pick it by hand"
+        return None
+
+    def core_reason(engine):
+        """A model this ComfyUI is too old for would be drawn here and then
+        refused by the gate, which asks the same question."""
+        probe = getattr(_instance(engine), "core_problem", None)
+        return probe() if callable(probe) else None
+
     def reason_for(name, engine):
         return _first_reason(
             lambda: _host_reason(ireg.CAPABILITIES, name, host),
+            lambda: roll_reason(engine),
+            lambda: core_reason(engine),
             lambda: None if name in assets._COVERED else _adapter_reason(engine),
         )
 

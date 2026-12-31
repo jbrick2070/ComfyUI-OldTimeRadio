@@ -42,7 +42,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_animatediff
 
 - file: `workflows/otr_16gb_animatediff.json`
-- workflow: `otr_16gb_animatediff` (16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_16gb_animatediff` (16 GB NVIDIA -- AnimateDiff motion over a still. Lane animatediff15_v3_haunted_video, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
 - master_hash: `cc96b677cd050fcedf34636b386f2dd80fd052e416821718467c2a51952bd4b3`
@@ -260,7 +260,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_16gb_low
 
 - file: `workflows/otr_16gb_low.json`
-- workflow: `otr_16gb_low` (16 GB NVIDIA -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
+- workflow: `otr_16gb_low` (16 GB NVIDIA -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by SmallTide (47.7 GB, downloads itself). Rebuilt from the canonical 2026-09-13; see config/workflow_matrix.json.)
 - status: shipping
 - platform/backend/vendor: any/cuda/nvidia
 - master_hash: `ba2f567e5e2ef55d677fad01b97cf1c60e5df802fb25ddbe6321a4ef3d6c6301`
@@ -1210,7 +1210,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_mac24_animatediff
 
 - file: `workflows/otr_mac24_animatediff.json`
-- workflow: `otr_mac24_animatediff` (Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon. moss_image stills, Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- workflow: `otr_mac24_animatediff` (Apple Silicon, 24 GB and up -- AnimateDiff Lightning, the variant proven on Apple Silicon, which consumes no still. Kokoro voices, Stable Audio 3, no upscaler. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
 - master_hash: `05f14836b7669630fec0188bdfd6a213043c83f9f6ec9ec3abefe86e69266982`
@@ -1254,7 +1254,7 @@ One section per per-machine workflow in `workflows/`: the ComfyUI launch argumen
 ## otr_mac24_low
 
 - file: `workflows/otr_mac24_low.json`
-- workflow: `otr_mac24_low` (Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, moss_image stills, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
+- workflow: `otr_mac24_low` (Apple Silicon, 24 GB and up -- no video weights at all -- the procedural visualiser lanes. Lane viz_camera, which consumes no still, Kokoro voices, Stable Audio 3. Writer Qwen4-35B-A3B, run by oMLX (install oMLX first; 23.7 GB, downloads itself).)
 - status: shipping
 - platform/backend/vendor: mac/mps/apple
 - master_hash: `132be2c4dd8c5d3465c747c3856b0d2ffd73a39dd8aaae1c582496365aaaa235`
