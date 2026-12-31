@@ -9,8 +9,9 @@ WHAT THIS OWNS: the spawn. It does NOT build commands -- every caller keeps
 its own argv, because what a caller runs is part of what the caller does --
 and it does not interpret results. ``run`` returns the real
 ``subprocess.CompletedProcess``, ``popen`` returns the real
-``subprocess.Popen``, every keyword passes straight through (one exception:
-text mode with no ``encoding`` decodes as UTF-8, see ``_utf8_text``), and no exception
+``subprocess.Popen``, every keyword passes straight through (two exceptions:
+text mode with no ``encoding`` decodes as UTF-8, see ``_utf8_text``, and a child
+given no input gets an empty one, see ``_no_console_input``), and no exception
 is wrapped: callers already catch ``subprocess.CalledProcessError`` and
 ``subprocess.TimeoutExpired``, and those names are re-exported below as
 IDENTITY aliases so an existing ``except`` clause stays true.
@@ -193,19 +194,32 @@ def _utf8_text(kwargs: dict) -> None:
         kwargs.setdefault("errors", "replace")
 
 
+def _no_console_input(kwargs: dict) -> None:
+    """A child given no input reads nothing, not the ComfyUI window's keys.
+
+    ffmpeg takes ``q`` on stdin as "stop now" and still exits 0, so one key
+    pressed in the console cut an encode short (840 of 1500 frames, probed
+    2026-12-30). A caller that passes ``stdin`` or ``input`` keeps its own.
+    """
+    if "stdin" not in kwargs and kwargs.get("input") is None:
+        kwargs["stdin"] = DEVNULL
+
+
 def run(argv: Sequence[Any], **kwargs) -> subprocess.CompletedProcess:
     """``subprocess.run`` for an allowed executable. Contracts pass through,
-    except that text mode with no encoding decodes as UTF-8 (``_utf8_text``)."""
+    except for ``_utf8_text`` and ``_no_console_input``."""
     _no_shell(kwargs)
     _check(argv)
     _utf8_text(kwargs)
+    _no_console_input(kwargs)
     return _spawn_run(argv, **kwargs)
 
 
 def popen(argv: Sequence[Any], **kwargs) -> subprocess.Popen:
     """``subprocess.Popen`` for an allowed executable. Returns the real Popen;
-    text mode with no encoding decodes as UTF-8 (``_utf8_text``)."""
+    the same two defaults as ``run`` apply."""
     _no_shell(kwargs)
     _check(argv)
     _utf8_text(kwargs)
+    _no_console_input(kwargs)
     return _spawn_popen(argv, **kwargs)

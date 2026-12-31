@@ -364,3 +364,30 @@ def test_a_caller_named_encoding_and_binary_mode_are_left_alone():
     raw = otr_proc.run([sys.executable, "-c", _WRITES_JAPANESE],
                        capture_output=True, timeout=60)
     assert raw.stdout == "インブラスの影".encode("utf-8")
+
+
+@pytest.mark.parametrize("spawn, target", [("run", "_spawn_run"),
+                                           ("popen", "_spawn_popen")])
+@pytest.mark.parametrize("given, expected", [
+    ({}, otr_proc.DEVNULL),
+    ({"input": None}, otr_proc.DEVNULL),
+    ({"stdin": otr_proc.PIPE}, otr_proc.PIPE),
+    ({"stdin": None}, None),
+])
+def test_a_child_given_no_input_cannot_read_the_console(
+        monkeypatch, spawn, target, given, expected):
+    """ffmpeg stops early, and exits 0, when it reads a `q` typed in the
+    ComfyUI window. A caller that names its own stdin keeps it."""
+    seen = {}
+    monkeypatch.setattr(otr_proc, target, lambda argv, **kw: seen.update(kw))
+    getattr(otr_proc, spawn)([sys.executable, "-c", "pass"], **dict(given))
+    assert seen["stdin"] == expected
+
+
+def test_piped_input_still_reaches_the_child():
+    """subprocess refuses `stdin` and `input` together, so the default must
+    stand aside for a caller that pipes bytes in."""
+    done = otr_proc.run(
+        [sys.executable, "-c", "import sys; print(sys.stdin.read()[::-1])"],
+        input=b"abc", capture_output=True, timeout=60)
+    assert done.stdout.strip() == b"cba"

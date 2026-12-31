@@ -356,6 +356,23 @@ def test_the_byte_cap_holds_when_processing_SHRINKS_the_title(monkeypatch):
         assert got.endswith("_final.mp4")
 
 
+@pytest.mark.parametrize("language,tag", [("ja", "_ja"), (None, ""), ("hi", "_ja")])
+def test_two_runs_of_a_long_title_never_share_a_published_name(
+        monkeypatch, language, tag):
+    """Trimmed from the end, the name lost its time stamp, and the second run
+    replaced the first one's episode in the published folder. The last case is
+    a ledger whose language disagrees with the id: the time still survives."""
+    _with_gloss(monkeypatch, "", language=language)
+    names = [mux._obs_basename(
+        "signal_lost_%s%s_%s_captioned_with_credits_final.mp4"
+        % (_JA * 12, tag, stamp))
+        for stamp in ("20261230_190917", "20261230_201502")]
+    assert names[0] != names[1]
+    for name, stamp in zip(names, ("20261230_190917", "20261230_201502")):
+        assert "_%s__" % stamp in name, name
+        assert len(name.encode("utf-8")) <= mux._OBS_NAME_MAX
+
+
 # --- the two-word gloss (operator 2026-09-18) -------------------------------
 #
 # "this is the episode title. I need you to summarize it in two words for a

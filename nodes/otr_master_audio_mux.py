@@ -1839,15 +1839,23 @@ def _obs_basename(final: str) -> str:
         shown = glossed or _obs_title(title, "episode")
         name = "%s__%s_final%s" % (shown, "__".join(fields), ext or ".mp4")
         if len(name.encode("utf-8")) > _OBS_NAME_MAX:
+            # ONLY THE TITLE GIVES WAY. The language and time stamp at the end
+            # are what make one episode's name differ from the next: trimmed
+            # off, a second run with the same title replaces the first one's
+            # published file.
+            tail = (_identity_tail(title, _episode_iso(meta))
+                    or _identity_tail(title))
+            head = title[:-len(tail)] if tail else title
             fixed = len(name.encode("utf-8")) - len(shown.encode("utf-8"))
-            keep = max(16, _OBS_NAME_MAX - fixed)
-            shown = _obs_title(_trim_title(title, keep), "episode")
+            keep = max(16, _OBS_NAME_MAX - fixed - len(tail.encode("utf-8")))
+            shown = _obs_title(_trim_title(head, keep), "episode")
             # `_obs_title` can ADD a byte after the trim -- the `_` it prefixes
             # to a Windows reserved word -- so re-trim the finished string. It
             # is already filesystem-safe, and `_trim_title` still refuses to
             # strand a combining mark.
             if len(shown.encode("utf-8")) > keep:
                 shown = _trim_title(shown, keep)
+            shown += tail
             name = "%s__%s_final%s" % (shown, "__".join(fields), ext or ".mp4")
         return name
     except Exception as exc:  # noqa: BLE001 -- a publish never dies over a name.
