@@ -1695,7 +1695,8 @@ def derive_creative_directives(
                 # acting fallbacks -- 14 good rows thrown away for one
                 # missing. A beat keeps the first row that carries acting;
                 # a reseed only fills what is still missing.
-                for bid, row in _parse_directives(raw, expected).items():
+                for bid, row in _parse_directives(
+                        raw, [b["beat_id"] for b in asking]).items():
                     if not any(directives.get(bid, {}).get(k)
                                for k in _DIRECTIVE_KEYS):
                         directives[bid] = row

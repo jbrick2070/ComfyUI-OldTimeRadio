@@ -1215,15 +1215,15 @@ def _copies(rows: "list[str]", plain: "list[str]") -> "list[list[str]]":
 
 
 def least_lost(scripts: "list[ParsedScript]") -> int:
-    """Which of several rescued readings to perform: not a stub with under half the
-    words of the longest, then the fewest rows lost, the fewest moved, the latest. A
-    line said thirty times counts once, or a writer stuck in a loop would be the
-    longest."""
+    """Which of several rescued readings to perform: none with under three quarters of
+    the longest one's words (a lost scene is worse than a lost row), then the fewest
+    rows lost, the fewest moved, the latest. A line said thirty times counts once, or
+    a writer stuck in a loop would be the longest."""
     words = [sum(len(text.split()) for text in
                  {line.text for scene in script.scenes for line in scene.lines})
              for script in scripts]
     return min(range(len(scripts)), key=lambda i: (
-        2 * words[i] < max(words),
+        4 * words[i] < 3 * max(words),
         len(scripts[i].adopted_speakers) + len(scripts[i].dropped_rows),
         len(scripts[i].speaker_resolutions),
         -i))

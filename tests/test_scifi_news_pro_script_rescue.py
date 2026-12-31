@@ -353,6 +353,14 @@ def test_a_stub_is_not_chosen_over_a_whole_play():
     assert raw == whole
 
 
+def test_a_draft_that_lost_a_scene_is_not_chosen_over_one_that_lost_a_row():
+    one_scene = play(("MUSIC: theme down", ()))
+    both = play(("Bo: And we end it.", (
+        "(a pause)", "Bo: And we end it.", "SCENE 2: the yard", "Ada: The rain has come.")))
+    raw, script, _told = ladder(ScriptedWriter(one_scene, one_scene, one_scene, both))
+    assert raw == both and len(script.scenes) == 2
+
+
 def test_a_writer_stuck_in_a_loop_is_not_chosen_over_a_whole_play():
     whole = play(("Bo: And we end it.", ("(a beat)", "Bo: And we end it.")))
     loop = play(("Ada: We begin the work.", ("Ada: Again, again, again.",) * 30
