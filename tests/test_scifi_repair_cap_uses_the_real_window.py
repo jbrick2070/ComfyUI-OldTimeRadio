@@ -157,9 +157,12 @@ class ScriptedWriter:
     def __init__(self, replies):
         self.replies = list(replies)
         self.prompts = []
+        self.drafts = []        # the writer's own earlier script in each request
 
     def __call__(self, messages, *, temperature, max_new_tokens):
         self.prompts.append(list(messages)[-1]["content"])
+        self.drafts.append(next(
+            (row["content"] for row in messages if row["role"] == "assistant"), ""))
         return self.replies.pop(0)
 
 
@@ -183,13 +186,13 @@ def test_the_ladder_THREADS_the_resolver_into_the_verdict():
     identical in every test above."""
     wide = ScriptedWriter([BAD, play()])
     run_ladder(wide, context_cap_fn=lambda: REMOTE_WINDOW)
-    assert "REJECTED DRAFT" in wide.prompts[1], (
+    assert wide.drafts[1] == BAD, (
         "a wide window dropped the draft anyway -- the resolver is not reaching "
         "the predicate")
 
     narrow = ScriptedWriter([BAD, play()])
     run_ladder(narrow, context_cap_fn=lambda: 200)
-    assert "REJECTED DRAFT" not in narrow.prompts[1], (
+    assert not narrow.drafts[1], (
         "a 200-token window still carried the draft -- the resolver's value is "
         "being ignored")
 

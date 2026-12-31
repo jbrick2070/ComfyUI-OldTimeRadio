@@ -212,16 +212,17 @@ def test_first_structurally_clean_script_is_the_single_story_authority(
 
 
 @pytest.mark.parametrize(
-    ("first_response", "first_outcome"),
+    ("first_response", "second_roles"),
     [
-        ("", "parse_rejected"),
-        (_malformed_script(), "parse_rejected"),
+        # Nothing came back, so there is nothing to repair: the plain assignment.
+        ("", ["system", "user"]),
+        (_malformed_script(), ["system", "user", "assistant", "user"]),
     ],
     ids=("empty-transport", "malformed-markup"),
 )
 def test_only_structural_transport_failure_opens_another_script_call(
     first_response,
-    first_outcome,
+    second_roles,
 ):
     responses = iter((first_response, _script("The signal is steady now.")))
     calls: list[dict[str, object]] = []
@@ -243,10 +244,10 @@ def test_only_structural_transport_failure_opens_another_script_call(
     traces = telemetry["attempt_trace"]
     assert len(calls) == telemetry["attempts"] == 2
     assert [trace.outcome for trace in traces] == [
-        first_outcome,
+        "parse_rejected",
         "accepted",
     ]
     assert traces[-1].character_words == parsed.character_word_count
-    for call in calls:
+    for call, wanted in zip(calls, (["system", "user"], second_roles)):
         roles = [row["role"] for row in call["messages"]]
-        assert roles == ["system", "user"]
+        assert roles == wanted

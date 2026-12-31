@@ -3232,6 +3232,26 @@ def _scene_header_repair_note(defects) -> str:
     )
 
 
+#: A reply holds a script when it has at least a title or a scene heading.
+_SCRIPT_ROW_RE = re.compile(r"^\W*(?:TITLE\b|SCENE\s+\d)", re.IGNORECASE | re.MULTILINE)
+
+
+def _silent_cast_repair_note(defects) -> str:
+    """Ask for the missing lines of a cast member who never speaks.
+
+    The request says to keep every valid row, and nothing in the draft is wrong but
+    what it lacks: without this Qwen4 returned the same script word for word."""
+    silent = [d.detail for d in defects
+              if d.code is NewsProParseDefect.CAST_MEMBER_SILENT]
+    if not silent or len(silent) != len(defects):
+        return ""       # silent only because their rows fell outside the show
+    return (
+        f"\nREPAIR RULE: {', '.join(silent)} never speaks in this draft, and every "
+        "cast member must. Give each of them at least two spoken rows of their own, "
+        "where the story needs them, inside a scene. Every other row stays."
+    )
+
+
 #: Characters per token for English prose, which tokenizes near 4.0 on the
 #: models this pipeline runs. The three factors below MULTIPLY, so stacking
 #: a pessimistic value here on top of two safety margins is not caution --
@@ -3370,11 +3390,11 @@ def _run_markup_ladder(
     #: The draft the NEXT attempt has to repair. Empty until an attempt is
     #: rejected, and reset to "" whenever the draft could not be carried.
     rejected_draft = ""
-    #: The most recent rejected draft, kept for the salvage rung below. Held
+    #: Every rejected draft with its attempt, for the salvage rung below. Held
     #: separately from `rejected_draft`, which is cleared when a draft will
     #: not fit the repair turn -- salvage re-reads text, so it does not care
     #: about the prompt budget that cleared it.
-    last_raw = ""
+    drafts: "list[tuple[int, str]]" = []
     cold_regenerations = 0
     last_temp: "float | None" = None
     #: The transport's real context window, resolved AT MOST ONCE and only if a
@@ -3402,21 +3422,25 @@ def _run_markup_ladder(
         # decays to 0.30 and its own docstring calls that rung "repeats 0.30
         # WITH THE DEFECT QUOTE". The temperature was lowered toward
         # determinism FOR a repair context the code never supplied.
-        draft_block = ""
-        if extra_user and rejected_draft:
-            draft_block = (
-                "\n\nTHE DRAFT YOU MUST REPAIR (your previous attempt, "
-                "verbatim). Return the corrected FULL episode. Keep every "
-                "line that is already legal exactly as written -- change only "
-                "what the defects below name:\n"
-                "-----BEGIN REJECTED DRAFT-----\n"
-                f"{rejected_draft}\n"
-                "-----END REJECTED DRAFT-----"
-            )
-        user_content = (
-            f"{base_user}{draft_block}\n\n{extra_user}"
-            if extra_user else base_user
-        )
+        #
+        # AND IT CARRIES IT AS THE MODEL'S OWN TURN (2026-12-31). The draft used to
+        # be quoted inside one long user message that began with the whole
+        # assignment again. Qwen4 read that as a stranger's text: it argued with the
+        # request, or refused it ("I cannot discuss that"), a script it had written
+        # itself a moment before. As a conversation -- the assignment, its answer,
+        # what is wrong with it -- it repairs.
+        carries_draft = bool(extra_user and rejected_draft)
+        if carries_draft:
+            turns = [
+                {"role": "user", "content": base_user},
+                {"role": "assistant", "content": rejected_draft},
+                {"role": "user", "content": extra_user},
+            ]
+        else:
+            turns = [{
+                "role": "user",
+                "content": f"{base_user}\n\n{extra_user}" if extra_user else base_user,
+            }]
         # TEMPERATURE DECAYS ONLY WHEN THE DRAFT ACTUALLY WENT WITH IT.
         # Near-deterministic sampling is right for surgical repair and wrong
         # for regeneration: a cold rung at 0.30 re-derives the same wrong
@@ -3431,24 +3455,14 @@ def _run_markup_ladder(
         # "depth, not temperature" design calls for.
         # Holding gives 0.75, 0.49, 0.49, 0.30: still non-increasing, and still
         # away from the near-deterministic rung that a cold retry must avoid.
-        if attempt > 1 and not draft_block and last_temp is not None:
+        if attempt > 1 and not carries_draft and last_temp is not None:
             temp = max(temp, last_temp)
             cold_regenerations += 1
         last_temp = temp
 
-        def _messages_for(content: str) -> "ProviderCapacityMessages":
-            """The rung's messages for a given user turn.
-
-            Factored out of the loop body so the two-branch format_example
-            shape is stated once.
-            """
-            if format_example is None:
-                return ProviderCapacityMessages([
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": content},
-                ])
-            return ProviderCapacityMessages([
-                {"role": "system", "content": system},
+        opening = [{"role": "system", "content": system}]
+        if format_example is not None:
+            opening += [
                 {
                     "role": "user",
                     "content": (
@@ -3461,10 +3475,8 @@ def _run_markup_ladder(
                     ),
                 },
                 {"role": "assistant", "content": format_example},
-                {"role": "user", "content": content},
-            ])
-
-        messages = _messages_for(user_content)
+            ]
+        messages = ProviderCapacityMessages(opening + turns)
         # LLM slot: creative -- whole-play markup authoring/repair.
         #
         # THE CARRIED DRAFT CAN OVERFLOW THE PROMPT, AND THAT USED TO CRASH THE
@@ -3484,7 +3496,7 @@ def _run_markup_ladder(
         # absent from `REROLLABLE_PHASES` forever, because "the arithmetic that
         # refused it is deterministic and re-derives the identical refusal".
         # That is true of the SAME prompt. This does not resend the same prompt:
-        # it removes the draft block first, so the arithmetic is being asked a
+        # it removes the draft first, so the arithmetic is being asked a
         # different question. Exactly once, and only when there was a draft to
         # remove -- a bare prompt that does not fit will not fit on a retry, so
         # that case still raises.
@@ -3502,7 +3514,7 @@ def _run_markup_ladder(
             )
         except PromptContextOverflowError as exc:
             if (getattr(exc, "phase", None) != CAPACITY_PHASE_PROMPT_NO_ROOM
-                    or not draft_block):
+                    or not carries_draft):
                 raise
             # ONE CALL PER RUNG. The first version of this guard retried in
             # place -- a second creative_fn call inside the same iteration --
@@ -3537,7 +3549,7 @@ def _run_markup_ladder(
             # by the finished-diff review of the cap change). Dropping the draft
             # does not PERFORM a cold regeneration -- it arranges for the next
             # rung to be one, and that rung counts itself at the top of the loop
-            # (`attempt > 1 and not draft_block`). Counting here as well counted
+            # (`attempt > 1 and not carries_draft`). Counting here as well counted
             # every overflow twice, and an overflow on the FINAL rung counted a
             # cold attempt that never ran at all. The guard's own test asserted
             # `>= 1`, which cannot tell one from two; it now asserts the exact
@@ -3550,7 +3562,6 @@ def _run_markup_ladder(
             ))
             continue
         raw = _strip_conversational_wrapper(raw)
-        last_raw = raw
         parsed, defects = parse_scifi_news_pro_markup(
             raw, cast_names, extra_aliases)
         if parsed is not None:
@@ -3589,6 +3600,18 @@ def _run_markup_ladder(
             parse_defects=defect_rows,
         ))
         defects_by_attempt.append(list(defect_rows))
+        if not _SCRIPT_ROW_RE.search(raw):
+            # NOT A DRAFT: the writer talked, asked or refused instead of writing.
+            # There is nothing in it to repair, and the same request would get the
+            # same answer, so the next attempt starts from the plain assignment.
+            # The drafts so far stay for the salvage.
+            log.warning(
+                "[scifi_news_pro] attempt %d brought no script but %r; the next "
+                "attempt starts afresh", attempt, " ".join(raw.split())[:160])
+            last_defect_text = last_defect_text or rendered
+            rejected_draft, extra_user = "", None
+            continue
+        drafts.append((attempt, raw))
         last_defect_text = rendered
         # Carry this draft into the next turn -- unless it will not fit. The
         # budget check is deliberate rather than assumed: a 45-word episode's
@@ -3629,6 +3652,7 @@ def _run_markup_ladder(
             + _frame_order_repair_note(defects)
             + _post_coda_announcer_repair_note(defects)
             + _scene_header_repair_note(defects)
+            + _silent_cast_repair_note(defects)
             + "\n" + rendered
         )
 
@@ -3641,7 +3665,9 @@ def _run_markup_ladder(
     # left is a slightly wrong episode or no episode at all.
     #
     # THE LAW settles which: an audit may improve a story, it may NEVER fail
-    # one. So the best draft is re-read in salvage mode -- unplaceable
+    # one. So every draft is re-read in salvage mode and the one that loses the
+    # least is used, the latest of equals (before 2026-12-31 only the LAST was
+    # read, and an episode died with a nearly perfect first draft) -- unplaceable
     # speakers are adopted as real characters, unlabelled rows that nobody
     # could perform are dropped, and a mid-scene ANNOUNCER stops closing the
     # show early. Every one of those decisions is recorded on the artifact
@@ -3652,40 +3678,46 @@ def _run_markup_ladder(
     # on every attempt above, so nothing about the honest path moved. It also
     # still refuses a draft with no drama in it -- see the parser's own
     # "salvage cannot proceed" guard.
-    if traces and last_raw:
-        salvaged, salvage_defects = parse_scifi_news_pro_markup(
-            last_raw, cast_names, extra_aliases, salvage=True)
-        if salvaged is not None:
-            # The last row is REWRITTEN rather than a new row appended: no
-            # fifth LLM call happened, and `PassAttemptTrace` documents real
-            # calls. It keeps its `parse_defects`, so the receipt still shows
-            # exactly what had to be salvaged over.
-            traces[-1] = replace(
-                traces[-1],
-                outcome="accepted",
-                selected=True,
-                character_words=salvaged.character_word_count,
-                scene_character_words=_scene_character_word_counts(salvaged),
-            )
-            trace_tuple = tuple(traces)
-            _validate_attempt_sequence(pass_id, trace_tuple)
-            return last_raw, salvaged, {
-                "defects_by_attempt": defects_by_attempt,
-                "structural_retries": len(traces) - 1,
-                "attempts": len(traces),
-                "output_budget_mode": "provider_capacity",
-                "requested_max_new_tokens": None,
-                "attempt_trace": trace_tuple,
-                "cold_regenerations": cold_regenerations,
-                "salvaged": True,
-                "salvage_adopted_speakers": list(salvaged.adopted_speakers),
-                "salvage_dropped_rows": list(salvaged.dropped_rows),
-            }
-        # Salvage could not find an episode in it either. Say so, with both
+    readings = [
+        (attempt, raw, *parse_scifi_news_pro_markup(
+            raw, cast_names, extra_aliases, salvage=True))
+        for attempt, raw in drafts
+    ]
+    usable = [row for row in readings if row[2] is not None]
+    if usable:
+        attempt, raw, salvaged, _none = min(usable, key=lambda row: (
+            len(row[2].adopted_speakers) + len(row[2].dropped_rows), -row[0]))
+        # That attempt's row is REWRITTEN rather than a new row appended: no
+        # fifth LLM call happened, and `PassAttemptTrace` documents real
+        # calls. It keeps its `parse_defects`, so the receipt still shows
+        # exactly what had to be salvaged over.
+        traces[attempt - 1] = replace(
+            traces[attempt - 1],
+            outcome="accepted",
+            selected=True,
+            character_words=salvaged.character_word_count,
+            scene_character_words=_scene_character_word_counts(salvaged),
+        )
+        trace_tuple = tuple(traces)
+        _validate_attempt_sequence(pass_id, trace_tuple)
+        return raw, salvaged, {
+            "defects_by_attempt": defects_by_attempt,
+            "structural_retries": len(traces) - 1,
+            "attempts": len(traces),
+            "output_budget_mode": "provider_capacity",
+            "requested_max_new_tokens": None,
+            "attempt_trace": trace_tuple,
+            "cold_regenerations": cold_regenerations,
+            "salvaged": True,
+            "salvage_adopted_speakers": list(salvaged.adopted_speakers),
+            "salvage_dropped_rows": list(salvaged.dropped_rows),
+        }
+    if readings:
+        # Salvage could not find an episode in any of them. Say so, with both
         # defect lists, rather than reporting only the honest one.
         last_defect_text = (
             f"{last_defect_text}\nsalvage also refused:\n"
-            f"{render_defects(salvage_defects)}")
+            f"{render_defects(readings[-1][3])}")
 
     raise NewsProScriptError(
         pass_id,
@@ -4616,11 +4648,12 @@ def _validate_attempt_sequence(
         raise NewsProScriptError(
             "final_draft", f"{label} attempts must be contiguous from 1"
         )
-    selected = [row for row in rows if row.selected]
-    if len(selected) != 1 or selected[0] is not rows[-1]:
+    # Usually the last: an accepted attempt ends the ladder. The salvage may go
+    # back to an earlier one.
+    if sum(row.selected for row in rows) != 1:
         raise NewsProScriptError(
             "final_draft",
-            f"{label} must have exactly one selected final attempt",
+            f"{label} must have exactly one selected attempt",
         )
 
 

@@ -40,6 +40,9 @@ ANNOUNCER_NAME = "ANNOUNCER"
 _RE_TITLE = re.compile(r"^TITLE:\s*(.+)$", re.IGNORECASE)
 _RE_MUSIC = re.compile(r"^MUSIC:\s*(.+)$", re.IGNORECASE)
 _RE_SCENE = re.compile(r"^SCENE\s+(\d{1,2}):\s*(.+)$", re.IGNORECASE)
+#: ``SCENE 1 continues: the same room`` -- a heading, not somebody called "SCENE 1
+#: continues", which is what the speaker grammar would make of it.
+_RE_SCENE_WORDED = re.compile(r"^SCENE\s+\d{1,2}\b[^:]*:\s*(.+)$", re.IGNORECASE)
 _RE_CODA = re.compile(r"^CODA:\s*(.+)$", re.IGNORECASE)
 #: THE TERMINAL DELIMITER DOES NOT DEMAND A PERIOD NOBODY ASKED FOR
 #: (PBUG-20260815-03).
@@ -809,6 +812,8 @@ class _Parse:
         self.title_first = True
         self.music_open: "str | None" = None
         self.music_inter: "list[tuple[int, str]]" = []
+        self.lines_at_last_cue = 0        # spoken in its scene when it came
+        self.not_played: "list[str]" = []
         self.music_close: "str | None" = None
         self.intro: "list[str]" = []
         self.scenes: "list[tuple[int, str, list[ParsedLine]]]" = []
@@ -823,10 +828,23 @@ class _Parse:
     def skeleton(self, detail: str, line_no: "int | None" = None) -> None:
         self.defect(NewsProParseDefect.SKELETON_BREAK, detail, line_no)
 
+    def misplaced(self, detail: str, no: "int | None", kept: str) -> None:
+        """A row that is all there but in the wrong place, or there twice. An honest
+        parse refuses it and the writer is asked to repair it. Salvage keeps it as
+        ``kept`` says, and the receipt says so."""
+        if self.salvage:
+            where = "end of the script" if no is None else f"line {no}"
+            self.resolutions.append(f"{where}: {detail} -- {kept}")
+        else:
+            self.skeleton(detail, no)
+
     # -- per-shape handlers ---------------------------------------------------
 
     def on_title(self, text: str, no: int) -> None:
         if self.title is not None:
+            if self.salvage:
+                self.dropped.append(f"line {no}: second TITLE: {text[:80]}")
+                return
             self.defect(NewsProParseDefect.DUPLICATE_TITLE, text, no)
             return
         self.title = text
@@ -839,35 +857,54 @@ class _Parse:
             self.state = max(self.state, _PREAMBLE)
             if self.music_open is None:
                 if self.intro:
-                    self.skeleton(
+                    self.misplaced(
                         "opening MUSIC must come before the announcer intro",
-                        no)
+                        no, "played first all the same")
                 self.music_open = text
             else:
-                self.skeleton("extra MUSIC line in the preamble", no)
+                # A cue between the introduction and SCENE 1 is ordinary radio and no
+                # fault worth a second writing. The ledger has one opening cue, so
+                # this one is not played, which is all a repair ever did about it
+                # (11 of 22 refused Qwen4 first drafts, 2026-12-31).
+                self.not_played.append(
+                    f"line {no}: second opening MUSIC cue not played: {text[:80]}")
         elif self.state == _SCENES:
             self.music_inter.append((self.scenes[-1][0], text))
+            self.lines_at_last_cue = len(self.scenes[-1][2])
         elif self.state == _POSTAMBLE:
             if self.coda is None:
                 self.skeleton("closing MUSIC must come after the CODA", no)
             if self.music_close is None:
                 self.music_close = text
             else:
-                self.skeleton("extra MUSIC line in the postamble", no)
+                self.misplaced("extra MUSIC line in the postamble", no,
+                               "left out; the first one closes the show")
 
     def _close_scene(self, no: "int | None") -> None:
         if self.scenes and not self.scenes[-1][2]:
+            if self.salvage:
+                # A heading nobody speaks under is not a scene. Its music stays,
+                # after the scene before it.
+                n, setting, _lines = self.scenes.pop()
+                if self.music_inter and self.music_inter[-1][0] == n and self.scenes:
+                    self.lines_at_last_cue = len(self.scenes[-1][2])
+                self.music_inter = [(max(1, n - 1) if at == n else at, cue)
+                                    for at, cue in self.music_inter]
+                self.dropped.append(f"scene without a spoken line: {setting[:80]}")
+                return
             self.defect(NewsProParseDefect.EMPTY_SCENE,
                         f"SCENE {self.scenes[-1][0]} has no spoken lines", no)
 
     def _check_preamble_complete(self, no: int) -> None:
+        if self.salvage:
+            return                       # both may still come; asked at the END
         if self.music_open is None:
             self.skeleton("opening MUSIC line missing", no)
         if not self.intro:
             self.skeleton("announcer intro missing", no)
 
     def on_scene(self, n: int, setting: str, no: int) -> None:
-        if self.state == _POSTAMBLE:
+        if self.state == _POSTAMBLE and not self.salvage:
             self.skeleton("SCENE header after the announcer outro began", no)
             return
         if self.state in (_EXPECT_TITLE, _PREAMBLE):
@@ -877,12 +914,37 @@ class _Parse:
             self._close_scene(no)
         expected = (self.scenes[-1][0] + 1) if self.scenes else 1
         if n != expected:
-            self.defect(NewsProParseDefect.SCENE_ORDER,
-                        f"SCENE {n} where SCENE {expected} was expected", no)
+            detail = f"SCENE {n} where SCENE {expected} was expected"
+            if self.salvage:
+                self.resolutions.append(f"line {no}: {detail} -- numbered {expected}")
+                n = expected
+            else:
+                self.defect(NewsProParseDefect.SCENE_ORDER, detail, no)
         self.scenes.append((n, setting, []))
+
+    def on_worded_scene(self, line: str, setting: str, no: int) -> None:
+        """A heading that says more than its number: the drama goes on under it."""
+        number = (self.scenes[-1][0] + 1) if self.scenes else 1
+        if self.salvage:
+            self.resolutions.append(f"line {no}: {line[:80]!r} -- read as SCENE {number}")
+        else:
+            self.defect(NewsProParseDefect.BAD_LINE_SHAPE,
+                        f"{line[:80]} -- a new scene is headed 'SCENE {number}: "
+                        "<setting>' and nothing else; the same scene needs no "
+                        "second heading", no)
+            if self.state == _POSTAMBLE:
+                return
+        self.on_scene(number, setting, no)
 
     def on_coda(self, text: str, no: int) -> None:
         if self.coda is not None:
+            if self.salvage:
+                # Both are the announcer's: the earlier one is spoken with the outro.
+                self.resolutions.append(
+                    f"line {no}: a second CODA; the first is kept with the outro")
+                self.outro.append(self.coda)
+                self.coda = text
+                return
             self.defect(NewsProParseDefect.MULTIPLE_CODA, text, no)
             return
         if self.state in (_EXPECT_TITLE, _PREAMBLE):
@@ -890,18 +952,40 @@ class _Parse:
             self.state = _PREAMBLE
         elif self.state == _SCENES:
             self._close_scene(no)
-            # In salvage the frame was deliberately held open so post-outro
-            # drama could still land, so outro text already collected is NOT
-            # a missing outro. Only a genuinely absent one is reported.
-            if not (self.salvage and self.outro):
+            # In salvage the outro may be collected already, or still come below
+            # the CODA. A genuinely absent one is reported at the END.
+            if not self.salvage:
                 self.skeleton("announcer outro missing before the CODA", no)
             self.state = _POSTAMBLE
         self.coda = text
 
-    def on_end(self, no: int) -> None:
+    def _borrow_missing_music(self) -> None:
+        """Salvage only: a show whose opening or closing cue is missing. A cue played
+        after the last spoken line was meant as the close; failing that, the show's
+        theme comes back. A script with no cue at all is refused."""
+        if self.music_close is None and self.music_inter and self.scenes:
+            at, cue = self.music_inter[-1]
+            if at == self.scenes[-1][0] and self.lines_at_last_cue == len(self.scenes[-1][2]):
+                self.music_inter.pop()
+                self.music_close = cue
+                self.resolutions.append("the last music cue closes the show")
+        if self.music_close is None and self.music_open is not None:
+            self.music_close = self.music_open
+            self.resolutions.append("no closing MUSIC; the opening cue returns")
+        if self.music_open is None and self.music_close is not None:
+            self.music_open = self.music_close
+            self.resolutions.append("no opening MUSIC; the closing cue opens too")
+
+    def on_end(self, no: "int | None") -> None:
         self.saw_end = True
-        if self.state == _SCENES:
+        if self.state == _SCENES or self.salvage:
             self._close_scene(no)
+        if self.salvage:
+            self._borrow_missing_music()
+            if self.music_open is None:
+                self.skeleton("opening MUSIC line missing", no)
+            if not self.intro:
+                self.skeleton("announcer intro missing", no)
         if not self.scenes:
             self.skeleton("no scenes before END.", no)
         if not self.outro:
@@ -993,6 +1077,15 @@ class _Parse:
                 self.state = max(self.state, _PREAMBLE)
                 self.intro.append(text)
             elif self.state == _SCENES:
+                if self.salvage and not self.intro and not any(
+                        lines for _n, _s, lines in self.scenes):
+                    # Nobody has spoken yet: it is the introduction, below the first
+                    # scene's heading.
+                    self.resolutions.append(
+                        f"line {no}: ANNOUNCER introduction below the SCENE heading "
+                        "kept as the introduction")
+                    self.intro.append(text)
+                    return
                 if self.salvage:
                     # THE FRAME STAYS OPEN IN SALVAGE. A mid-scene ANNOUNCER
                     # row would otherwise close the story frame, and every later
@@ -1060,9 +1153,13 @@ class _Parse:
                 ParsedLine(speaker=canonical_name, text=text)
             )
         elif self.state == _POSTAMBLE:
-            self.skeleton(
-                f"character line ({canonical_name}) after the last scene", no
-            )
+            detail = f"character line ({canonical_name}) after the last scene"
+            if self.salvage and self.scenes:
+                self.resolutions.append(f"line {no}: {detail} -- kept in that scene")
+                self.scenes[-1][2].append(
+                    ParsedLine(speaker=canonical_name, text=text))
+                return
+            self.skeleton(detail, no)
 
 
 def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
@@ -1093,10 +1190,14 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
       rather than refused -- this is the one place the module may discard a
       row, and it discards only rows that name no speaker and therefore
       cannot be performed by anyone;
-    * a mid-scene ANNOUNCER row keeps its text but does not close the frame.
+    * a mid-scene ANNOUNCER row keeps its text but does not close the frame;
+    * a row that is there but in the wrong place, there twice, or misnumbered is
+      kept or left out with a receipt (``script.speaker_resolutions``);
+    * a missing opening or closing MUSIC cue is taken from the show's own cues.
 
-    Everything else still refuses. Salvage cannot invent a TITLE, a CODA, an
-    END or a scene, so a draft with no story in it still fails loudly.
+    Everything else still refuses. Salvage writes no spoken word: it cannot invent
+    a TITLE, an introduction, an outro, a CODA or a scene, so a draft with no story
+    in it still fails loudly.
     """
     p = _Parse(cast_names, extra_aliases, salvage)
     normalizations: "list[str]" = []
@@ -1105,6 +1206,9 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
         if not line:
             continue
         if p.state == _DONE:
+            if p.salvage:
+                p.dropped.append(f"line {no}: after the END: {line[:80]}")
+                continue
             p.defect(NewsProParseDefect.CONTENT_AFTER_END, line[:80], no)
             continue
         line, notes = _normalize_line(line)
@@ -1122,6 +1226,10 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
         m = _RE_SCENE.match(line)
         if m:
             p.on_scene(int(m.group(1)), m.group(2).strip(), no)
+            continue
+        m = _RE_SCENE_WORDED.match(line)
+        if m:
+            p.on_worded_scene(line, m.group(1).strip(), no)
             continue
         m = _RE_CODA.match(line)
         if m:
@@ -1148,7 +1256,12 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
     if p.title is None:
         p.defect(NewsProParseDefect.MISSING_TITLE)
     elif not p.title_first:
-        p.skeleton("TITLE is not the first line")
+        p.misplaced("TITLE is not the first line", None, "used all the same")
+    if not p.saw_end and p.salvage:
+        # Only the word itself may be missing: a script cut off before its CODA or
+        # its outro is refused for those.
+        p.resolutions.append("no END line; the script ends where the text does")
+        p.on_end(None)
     if not p.saw_end:
         # The missing delimiter is the actionable structural defect. Suppress
         # derivative postamble messages until an END line actually arrives.
@@ -1175,8 +1288,6 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
         # draft can open "SCENE 1:" and then contain nothing but unlabelled
         # narration, which salvage drops -- leaving a scene with no drama in
         # it and nobody to perform.
-        p.defects[:] = [d for d in p.defects
-                        if d.code is not NewsProParseDefect.EMPTY_SCENE]
         p.skeleton("salvage cannot proceed: no scene contains a spoken line")
 
     if p.defects:
@@ -1199,7 +1310,7 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
         coda=p.coda or "",
         character_word_count=character_words,
         announcer_word_count=announcer_words,
-        normalizations=tuple(normalizations),
+        normalizations=tuple(normalizations + p.not_played),
         speaker_resolutions=tuple(p.resolutions),
         adopted_speakers=tuple(p.adopted),
         dropped_rows=tuple(p.dropped),

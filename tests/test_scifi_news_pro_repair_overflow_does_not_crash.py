@@ -36,10 +36,10 @@ from nodes import _otr_scifi_news_pro as scifi_news_pro
 
 CAST = ["Ada", "Bo"]
 
-#: The marker the repair turn wraps the carried draft in. If the ladder stops
-#: carrying drafts this constant stops matching and these tests fail loudly,
-#: which is correct -- they would no longer be testing what they claim.
-DRAFT_MARKER = "-----BEGIN REJECTED DRAFT-----"
+#: What the carried draft begins with. If the ladder stops carrying drafts these
+#: tests fail loudly, which is correct -- they would no longer be testing what
+#: they claim.
+DRAFT_MARKER = "TITLE:"
 
 
 def play(*body_lines):
@@ -64,9 +64,12 @@ class ScriptedWriter:
     def __init__(self, replies):
         self.replies = list(replies)
         self.prompts = []
+        self.drafts = []        # the writer's own earlier script in each request
 
     def __call__(self, messages, *, temperature, max_new_tokens):
         self.prompts.append(list(messages)[-1]["content"])
+        self.drafts.append(next(
+            (row["content"] for row in messages if row["role"] == "assistant"), ""))
         nxt = self.replies.pop(0)
         if isinstance(nxt, Exception):
             raise nxt
@@ -109,9 +112,9 @@ def test_a_draft_that_overflows_the_repair_turn_is_dropped_not_fatal():
     assert parsed is not None and raw, "the episode must still be delivered"
     assert len(writer.prompts) == 3, writer.prompts
     # the prompt that overflowed carried the draft...
-    assert DRAFT_MARKER in writer.prompts[1]
+    assert DRAFT_MARKER in writer.drafts[1]
     # ...and the rung after it did not.
-    assert DRAFT_MARKER not in writer.prompts[2], (
+    assert not writer.drafts[2], (
         "the next rung resent the draft that just overflowed -- that is the "
         "banned re-roll of a deterministic prompt_no_room refusal")
     # the trace must SHOW the cold regeneration, not hide it
@@ -192,7 +195,7 @@ def test_the_happy_path_is_untouched():
     raw, parsed, _diag = run_ladder(writer)
     assert parsed is not None and raw
     assert len(writer.prompts) == 1
-    assert DRAFT_MARKER not in writer.prompts[0]
+    assert not writer.drafts[0]
 
 
 # --------------------------------------------------------------------------- #

@@ -56,10 +56,13 @@ class ScriptedWriter:
     def __init__(self, replies):
         self.replies = list(replies)
         self.prompts = []
+        self.drafts = []        # the writer's own earlier script in each request
         self.temps = []
 
     def __call__(self, messages, *, temperature, max_new_tokens):
         self.prompts.append(list(messages)[-1]["content"])
+        self.drafts.append(next(
+            (row["content"] for row in messages if row["role"] == "assistant"), ""))
         self.temps.append(temperature)
         return self.replies.pop(0)
 
@@ -88,28 +91,34 @@ def test_the_second_prompt_CONTAINS_the_rejected_draft():
     it cannot see."""
     writer = ScriptedWriter([BAD, play()])
     run_ladder(writer)
-    second = writer.prompts[1]
-    assert "REJECTED DRAFT" in second
-    assert "Johannes Lachner enters, determination in his eyes." in second, (
+    assert "Johannes Lachner enters, determination in his eyes." in writer.drafts[1], (
         "the repair turn does not carry the draft it is asking the model to "
         "repair -- every retry is a cold regeneration")
 
 
 def test_the_FIRST_prompt_carries_no_draft():
-    """There is nothing to repair on attempt 1, and a stray marker there would
-    imply the model had already written something."""
+    """There is nothing to repair on attempt 1."""
     writer = ScriptedWriter([BAD, play()])
     run_ladder(writer)
-    assert "REJECTED DRAFT" not in writer.prompts[0]
+    assert not writer.drafts[0]
 
 
-def test_the_draft_is_delimited_so_the_model_can_tell_it_from_the_assignment():
-    writer = ScriptedWriter([BAD, play()])
+def test_the_draft_is_the_writers_OWN_TURN_between_assignment_and_repair():
+    """Quoted inside the request, the draft read as a stranger's text and Qwen4
+    argued with it or refused it (live, 2026-12-31). As its own earlier answer it
+    is repaired."""
+    seen = []
+
+    def writer(messages, *, temperature, max_new_tokens):
+        seen.append([(row["role"], row["content"]) for row in messages])
+        return BAD if len(seen) == 1 else play()
+
     run_ladder(writer)
-    second = writer.prompts[1]
-    assert "-----BEGIN REJECTED DRAFT-----" in second
-    assert "-----END REJECTED DRAFT-----" in second
-    assert second.index("BEGIN REJECTED DRAFT") < second.index("END REJECTED DRAFT")
+    first, second = seen
+    assert second[:2] == first, "the assignment itself must not change"
+    assert second[2] == ("assistant", BAD)
+    assert second[3][0] == "user" and second[3][1].startswith("Repair only")
+    assert "Johannes Lachner enters" in second[3][1], "the defect list quotes the row"
 
 
 def test_each_retry_carries_the_MOST_RECENT_draft_not_the_first():
@@ -119,7 +128,7 @@ def test_each_retry_carries_the_MOST_RECENT_draft_not_the_first():
     second_bad = play("(a door slams)")
     writer = ScriptedWriter([first_bad, second_bad, play()])
     run_ladder(writer)
-    third = writer.prompts[2]
+    third = writer.drafts[2]
     assert "(a door slams)" in third
     assert "determination in his eyes" not in third
 
@@ -154,7 +163,7 @@ def test_temperature_HOLDS_when_the_draft_could_not_be_carried(monkeypatch):
     run_ladder(writer, temperature=0.75)
     assert writer.temps[1] == 0.75, (
         "temperature decayed on a COLD regeneration: %s" % (writer.temps,))
-    assert "REJECTED DRAFT" not in writer.prompts[1]
+    assert not writer.drafts[1]
 
 
 # ---------------------------------------------------------------------------
