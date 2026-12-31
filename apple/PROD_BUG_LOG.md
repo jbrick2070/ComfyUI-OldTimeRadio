@@ -17978,3 +17978,9 @@ not promote it to the Bug Bible on this evidence alone.
 - fix: NIH, The Conversation and CMU at their new addresses; five ScienceDaily topic feeds for the EurekAlert subjects; Futurity for Cosmos. Phys.org also answers but its articles carry the editors' names and bios, which a writer can turn into characters, so it was left out.
 - also: the longest text used to win, so a page padded with contact boxes and other headlines beat the feed's own whole article (MIT, UCLA, Futurity). The feed's copy now wins when it is at least half the page's length; whole copies measured 68% or more, teasers 39% or less. The Conversation's author funding notes are cut, and a story that two feeds list is offered once (18 repeats in one live run).
 - status: FIXED. Live the same day through the same fetcher: 29 of 29 answered, and the whole news step ran on them. Feeds die again: rerun a live read of `SCIENCE_NEWS_FEEDS` when the "Feed failed" warnings pile up.
+
+## PBUG-20261231-01 -- SciFi News episodes were titled with the name of the story card they were dealt
+- evidence: 5080, 2026-07-14 to 2026-12-31: 34 episode folders carry a card's name as the title ("The Last Reading" 9 times, "The Caretaker's Clause" 8, "The Borrowed Voice" 4, "The Night Operator" 3). On 2026-12-30 two different writers on the Mac gave the same article the same title, the card's.
+- cause: the treatment writes the title, and the pitch it was shown held the card's name in `frame_card`. A name like "The Last Reading" reads as a finished title, so the writer copied it.
+- fix: the treatment is shown the pitch without `frame_card`. The card still shapes the pitch and stays in the record.
+- status: FIXED in code with unit proof (`test_the_treatment_never_sees_the_dealt_cards_name`); no episode has been made since the fix.

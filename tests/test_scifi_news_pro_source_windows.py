@@ -129,6 +129,24 @@ def _treatment() -> F2.Treatment:
     })
 
 
+def test_the_treatment_never_sees_the_dealt_cards_name(monkeypatch):
+    """The treatment writes the title, and the card's name reads like one."""
+    asked = []
+    monkeypatch.setattr(F2, "_seam", lambda _pack, name: name)
+    monkeypatch.setattr(F2, "structured_call",
+                        lambda **call: asked.append(call["prompt"]) or _treatment())
+    dossier = F2.DossierLLM.model_construct(facts_to_keep=["A relay hears a signal."])
+    F2._pass_treatment(
+        None, {}, dossier,
+        F2.Pitch(frame_card="The Borrowed Voice", logline="A keeper hears it all.",
+                 hook="The last part changes it.", scifi_device="an impossible relay",
+                 cast_size=2, ending_shape="open_question"),
+        {"name": "wry", "note": "dry"}, n_max=2, provenance={})
+    text = "\n".join(message["content"] for message in asked[0])
+    assert "A keeper hears it all." in text
+    assert "Borrowed Voice" not in text
+
+
 def _valid_markup() -> str:
     return "\n".join([
         "TITLE: The Complete Signal",

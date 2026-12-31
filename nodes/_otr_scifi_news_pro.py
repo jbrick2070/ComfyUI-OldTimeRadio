@@ -2040,12 +2040,15 @@ def _pass_treatment(creative_fn, pack, dossier: DossierLLM, pitch: Pitch,
     # never a refusal if the model returns a different number.
     requested = max(0, n_max - 1) if (
         decision is not None and decision.lemmy_hit) else n_max
+    # Without the card's name. It reads like a title, and writers used it as the
+    # episode's: "The Last Reading" nine times (PBUG-20261231-01).
+    winning = pitch.model_dump(exclude={"frame_card"})
     user = (
         f"SOURCE DOSSIER:\n"
         f"{json.dumps(dossier.model_dump(), ensure_ascii=False, indent=2)}\n\n"
         f"EDITORIAL STANCE: {stance['name']} -- {stance['note']}\n\n"
         f"WINNING PITCH:\n"
-        f"{json.dumps(pitch.model_dump(), ensure_ascii=False, indent=2)}\n\n"
+        f"{json.dumps(winning, ensure_ascii=False, indent=2)}\n\n"
         f"{_cameo_prompt_clause(decision)}"
         f"REQUESTED cast size: {requested}. This is a REQUEST, not a limit -- "
         f"use as many speaking characters as the story genuinely needs, up to "
