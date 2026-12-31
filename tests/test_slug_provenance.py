@@ -709,9 +709,11 @@ def test_a_future_date_is_reported_as_malformed(records):
 
 
 def test_the_report_names_the_backlog_and_says_dates_were_not_written(records):
+    newest = max(datetime.date.fromisoformat(rec.verified_on)
+                 for rec in prov.SLUG_PROVENANCE.values() if rec.verified_on)
     report = core.build_report(
         records, prov.SLUG_PROVENANCE, catalog=None,
-        as_of=datetime.date(2026, 8, 10), is_pointer=prov.is_pointer,
+        as_of=newest, is_pointer=prov.is_pointer,
         unverified_kind=prov.UNVERIFIED)
     text = core.format_report(report, catalog=None,
                               lane_authority=prov.LANE_AUTHORITY)

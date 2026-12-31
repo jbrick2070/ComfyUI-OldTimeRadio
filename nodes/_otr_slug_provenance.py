@@ -52,10 +52,10 @@ from typing import Dict, NamedTuple, Optional, Tuple
 #: A hit in the authority's OWN catalog. This is verification.
 CATALOG_LISTED = "catalog_listed"
 
-#: Seen upstream, but NOT in the authority that decides. The six Comfy LLM rows
-#: were checked against OpenRouter's catalog, which proves the id exists in the
-#: world -- not that Comfy Cloud serves it. Recording that as verification would
-#: overstate it, and recording it as nothing would throw away real work.
+#: Seen upstream, but NOT in the authority that decides. A Comfy id found only in
+#: OpenRouter's catalog exists in the world, which does not prove that Comfy Cloud
+#: serves it. Recording that as verification would overstate it, and recording it
+#: as nothing would throw away real work.
 SIGNAL_LISTED = "signal_listed"
 
 #: Nobody has checked, or the check could not settle it. No date, ever.
@@ -79,10 +79,12 @@ class ProvenanceRecord(NamedTuple):
 #: Who can settle each lane. Naming the authority is the difference between a
 #: TODO and an actionable one.
 LANE_AUTHORITY: Dict[str, str] = {
-    "comfy": "Comfy Cloud partner-node catalog (NOT OpenRouter -- presence "
-             "there is a signal, not proof that Comfy serves it)",
+    "comfy": "Comfy Cloud partner-node catalog, node OpenRouterLLMNode (NOT "
+             "OpenRouter -- presence there is a signal, not proof that Comfy "
+             "serves it)",
     "comfy_image": "Comfy Cloud partner-node catalog (display names)",
-    "cloud_elevenlabs": "ElevenLabs GET /v1/models",
+    "cloud_elevenlabs": "Comfy Cloud partner-node catalog, node "
+                        "ElevenLabsTextToSpeech (the calls go through Comfy)",
     "google_api": "Google generativelanguage models.list",
     "google_image": "Google generativelanguage models.list, image-capable",
     "google_lyria": "Google generativelanguage models.list, music-capable",
@@ -100,38 +102,33 @@ def _signal(when: str) -> ProvenanceRecord:
 
 _UNSET = ProvenanceRecord("", UNVERIFIED, None)
 
-#: The 2026-08-10 direct-Google catalog run. A COMPLETE terminal-page listing of
-#: 52 ids. Only a completed listing may support any verdict, and this one was.
-_GOOGLE_RUN = "2026-08-10"
+#: The direct-Google catalog run: a COMPLETE terminal-page listing of 75 ids. Only
+#: a completed listing may support any verdict, and this one was.
+_GOOGLE_RUN = "2026-12-30"
 
-#: The 2026-09-26 Google model listing (the day the 3.8 TTS pair appeared).
-_GOOGLE_RUN_0926 = "2026-09-26"
-
-#: The 2026-08-07 OpenRouter sweep. A SIGNAL for the Comfy lane, never authority.
-_COMFY_SIGNAL = "2026-08-07"
+#: Comfy Cloud's live node catalog: the model menus of the partner nodes these
+#: lanes call. The same menus stand in ComfyUI v0.50.0 and its master branch.
+_COMFY_RUN = "2026-12-30"
 
 #: (provider_id, authority_lane) -> ProvenanceRecord.
 #:
 #: `authority_lane` is repeated inside the record so a row read on its own still
 #: says who owns it; the test asserts the two agree.
 SLUG_PROVENANCE: Dict[Tuple[str, str], ProvenanceRecord] = {
-    # --- comfy LLM lane: OpenRouter-sighted, Comfy-unproven ------------------
-    ("google/gemini-3.5-flash", "comfy"):      _signal(_COMFY_SIGNAL),
-    ("deepseek/deepseek-v3.2", "comfy"):       _signal(_COMFY_SIGNAL),
-    ("mistralai/mistral-large-2512", "comfy"): _signal(_COMFY_SIGNAL),
-    ("x-ai/grok-4.20", "comfy"):               _signal(_COMFY_SIGNAL),
-    ("openai/gpt-5.5", "comfy"):               _signal(_COMFY_SIGNAL),
-    # Operator named these Credits combo ids on 2026-09-15. That is not a
-    # catalog listing: no Comfy partner fetch and no OpenRouter sweep date
-    # them, so they stay UNVERIFIED until a human checks the authority.
-    ("openai/gpt-5.6-terra", "comfy"):         _UNSET,
-    ("openai/gpt-5.6-terra-pro", "comfy"):     _UNSET,
-    ("openai/gpt-5.6-luna", "comfy"):          _UNSET,
-    ("openai/gpt-5.6-luna-pro", "comfy"):      _UNSET,
-    ("openai/gpt-5.6-sol", "comfy"):           _UNSET,
-    ("openai/gpt-5.6-sol-pro", "comfy"):       _UNSET,
-    ("anthropic/claude-sonnet-5", "comfy"):    _UNSET,
-    ("anthropic/claude-opus-4.7", "comfy"):    _signal(_COMFY_SIGNAL),
+    # --- comfy LLM lane: every id is on Comfy's own OpenRouterLLMNode menu ----
+    ("google/gemini-3.5-flash", "comfy"):      _catalog(_COMFY_RUN),
+    ("deepseek/deepseek-v3.2", "comfy"):       _catalog(_COMFY_RUN),
+    ("mistralai/mistral-large-2512", "comfy"): _catalog(_COMFY_RUN),
+    ("x-ai/grok-4.20", "comfy"):               _catalog(_COMFY_RUN),
+    ("openai/gpt-5.5", "comfy"):               _catalog(_COMFY_RUN),
+    ("openai/gpt-5.6-terra", "comfy"):         _catalog(_COMFY_RUN),
+    ("openai/gpt-5.6-terra-pro", "comfy"):     _catalog(_COMFY_RUN),
+    ("openai/gpt-5.6-luna", "comfy"):          _catalog(_COMFY_RUN),
+    ("openai/gpt-5.6-luna-pro", "comfy"):      _catalog(_COMFY_RUN),
+    ("openai/gpt-5.6-sol", "comfy"):           _catalog(_COMFY_RUN),
+    ("openai/gpt-5.6-sol-pro", "comfy"):       _catalog(_COMFY_RUN),
+    ("anthropic/claude-sonnet-5", "comfy"):    _catalog(_COMFY_RUN),
+    ("anthropic/claude-opus-4.7", "comfy"):    _catalog(_COMFY_RUN),
 
     # --- google_api text -----------------------------------------------------
     # Pointers (`*-latest`) carry no version claim and are excluded from this
@@ -142,24 +139,23 @@ SLUG_PROVENANCE: Dict[Tuple[str, str], ProvenanceRecord] = {
     # stale-entry defect in the other direction
     # (`test_provenance_carries_nothing_the_pack_no_longer_ships`).
 
-    # --- cloud_elevenlabs: its own endpoint was not fetched ------------------------
-    ("eleven_multilingual_v2", "cloud_elevenlabs"): _UNSET,
-    ("eleven_v3", "cloud_elevenlabs"):              _UNSET,
+    # --- cloud_elevenlabs: on Comfy's ElevenLabsTextToSpeech menu ----------------
+    ("eleven_multilingual_v2", "cloud_elevenlabs"): _catalog(_COMFY_RUN),
+    ("eleven_v3", "cloud_elevenlabs"):              _catalog(_COMFY_RUN),
 
     # --- comfy_image: display selectors, Comfy is the authority --------------
-    # These four groups have no reachable catalog, so nothing can settle them
-    # short of a Comfy partner-catalog fetch.
-    ("seedream 5.0 lite", "comfy_image"):   _UNSET,
-    ("seedream-4-5-251128", "comfy_image"): _UNSET,
-    ("seedream-4-0-250828", "comfy_image"): _UNSET,
-    ("Krea 2 Medium Turbo", "comfy_image"): _UNSET,
-    ("Krea 2 Medium", "comfy_image"):       _UNSET,
-    ("Krea 2 Large", "comfy_image"):        _UNSET,
-    # The nano rows resolve to real Google ids, so Google's catalog CAN see
-    # them -- but Comfy still decides whether Comfy serves them, which is why a
-    # hit here is a SIGNAL and not authority verification.
-    ("gemini-3.1-flash-lite-image", "comfy_image"): _signal(_GOOGLE_RUN),
-    # THE NAMED EXCEPTION (build spec section 0A). Present in the 2026-08-10
+    # Seedream is on ByteDanceSeedreamNodeV2, which Comfy marks deprecated: the
+    # names resolve, and the node is the thing to move off next.
+    ("seedream 5.0 lite", "comfy_image"):   _catalog(_COMFY_RUN),
+    ("seedream-4-5-251128", "comfy_image"): _catalog(_COMFY_RUN),
+    ("seedream-4-0-250828", "comfy_image"): _catalog(_COMFY_RUN),
+    ("Krea 2 Medium Turbo", "comfy_image"): _catalog(_COMFY_RUN),
+    ("Krea 2 Medium", "comfy_image"):       _catalog(_COMFY_RUN),
+    ("Krea 2 Large", "comfy_image"):        _catalog(_COMFY_RUN),
+    # The nano rows resolve to real Google ids, but Comfy decides whether Comfy
+    # serves them. "Nano Banana 2 Lite" is on its GeminiNanoBanana2V2 menu.
+    ("gemini-3.1-flash-lite-image", "comfy_image"): _catalog(_COMFY_RUN),
+    # THE NAMED EXCEPTION (build spec section 0A). Present in Google's
     # catalog, and that settles nothing: runtime sends this id to a Vertex proxy
     # -- `cloud_media_invoke.py` `/proxy/vertexai/gemini/{model_id}` -- not to
     # the endpoint that was fetched. Catalog presence proves the id is LISTED,
@@ -175,8 +171,8 @@ SLUG_PROVENANCE: Dict[Tuple[str, str], ProvenanceRecord] = {
     ("gemini-2.5-flash-preview-tts", "google_tts"):  _catalog(_GOOGLE_RUN),
     ("gemini-2.5-pro-preview-tts", "google_tts"):    _catalog(_GOOGLE_RUN),
     ("gemini-3.1-flash-tts-preview", "google_tts"):  _catalog(_GOOGLE_RUN),
-    ("gemini-3.8-flash-tts", "google_tts"):          _catalog(_GOOGLE_RUN_0926),
-    ("gemini-3.8-flash-lite-tts", "google_tts"):     _catalog(_GOOGLE_RUN_0926),
+    ("gemini-3.8-flash-tts", "google_tts"):          _catalog(_GOOGLE_RUN),
+    ("gemini-3.8-flash-lite-tts", "google_tts"):     _catalog(_GOOGLE_RUN),
 }
 
 # Fill in the lane each record belongs to, from its own key. Written once, here,
