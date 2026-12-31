@@ -113,7 +113,8 @@ COMFY_GPT_SOL = "openai/gpt-5.6-sol"
 COMFY_GPT_SOL_PRO = "openai/gpt-5.6-sol-pro"
 COMFY_CLAUDE_SONNET_5 = "anthropic/claude-sonnet-5"
 # Added 2026-12-30 from the live OpenRouterLLMNode menu; optional picks, no
-# workflow default moved.
+# workflow default moved. All six answered through Comfy that day, both freely
+# and held to a JSON schema; none has written a whole episode yet.
 COMFY_CLAUDE_OPUS_5 = "anthropic/claude-opus-5"
 COMFY_CLAUDE_FABLE_5 = "anthropic/claude-fable-5"
 COMFY_CLAUDE_HAIKU = "anthropic/claude-haiku-4.5"
