@@ -713,7 +713,16 @@ def test_a_start_released_during_the_file_check_leaves_the_card_alone(child, mon
     assert rooms == [] and child == []
 
 
-def test_a_port_another_program_holds_is_passed_over(monkeypatch):
+@pytest.mark.parametrize("a_mac", [False, True])
+def test_a_port_another_program_holds_is_passed_over(monkeypatch, a_mac):
+    """A Mac tells only root about everyone's ports, so each program is asked."""
+    psutil = pytest.importorskip("psutil")
+    if a_mac:
+        def refuse(kind):
+            raise psutil.AccessDenied()
+        theirs = types.SimpleNamespace(net_connections=refuse)
+        monkeypatch.setattr(psutil, "net_connections", refuse)
+        monkeypatch.setattr(psutil, "process_iter", lambda: [theirs, psutil.Process()])
     with socket.create_server(("127.0.0.1", 0)) as other:
         with socket.create_server(("127.0.0.1", 0)) as spare:
             free = spare.getsockname()[1]

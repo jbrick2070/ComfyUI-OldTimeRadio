@@ -32,7 +32,6 @@ import platform
 import re
 import shutil
 import signal
-import socket
 import sys
 import threading
 from pathlib import Path
@@ -50,6 +49,9 @@ log = logging.getLogger(__name__)
 MODEL_ID = "omlx:qwen4-35b-a3b-mlx-24gb"
 PROVIDER = "omlx"
 LOADER_BACKEND = "omlx_http"
+
+#: Ends the server with its ComfyUI. A program of its own, so it is not in ``nodes/``.
+WATCH_SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "_otr_omlx_watch.py"
 
 #: The name the server gives the model: its folder's name.
 _SERVED_MODEL = "qwen4-35b-a3b"
@@ -273,6 +275,29 @@ def prepare_base(base: Path) -> Path:
     return served
 
 
+def _end_with_this_process(process):
+    """Have ``_otr_omlx_watch`` end ``process`` when this one ends, however it ends.
+    Returns what clears the watch away once the server has stopped, or None."""
+    from ._otr_shared import proc as otr_proc
+    try:
+        watch = otr_proc.popen(
+            [sys.executable, "-I", str(WATCH_SCRIPT), str(os.getpid()), str(process.pid)],
+            stdin=otr_proc.DEVNULL, stdout=otr_proc.DEVNULL, stderr=otr_proc.DEVNULL,
+            start_new_session=True)
+    except (OSError, otr_proc.ExecutableNotAllowed) as exc:
+        log.warning("[OTR.omlx] nothing will end the server if ComfyUI is killed (%s); it "
+                    "is still stopped when the writer is released", exc)
+        return None
+
+    def clear_away():
+        try:
+            watch.wait(timeout=5)               # it leaves with the server
+        except otr_proc.TimeoutExpired:
+            watch.kill()
+            watch.wait()
+    return clear_away
+
+
 def _noted_server(folder: Path):
     """The running server ``folder`` belongs to, or None when it has ended."""
     import psutil
@@ -287,9 +312,10 @@ def _noted_server(folder: Path):
 
 def end_leftovers():
     """End the servers earlier ComfyUIs started and could not stop, and clear up after
-    them. A Mac has no way to tie one program's life to another's, so a server's number
-    is noted when it starts. Only that very process is ended, and only when the ComfyUI
-    that started it is gone; one that still has its ComfyUI is left alone."""
+    them. ``_otr_omlx_watch`` ends a server with its ComfyUI; this is for one whose
+    watch was ended too. A server's number is noted when it starts. Only that very
+    process is ended, and only when the ComfyUI that started it is gone; one that still
+    has its ComfyUI is left alone."""
     import psutil
     for folder in _servers_folder().glob("*"):
         try:
@@ -338,9 +364,7 @@ class _OmlxServer(shared._Server):
         if self._stopped:
             raise shared.SmallTideError("the Qwen4 writer was released while it was starting")
         shared._make_room()
-        with socket.socket() as probe:              # a Mac lets only root list ports
-            probe.bind(("127.0.0.1", 0))
-            self.port = probe.getsockname()[1]
+        self.port = shared._free_port()
         self._log_path = base / "otr-server.log"
         environment = _environment(OMLX_BASE_PATH=str(base), HF_HUB_OFFLINE="1")
         log.info("[OTR.omlx] starting on 127.0.0.1:%d with at most %d GB of memory",
@@ -359,6 +383,7 @@ class _OmlxServer(shared._Server):
                      "--no-cache", "--memory-guard-gb", str(MEMORY_LIMIT_GB)],
                     cwd=str(base), env=environment, stdin=otr_proc.DEVNULL, stdout=output,
                     stderr=otr_proc.STDOUT, start_new_session=True)
+            self._release_job = _end_with_this_process(self.process)
         self._note(base)
 
     def _note(self, base):

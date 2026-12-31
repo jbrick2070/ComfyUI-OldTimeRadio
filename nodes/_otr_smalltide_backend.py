@@ -384,20 +384,35 @@ class _Server:
         """The answer came from our process, not from another SmallTide."""
         import psutil
         try:
-            process = psutil.Process(pid)
-            # psutil 6 renamed connections() to net_connections().
-            listing = getattr(process, "net_connections", None) or process.connections
             return any(c.laddr and c.laddr.port == self.port and c.status == psutil.CONN_LISTEN
-                       for c in listing(kind="tcp"))
+                       for c in _connections(psutil.Process(pid)))
         except psutil.Error:
             return False
 
 
-def _free_port() -> int:
-    """A port no program on this machine uses, below the range Windows hands out.
-    Read from the system's own list: another program is never sent anything."""
+def _connections(process):
+    # psutil 6 renamed connections() to net_connections().
+    return (getattr(process, "net_connections", None) or process.connections)(kind="tcp")
+
+
+def _ports_in_use() -> set:
     import psutil
-    used = {c.laddr.port for c in psutil.net_connections(kind="tcp") if c.laddr}
+    try:
+        return {c.laddr.port for c in psutil.net_connections(kind="tcp") if c.laddr}
+    except psutil.AccessDenied:
+        used = set()        # a Mac tells only root about everyone's; ask program by program
+    for process in psutil.process_iter():
+        try:
+            used |= {c.laddr.port for c in _connections(process) if c.laddr}
+        except psutil.Error:
+            continue        # another user's
+    return used
+
+
+def _free_port() -> int:
+    """A port no program on this machine uses, below the range the system hands out.
+    Read from the system's own list: another program is never sent anything."""
+    used = _ports_in_use()
     for _ in range(50):
         port = random.randint(20_000, 45_000)
         if port not in used:

@@ -149,6 +149,11 @@ scripts/*
 # call of its own (the backend module owns the fetch).
 !scripts/otr_openrouter_refresh.py
 
+# 2026-12-31: the program `nodes/_otr_omlx_backend.py` (WATCH_SCRIPT) starts beside
+# the Mac's Qwen4 writer, to end it when ComfyUI is killed. Stdlib only: it waits for
+# one of two processes to end and starts nothing.
+!scripts/_otr_omlx_watch.py
+
 # 2026-09-05: the ONE node module excluded from the registry bundle, and the
 # reason is the registry scan, not correctness. eng_indextts2.py carries the one
 # subprocess spawn plus the env reads the registry YARA scan flags, and it has

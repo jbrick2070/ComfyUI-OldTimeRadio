@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import json
 import os
+import select
 import shutil
+import signal
 import sys
 import textwrap
+import time
 import types
 from pathlib import Path
 
@@ -157,6 +160,12 @@ _CHILD = textwrap.dedent('''
 ''')
 
 
+class _Launched(list):
+    def __init__(self):
+        super().__init__()
+        self.watches = []
+
+
 @pytest.fixture
 def child(a_mac, monkeypatch, tmp_path):
     """A real process in oMLX's place, launched through the real code."""
@@ -164,10 +173,14 @@ def child(a_mac, monkeypatch, tmp_path):
     _put(mac.home(), mac.SERVED_FILES + mac.LICENSE_FILES + mac.TOKENIZER_FILES)
     script = tmp_path / "server.py"
     script.write_text(_CHILD, encoding="utf-8")
-    real, launched = proc.popen, []
+    real, launched = proc.popen, _Launched()
 
     def popen(argv, **kwargs):
-        assert argv[1] == "serve" and kwargs["start_new_session"] is True
+        assert kwargs["start_new_session"] is True
+        if argv[1] != "serve":          # what ends the server with its ComfyUI: a Mac's
+            launched.watches.append(argv)
+            return real(argv, **kwargs) if hasattr(select, "kqueue") else (
+                types.SimpleNamespace(wait=lambda timeout=None: 0))
         process = real([sys._base_executable, str(script), argv[argv.index("--port") + 1]],
                        **kwargs)
         process.argv_given, process.env_given = argv, kwargs["env"]
@@ -198,6 +211,69 @@ def test_it_is_ready_once_it_says_it_loaded_the_model(child, monkeypatch):
     assert "a-secret" not in env.values()
     server.stop("done")
     assert child[0].poll() is not None and not server.running()
+
+
+def test_every_server_is_watched_and_the_watch_is_cleared_away(child):
+    server = mac._OmlxServer()
+    server.start()
+    (watch,) = child.watches
+    assert Path(watch[-3]).is_file() and watch[-3].endswith("_otr_omlx_watch.py")
+    assert watch[-2:] == [str(os.getpid()), str(child[0].pid)]
+    cleared, clear_away = [], server._release_job
+    server._release_job = lambda: (clear_away(), cleared.append(child[0].poll()))
+    server.stop("done")
+    assert cleared and cleared[0] is not None       # after the server, not before
+
+
+def test_a_server_that_cannot_be_watched_still_starts(child, monkeypatch, caplog):
+    from nodes._otr_shared import proc
+    start = proc.popen
+
+    def popen(argv, **kwargs):
+        if argv[1] != "serve":
+            raise OSError("no room for another program")
+        return start(argv, **kwargs)
+
+    monkeypatch.setattr(proc, "popen", popen)
+    server = mac._OmlxServer()
+    server.start()
+    assert server.running() and "no room for another program" in caplog.text
+    server.stop("done")
+
+
+@pytest.mark.skipif(not hasattr(select, "kqueue"), reason="macOS only")
+def test_a_killed_comfyui_takes_its_server_along_and_a_stopped_server_the_watch(tmp_path):
+    """Real programs: a stand-in ComfyUI starts a server and its watch, then is killed."""
+    comfyui = tmp_path / "comfyui.py"
+    comfyui.write_text(textwrap.dedent('''
+        import os, subprocess, sys, time
+        def start(*argv): return subprocess.Popen([sys.executable, *argv], start_new_session=True)
+        server = start("-c", "import time; time.sleep(60)")
+        watch = start("-I", sys.argv[1], str(os.getpid()), str(server.pid))
+        print(server.pid, watch.pid, flush=True)
+        time.sleep(60)
+    '''), encoding="utf-8")
+
+    def gone(pid):
+        for _ in range(100):
+            if not psutil.pid_exists(pid) or psutil.Process(pid).status() == "zombie":
+                return True
+            time.sleep(0.05)
+        return False
+
+    import subprocess
+    for ends_first in ("comfyui", "server"):
+        parent = subprocess.Popen(
+            [sys.executable, str(comfyui), str(mac.WATCH_SCRIPT)],
+            stdout=subprocess.PIPE, text=True)
+        server, watch = map(int, parent.stdout.readline().split())
+        time.sleep(0.5)
+        assert psutil.pid_exists(server) and psutil.pid_exists(watch)
+        os.kill(parent.pid if ends_first == "comfyui" else server, signal.SIGKILL)
+        assert gone(server) and gone(watch)
+        assert ends_first == "comfyui" or parent.poll() is None
+        parent.kill()
+        parent.wait()
 
 
 def test_a_model_that_does_not_fit_is_said_and_nothing_stays(child):
