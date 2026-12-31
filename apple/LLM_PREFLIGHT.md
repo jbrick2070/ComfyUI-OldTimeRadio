@@ -129,12 +129,12 @@ artifact supports, not what a model card claims. KV cache is not free.
 
 | Field | Meaning |
 |---|---|
-| `repo_id` | Dropdown identity. Hugging Face `org/name`, or a `comfy_native:` id for a writer ComfyUI runs itself. A `:nf4` suffix is a retired alias for validation only -- it is not a COMBO row. |
+| `repo_id` | Dropdown identity. Hugging Face `org/name`, a `comfy_native:` id for a writer ComfyUI runs itself, or a `smalltide:` id for one SmallTide runs. A `:nf4` suffix is a retired alias for validation only -- it is not a COMBO row. |
 | `hf_repo_id` | Real Hugging Face repo when `repo_id` is an alias (and the repo that holds a Comfy-native writer's file). Empty means `repo_id` is the HF id. |
 | `implied_quant_policy` | When set (`none` / `bnb_nf4` / `platform`), the pick owns Quant. `platform` is what Qwen uses (NF4 on NVIDIA, full elsewhere). Empty means the widget still decides. |
 | `requires_auth` | Whether Hugging Face actually gates it. Measure it; do not copy the previous row. |
-| `loader_backend` | Dispatch key. `transformers_safetensors` for an ordinary causal LM; `comfy_textgen` for a writer ComfyUI runs itself. |
-| `provider` | `local` (transformers), `comfy_native` (ComfyUI's own loader, still local), or a cloud provider. |
+| `loader_backend` | Dispatch key. `transformers_safetensors` for an ordinary causal LM; `comfy_textgen` for a writer ComfyUI runs itself; `smalltide_http` for one SmallTide runs. |
+| `provider` | `local` (transformers), `comfy_native` (ComfyUI's own loader, still local), `smalltide` (a program on this machine, still local), or a cloud provider. |
 | `vram_fit_tier` | Honesty at choose-time. |
 | `approx_safetensors_gb` | The basis the fit tags and VRAM estimates are computed from, written as a download size. It is not the download on every row; the tooltip's size comes from the measured bytes in `_MEASURED_DOWNLOAD_BYTES` -- add your row there too. |
 
@@ -184,6 +184,33 @@ To add another Comfy-native writer (another Comfy-Org text-encoder file):
 
 It runs inside ComfyUI only. A standalone script that loads through
 `load_llm` gets a clear refusal, not a download.
+
+### A writer another program runs
+
+`smalltide:qwen4-35b-a3b-nvfp4` is the third kind: a separate program, SmallTide,
+holds the model, and the pack talks to it over loopback HTTP. Two modules own it:
+
+- `nodes/_otr_smalltide_install.py` -- what is downloaded, pinned file by file,
+  and which machines can run it.
+- `nodes/_otr_smalltide_backend.py` -- the program's life, and
+  `SmallTideAdapter`, which speaks the same `generate()` subset as the
+  Comfy-native adapter, so the three generation factories run unchanged.
+
+What such a writer must get right, because nothing else will:
+
+1. **A schema has to be enforced here.** A server hands back text, and there is no
+   token mask to reach. `nodes/_otr_smalltide_grammar.py` runs the same schema
+   parser the other writers use over the streamed characters: text the schema
+   allows is committed, the first character it does not allow ends the request,
+   and the next request continues from the committed text. A validator that only
+   reads the finished JSON is not enforcement.
+2. **ComfyUI cannot evict it.** The memory belongs to another process, so every
+   release path ends the process: `_teardown_gpu_for_entry`, the timeout path,
+   Cancel, an idle timer, and a Windows job object for a ComfyUI that is killed.
+3. **Only our own process is ever stopped**, and an answer on the port counts only
+   when our process owns that port.
+4. **The program is a pinned download.** Its hash is checked before every start,
+   `nodes/_otr_shared/proc.py` names it, and SECURITY.md says that it is run.
 
 ### A writer must ship safetensors weights
 

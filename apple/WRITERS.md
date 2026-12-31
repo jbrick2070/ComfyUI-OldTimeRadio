@@ -93,6 +93,7 @@ workflow *ships*, and Qwen 3.5 4B is what the Mac and AMD workflows ship.
 | `comfy_native:gemma4-e2b-it-int8-convrot` | 5.2 GB | not rated (run by ComfyUI itself) | Apache 2.0 | **The 8 GB NVIDIA and canonical writer.** Gemma 4 E2B run by ComfyUI itself (its own loader and generate loop), already int8. About 63 tok/s on an 8 GB RTX 4060, 124 on an RTX 5080; episodes published on both. Works inside ComfyUI only. Unproven on Mac and AMD so far. |
 | `comfy_native:gemma4-e4b-it-int8-convrot` | 8.1 GB | not rated (run by ComfyUI itself) | Apache 2.0 | The same path, a size up: ~84 tok/s on an RTX 5080, one episode. No workflow ships it. |
 | `comfy_native:gemma4-12b-int8-convrot` | 12.1 GB | not rated (run by ComfyUI itself) | Apache 2.0 | **The 16 and 24 GB NVIDIA writer.** Gemma 4 12B run by ComfyUI itself: ~41 tok/s on an RTX 5080, four times the NF4 row below, ~13.5 GB peak -- too big for an 8 GB card. Works inside ComfyUI only. |
+| `smalltide:qwen4-35b-a3b-nvfp4` | 47.7 GB, plus 18.2 GB written on first start | not rated (run by SmallTide) | Apache 2.0 | Qwen4-35B-A3B, by far the largest writer that runs on a 16 GB card. [How it works and what it needs](#the-qwen4-writer-and-the-program-that-runs-it). |
 | `Qwen/Qwen3.5-4B` | 9.3 GB | `mac16-tight` `nv8-nf4` `nv16` `nv24` | Apache 2.0 | **The one Qwen**, and the Mac and AMD default. NVIDIA loads NF4 (`nv8-nf4`). Mac / CPU load full (`mac16-tight`). There is no second Qwen row. |
 | `unsloth/Llama-3.2-3B-Instruct` | 6.4 GB | `mac16` `nv8` `nv16` `nv24` | Llama 3.2 Community | **The no-quantization row.** It is the one to pick if your machine has no `bitsandbytes` -- AMD above all. Nobody has published an episode with it yet. |
 | `mistralai/Mistral-Nemo-Instruct-2407` | 24.5 GB | `nv16-nf4` `nv24-nf4` | Apache 2.0 | Not what any workflow ships -- an earlier writer, still proven on 16 GB+ NVIDIA, and the pack's audio regression baseline. |
@@ -127,6 +128,7 @@ and the tooltip lists every writer like this:
 | `gated` | Needs a Hugging Face account and an accepted licence before it will download. |
 | A missing tag | Do not pick it on that machine. Mistral-Nemo's `fits nv16-nf4 nv24-nf4` has no `nv8`, so an 8 GB card should leave it alone. |
 | `fit not rated` | The ComfyUI-native rows. The tags do not rate them; the table above says where each was proven. |
+| `run by SmallTide` | The Qwen4 row. Its line says in words what it needs. |
 
 **The size is the download everywhere; the fit tags are the part that changes
 by machine.** On NVIDIA the pack loads these models 4-bit, so a 24 GB download
@@ -152,6 +154,50 @@ Mac workflow even though the dropdown still lists it.
 **On a Mac, use the Mac workflows' writer.** `Qwen/Qwen3.5-4B` is what the Mac
 workflows ship with and what every episode published on an M4 used. The
 canonical's ComfyUI-native writer has not been run on a Mac yet.
+
+---
+
+## The Qwen4 writer, and the program that runs it
+
+`smalltide:qwen4-35b-a3b-nvfp4` is Qwen4-35B-A3B, a 35-billion-parameter mixture
+of experts. A model that size does not fit a 16 GB card, so it is run by
+[SmallTide](https://github.com/raspy135/SmallTide), a separate MIT-licensed
+program that keeps the experts in use on the card and the rest in system memory
+and on disk. A small draft model (DFlash 2) guesses ahead, and the big model
+checks every guess. Its thinking is off, like every writer here.
+
+| | |
+|---|---|
+| Needs | Windows x64, an NVIDIA RTX 30 series or newer card with 16 GB, about 16 GB of free system memory, about 66 GB of disk |
+| Measured | RTX 5080 with 64 GB of system memory, 2026-12-30: 118 tokens a second, 10.9 GiB on the card, 11.6 GiB of system memory, 15 s to start |
+| First use | Downloads 47.7 GB, then writes an 18.2 GB file of its own beside the model, once |
+
+**The pack downloads the program, runs it and stops it.** You install nothing.
+It comes from SmallTide's own GitHub release, pinned to one file by its
+SHA-256, and is checked again before every start. It listens on this computer
+only (`127.0.0.1`), starts when the writer is needed, and is stopped when the
+script is done, before the voices and pictures need the card. It also stops when
+you press Cancel, after two minutes without work, and when ComfyUI closes. A
+SmallTide you started yourself is never touched.
+
+**How it sizes itself.** At each start it looks at the free memory and gives the
+experts up to 7,800 MiB on the card and 11,000 MiB of system memory, less on a
+busy machine, which makes it slower rather than making it fail. There is no Quant
+choice, and `llm_vram_ceiling_gb` does not apply.
+
+**Two widgets do not apply to it.** SmallTide has no `min_p`, and a
+`repetition_penalty` would switch off the draft model, which is most of its
+speed. Both are left out for this writer.
+
+**Where the files go.** In your writer folder (`models/LLM`):
+`Qwen4-35B-A3B-NVFP4`, `Qwen4-35B-A3B-Dflash2` and `smalltide-runtime`. Copies
+already there under those names are used as they are. Deleting the three folders
+removes it completely.
+
+**On Linux** SmallTide publishes no x86-64 build. If you build it yourself, set
+`OTR_SMALLTIDE_DIR` to the folder holding your `smalltide-cli` before starting
+ComfyUI. On a machine that cannot run it, the run stops before any download and
+says why. Nothing is substituted.
 
 ---
 
@@ -198,7 +244,7 @@ CREATIVITY DIAL".
 
 ## Every writer row downloads itself
 
-Every local writer in both dropdowns is an ordinary safetensors model that
+Every local writer in both dropdowns is a safetensors model that
 downloads itself the first time a slot selects it -- there is no writer that
 has to be fetched and placed by hand. Two older writer widgets were REMOVED on
 2026-09-24 with the retired backend they configured, so if you are reading an

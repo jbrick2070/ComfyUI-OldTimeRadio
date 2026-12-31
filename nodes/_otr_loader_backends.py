@@ -79,13 +79,14 @@ class LoaderBackend(Protocol):
 #: Qwen rows whose chat template opens a think block unless told not to.
 #: EXACT Hugging Face ids, never a prefix: a startswith("Qwen") test would
 #: sweep up any future Qwen row whose template does not take the argument,
-#: and apply_chat_template raises on an unknown kwarg. Both entries were read
+#: and apply_chat_template raises on an unknown kwarg. Every entry was read
 #: from the published chat_template.jinja -- with add_generation_prompt each
 #: emits a CLOSED think envelope when enable_thinking is false and an OPEN
 #: one otherwise, so the writer reasons out loud if this never fires.
 THINKING_SUPPRESSED_IDS = frozenset({
     "Qwen/Qwen3.5-4B",
     "Qwen/Qwen3.8-27B",
+    "RadixArk/Qwen4-35B-A3B-NVFP4",     # tokenizer-compat/chat_template.jinja
 })
 
 

@@ -36,7 +36,7 @@ def test_native_rows_claim_no_fit():
 
 def test_a_hosted_row_claims_no_download_and_no_fit():
     hosted = [m.repo_id for m in catalog._active_curated_models()
-              if getattr(m, "provider", "local") not in ("local", "comfy_native")]
+              if getattr(m, "provider", "local") not in catalog.LOCAL_PROVIDERS]
     assert hosted
     for repo in hosted:
         line = writer_fit_line(repo)

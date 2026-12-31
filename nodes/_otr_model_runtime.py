@@ -107,6 +107,29 @@ class ComfyTextgenBackend:
         _otr_model_loader.unload_llm()
 
 
+class SmallTideBackend:
+    """The Qwen4 writer, run by SmallTide. The same division as the class above:
+    ``request_slot`` owns residency, and this serves callers holding a row."""
+
+    def load(self, repo_id: str, row: Any, policy: Any = None) -> dict[str, Any]:
+        from . import _otr_model_catalog as catalog
+        from ._otr_smalltide_backend import load_smalltide_writer
+        from ._otr_smalltide_install import ensure_installed
+        ensure_installed(getattr(policy, "device", ""),
+                         cancel=_otr_model_loader.raise_if_processing_interrupted)
+        return load_smalltide_writer(
+            repo_id, policy=policy, context_verdict=catalog.resolve_context_cap(
+                repo_id, context_pin=catalog._hard_vram_context_limit()))
+
+    def generate(
+        self, model: Any, messages: list[dict], **kwargs: Any,
+    ) -> str:
+        return _otr_model_loader.make_generate_fn(model)(messages, **kwargs)
+
+    def unload(self, model: Any) -> None:  # noqa: ARG002
+        _otr_model_loader.unload_llm()
+
+
 class TransformersSafetensorsBackend(_LegacyTransformersBackendBase):
     """Adapter for the `transformers_safetensors` backend literal.
 
@@ -193,6 +216,8 @@ BACKENDS_BY_KEY: dict[str, Any] = {
         _otr_google_api_llm.GoogleAPIBackend(),
     # Local, in-process, ComfyUI's own loader (plan row 0n).
     "comfy_textgen": ComfyTextgenBackend(),
+    # Local, in a SmallTide process this pack starts and stops.
+    "smalltide_http": SmallTideBackend(),
 }
 
 

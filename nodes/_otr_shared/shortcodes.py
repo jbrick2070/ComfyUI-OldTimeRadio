@@ -68,6 +68,7 @@ LLM = {
     "comfy_native:gemma4-e2b-it-int8-convrot": "cg4e2",
     "comfy_native:gemma4-e4b-it-int8-convrot": "cg4e4",
     "comfy_native:gemma4-12b-int8-convrot": "cg412",
+    "smalltide:qwen4-35b-a3b-nvfp4": "q4st",
     # Virtual cloud handles appear in the live COMBO only when the matching
     # key is configured. They still reach the published filename.
     "openrouter:slot-a": "orsa",

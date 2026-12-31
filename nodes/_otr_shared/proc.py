@@ -93,6 +93,9 @@ ALLOWED_EXECUTABLES = {
     # list of things the pack runs.
     "vm_stat": "macOS free memory (page counts) for the motion budget",
     "sysctl": "macOS physical RAM (hw.memsize) for the unified-memory budget",
+    # The one program the pack also INSTALLS. _otr_smalltide_install pins the
+    # exact file by SHA-256 and hashes it again before every start.
+    "smalltide-cli": "the Qwen4 writer's server, on 127.0.0.1 only",
 }
 
 #: basename PREFIX -> why. For tools whose PACKAGING puts a version or a

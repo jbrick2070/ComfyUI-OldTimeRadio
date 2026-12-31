@@ -70,6 +70,9 @@ QWEN_LLM = "Qwen/Qwen3.5-4B"
 workflows' writer. It was also :data:`DEFAULT_LLM` until 2026-09-26; the two
 meanings were split then so moving the default could not move the alias."""
 
+QWEN4_LLM = "smalltide:qwen4-35b-a3b-nvfp4"
+"""Qwen4-35B-A3B run by SmallTide, ``_otr_smalltide_backend.MODEL_ID``."""
+
 DEFAULT_LLM = "comfy_native:gemma4-e2b-it-int8-convrot"
 """The writer a freshly dropped node picks and an empty widget falls back to.
 
@@ -168,6 +171,7 @@ class CuratedModel:
         "comfy_credits_http",
         "google_api_http",
         "comfy_textgen",
+        "smalltide_http",
     ]
     vram_fit_tier: Literal["PASS", "WARN", "UNKNOWN", "FAIL"]
     # The basis the fit tags and resident estimates are computed from, written
@@ -202,11 +206,14 @@ class CuratedModel:
     # "google_api" = a virtual row behind the user's Gemini API key;
     # "comfy_native" = a LOCAL model ComfyUI itself loads and runs (its own
     # CLIP and generate loop, not transformers) -- local, but not remote, so a
-    # test for "not local" is not a test for "remote".
+    # test for "not local" is not a test for "remote"; "smalltide" = a LOCAL
+    # model run by SmallTide, a program this pack installs, starts and stops on
+    # this machine (_otr_smalltide_backend) -- the same caution applies.
     # Default "local" so every pre-existing row and any older fixture that
     # omits the field still constructs unchanged.
     provider: Literal[
         "local", "openrouter", "comfy_credits", "google_api", "comfy_native",
+        "smalltide",
     ] = "local"
     # How a MULTIMODAL checkpoint driven text-only is actually loaded.
     #
@@ -522,6 +529,39 @@ CURATED_LLM_MODELS: tuple[CuratedModel, ...] = (
         implied_quant_policy="none",
         hf_repo_id="Comfy-Org/gemma-4",
     ),
+    CuratedModel(
+        # Qwen4-35B-A3B run by SmallTide (2026-12-30): a virtual id, because the
+        # weights are files another program reads, not a transformers snapshot.
+        # What is downloaded, and from which commit, is pinned in
+        # _otr_smalltide_install.
+        repo_id=QWEN4_LLM,
+        requires_auth=False,
+        loader_backend="smalltide_http",
+        # WARN until a published episode proves it inside OTR. On its own it is
+        # measured (2026-12-30, RTX 5080, 64 GB of system memory): 10.9 GiB of
+        # video memory, 11.6 GiB of system memory, 118 tok/s, a 15 s start.
+        vram_fit_tier="WARN",
+        # The two model repositories, 47,710,773,520 bytes / 2**30. Disk, not
+        # VRAM: most of the experts stay in system memory and on disk.
+        approx_safetensors_gb=44.43,
+        notes="Qwen4-35B-A3B, a 35B mixture of experts at 4 bits (NVFP4) with "
+        "its DFlash 2 draft model, run by SmallTide -- a separate MIT program "
+        "this pack downloads once, starts on 127.0.0.1 for the script and stops "
+        "before the voices and pictures. Thinking off. Needs Windows x64, an "
+        "NVIDIA RTX 30 series or newer card and about 66 GB of disk. SmallTide "
+        "sizes its own memory, so there is no Quant choice, and it has no min_p.",
+        prompt_profile="modern",
+        chat_template_kind="transformers_default",
+        stop_tokens=(),
+        # _otr_smalltide_backend.WORKING_CONTEXT_CAP: the server's 32,768 less a
+        # margin for the two sides counting tokens differently.
+        context_window=32512,
+        license="apache_2_0",
+        license_audit_status="mit_equivalent",
+        provider="smalltide",
+        implied_quant_policy="none",
+        hf_repo_id="RadixArk/Qwen4-35B-A3B-NVFP4",
+    ),
     # A dropdown row is a promise the model will load. See
     # apple/LLM_PREFLIGHT.md for the seven gates a new row must clear. WARN is
     # information, not an automatic rip (operator 2026-09-06); ripping a row
@@ -744,10 +784,15 @@ SAMPLING_BASELINES = {
     "comfy_native:gemma4-e2b-it-int8-convrot": (1.0, 0.95, 64),
     "comfy_native:gemma4-e4b-it-int8-convrot": (1.0, 0.95, 64),
     "comfy_native:gemma4-12b-int8-convrot": (1.0, 0.95, 64),
+    # generation_config.json says temperature 1.0, top_p 0.95, top_k 20, and the
+    # maker publishes nothing separate for thinking off, which is how it runs
+    # here. 0.7 is what it was measured at (2026-12-30: a blind reading of three
+    # stories, all three preferred over Mistral 5 Nano).
+    QWEN4_LLM: (0.7, 0.95, 20),
 }
 
 #: Providers that run on this machine. Everything else is a cloud slot.
-LOCAL_PROVIDERS = frozenset({"local", "comfy_native"})
+LOCAL_PROVIDERS = frozenset({"local", "comfy_native", "smalltide"})
 
 #: A local model with no published baseline (a model found in the cache that
 #: the catalog does not curate). The "balanced"
@@ -1232,6 +1277,9 @@ def build_dropdown_choices(
             # own folder lookup finds it. Missing is fine -- the queue-time
             # preflight fetches it -- and the row is never hidden.
             on_disk = _native_writer_on_disk(m.repo_id)
+        elif provider == "smalltide":
+            # Two model folders and a program, installed by the same preflight.
+            on_disk = _smalltide_writer_on_disk()
         elif provider != "local":
             # Remote lane (OpenRouter / Comfy Credits / Google API): listed
             # so a saved graph's handle stays a live combo choice. generate()
@@ -1279,6 +1327,19 @@ def _native_writer_on_disk(model_id: str) -> bool:
         return bool(weights) and all(
             folder_paths.get_full_path(category, token) for category, token in weights)
     except Exception:  # noqa: BLE001 -- an unregistered folder is "not on disk"
+        return False
+
+
+def _smalltide_writer_on_disk() -> bool:
+    """True when the Qwen4 writer has nothing left to download. Guarded like
+    :func:`_native_writer_on_disk`: the dropdown is built in INPUT_TYPES."""
+    try:
+        try:
+            from ._otr_smalltide_install import on_disk
+        except ImportError:  # pragma: no cover -- flat import
+            from _otr_smalltide_install import on_disk  # type: ignore
+        return on_disk()
+    except Exception:  # noqa: BLE001 -- say not on disk; the preflight decides
         return False
 
 
@@ -2055,6 +2116,12 @@ def writer_fit_line(repo_id: str) -> str:
         parts.append("gated (needs a Hugging Face licence and HF_TOKEN)")
     if provider == "comfy_native":
         parts.append("run by ComfyUI itself; fit not rated by these tags")
+    elif provider == "smalltide":
+        # Its limits are not a size, so they are said in words.
+        parts.append("plus 18.2 GB written on first start; run by SmallTide, a "
+                     "separate program the pack downloads and runs; needs Windows x64, "
+                     "an NVIDIA RTX 30 series or newer card with 16 GB, and about 16 GB "
+                     "of free system memory; min_p and repetition_penalty do not apply")
     else:
         try:
             basis = float(getattr(curated, "approx_safetensors_gb", 0.0) or 0.0)
@@ -2324,13 +2391,14 @@ def resolve_context_cap(
     pin = (_hard_vram_context_limit() if context_pin is _CONTEXT_PIN_UNSET
            else normalized_context_pin(context_pin))
     row = _by_repo_id().get(model_id) if isinstance(model_id, str) else None
-    if getattr(row, "provider", "local") == "comfy_native":
+    if getattr(row, "provider", "local") in ("comfy_native", "smalltide"):
         # No config.json to scan: the row carries the working cap, because
         # ComfyUI sizes the KV cache for prompt + budget up front. The loader
         # clamps it to the decoder's native window once the model is loaded.
+        # SmallTide sizes its cache once, at the start, for the cap in its row.
         working = int(row.context_window)
         value = min(working, pin) if pin is not None else working
-        source = f"comfy-native working cap {working}"
+        source = f"{row.provider.replace('_', '-')} working cap {working}"
         if pin is not None:
             source += f", explicit context pin {pin}"
         return ContextCapVerdict("PASS", value, source, None, pin)
@@ -2589,6 +2657,9 @@ _MEASURED_DOWNLOAD_BYTES: "dict[str, int]" = {
     "comfy_native:gemma4-e2b-it-int8-convrot": 5_199_997_904,
     "comfy_native:gemma4-e4b-it-int8-convrot": 8_090_965_702,
     "comfy_native:gemma4-12b-int8-convrot": 12_055_234_634,
+    # The model, its draft model and the SmallTide zip:
+    # _otr_smalltide_install.DOWNLOAD_BYTES, which a test holds this to.
+    QWEN4_LLM: 47_730_913_935,
 }
 
 

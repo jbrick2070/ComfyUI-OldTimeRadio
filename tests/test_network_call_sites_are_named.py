@@ -65,6 +65,10 @@ NETWORK_CALLERS = {
     "nodes/_otr_shared/cloud_media_invoke.py": (
         "invokes a cloud media provider and reads the result back through an "
         "opener that refuses any redirect off https"),
+    "nodes/_otr_smalltide_backend.py": (
+        "talks to the SmallTide server this pack starts, on 127.0.0.1 only: a "
+        "health check and one streamed completion. It needs the raw connection, "
+        "because closing it is what stops a generation midway"),
 }
 
 

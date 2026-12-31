@@ -25,9 +25,11 @@ that in mind.
   `torch.jit.load`; the Whisper speech-detection model, a CTranslate2 file,
   by `faster-whisper`; and the AnimateDiff motion modules (`.ckpt`, `.pth`)
   by the AnimateDiff-Evolved pack, not this one.
-- **It installs nothing at run time.** No `pip`, no wheel, no archive is
-  downloaded and unpacked or imported. Python dependencies are the ones in
-  `requirements.txt`, installed by ComfyUI Manager or by you.
+- **It installs no Python at run time.** No `pip`, no wheel, and nothing
+  downloaded is imported. Python dependencies are the ones in
+  `requirements.txt`, installed by ComfyUI Manager or by you. There is one
+  downloaded program, described under Programs it starts: SmallTide, which
+  runs the Qwen4 writer.
 - **It runs no shell.** In the package the registry distributes, every
   process the pack starts goes through one module
   (`nodes/_otr_shared/proc.py`) that takes an argument list, refuses
@@ -63,10 +65,28 @@ that in mind.
 | `nvidia-smi` | the driver version in an episode's record, and the GPU's name and memory when torch cannot answer | when an episode renders |
 | `vm_stat`, `sysctl` | free and total memory | macOS only |
 | `blender` | the `mesh_stage` video engine | only if you select that engine and point `OTR_BLENDER_EXE` at Blender |
+| `smalltide-cli` | the Qwen4 writer's server (see below) | only if the Qwen4 writer is selected, until the script is written |
 | `python` | the Chatterbox voice engine's worker, run by the interpreter in that engine's own folder (`chatterbox`, in ComfyUI's root, outside this pack) | only if you select that engine and that folder exists; `OTR_CHATTERBOX_VENV` names a different interpreter |
 
 The ffmpeg used is the one on your machine or the one the `imageio-ffmpeg`
 dependency ships. No node takes a program path as an input.
+
+**SmallTide is the one program the pack downloads.** The Qwen4 writer
+(`smalltide:qwen4-35b-a3b-nvfp4`) cannot run inside ComfyUI, so the first time a
+workflow selects it the pack downloads the Windows build of SmallTide v0.4.4
+from that project's GitHub release (MIT,
+`github.com/raspy135/SmallTide`) into `models/LLM/smalltide-runtime`. The zip
+must match a SHA-256 in the code, seven named files are taken out of it and its
+scripts are not, and the program itself must match a second SHA-256 before
+every start (`nodes/_otr_smalltide_install.py`). It is a native program built by
+that project, not by this one, and it runs with your account's rights. It is
+started on `127.0.0.1` at a random port, with no login of its own, so while the
+script is being written another program on this computer could reach it. It gets
+the prompt text and nothing else. The pack ends it when the script is done, on
+Cancel, after two idle minutes and when ComfyUI closes
+(`nodes/_otr_smalltide_backend.py`). `OTR_SMALLTIDE_DIR` names a folder with
+your own build instead; its hash is then not checked. Pick any other writer and
+none of this happens.
 
 The IndexTTS2 voice engine is in the GitHub tree and is left out of the
 registry package. It starts its own worker process directly, outside the
@@ -80,11 +100,12 @@ module above, and only if you select that engine.
   its SHA-256: most image and video weights (`nodes/_otr_visual_assets.py`),
   the LTX 2.5 files included (two community repositories,
   `joeygambino/LTX-2.5-Quantized` and `yuvraj108c/LTX-2.5`), and Kokoro's model, config and voice files, its ONNX export and the
-  Whisper speech-detection model (`nodes/_otr_model_pins.py`). A pinned
+  Whisper speech-detection model (`nodes/_otr_model_pins.py`), and the Qwen4
+  writer's two repositories (`nodes/_otr_smalltide_install.py`). A pinned
   file already on disk is used with no network call; Kokoro's voice files
   and ONNX model, once in the models folder, are used as they are, and a
   copy found in the Hugging Face cache is checked first. From the
-  repository's current revision: the writer models, Bark, MusicGen,
+  repository's current revision: the other writer models, Bark, MusicGen,
   Chatterbox, and these image, video and music weights (each checked
   against the size and hash the Hub lists for it) -- Z-Image Turbo,
   LTX-Video 0.9.8, Stable Audio 3, SD 1.5 and its VAE, Lumina Image 2.0, AnimateDiff-Lightning and the
@@ -95,6 +116,8 @@ module above, and only if you select that engine.
   ONNX model, are fetched before the first Kokoro episode, not when ComfyUI
   starts; set `OTR_SKIP_KOKORO_PREFETCH=1` or `HF_HUB_OFFLINE=1` to stop
   that.
+- **GitHub (`github.com`).** One file, the SmallTide release described above,
+  and only when the Qwen4 writer is selected and it is not on disk.
 - **News feeds.** Only when you pick a source bank that reads feeds. The
   reader (`nodes/_otr_feed_fetch.py`) uses https only, refuses any address
   that is not publicly routable, connects to the address it validated, and

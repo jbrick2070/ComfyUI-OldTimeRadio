@@ -371,7 +371,7 @@ def writer_rows() -> list:
     rows = []
     for m in cat._active_curated_models():
         provider = getattr(m, "provider", "local")
-        if provider == "comfy_native":
+        if provider in ("comfy_native", "smalltide"):
             # Plan row 0n: listed here once an episode qualifies it on a
             # machine class; until then its tooltip line claims none either.
             continue

@@ -756,9 +756,10 @@ class _SlotScheduler:
         except Exception:  # noqa: BLE001 -- capability is a safe false default
             provider = ""
         return {
-            # Both local providers bind a schema lazily: transformers, and
-            # the Comfy-native writer, whose entry speaks the same generate().
-            "_otr_local_schema_binding": provider in ("local", "comfy_native"),
+            # Every local provider binds a schema lazily: transformers, and
+            # the Comfy-native and SmallTide writers, whose entries speak the
+            # same generate().
+            "_otr_local_schema_binding": provider in _otr_model_catalog.LOCAL_PROVIDERS,
             "_otr_openrouter": provider == "openrouter",
             "_otr_comfy_credits": provider == "comfy_credits",
             "_otr_google_api": provider == "google_api",
@@ -791,10 +792,17 @@ class _SlotScheduler:
         """The sampling knobs for `slot`: its OWN model's top_p / top_k
         (`_otr_model_catalog.sampling_baseline`), plus the widget-set min_p and
         repetition_penalty. The two slots can hold different models, so the
-        baseline is per slot, never one number for the episode."""
+        baseline is per slot, never one number for the episode.
+
+        The Qwen4 writer takes neither widget value: SmallTide has no min_p, and
+        a repetition penalty switches its draft model off, which is most of its
+        speed. Both are sent as "off", and the widgets' tooltips say so."""
         baseline = _otr_model_catalog.sampling_baseline(self.ids[slot])
         top_p, top_k = (baseline[1], baseline[2]) if baseline else (None, None)
-        return {**self.sampling, "top_p": top_p, "top_k": top_k}
+        knobs = {**self.sampling, "top_p": top_p, "top_k": top_k}
+        if self.ids[slot] == _otr_model_catalog.QWEN4_LLM:
+            knobs.update(min_p=0.0, repetition_penalty=1.0)
+        return knobs
 
     def for_slot(self, slot: str):
         """Return a generate_fn closure that targets `slot`. Each call
@@ -2585,7 +2593,8 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                         "off.\n\n"
                         "Aggressive: 0.10. Pairs with the model's own "
                         "top_p — when both are active the tail cut is "
-                        "the union."
+                        "the union.\n\n"
+                        "Not used by the Qwen4 writer, which has no min_p."
                     ),
                 }),
                 "repetition_penalty": ("FLOAT", {
@@ -2598,7 +2607,9 @@ class OTR_LedgerScriptWriter(WriterTailMixin):
                         "names / high-frequency tokens in short "
                         "outputs. 1.0 turns it off. Values above 1.08 commonly "
                         "damage short generations on the 7B-14B "
-                        "class."
+                        "class.\n\n"
+                        "Not used by the Qwen4 writer: it would turn off "
+                        "the draft model that makes it fast."
                     ),
                 }),
                 "max_new_tokens_cap": ("INT", {

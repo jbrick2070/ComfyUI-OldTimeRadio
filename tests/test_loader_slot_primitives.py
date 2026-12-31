@@ -236,7 +236,11 @@ def test_every_curated_local_row_is_pass_tier():
     # 2026-09-26: the Comfy-native E4B is WARN (an episode, but no workflow
     # ships it). The native E2B and 12B were WARN until their episodes and are
     # PASS now.
+    # 2026-12-30: Qwen4 through SmallTide is WARN until its first published
+    # episode. It is measured on the 16 GB card (10.9 GiB, 118 tokens a second),
+    # and that is a benchmark, not an episode.
     allowed_warn = {
+        catalog.QWEN4_LLM,
         catalog.QWEN_LLM,
         catalog.DEFAULT_LLM_NF4,
         "unsloth/Llama-3.2-3B-Instruct",

@@ -118,6 +118,12 @@ def test_curated_set_is_a_tuple_of_curated_model():
             assert entry.repo_id.startswith("comfy_native:")
             assert entry.loader_backend == "comfy_textgen"
             assert "/" in entry.hf_repo_id
+        # A writer SmallTide runs: also a virtual id, with its weights in the
+        # HF repo its hf_repo_id names.
+        elif entry.provider == "smalltide":
+            assert entry.repo_id.startswith("smalltide:")
+            assert entry.loader_backend == "smalltide_http"
+            assert "/" in entry.hf_repo_id
         else:
             assert "/" in entry.repo_id
             # transformers_gptq_int4 stays in the accepted set even though

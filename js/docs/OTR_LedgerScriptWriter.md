@@ -106,11 +106,15 @@ min_p sampling threshold (HuggingFace transformers).
 
 Aggressive: 0.10. Pairs with the model's own top_p — when both are active the tail cut is the union.
 
+Not used by the Qwen4 writer, which has no min_p.
+
 **`repetition_penalty`** -- a number from 1.0 to 1.2; starts as `1.03`.
 
 Repetition penalty for HuggingFace transformers generate.
 
 1.03 (default) is gentle and helps small local LLMs avoid looping on character names / high-frequency tokens in short outputs. 1.0 turns it off. Values above 1.08 commonly damage short generations on the 7B-14B class.
+
+Not used by the Qwen4 writer: it would turn off the draft model that makes it fast.
 
 **`max_new_tokens_cap`** -- a whole number from 40 to 400; starts as `200`.
 
@@ -131,6 +135,7 @@ Writers -- download size and where each fits:
 - comfy_native:gemma4-e2b-it-int8-convrot: about 5.2 GB; run by ComfyUI itself; fit not rated by these tags
 - comfy_native:gemma4-e4b-it-int8-convrot: about 8.1 GB; run by ComfyUI itself; fit not rated by these tags
 - comfy_native:gemma4-12b-int8-convrot: about 12.1 GB; run by ComfyUI itself; fit not rated by these tags
+- smalltide:qwen4-35b-a3b-nvfp4: about 47.7 GB; plus 18.2 GB written on first start; run by SmallTide, a separate program the pack downloads and runs; needs Windows x64, an NVIDIA RTX 30 series or newer card with 16 GB, and about 16 GB of free system memory; min_p and repetition_penalty do not apply
 nv8 / nv16 / nv24: fits an NVIDIA card of that many GB at full precision; -nf4: only as a 4-bit load; mac16: a 16 GB Apple Silicon Mac; -tight: fits with nothing to spare. Sizes are the one-time download, not the memory it uses while running.
 
 **Writer - structure** (`technical_model`) -- a choice from the dropdown.
@@ -148,6 +153,7 @@ Writers -- download size and where each fits:
 - comfy_native:gemma4-e2b-it-int8-convrot: about 5.2 GB; run by ComfyUI itself; fit not rated by these tags
 - comfy_native:gemma4-e4b-it-int8-convrot: about 8.1 GB; run by ComfyUI itself; fit not rated by these tags
 - comfy_native:gemma4-12b-int8-convrot: about 12.1 GB; run by ComfyUI itself; fit not rated by these tags
+- smalltide:qwen4-35b-a3b-nvfp4: about 47.7 GB; plus 18.2 GB written on first start; run by SmallTide, a separate program the pack downloads and runs; needs Windows x64, an NVIDIA RTX 30 series or newer card with 16 GB, and about 16 GB of free system memory; min_p and repetition_penalty do not apply
 nv8 / nv16 / nv24: fits an NVIDIA card of that many GB at full precision; -nf4: only as a 4-bit load; mac16: a 16 GB Apple Silicon Mac; -tight: fits with nothing to spare. Sizes are the one-time download, not the memory it uses while running.
 
 **Cloud writer - OpenRouter A** (`openrouter_slot_a_model`) -- a choice from the dropdown.

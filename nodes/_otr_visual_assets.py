@@ -505,6 +505,11 @@ def _resolve_slot(inputs, slot, custom, kind):
                            "engine selection for %s" % (kind, slot))
 
 
+#: ``_otr_smalltide_backend.MODEL_ID``, spelled here because this file loads with
+#: no package around it (its isolation tests); a test holds the two together.
+_SMALLTIDE_WRITER = "smalltide:qwen4-35b-a3b-nvfp4"
+
+
 def _native_writer_lookup():
     """``(native_writer_weights, strip_label)`` for the writer's model picks, or
     None when neither the package nor the flat import context can reach them.
@@ -654,8 +659,8 @@ def plan_prompt(prompt, unique_id, *, resolve_video, freeze_video,
     bundles bind frozen selections, so their live widgets must not trigger
     downloads. Mixed replay/live writers behind one validator are ambiguous.
     """
-    result = {"engines": set(), "writer_models": set(), "skipped": [],
-              "replay": False}
+    result = {"engines": set(), "writer_models": set(), "smalltide_device": None,
+              "skipped": [], "replay": False}
     if unique_id is None or not str(unique_id).strip():
         result["skipped"].append("legacy call without live prompt context")
         return result
@@ -696,7 +701,10 @@ def plan_prompt(prompt, unique_id, *, resolve_video, freeze_video,
         for widget in ("creative_writing_model", "technical_model"):
             picked = inputs.get(widget)
             if isinstance(picked, str):
-                if picked.strip():
+                if picked.split(" ", 1)[0] == _SMALLTIDE_WRITER:
+                    device = inputs.get("llm_device")
+                    result["smalltide_device"] = device if isinstance(device, str) else ""
+                elif picked.strip():
                     picks.append(picked)
             elif picked is not None:
                 result["skipped"].append(
@@ -1829,6 +1837,14 @@ def ensure_prompt_visual_assets(prompt, unique_id):
     # not cost a download (PBUG-20260925-02).
     _refuse_missing_node_packs(plan["engines"])
     _refuse_unmet_boot_contracts(plan["engines"])
+    if plan["smalltide_device"] is not None:
+        # The Qwen4 writer is not a ComfyUI model file, so it has its own pinned
+        # installer. It says whether this machine can run it before it fetches.
+        from comfy import model_management
+        from ._otr_shared.device_options import resolve_device
+        from ._otr_smalltide_install import ensure_installed
+        ensure_installed(resolve_device(plan["smalltide_device"], fallback="cuda"),
+                         cancel=model_management.throw_exception_if_processing_interrupted)
     engines = plan["engines"] & _COVERED
     writer_models = set(plan.get("writer_models") or ())
     if not engines and not writer_models:

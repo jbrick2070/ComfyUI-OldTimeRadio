@@ -59,11 +59,16 @@ def test_every_dropdown_label_is_the_bare_id():
     assert C.fresh_llm_option() in C.dropdown_choices()
 
 
+#: Rows added after the change. They never had a badged label to migrate.
+ADDED_SINCE = (C.QWEN4_LLM,)      # 2026-12-30
+
+
 def test_the_old_labels_name_exactly_todays_options():
     """The catalog's own rows only: a causal LM the machine happens to have
     cached also appears in the dropdown, and must not make this test depend
     on the box it runs on."""
-    curated = [e.label for e in C.build_dropdown_choices() if e.curated]
+    curated = [e.label for e in C.build_dropdown_choices()
+               if e.curated and e.repo_id not in ADDED_SINCE]
     assert [C._strip_label_suffix(l) for l in OLD_LABELS] == curated
 
 

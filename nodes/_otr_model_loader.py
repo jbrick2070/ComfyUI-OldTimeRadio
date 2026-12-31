@@ -43,6 +43,7 @@ import contextlib
 import dataclasses
 import logging
 import os
+import sys
 import threading
 import time
 from numbers import Integral
@@ -1054,6 +1055,13 @@ def load_llm(
                 "through request_slot inside ComfyUI, not load_llm. Pick a "
                 "transformers model for a standalone script."
             )
+        from ._otr_smalltide_backend import is_smalltide_writer
+        if is_smalltide_writer(_stripped_model_id):
+            raise ModelLoaderError(
+                f"{_stripped_model_id} is run by SmallTide: it loads through "
+                "request_slot, not load_llm. Pick a transformers model for a "
+                "standalone script."
+            )
 
         # S1 platform-portability (2026-07-10): resolve the EXPLICIT runtime
         # policy (None = the nv50 16 GB baseline). policy.device wins over the
@@ -1799,6 +1807,18 @@ def load_llm(
         ) from exc
 
 
+def _stop_smalltide(why: str) -> None:
+    """End the Qwen4 writer's server, if this process ever started one.
+
+    Not keyed on the cache entry: a server that is still starting, or one whose
+    call was abandoned, is in no entry and still holds 11 GB of the card. The
+    module is looked up, never imported, so a run that does not use that writer
+    pays nothing."""
+    module = sys.modules.get(__name__.rpartition(".")[0] + "._otr_smalltide_backend")
+    if module is not None:
+        module.shut_down(why)
+
+
 def _teardown_gpu_for_entry(entry: dict | None) -> None:
     """Physical GPU teardown for a detached cache entry (or a no-op for
     ``None``). Shared by ``unload_llm`` (unconditional) and request_slot's
@@ -1833,6 +1853,7 @@ def _teardown_gpu_for_entry(entry: dict | None) -> None:
     # model was placed on, not the current one.
     placed_on = entry.get("device") if entry is not None else ""
     _memory_log.memory_snapshot("llm_retirement_before", model_id=model_id)
+    _stop_smalltide("the writer was released")
     if entry is not None and entry.get("provider") == "comfy_native":
         # ComfyUI owns this model's placement: hand its patcher back through
         # ComfyUI's own unload (its clones too, every device), then retire the
@@ -2008,8 +2029,13 @@ def invalidate_cache_no_gpu_teardown() -> int:
     new behavior actively CAUSES that error. Pre-B4b the path was
     dict-invalidation-only (safe). S31 B4 reverts to safe semantics
     via this helper. See BUG-LOCAL-228 for the regression log.
+
+    The Qwen4 writer is the exception to "no teardown", and safely so: its
+    kernels run in another process. Ending that process is how its orphaned
+    call is stopped; the orphan only sees its connection close.
     """
     _entry, new_epoch = _detach_and_invalidate_locked()
+    _stop_smalltide("the call that was using it was abandoned")
     return new_epoch
 
 
@@ -2184,10 +2210,11 @@ def request_slot(
                   if isinstance(model_id, str) else model_id)
     _early_row = _otr_catalog._by_repo_id().get(normalized) if isinstance(normalized, str) else None
     _early_backend = getattr(_early_row, "loader_backend", None)
-    # A Comfy-native writer (plan row 0n) is local but has no HF snapshot, so
-    # it takes the no-HF normalization too; it is NOT remote-dispatched below.
+    # A Comfy-native writer (plan row 0n) and the SmallTide one are local but
+    # have no HF snapshot, so they take the no-HF normalization too; neither is
+    # remote-dispatched below.
     if _early_backend in ("openrouter_http", "comfy_credits_http", "google_api_http",
-                          "comfy_textgen"):
+                          "comfy_textgen", "smalltide_http"):
         normalized = _otr_catalog.validate_model_id(model_id)
         _hub_root = None
     else:
@@ -2266,6 +2293,10 @@ def request_slot(
     # gate, the pinned ComfyUI file instead of a snapshot, and ComfyUI's own
     # CLIP loader instead of load_llm.
     _native = getattr(_virtual_row, "loader_backend", None) == "comfy_textgen"
+    # THE SMALLTIDE WRITER takes the same path again, with its own three steps:
+    # no VRAM estimate (SmallTide fits its experts to the free memory it finds),
+    # its own pinned files, and a server started in place of a load.
+    _smalltide = getattr(_virtual_row, "loader_backend", None) == "smalltide_http"
 
     # Steps 3-5, HOISTED (A1, 2026-07-27): the context cap and THE policy
     # admission calculation, once, before every local-lane cache read and
@@ -2278,7 +2309,7 @@ def request_slot(
     ctx_verdict = _otr_catalog.resolve_context_cap(
         normalized, hub_root=_hub_root, context_pin=_context_pin,
     )
-    if not _native:
+    if not _native and not _smalltide:
         _assert_policy_admits_vram(normalized, ctx_verdict, _policy)
 
         # Capability-gate architecture support before cache/download work. A
@@ -2313,6 +2344,10 @@ def request_slot(
         # already in place costs a folder lookup.
         from ._otr_visual_assets import ensure_writer_weights
         ensure_writer_weights(normalized)
+    elif _smalltide:
+        from ._otr_smalltide_install import ensure_installed
+        ensure_installed(getattr(_policy, "device", ""),
+                         cancel=raise_if_processing_interrupted)
     # PASS THE PROGRESS BAR. auto_download_if_missing has accepted a
     # progress_pbar since it was written and forwards it into
     # snapshot_download as a tqdm_class, but NO caller ever supplied one --
@@ -2373,6 +2408,12 @@ def request_slot(
             cache_entry = load_native_writer(
                 normalized, policy=_policy, context_verdict=ctx_verdict,
             )
+        elif _smalltide:
+            from ._otr_smalltide_backend import load_smalltide_writer
+            cache_entry = load_smalltide_writer(
+                normalized, policy=_policy, context_verdict=ctx_verdict,
+                still_wanted=lambda: _current_cache_epoch() == _my_cache_epoch,
+            )
         else:
             with _on_cuda_device(getattr(_policy, "device", "")):
                 cache_entry = load_llm(
@@ -2410,6 +2451,9 @@ def request_slot(
             "a model this orphaned call may still be using",
             slot, normalized,
         )
+        if _smalltide:
+            # No later teardown would find a server that is in no cache.
+            cache_entry["model"].retire("its load was abandoned")
     return cache_entry
 
 
