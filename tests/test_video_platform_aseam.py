@@ -516,9 +516,27 @@ def test_a_cut_off_reply_keeps_its_finished_rows_and_the_reseed_asks_for_the_res
     ('Here [you go]:\n```json\n[%s,\n{"beat_id": "b2" "motion": "x"},\n%s]\n```'
      % (json.dumps(_row(1)), json.dumps(_row(3))), {"b1", "b3"}),
     ('[{"beat_id": "b1", "expression": "a brace { in the', set()),
+    ('[%s, {"beat_id": "b2", "expr' % json.dumps(_row(1)), {"b1"}),
+    (json.dumps(_row(1)), {"b1"}),
 ])
 def test_one_broken_row_does_not_cost_the_others(raw, found):
     assert set(sl._parse_directives(raw, ["b1", "b2", "b3"])) == found
+
+
+def test_a_row_that_came_back_empty_is_asked_for_with_the_missing_ones():
+    beats = [dict(_char_beat()[0], beat_id="b%d" % n) for n in (1, 2, 3)]
+    led, asked = _char_ledger(), []
+
+    def llm(prompt):
+        wanted = [n for n in (1, 2, 3) if '"beat_id": "b%d"' % n in prompt]
+        asked.append(wanted)
+        if len(wanted) == 3:
+            return json.dumps([_row(1), {"beat_id": "b2", "action": "x"}])[:-1] + ', {"be'
+        return json.dumps([_row(n) for n in wanted])
+
+    creative, _warns = sl.derive_creative_directives(beats, led["meta"], led, llm_fn=llm)
+    assert asked == [[1, 2, 3], [2, 3]]
+    assert creative["b2"]["motion"] == "move 2"
 
 
 def test_shotlock_all_visualizers_skip_writer_visual_directives(monkeypatch):

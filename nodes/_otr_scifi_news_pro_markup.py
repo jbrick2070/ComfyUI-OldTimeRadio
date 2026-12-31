@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import enum
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 try:
     from ._otr_text_metrics import canonical_word_count
@@ -42,7 +42,9 @@ _RE_MUSIC = re.compile(r"^MUSIC:\s*(.+)$", re.IGNORECASE)
 _RE_SCENE = re.compile(r"^SCENE\s+(\d{1,2}):\s*(.+)$", re.IGNORECASE)
 #: ``SCENE 1 continues: the same room`` -- a heading, not somebody called "SCENE 1
 #: continues", which is what the speaker grammar would make of it.
-_RE_SCENE_WORDED = re.compile(r"^SCENE\s+\d{1,2}\b[^:]*:\s*(.+)$", re.IGNORECASE)
+_RE_SCENE_WORDED = re.compile(r"^SCENE\s+\d{1,2}\b([^:]*):\s*(.+)$", re.IGNORECASE)
+#: How a finished sentence ends, closing quotes and brackets included.
+_RE_SENTENCE_END = re.compile("[.!?\u2026\u2014\u3002\uff01\uff1f\u0964][\"'\u201d\u2019)\\]*_\u300d]*$")
 _RE_CODA = re.compile(r"^CODA:\s*(.+)$", re.IGNORECASE)
 #: THE TERMINAL DELIMITER DOES NOT DEMAND A PERIOD NOBODY ASKED FOR
 #: (PBUG-20260815-03).
@@ -911,6 +913,12 @@ class _Parse:
             self._check_preamble_complete(no)
             self.state = _SCENES
         else:
+            if self.state == _POSTAMBLE and self.scenes:
+                # Salvage: the play goes on, so what looked like its end was not.
+                self.state = _SCENES
+                if self.music_close is not None:
+                    self.music_inter.append((self.scenes[-1][0], self.music_close))
+                    self.music_close = None
             self._close_scene(no)
         expected = (self.scenes[-1][0] + 1) if self.scenes else 1
         if n != expected:
@@ -922,8 +930,19 @@ class _Parse:
                 self.defect(NewsProParseDefect.SCENE_ORDER, detail, no)
         self.scenes.append((n, setting, []))
 
-    def on_worded_scene(self, line: str, setting: str, no: int) -> None:
-        """A heading that says more than its number: the drama goes on under it."""
+    def on_worded_scene(self, line: str, words: str, setting: str, no: int) -> None:
+        """A heading that says more than its number: the drama goes on under it.
+        Unless what it says is a cast member's name; then the row is their line."""
+        speaker = words.strip(" -\u2013\u2014,()[]")
+        if speaker and self.roster.names_a_cast_member(speaker):
+            if self.salvage:
+                self.resolutions.append(f"line {no}: scene number before {speaker!r} ignored")
+                self.on_speaker(speaker, setting, no)
+            else:
+                self.defect(NewsProParseDefect.BAD_LINE_SHAPE,
+                            f"{line[:80]} -- a scene number does not belong on a "
+                            "spoken line", no)
+            return
         number = (self.scenes[-1][0] + 1) if self.scenes else 1
         if self.salvage:
             self.resolutions.append(f"line {no}: {line[:80]!r} -- read as SCENE {number}")
@@ -1031,6 +1050,12 @@ class _Parse:
                         f"line {no}: sound cue, not a character: "
                         f"{supplied_name}")
                     return
+            if self.salvage and (self.title is None or self.state == _POSTAMBLE):
+                # Outside the show a new name is the writer talking about its
+                # script ("Note: I kept every row."), not a character.
+                self.dropped.append(
+                    f"line {no}: outside the show: {supplied_name}: {text[:60]}")
+                return
             if self.salvage:
                 # ADOPTION (operator, 2026-08-24): "sometimes a wrong name
                 # populated but shouldn't kill the whole episode." A speaker
@@ -1193,15 +1218,38 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
     * a mid-scene ANNOUNCER row keeps its text but does not close the frame;
     * a row that is there but in the wrong place, there twice, or misnumbered is
       kept or left out with a receipt (``script.speaker_resolutions``);
-    * a missing opening or closing MUSIC cue is taken from the show's own cues.
+    * a missing opening or closing MUSIC cue is taken from the show's own cues;
+    * a last row that was cut off, a second copy of the script, and what the writer
+      says about it after the end are left out.
 
     Everything else still refuses. Salvage writes no spoken word: it cannot invent
     a TITLE, an introduction, an outro, a CODA or a scene, so a draft with no story
     in it still fails loudly.
     """
+    rows = str(text).splitlines()
+    cut_off = ""
+    if salvage:
+        plain = [_normalize_line(row.strip())[0] for row in rows]
+        scene_at = next((i for i, row in enumerate(plain) if _RE_SCENE.match(row)), len(rows))
+        again = next((i for i in range(scene_at, len(rows)) if _RE_TITLE.match(plain[i])), None)
+        if again is not None:
+            # Written twice in one reply. One of them is the episode.
+            for part in (rows[:again] + ["END."], rows[again:]):
+                script, _why = parse_scifi_news_pro_markup(
+                    "\n".join(part), cast_names, extra_aliases, salvage=True)
+                if script is not None:
+                    return replace(script, dropped_rows=script.dropped_rows + (
+                        f"line {again + 1}: the script starts again; one copy is used",)), ()
+        last = max((i for i, row in enumerate(plain) if row), default=-1)
+        if (last >= 0 and not any(_RE_END.match(row) for row in plain)
+                and not _RE_SENTENCE_END.search(plain[last])):
+            cut_off = f"line {last + 1}: cut off in mid-row: {plain[last][:80]}"
+            rows = rows[:last]
     p = _Parse(cast_names, extra_aliases, salvage)
+    if cut_off:
+        p.dropped.append(cut_off)
     normalizations: "list[str]" = []
-    for no, raw in enumerate(str(text).splitlines(), start=1):
+    for no, raw in enumerate(rows, start=1):
         line = raw.strip()
         if not line:
             continue
@@ -1229,7 +1277,7 @@ def parse_scifi_news_pro_markup(text: str, cast_names, extra_aliases=None,
             continue
         m = _RE_SCENE_WORDED.match(line)
         if m:
-            p.on_worded_scene(line, m.group(1).strip(), no)
+            p.on_worded_scene(line, m.group(1), m.group(2).strip(), no)
             continue
         m = _RE_CODA.match(line)
         if m:

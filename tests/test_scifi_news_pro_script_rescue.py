@@ -253,3 +253,74 @@ def test_a_member_silent_only_because_their_rows_fell_outside_is_not_asked_for()
     writer = ScriptedWriter(lost, play())
     ladder(writer)
     assert "never speaks" not in writer.requests[1][-1][1]
+
+
+# --- what a review of the first version broke (2026-12-31) -------------------
+def test_what_the_writer_says_about_its_script_is_not_spoken():
+    script = rescue(play(
+        ("END.", ("Note: I kept every legal row.", "Word count: 45", "END."))))
+    assert spoken(script) == [("Ada", "We begin the work."), ("Bo", "And we end it.")]
+    assert not script.adopted_speakers
+    assert sum("outside the show" in row for row in script.dropped_rows) == 2
+
+
+def test_a_new_character_inside_a_scene_is_still_adopted():
+    script = rescue(play(
+        ("Bo: And we end it.", ("Clerk: Sign here.", "Bo: And we end it."))))
+    assert script.adopted_speakers == ("Clerk",)
+
+
+def test_half_a_sentence_is_never_spoken():
+    cut = "\n".join(PLAY[:7]) + "\nCODA: And so the last thing that the"
+    script, defects = parse(cut, CAST, salvage=True)
+    assert script is None and any("CODA" in str(d) for d in defects)
+
+
+def test_a_cut_off_closing_cue_is_not_used():
+    script = rescue("\n".join(PLAY[:8]) + "\nMUSIC: th")
+    assert script.music_close == "theme up"
+    assert any("cut off" in row for row in script.dropped_rows)
+
+
+def test_a_script_written_twice_is_played_once():
+    script = rescue("\n".join(PLAY[:-1] + PLAY))
+    assert len(script.scenes) == 1 and script.announcer_outro == ("That was a test.",)
+
+
+def test_a_script_begun_again_uses_the_whole_copy():
+    script = rescue("\n".join(PLAY[:5] + PLAY))
+    assert spoken(script) == [("Ada", "We begin the work."), ("Bo", "And we end it.")]
+    assert script.coda == "The end."
+
+
+def test_a_coda_in_mid_play_does_not_end_it():
+    script = rescue(play(("Bo: And we end it.", (
+        "CODA: So far.", "MUSIC: a bridge", "SCENE 2: the yard", "MUSIC: a sting",
+        "Bo: And we end it."))))
+    assert script.music_close == "theme down"
+    assert [cue for _n, cue in script.music_inter] == ["a bridge", "a sting"]
+    assert [scene.n for scene in script.scenes] == [1, 2]
+    assert script.coda == "The end."
+
+
+def test_a_line_behind_a_scene_number_is_spoken():
+    text = play(("Bo: And we end it.", "SCENE 1 - Bo: And we end it."))
+    script = rescue(text)
+    assert spoken(script)[-1] == ("Bo", "And we end it.")
+    assert len(script.scenes) == 1 and not script.adopted_speakers
+
+
+def test_a_stub_is_not_chosen_over_a_whole_play():
+    whole = play(("Bo: And we end it.", (
+        "(a beat)", "Bo: One more reading, and then we go home for good.")))
+    stub = play(("Ada: We begin the work.", "Ada: Yes."), ("Bo: And we end it.", "Bo: No."),
+                ("MUSIC: theme down", ()))
+    raw, _script, _told = ladder(ScriptedWriter(whole, stub, stub, stub))
+    assert raw == whole
+
+
+def test_a_title_in_underscores_is_still_a_script():
+    marked = play(("TITLE: The Test", "__TITLE: The Test__"),
+                  ("SCENE 1: a room", "__SCENE 1: a room__"), ("MUSIC: theme down", ()))
+    raw, _script, told = ladder(ScriptedWriter(*[marked] * 4))
+    assert raw == marked and told["salvaged"]

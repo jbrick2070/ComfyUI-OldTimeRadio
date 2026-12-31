@@ -1305,7 +1305,10 @@ def _parse_directives(raw: str, expected_ids: list) -> dict:
                 continue
     else:
         data = _finished_rows(txt)
-    rows = data if isinstance(data, list) else data.get("beats") if isinstance(data, dict) else None
+    if isinstance(data, dict):
+        rows = [data] if "beat_id" in data else data.get("beats")
+    else:
+        rows = data
     if not isinstance(rows, list):
         return {}
     out: dict = {}
@@ -1673,9 +1676,10 @@ def derive_creative_directives(
             attempt_fn = llm_fn
             budget = directive_budget
             for attempt in range(max_reseed + 1):
-                # A reseed asks only for what is still missing, so a reply that
-                # was cut off leaves a shorter one to write.
-                asking = [b for b in batch if b["beat_id"] not in directives]
+                # A reseed asks only for what is still missing or came back empty,
+                # so a reply that was cut off leaves a shorter one to write.
+                asking = [b for b in batch if not any(
+                    directives.get(b["beat_id"], {}).get(k) for k in _DIRECTIVE_KEYS)]
                 prompt = (_build_batch_prompt(asking, meta, ledger, setting)
                           if batch_preserves_dialogue
                           else _build_nonverbal_batch_prompt(

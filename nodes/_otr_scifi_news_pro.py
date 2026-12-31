@@ -3233,7 +3233,8 @@ def _scene_header_repair_note(defects) -> str:
 
 
 #: A reply holds a script when it has at least a title or a scene heading.
-_SCRIPT_ROW_RE = re.compile(r"^\W*(?:TITLE\b|SCENE\s+\d)", re.IGNORECASE | re.MULTILINE)
+_SCRIPT_ROW_RE = re.compile(
+    r"^[\W_]*(?:TITLE(?![a-z])|SCENE\s+\d)", re.IGNORECASE | re.MULTILINE)
 
 
 def _silent_cast_repair_note(defects) -> str:
@@ -3666,8 +3667,9 @@ def _run_markup_ladder(
     #
     # THE LAW settles which: an audit may improve a story, it may NEVER fail
     # one. So every draft is re-read in salvage mode and the one that loses the
-    # least is used, the latest of equals (before 2026-12-31 only the LAST was
-    # read, and an episode died with a nearly perfect first draft) -- unplaceable
+    # least is used: not a stub with under half the words of the longest, then the
+    # fewest rows lost, the fewest moved, the latest (before 2026-12-31 only the LAST
+    # was read, and an episode died with a nearly perfect first draft) -- unplaceable
     # speakers are adopted as real characters, unlabelled rows that nobody
     # could perform are dropped, and a mid-scene ANNOUNCER stops closing the
     # show early. Every one of those decisions is recorded on the artifact
@@ -3685,8 +3687,12 @@ def _run_markup_ladder(
     ]
     usable = [row for row in readings if row[2] is not None]
     if usable:
+        most_words = max(row[2].character_word_count for row in usable)
         attempt, raw, salvaged, _none = min(usable, key=lambda row: (
-            len(row[2].adopted_speakers) + len(row[2].dropped_rows), -row[0]))
+            2 * row[2].character_word_count < most_words,
+            len(row[2].adopted_speakers) + len(row[2].dropped_rows),
+            len(row[2].speaker_resolutions),
+            -row[0]))
         # That attempt's row is REWRITTEN rather than a new row appended: no
         # fifth LLM call happened, and `PassAttemptTrace` documents real
         # calls. It keeps its `parse_defects`, so the receipt still shows
