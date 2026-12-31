@@ -17980,7 +17980,7 @@ not promote it to the Bug Bible on this evidence alone.
 - status: FIXED. Live the same day through the same fetcher: 29 of 29 answered, and the whole news step ran on them. Feeds die again: rerun a live read of `SCIENCE_NEWS_FEEDS` when the "Feed failed" warnings pile up.
 
 ## PBUG-20261231-01 -- SciFi News episodes were titled with the name of the story card they were dealt
-- evidence: 5080, 2026-07-14 to 2026-12-31: 34 episode folders carry a card's name as the title ("The Last Reading" 9 times, "The Caretaker's Clause" 8, "The Borrowed Voice" 4, "The Night Operator" 3). On 2026-12-30 two different writers on the Mac gave the same article the same title, the card's.
+- evidence: 5080, 2026-07-14 to 2026-12-31: 44 episode folders carry a card's name as the title ("The Apprentice's Number" and "The Last Reading" 9 times each, "The Caretaker's Clause" 8, "The Borrowed Voice" 4). On 2026-12-30 two different writers on the Mac gave the same article the same title, the card's.
 - cause: the treatment writes the title, and the pitch it was shown held the card's name in `frame_card`. A name like "The Last Reading" reads as a finished title, so the writer copied it.
 - fix: the treatment is shown the pitch without `frame_card`. The card still shapes the pitch and stays in the record.
 - status: FIXED in code with unit proof (`test_the_treatment_never_sees_the_dealt_cards_name`); no episode has been made since the fix.
