@@ -890,6 +890,7 @@ detail in its comments.
 | Comfy-Org | [Template `image_moss_image_t2i`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_moss_image_t2i.json) | The MOSS-Image graph, and its 25-step recipe (cfg 2.5, er_sde, simple), which runs with `OTR_MOSS_LORA=off`. |
 | lvladikov | [MOSS-SFT-Distill-4step-LoRA](https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA) (Apache-2.0) | The MOSS-Image recipe the workflows run: 4 steps, cfg 1, euler, on the LoRA's own four noise levels. |
 | Comfy-Org | [Template `image_qwen_image_2_1_t2i`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_qwen_image_2_1_t2i.json) | The Qwen-Image 2.1 recipe: int8 ConvRot model, 25 steps, cfg 1, euler, simple. |
+| Comfy-Org | [Template `image_krea2_turbo_t2i_int8`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_krea2_turbo_t2i_int8.json) | The Krea 2 Turbo recipe: int8 ConvRot model, 8 steps, cfg 1, euler, simple, with the prompt zeroed out as the negative. |
 | Comfy-Org | [Template `image_ideogram4_t2i`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_ideogram4_t2i.json) | The local Ideogram 4 graph, its canvas arithmetic, and the three-key caption schema from its magic-prompt subgraph. |
 | Comfy-Org | [Template `llm_gemma4_text_gen`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/llm_gemma4_text_gen.json) | The Comfy-native Gemma 4 writer: a stock CLIPLoader feeding core TextGenerate. |
 | Comfy-Org | [Templates `audio_stable_audio_3_medium`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_stable_audio_3_medium.json) and [`audio_stable_audio_3_medium_base`](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/audio_stable_audio_3_medium_base.json) | The reference for Stable Audio 3's settings, one recipe per checkpoint. |
@@ -952,6 +953,11 @@ off-by-default pieces carry restricted terms:
   commercial use needs a separate licence from Qwen. The pack does not ship the weights; it
   fetches them on first use from Comfy-Org's public repackage; see
   `apple/QWEN_IMAGE_21_LICENSE_ATTESTATION.md`.
+- `krea2_turbo` (Krea 2 Turbo) -- Krea 2 Community License: commercial use only while you and
+  your affiliates earn under US$1M a year, and whoever runs it must keep reasonable content
+  filtering or human review in place. The pack does not ship the weights and adds no filter
+  of its own; it fetches them on first use from Comfy-Org's public repackage; see
+  `apple/KREA2_LICENSE_ATTESTATION.md`.
 - `ideogram4_local` -- non-commercial model agreement. The pack does not ship the
   weights; it fetches them on first use from Comfy-Org's public Ideogram-4
   repackage on Hugging Face, under that agreement.

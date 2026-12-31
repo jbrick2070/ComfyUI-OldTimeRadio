@@ -328,6 +328,9 @@ def test_only_the_pinned_sources_carry_a_pin():
         ("diffusion_models", "qwen_image_2.1_int8_convrot.safetensors"),
         ("text_encoders", "qwen3vl_8b_int8_convrot.safetensors"),
         ("vae", "qwen_image_2.1_vae_bf16.safetensors"),
+        # Krea 2 Turbo (2026-12-31); its text encoder is the FLUX 3 Klein row above.
+        ("diffusion_models", "krea2_turbo_int8_convrot.safetensors"),
+        ("vae", "qwen_image_vae.safetensors"),
     }
     humo = {
         ("diffusion_models", "Wan2_1-HuMo-14B_fp8_e4m3fn_scaled_KJ.safetensors"),

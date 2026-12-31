@@ -128,6 +128,10 @@ def render() -> str:
       "(Qwen3-VL-8B text encoder under the existing `qwen_image` CLIPLoader "
       "type) entered core in commit 6bfaacc6, `feat: Qwen-image 2.1 support "
       "(CORE-423) (#16400)`, 2026-09-20. First tag containing it is v0.37.0. |")
+    A("| `krea2_turbo` (opt-in still engine) | **ComfyUI >= v0.26.0** | "
+      "CLIPLoader type `krea2` (Qwen3-VL-4B text encoder) and "
+      "`comfy/ldm/krea2` entered core in commit 2a610155, `feat: Support "
+      "Krea2 (#14589)`, 2026-06-22. First tag containing it is v0.26.0. |")
     A("\nCheck yours with `git describe --tags` in the ComfyUI directory. A "
       "rented pod image measured v0.26.2 (2026-06-30) -- two months and "
       "eight minor versions behind -- and the ltx25 lane was unrunnable there "

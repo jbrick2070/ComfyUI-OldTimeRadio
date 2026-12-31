@@ -43,6 +43,7 @@ Resolve the models root through `nodes/_otr_models_root.py::_models_root()` rath
 python scripts/otr_fetch_lane_weights.py flux3_klein
 python scripts/otr_fetch_lane_weights.py haunted
 python scripts/otr_fetch_lane_weights.py humo
+python scripts/otr_fetch_lane_weights.py krea2_turbo
 python scripts/otr_fetch_lane_weights.py lightning
 python scripts/otr_fetch_lane_weights.py ltx25_16gb
 python scripts/otr_fetch_lane_weights.py ltx25_24gb
@@ -105,6 +106,7 @@ Anything not listed there is a manual install -- see its row below.
 | `flux3_klein` | 3 weight file(s) | `otr_fetch_lane_weights.py flux3_klein` | - |
 | `flux_gen1` | 1 weight file(s) | manual download | - |
 | `ideogram4_local` | 9 weight file(s) | manual download | - |
+| `krea2_turbo` | 3 weight file(s) | `otr_fetch_lane_weights.py krea2_turbo` | - |
 | `lumina_image` | 3 weight file(s) | manual download | - |
 | `moss_image` | 4 weight file(s) | `otr_fetch_lane_weights.py moss_image` | - |
 | `qwen_image_21` | 3 weight file(s) | `otr_fetch_lane_weights.py qwen_image_21` | - |
@@ -241,6 +243,12 @@ So where a lane appears in the one-command list above, **the fetcher is authorit
 - `ideogram4_unconditional_nvfp4_mixed.safetensors`
 - `qwen3vl_8b_fp8_scaled.safetensors`
 - `qwen3vl_8b_nvfp4.safetensors`
+
+**`krea2_turbo`** -- `nodes/_otr_image_engines/krea2_turbo.py`
+
+- `krea2_turbo_int8_convrot.safetensors`
+- `qwen3vl_4b_int8_convrot.safetensors`
+- `qwen_image_vae.safetensors`
 
 **`lumina_image`** -- `nodes/_otr_image_engines/lumina_image.py`
 

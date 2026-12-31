@@ -1452,6 +1452,8 @@ def lane_for_engine(engine: str, kind: str, *, low_vram: bool = False):
             return Lane("moss_image", False)
         if engine == "qwen_image_21":
             return Lane("qwen_image_21", False)
+        if engine == "krea2_turbo":
+            return Lane("krea2_turbo", False)
         if engine in _REMOTE_NO_WEIGHT_IMAGE_ENGINES:
             return None
         return UNROUTED

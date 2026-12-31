@@ -109,6 +109,9 @@ LANE_INFO = {
     "qwen_image_21": (16.10, "IMAGE model, Qwen-Image 2.1 int8 + Qwen3-VL-8B int8 "
                              "encoder + VAE. Opt-in; no shipped workflow selects it "
                              "(Qwen Research License: non-commercial only)."),
+    "krea2_turbo": (17.33, "IMAGE model, Krea 2 Turbo int8 + Qwen3-VL-4B int8 encoder "
+                           "+ Qwen-Image VAE. Opt-in; no shipped workflow selects it "
+                           "(Krea 2 Community License)."),
     "ltx25_16gb": (25.38, "LTX 2.5, mix4x8 DiT + w4a8 encoder + VAEs + "
                                  "upscaler. The 16 GB silent, foley, mime and "
                                  "audio-in lanes all load exactly these."),
@@ -280,6 +283,14 @@ LANES = {
         _PINNED["qwen_image_2.1_int8_convrot.safetensors"],
         _PINNED["qwen3vl_8b_int8_convrot.safetensors"],
         _PINNED["qwen_image_2.1_vae_bf16.safetensors"],
+    ],
+    # KREA 2 TURBO (2026-12-31): an opt-in still engine, no shipped workflow
+    # selects it. All three files are `_PINNED_SOURCES` rows; the text encoder is
+    # the FLUX 3 Klein one, the same bytes, so a machine that has it keeps it.
+    "krea2_turbo": [
+        _PINNED["krea2_turbo_int8_convrot.safetensors"],
+        _PINNED["qwen3vl_4b_int8_convrot.safetensors"],
+        _PINNED["qwen_image_vae.safetensors"],
     ],
     "minimax_h3_video": [
         _PINNED["minimax_h3_fl2va_pruned_int8_convrot.safetensors"],

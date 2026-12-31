@@ -183,6 +183,21 @@ _PINNED_SOURCES = (
     ("vae", "Comfy-Org/Qwen-Image-2.1", "vae/qwen_image_2.1_vae_bf16.safetensors",
      "aacf31a6d48e707f352ecba714cee0680da3479b", 675_509_688,
      "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"),
+    # KREA 2 TURBO, added 2026-12-31 (operator: "Add Krea 2", opt-in beside
+    # moss_image). Comfy-Org/Krea-2 is Comfy's own repackage: public and ungated
+    # (Hub API gated:false, read 2026-12-31), where Krea's own repo is gated. The
+    # int8 ConvRot model is the file Comfy's own int8 template loads. Both SHA-256s
+    # were recomputed from the downloaded bytes on the 5080. The text encoder is
+    # NOT a new row: `text_encoders/qwen3vl_4b_int8_convrot.safetensors` above
+    # carries the identical SHA-256 (32de113c...) from the FLUX 3 Klein mirror.
+    # LICENCE: Krea 2 Community License v.1 -- apple/KREA2_LICENSE_ATTESTATION.md.
+    ("diffusion_models", "Comfy-Org/Krea-2",
+     "diffusion_models/krea2_turbo_int8_convrot.safetensors",
+     "588feaf955b08b9ac4723eeb751752ab045dba71", 13_492_686_496,
+     "8e4eeda70dd5037ab1ba2bef6b417f9f901e26093117cf397f741fc1fdaaf3f1"),
+    ("vae", "Comfy-Org/Krea-2", "vae/qwen_image_vae.safetensors",
+     "588feaf955b08b9ac4723eeb751752ab045dba71", 253_806_246,
+     "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"),
     # FLUX.1-DEV, added 2026-09-29 for the same directive. The all-in-one fp8
     # checkpoint flux_gen1 loads through CheckpointLoaderSimple (model, CLIP
     # and VAE in one file). Comfy-Org/flux1-dev is public and ungated, unlike
@@ -431,7 +446,8 @@ _MINIMAX_H3_WEIGHT_ENGINES = frozenset({
 _HUMO_WEIGHT_ENGINES = frozenset({"humo", "humo_14B_169", "humo_1.7B", "humo_1.7B_169"})
 _COVERED = frozenset({"z_image_turbo", "stable_audio_3", "sd15", "lumina_image",
                       "ideogram4_local", "flux_gen1", "flux3_klein",
-                      "flux3_klein_ref", "moss_image", "qwen_image_21"}
+                      "flux3_klein_ref", "moss_image", "qwen_image_21",
+                      "krea2_turbo"}
                      | _LTX_8GB_WEIGHT_ENGINES | _LTX25_WEIGHT_ENGINES
                      | _ANIMATEDIFF_WEIGHT_ENGINES | _MINIMAX_H3_WEIGHT_ENGINES
                      | _HUMO_WEIGHT_ENGINES)
@@ -815,7 +831,7 @@ def _same_file(left, right):
 def native_requests(engines, *, folder_paths, zimage=None, ltx=None, sa3=None,
                     sd15=None, lumina=None, ideogram=None, flux=None, ltx25=None,
                     animatediff=None, minimax_h3=None, humo=None, flux3=None,
-                    moss=None, qwen21=None, env=None,
+                    moss=None, qwen21=None, krea2=None, env=None,
                     writer_models=(), upscale_models=()):
     """Bind the adapters' exact tokens to native folders; no writes/network.
 
@@ -1031,6 +1047,23 @@ def native_requests(engines, *, folder_paths, zimage=None, ltx=None, sa3=None,
         for category, key, default in (
             ("text_encoders", qwen21.CLIP_ENV, qwen21._DEFAULT_CLIP),
             ("vae", qwen21.VAE_ENV, qwen21._DEFAULT_VAE),
+        ):
+            explicit = str(env.get(key) or "")
+            add(category, os.path.basename(explicit or default), explicit=explicit)
+    if "krea2_turbo" in engines:
+        # ASK THE ADAPTER, exactly as for qwen_image_21 above. The encoder is the
+        # one flux3_klein names too, and `add` requests a shared file once.
+        if krea2 is None:
+            raise VisualAssetError("krea2_turbo adapter resolution is unavailable")
+        token, verified = krea2._resolve_unet_name()
+        if verified and _native_path(folder_paths, "diffusion_models", token) is None:
+            raise VisualAssetError("Krea 2 Turbo adapter reports an installed selection "
+                                   "that the native loader cannot resolve; no "
+                                   "replacement/path repair")
+        add("diffusion_models", token, explicit=str(env.get(krea2.MODEL_ENV) or ""))
+        for category, key, default in (
+            ("text_encoders", krea2.CLIP_ENV, krea2._DEFAULT_CLIP),
+            ("vae", krea2.VAE_ENV, krea2._DEFAULT_VAE),
         ):
             explicit = str(env.get(key) or "")
             add(category, os.path.basename(explicit or default), explicit=explicit)
@@ -1510,7 +1543,8 @@ def _load_adapters(engines):
     ``engines`` -- no adapter module is imported for a lane nobody selected."""
     adapters = dict.fromkeys(
         ("zimage", "ltx", "sa3", "sd15", "lumina", "ideogram", "flux", "ltx25",
-         "animatediff", "minimax_h3", "humo", "flux3", "moss", "qwen21"))
+         "animatediff", "minimax_h3", "humo", "flux3", "moss", "qwen21",
+         "krea2"))
     if "z_image_turbo" in engines:
         from ._otr_image_engines import z_image_turbo
         adapters["zimage"] = z_image_turbo
@@ -1538,6 +1572,9 @@ def _load_adapters(engines):
     if "qwen_image_21" in engines:
         from ._otr_image_engines import qwen_image_21
         adapters["qwen21"] = qwen_image_21
+    if "krea2_turbo" in engines:
+        from ._otr_image_engines import krea2_turbo
+        adapters["krea2"] = krea2_turbo
     if "flux_gen1" in engines:
         from ._otr_image_engines.flux_gen1 import FluxGen1ImageEngine
         adapters["flux"] = FluxGen1ImageEngine()
@@ -1667,8 +1704,9 @@ def _refuse_missing_node_packs(engines):
         except Exception:  # noqa: BLE001
             # An IMAGE engine may declare a core-version probe (flux3_klein needs
             # a CLIPLoader type added in ComfyUI v0.41.0, moss_image one added in
-            # v0.42.0, qwen_image_21 a node added in v0.37.0). Ask it here, at the one
-            # point a refusal is still free, and check its node table below.
+            # v0.42.0, krea2_turbo one added in v0.26.0, qwen_image_21 a node added in
+            # v0.37.0). Ask it here, at the one point a refusal is still free, and
+            # check its node table below.
             try:
                 try:
                     from ._otr_image_engines import registry as _ireg

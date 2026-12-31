@@ -187,6 +187,18 @@ CAPABILITIES = {
         "practical_without_gpu": False, "sidecar_conditional": False,
         "model_requirements": ["qwen-image-2.1-int8-convrot",
                                "qwen3vl-8b-int8-convrot", "qwen-image-2.1-vae"]},
+    # Krea 2 Turbo (2026-12-31): int8 ConvRot 13.5 GB diffusion + 4.9 GB
+    # Qwen3-VL-4B int8 encoder (offloaded before sampling) + 0.25 GB Qwen-Image
+    # VAE. Declared cuda only: unmeasured on a Mac (core can unpack int8 there, as
+    # MOSS-Image does) and on cpu. Measured on the RTX 5080 16 GB with no
+    # out-of-memory at 1472x832. Needs ComfyUI core >= v0.26.0 (checked by the
+    # adapter's assert_usable and core_problem).
+    "krea2_turbo": {"required_toolchain": None, "requires_sidecar": False,
+        "device_backends": ["cuda"], "requires_vendor": None,
+        "needs_fp8_te": False, "needs_fp4_te": False,
+        "practical_without_gpu": False, "sidecar_conditional": False,
+        "model_requirements": ["krea2-turbo-int8-convrot",
+                               "qwen3vl-4b-int8-convrot", "qwen-image-vae"]},
     # SD 1.5 (2026-09-07): the SMALL local image engine, and the only one that
     # fits a 16 GB Apple Silicon box. mps IS DECLARED EXPLICITLY AND ON PURPOSE
     # -- copying z_image_turbo's ["cuda"] row (directly below) would have made

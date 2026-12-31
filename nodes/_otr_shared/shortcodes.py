@@ -191,6 +191,7 @@ IMAGE_GEN = {
     "google_image": "gimg",
     "ideo": "ideo",
     "ideogram4_local": "idg4",
+    "krea2_turbo": "kr2t",
     "lumina_image": "lumi",
     "moss_image": "msim",
     "qwen_image_21": "qwi2",

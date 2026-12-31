@@ -80,6 +80,7 @@ You never need all the weights in this workflow. One workflow ships; the dropdow
 | `moss_image` | **auto** | 12.7 GiB | **proven** | **proven** | ? | ? | not offered |
 | `flux_gen1` | **auto** | 16.1 GiB | **OOM** | **proven** | not offered | ? | not offered |
 | `qwen_image_21` | **auto** | 16.1 GiB | ? | **proven** | not offered | ? | not offered |
+| `krea2_turbo` | **auto** | 17.3 GiB | ? | ? | not offered | ? | not offered |
 | `z_image_turbo` | **auto** | 19.3 GiB | **proven** | **proven** | not offered | **proven** | not offered |
 | `ideogram4_local` | **auto** | 27.5 GiB | **no** | **proven** | not offered | not offered | not offered |
 
