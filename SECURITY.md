@@ -67,6 +67,7 @@ that in mind.
 | `blender` | the `mesh_stage` video engine | only if you select that engine and point `OTR_BLENDER_EXE` at Blender |
 | `smalltide-cli` | the Qwen4 writer's server (see below) | only if the Qwen4 writer is selected, until the script is written |
 | `omlx` | the Mac Qwen4 writer's server (see below) | macOS only, if that writer is selected, until the script is written |
+| `python` | a small program of the pack's own, `scripts/_otr_omlx_watch.py`, that ends that server if ComfyUI is gone (see below) | macOS only, beside `omlx`, for as long as it runs |
 | `python` | the Chatterbox voice engine's worker, run by the interpreter in that engine's own folder (`chatterbox`, in ComfyUI's root, outside this pack) | only if you select that engine and that folder exists; `OTR_CHATTERBOX_VENV` names a different interpreter |
 
 The ffmpeg used is the one on your machine or the one the `imageio-ffmpeg`
@@ -94,7 +95,9 @@ none of this happens.
 its own app; the pack never downloads it. It is started the same way: on
 `127.0.0.1`, at a random port, without a login, with a settings folder of the pack's
 own under `~/Library/Caches/ComfyUI-OldTimeRadio`, and with none of your keys in its
-environment. It is ended at the same moments. The model's repository also holds
+environment. It is ended at the same moments. If ComfyUI is killed and cannot do that,
+`scripts/_otr_omlx_watch.py` does: it waits for either program to end, then ends the
+server the pack started and nothing else. The model's repository also holds
 Python files; the pack does not download them and never gives them to oMLX
 (`nodes/_otr_omlx_backend.py`). An oMLX you run yourself is left alone.
 
