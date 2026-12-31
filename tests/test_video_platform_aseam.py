@@ -478,6 +478,49 @@ def test_a_truncated_reply_reseeds_at_a_bigger_budget_not_the_same_one(monkeypat
     assert creative["b1"]["motion"].startswith("steps forward")
 
 
+def _row(n):
+    return {"beat_id": "b%d" % n, "expression": "look %d" % n,
+            "motion": "move %d" % n, "camera": "camera %d" % n}
+
+
+@pytest.mark.parametrize("video_policy", [None, "silent"])
+def test_a_cut_off_reply_keeps_its_finished_rows_and_the_reseed_asks_for_the_rest(
+        monkeypatch, video_policy):
+    """Live 2026-12-31: Qwen4 wrote 2,400 tokens three times for 15 beats, each cut
+    off in the last few rows. All of it was thrown away and 15 shots got the stock
+    acting."""
+    beats = [dict(_char_beat()[0], beat_id="b%d" % n) for n in range(1, 6)]
+    led, asked = _char_ledger(), []
+    if video_policy:
+        monkeypatch.setattr(sl, "_policy_engine_for_role", lambda *a: "x")
+        monkeypatch.setattr(sl, "_lane_preserves_dialogue", lambda *a: False)
+        monkeypatch.setattr(sl, "_lane_decodes_audio", lambda *a: False)
+
+    def llm(prompt):
+        wanted = [n for n in range(1, 6) if '"beat_id": "b%d"' % n in prompt]
+        asked.append(wanted)
+        whole = json.dumps([_row(n) for n in wanted])
+        return whole if len(wanted) < 4 else whole[:whole.index("look 4")]
+
+    creative, warns = sl.derive_creative_directives(
+        beats, led["meta"], led, llm_fn=llm, video_policy=video_policy)
+    assert asked == [[1, 2, 3, 4, 5], [4, 5]]
+    assert [creative["b%d" % n]["motion"] for n in range(1, 6)] == [
+        "move %d" % n for n in range(1, 6)]
+    assert all(c["source"] == "llm" for c in creative.values())
+    assert any("3 of 5 beats parsed" in w for w in warns), warns
+
+
+@pytest.mark.parametrize("raw, found", [
+    ('{"beats": [%s, {"beat_id": "b2", "expr' % json.dumps(_row(1)), {"b1"}),
+    ('Here [you go]:\n```json\n[%s,\n{"beat_id": "b2" "motion": "x"},\n%s]\n```'
+     % (json.dumps(_row(1)), json.dumps(_row(3))), {"b1", "b3"}),
+    ('[{"beat_id": "b1", "expression": "a brace { in the', set()),
+])
+def test_one_broken_row_does_not_cost_the_others(raw, found):
+    assert set(sl._parse_directives(raw, ["b1", "b2", "b3"])) == found
+
+
 def test_shotlock_all_visualizers_skip_writer_visual_directives(monkeypatch):
     calls = {"n": 0}
 

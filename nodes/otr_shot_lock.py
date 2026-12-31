@@ -1113,7 +1113,8 @@ WRITER_REPLY_TOKENS_DEFAULT = 300      # historical flat budget: short single-sh
 # "two or three visible physical actions... name the concrete verbs, objects and
 # materials"), so a verbose sample is normal rather than exceptional -- and the
 # 300-budget probe run WAS the verbose one, which is why it got cut. Granting
-# more than the model uses is free; granting less costs the whole batch.
+# more costs only a writer that sets its cache aside up front; granting less costs
+# a second request, for the rows that did not fit (Qwen4 writes about 150 a beat).
 DIRECTIVE_TOKENS_PER_BEAT = 110
 DIRECTIVE_TOKEN_OVERHEAD = 120         # fences, brackets, the model's habitual preamble
 DIRECTIVE_TOKEN_CEILING = 2400         # escalation stop: past this the prompt is at fault
@@ -1262,15 +1263,33 @@ def _classify_unparsed_reply(raw: str) -> str:
     return "malformed"
 
 
+def _finished_rows(txt: str) -> list:
+    """The complete objects in a list that does not parse as a whole.
+
+    A reply cut off at its length limit is a run of finished rows and one broken
+    one. Throwing all of them away cost 15 shots their acting whenever the writer
+    was wordier than the budget (Qwen4, 2026-12-31).
+    """
+    rows, decoder, at = [], json.JSONDecoder(), txt.find("{", txt.find("[") + 1)
+    while at >= 0:
+        try:
+            row, end = decoder.raw_decode(txt, at)
+            rows.append(row)
+        except ValueError:
+            end = at + 1
+        at = txt.find("{", end)
+    return _otr_json.normalize_json_keys(rows)
+
+
 def _parse_directives(raw: str, expected_ids: list) -> dict:
     """Parse a batch LLM reply into ``{beat_id:{expression,motion,camera}}``.
 
-    Returns ``{}`` on empty / unparseable / truncated output (the collapse
-    guard's trigger); :func:`_classify_unparsed_reply` tells those three apart
-    for the caller's warning. Accepts a JSON list or object; tolerant of extra
-    keys. Leftover padded keys (``"beat_id "``, ``"camera "``) and a padded
-    ``beat_id`` VALUE are the same leftover JSON identity after strip --
-    not invented ids.
+    A reply that was cut off gives the rows it finished. Returns ``{}`` when
+    there are none (the collapse guard's trigger); :func:`_classify_unparsed_reply`
+    names the reason for the caller's warning. Accepts a JSON list or object;
+    tolerant of extra keys. Leftover padded keys (``"beat_id "``, ``"camera "``)
+    and a padded ``beat_id`` VALUE are the same leftover JSON identity after
+    strip -- not invented ids.
     """
     if not raw or not str(raw).strip():
         return {}
@@ -1285,7 +1304,7 @@ def _parse_directives(raw: str, expected_ids: list) -> dict:
             except (ValueError, TypeError):
                 continue
     else:
-        return {}
+        data = _finished_rows(txt)
     rows = data if isinstance(data, list) else data.get("beats") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         return {}
@@ -1651,15 +1670,18 @@ def derive_creative_directives(
         batch_preserves_dialogue = preserves_dialogue_for_role.get(
             batch[0]["role"], True)
         if llm_fn is not None:
-            prompt = (_build_batch_prompt(batch, meta, ledger, setting)
-                      if batch_preserves_dialogue
-                      else _build_nonverbal_batch_prompt(
-                          batch, meta, ledger, setting,
-                          ask_sound=decodes_audio_for_role.get(
-                              batch[0]["role"], False)))
             attempt_fn = llm_fn
             budget = directive_budget
             for attempt in range(max_reseed + 1):
+                # A reseed asks only for what is still missing, so a reply that
+                # was cut off leaves a shorter one to write.
+                asking = [b for b in batch if b["beat_id"] not in directives]
+                prompt = (_build_batch_prompt(asking, meta, ledger, setting)
+                          if batch_preserves_dialogue
+                          else _build_nonverbal_batch_prompt(
+                              asking, meta, ledger, setting,
+                              ask_sound=decodes_audio_for_role.get(
+                                  batch[0]["role"], False)))
                 try:
                     raw = attempt_fn(prompt)
                 except Exception as exc:  # noqa: BLE001
@@ -1696,9 +1718,9 @@ def derive_creative_directives(
                     warnings.append(detail)
                     log.warning("[shot_lock] %s", detail)
                     log.debug("[shot_lock] reply tail: %r", str(raw or "")[-240:])
-                    # A retry under the SAME budget reproduces a truncation
-                    # exactly -- same prompt, same ceiling, same cut. Give the
-                    # reseed something to do: re-bind a bigger reply budget.
+                    # A cut that finished no row would be reproduced exactly --
+                    # same prompt, same ceiling, same cut. Give the reseed
+                    # something to do: re-bind a bigger reply budget.
                     # Only possible when we resolved the generator ourselves;
                     # an injected llm_fn owns its own budget.
                     if (shape == "truncated" and writer_gen is not None
