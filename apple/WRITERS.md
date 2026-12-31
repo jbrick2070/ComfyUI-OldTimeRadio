@@ -204,8 +204,9 @@ speed. Both are left out for this writer.
 
 **Where the files go.** In your writer folder (`models/LLM`):
 `Qwen4-35B-A3B-NVFP4`, `Qwen4-35B-A3B-Dflash2` and `smalltide-runtime`. Copies
-already there under those names are used as they are. Deleting the three folders
-removes it completely.
+already there under those names are used when every file has the size this pack
+expects. A file of another size is left alone, and the run stops and names it.
+Deleting the three folders removes it completely.
 
 **On Linux** SmallTide publishes no x86-64 build. If you build it yourself, set
 `OTR_SMALLTIDE_DIR` to the folder holding your `smalltide-cli` before starting

@@ -463,11 +463,12 @@ def ensure_installed(device="", *, cancel=None):
     if own_runtime() is not None and not program.is_file():
         raise SmallTideInstallError("%s names %s, which has no %s in it"
                                     % (RUNTIME_DIR_ENV, program.parent, program.name))
-    if not missing and program.is_file():
+    packed = (model_dir() / EXPERT_PACK).is_file()
+    if not missing and program.is_file() and packed:
         return
     total = sum(item[3] for item in missing)
-    pack = 0 if (model_dir() / EXPERT_PACK).is_file() else EXPERT_PACK_BYTES
-    _check_disk(model_dir(), total + pack)
+    # The first start writes the pack, also when there is nothing to download.
+    _check_disk(model_dir(), total + (0 if packed else EXPERT_PACK_BYTES))
     if not program.is_file():
         _install_runtime(cancel)
     if not missing:

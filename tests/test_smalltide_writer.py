@@ -840,6 +840,17 @@ def test_a_full_disk_is_said_before_the_first_byte(small, monkeypatch):
     assert small.fetched == []
 
 
+def test_the_first_start_needs_room_even_with_nothing_to_download(small, monkeypatch):
+    """The program writes its own 18 GB then, and would only say so in its log."""
+    install.ensure_installed("cuda")
+    monkeypatch.setattr(install.shutil, "disk_usage",
+                        lambda _p: types.SimpleNamespace(free=1000))
+    with pytest.raises(install.SmallTideInstallError, match="needs"):
+        install.ensure_installed("cuda")
+    (install.model_dir() / install.EXPERT_PACK).write_bytes(b"packed")
+    install.ensure_installed("cuda")
+
+
 def _card(monkeypatch, *, available=True, capability=(10, 0), gib=16.0, platform="win32",
           machine="AMD64", hip=None):
     monkeypatch.delenv(install.RUNTIME_DIR_ENV, raising=False)
