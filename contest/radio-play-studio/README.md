@@ -39,7 +39,7 @@ One press runs the [Old-Time Radio](https://github.com/jbrick2070/ComfyUI-OldTim
 
 | Stage | Open-weights model (default 16 GB foley workflow) |
 |---|---|
-| Story, cast and every line | Gemma 4 12B, run by ComfyUI itself (int8) |
+| Story, cast and every line | Qwen4-35B-A3B, run by SmallTide (the contest build used Gemma 4 12B) |
 | A still for every beat | FLUX 3 Klein; Tell my own story paints each character from their portrait or photos (FLUX 3 Klein with references) |
 | Voices, one per character | Kokoro |
 | Theme music | Stable Audio 3 |

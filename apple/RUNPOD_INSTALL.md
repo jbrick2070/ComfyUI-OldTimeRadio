@@ -449,6 +449,11 @@ export OTR_SERVER_LOG="$QUAL_DIR/server.log"
 boot_comfy_for_row "${OTR_PROVISION_SELECTOR}" || exit $?
 
 RUN_SELECTION=(--workflow-id "$OTR_PROVISION_SELECTOR")
+# The 16 GB workflows ship a writer that has no Linux build; name one that runs.
+LINUX_WRITER=comfy_native:gemma4-12b-int8-convrot
+case "$OTR_PROVISION_SELECTOR" in
+  otr_16gb_*) RUN_SELECTION+=(--creative-model "$LINUX_WRITER" --technical-model "$LINUX_WRITER") ;;
+esac
 
 cd "$OTR_REPO_ROOT"
 "$COMFY_PY" scripts/otr_canonical_api_run.py \
@@ -555,7 +560,8 @@ time and one GPU leg at a time. Keep evidence under
 `/workspace/otr-config/logs` on the network volume.
 
 List candidate workflow row ids with the provisioner, then paste the rows you
-want into `WORKFLOW_ROWS` (space-separated). Re-run `boot_comfy_for_row` when
+want into `WORKFLOW_ROWS` (space-separated). An `otr_16gb_*` row needs the two
+writer flags shown above added to its command. Re-run `boot_comfy_for_row` when
 the boot contract changes; otherwise leave ComfyUI resident between legs.
 
 One-act matrix pass, then optional three-act follow-up for rows that published:

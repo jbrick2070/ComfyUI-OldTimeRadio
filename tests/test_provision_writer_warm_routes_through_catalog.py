@@ -58,6 +58,28 @@ def test_the_warmer_calls_the_catalog_not_snapshot_download(tmp_path, monkeypatc
     assert any(a[0] == "OK" for a in lines)
 
 
+def test_a_linux_machine_is_told_which_writer_to_name(monkeypatch, capsys, tmp_path):
+    """The pod script picks a 16 GB workflow on a Linux machine, where the writer that
+    workflow ships has no build. Say so, with flags that run."""
+    provision = _provision()
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    monkeypatch.delenv("OTR_SMALLTIDE_DIR", raising=False)
+    writer = "smalltide:qwen4-35b-a3b-nvfp4"
+    profile = {"llm": {"creative_model": writer, "technical_model": writer}}
+    other = provision.WRITER_WITHOUT_SMALLTIDE
+    rows = {row.repo_id for row in provision._load_writer_catalog().CURATED_LLM_MODELS}
+    assert {writer, other} <= rows
+
+    monkeypatch.setattr(provision.sys, "platform", "linux")
+    provision.warm_profile_writer_models(profile)
+    told = capsys.readouterr().out
+    assert "--creative-model %s --technical-model %s" % (other, other) in told
+
+    monkeypatch.setenv("OTR_SMALLTIDE_DIR", str(tmp_path))
+    provision.warm_profile_writer_models(profile)
+    assert "--creative-model" not in capsys.readouterr().out
+
+
 def test_the_real_standalone_catalog_can_run_the_download(tmp_path, monkeypatch):
     """THE ONE THE MOCK ABOVE CANNOT PROVE (Sonnet QA on 02758478). The
     provisioner loads the catalog BY PATH under a non-package name; a bare

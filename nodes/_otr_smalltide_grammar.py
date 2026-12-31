@@ -24,6 +24,9 @@ that does not name the schema's keys gets the model's own names for ever, so aft
 :data:`KEY_TRIES` refusals the next key in schema order is written. Key order means
 nothing in JSON, and the value is still the model's.
 
+A number's range is not in this grammar, here or for any other local writer: lmfe
+does not read it. The caller validates the finished document, and that catches it.
+
 COMMIT POINTS. White space between tokens is final only once what follows it is: it
 is not progress. A key, an enum value, a pattern, a number and an escape are judged
 WHOLE: text inside one is held back until it is finished, and a break inside one
@@ -85,16 +88,17 @@ def _tops(parser):
     yield parser
 
 
-def _waiting_keys(parser):
-    """``(key, characters of it already written)`` for every key an object is waiting
-    for here, in schema order. An opening quote counts as one character."""
+def _waiting_objects(parser):
+    """For every object waiting for a key here, ``[(key, characters of it already
+    written)]`` in schema order. An opening quote counts as one character. There is
+    more than one object when the schema offers a choice of them."""
     from lmformatenforcer.jsonschemaparser import (
         ObjectParsingStage, ObjectParsingState, StringParsingState)
 
     options = getattr(parser, "parsers", None)
     if options is not None:
         for option in options:
-            yield from _waiting_keys(option)
+            yield from _waiting_objects(option)
         return
     stack = getattr(parser, "object_stack", None) or []
     if not stack:
@@ -110,9 +114,8 @@ def _waiting_keys(parser):
             prefix, written = top.parsed_string, 1 + len(top.parsed_string)
     if prefix is None or owner.is_dictionary:
         return
-    for key in owner.schema_object.properties:
-        if key not in owner.existing_keys and key.startswith(prefix):
-            yield key, written
+    yield [(key, written) for key in owner.schema_object.properties
+           if key not in owner.existing_keys and key.startswith(prefix)]
 
 
 def _barred_in_number(states) -> str:
@@ -394,8 +397,12 @@ class SchemaStream:
 
     def _next_key(self):
         """``(state, text)`` after writing the first unwritten key in schema order, or
-        the present state and "" when no object is waiting for a key here."""
-        for key, written in _waiting_keys(self._state[0]):
+        the present state and "" when no object is waiting for a key here. Where the
+        schema offers a choice of objects, only a key they all have is written: any
+        other would make that choice for the model."""
+        objects = list(_waiting_objects(self._state[0]))
+        shared = [k for k in objects[0] if all(k in o for o in objects)] if objects else []
+        for key, written in shared:
             state, text = self._state, ""
             for char in json.dumps(key, ensure_ascii=False)[written:]:
                 state = self._step(state, char)

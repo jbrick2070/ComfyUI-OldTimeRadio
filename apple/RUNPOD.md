@@ -73,7 +73,10 @@ GATED; everything else downloads without an account.
 After provisioning, boot ComfyUI on the pod with
 `main.py --listen 0.0.0.0 --port 8188`, then drive one leg with
 `scripts/otr_canonical_api_run.py --comfyui-url http://127.0.0.1:8188`
-and the workflow you provisioned (`--workflow-id <workflow id>`). The full
+and the workflow you provisioned (`--workflow-id <workflow id>`). A pod runs
+Linux, and the writer the `otr_16gb_*` workflows ship runs on Windows only, so
+for those add `--creative-model comfy_native:gemma4-12b-int8-convrot
+--technical-model comfy_native:gemma4-12b-int8-convrot`. The full
 boot-and-qualify recipe is in [apple/RUNPOD_INSTALL.md](https://github.com/jbrick2070/ComfyUI-OldTimeRadio/blob/main/apple/RUNPOD_INSTALL.md) section 5. You can
 instead load `workflows/otr_canonical.json` in the UI, set the dropdowns for
 the lane you rented the box for, and queue one episode.

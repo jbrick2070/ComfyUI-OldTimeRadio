@@ -178,6 +178,11 @@ def own_runtime() -> "Path | None":
     return Path(text) if text else None
 
 
+#: Below this nothing can start: 3.1 GiB beside the experts (measured), and the
+#: least they run with, 2 GiB. A card between this and 16 GB is slow, and is tried.
+LEAST_VRAM_GIB = 5.2
+
+
 def host_problem(device="") -> "str | None":
     """Why this machine cannot run the writer, in one sentence, or None.
 
@@ -201,6 +206,10 @@ def host_problem(device="") -> "str | None":
             return ("the Qwen4 writer needs an NVIDIA RTX 30 series (Ampere) card or "
                     "newer, and this one is a %s; pick another writer"
                     % torch.cuda.get_device_name(index))
+        gib = torch.cuda.get_device_properties(index).total_memory / 1024 ** 3
+        if gib < LEAST_VRAM_GIB:
+            return ("the Qwen4 writer is meant for a 16 GB card and cannot start on this "
+                    "one (%.0f GB); pick another writer" % gib)
     except Exception as exc:  # noqa: BLE001 -- an unreadable card is a real answer
         return "the graphics card could not be read (%s: %s)" % (type(exc).__name__, exc)
     return None

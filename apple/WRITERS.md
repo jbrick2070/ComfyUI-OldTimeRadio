@@ -194,7 +194,8 @@ SmallTide you started yourself is never touched.
 
 **How it sizes itself.** At each start it looks at the free memory and gives the
 experts up to 7,800 MiB on the card and 11,000 MiB of system memory, less on a
-busy machine, which makes it slower rather than making it fail. There is no Quant
+busy machine, which makes it slower. With less than about 5.5 GB of the card free
+it says so, tries anyway, and may not start. There is no Quant
 choice, and `llm_vram_ceiling_gb` does not apply.
 
 **Two widgets do not apply to it.** SmallTide has no `min_p`, and a

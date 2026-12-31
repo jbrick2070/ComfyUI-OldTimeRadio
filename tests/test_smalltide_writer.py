@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import socket
 import subprocess
 import sys
 import textwrap
@@ -18,7 +19,7 @@ import types
 import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from typing import List, Literal, Optional
+from typing import List, Literal, Optional, Union
 
 import pytest
 from pydantic import BaseModel, ConfigDict, Field
@@ -212,6 +213,45 @@ def test_a_key_the_model_keeps_getting_wrong_is_written_for_it(tok):
     assert stream.complete and stream.check() is None
 
 
+class Knock(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    loud: None
+
+
+class Speech(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    words: str
+
+
+class Whisper(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    words: str
+    to: str
+
+
+class Either(BaseModel):
+    choice: Union[Knock, Speech]
+
+
+class Spoken(BaseModel):
+    choice: Union[Whisper, Speech]
+
+
+@pytest.mark.parametrize("model, written", [
+    (Either, '{"choice":{"'),                # no key fits both: the model must choose
+    (Spoken, '{"choice":{"words":"'),        # both have it: writing it chooses nothing
+])
+def test_a_key_is_never_written_that_would_choose_between_two_objects(tok, model, written):
+    stream = SchemaStream(_constraint(tok, model))
+    stream.fill()
+    stream.feed('{"choice":{"'[len(stream.committed):])
+    for _ in range(KEY_TRIES):
+        assert stream.feed('wrong_name": 1')[1]
+        stream.ask_again()
+        stream.fill()
+    assert stream.committed == written
+
+
 def test_a_raw_line_break_in_a_string_is_spelled_the_way_json_allows(tok):
     stream = SchemaStream(_constraint(tok, Loose))
     broke = _run(stream, ['{"text": "one\ntwo\tthree", "n": 1.5}'])
@@ -336,6 +376,13 @@ def test_a_plain_answer_comes_back_as_prompt_plus_ids_with_the_real_end(tok, sma
     assert (body["temperature"], body["top_p"], body["top_k"]) == (0.7, 0.95, 20)
     assert body["max_tokens"] == 50 and body["repetition_penalty"] == 1.0
     assert isinstance(body["seed"], int) and len(fake.bodies) == 1
+
+
+def test_a_finish_reason_nobody_knows_is_an_error_not_an_endless_loop(tok, smalltide):
+    adapter, fake = smalltide(([], "engine_error"))
+    with pytest.raises(st.SmallTideError, match="engine_error"):
+        adapter.generate(_ids(tok, "p"), temperature=0.7, max_new_tokens=5)
+    assert len(fake.bodies) == 1
 
 
 def test_unset_and_greedy_sampling_are_sent_as_off_not_left_to_the_server(tok, smalltide):
@@ -627,6 +674,27 @@ def test_a_release_during_the_start_leaves_nothing_running(child, monkeypatch):
     assert child[0].poll() is not None
 
 
+def test_a_start_released_during_the_file_check_leaves_the_card_alone(child, monkeypatch):
+    """The next stage has the card by then: making room would unload its models."""
+    server, rooms = st._Server("cuda"), []
+    monkeypatch.setattr(st, "_make_room", lambda: rooms.append(1))
+    monkeypatch.setattr(install, "verified_executable", lambda: server.stop("released"))
+    with pytest.raises(st.SmallTideError, match="released while"):
+        server.start()
+    assert rooms == [] and child == []
+
+
+def test_a_port_another_program_holds_is_passed_over(monkeypatch):
+    with socket.socket() as other, socket.socket() as spare:
+        other.bind(("127.0.0.1", 0))         # held, and not even listening
+        spare.bind(("127.0.0.1", 0))
+        taken, free = other.getsockname()[1], spare.getsockname()[1]
+        spare.close()
+        ports = iter([taken, free])
+        monkeypatch.setattr(st.random, "randint", lambda _a, _b: next(ports))
+        assert st._free_port() == free
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows job objects")
 def test_the_server_dies_with_the_process_that_started_it(tmp_path):
     """ComfyUI killed outright runs no cleanup; Windows must end the server."""
@@ -794,6 +862,8 @@ def _card(monkeypatch, *, available=True, capability=(10, 0), gib=16.0, platform
     ({"available": False}, "cuda", "NVIDIA card"),
     ({"hip": "6.2"}, "cuda", "NVIDIA card"),
     ({"capability": (7, 5)}, "cuda", "RTX 30 series"),
+    ({"gib": 4.0}, "cuda", "16 GB card"),
+    ({"gib": 8.0}, "cuda", None),
     ({}, "cpu", "on cpu"),
 ])
 def test_a_machine_that_cannot_run_it_is_told_why(monkeypatch, card, device, words):

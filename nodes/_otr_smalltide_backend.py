@@ -277,6 +277,10 @@ class _Server:
             raise SmallTideError(problem)
         program = install.verified_executable()
         index = install.cuda_index(self.device)
+        if self._stopped:
+            # Released during the check above. The card is someone else's by now, and
+            # making room would unload their models.
+            raise SmallTideError("the Qwen4 writer was released while it was starting")
         _make_room()
         free_vram, free_ram = _free_mb(index)
         vram, ram = expert_budgets(free_vram, free_ram)
@@ -371,16 +375,19 @@ class _Server:
 
 
 def _free_port() -> int:
-    """A loopback port nothing answers on, below the range Windows hands out."""
+    """A loopback port this machine lets a program listen on, below the range Windows
+    hands out. Asked by listening on it for a moment: that sends nothing to another
+    program, and it also finds the ports Windows keeps for itself."""
     for _ in range(50):
         port = random.randint(20_000, 45_000)
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=0.5)
-        try:
-            connection.request("GET", "/health")
-        except OSError:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            if os.name == "nt":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
             return port
-        finally:
-            connection.close()
     raise SmallTideError("no free local port was found for the Qwen4 writer")
 
 
@@ -735,6 +742,9 @@ class SmallTideAdapter:
                 if broke and not schema.ask_again():
                     self._give_up(schema, len(prompt), output)
                 output.write(schema.fill())
+            if reason not in (None, "stop", "length"):
+                raise SmallTideError("SmallTide ended a request with %r, which this "
+                                     "writer does not know" % (reason,))
             if reason == "length" and output.count == before:
                 raise SmallTideError("SmallTide reached its context limit without writing "
                                      "anything")

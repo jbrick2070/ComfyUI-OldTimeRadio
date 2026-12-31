@@ -361,6 +361,15 @@ def _load_writer_catalog():
     return module
 
 
+#: The writer to run a 16 GB workflow with where SmallTide has no build.
+WRITER_WITHOUT_SMALLTIDE = "comfy_native:gemma4-12b-int8-convrot"
+
+
+def smalltide_runs_here() -> bool:
+    """SmallTide publishes a Windows x64 build only; elsewhere the user brings one."""
+    return sys.platform == "win32" or bool(os.environ.get("OTR_SMALLTIDE_DIR", "").strip())
+
+
 def warm_profile_writer_models(profile: dict, _snapshot_download=None) -> None:
     """Download the selected local Transformers writer rows before render.
 
@@ -402,6 +411,13 @@ def warm_profile_writer_models(profile: dict, _snapshot_download=None) -> None:
             # the engine weights, which this script does not warm either.
             say("SKIP", "writer: %s" % model_id,
                 "a ComfyUI model file; fetched at first Queue by the preflight")
+            continue
+        if provider == "smalltide" and not smalltide_runs_here():
+            say("SKIP", "writer: %s" % model_id, "NO BUILD FOR THIS MACHINE; see the next line")
+            print("            SmallTide, which runs this writer, is published for Windows only. "
+                  "The workflow stops at\n            its first Queue here unless you name another "
+                  "writer: --creative-model %s --technical-model %s"
+                  % (WRITER_WITHOUT_SMALLTIDE, WRITER_WITHOUT_SMALLTIDE), flush=True)
             continue
         if provider == "smalltide":
             say("SKIP", "writer: %s" % model_id,
