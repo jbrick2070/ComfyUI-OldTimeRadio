@@ -18023,3 +18023,9 @@ not promote it to the Bug Bible on this evidence alone.
 - cause: Qwen4 wrote the name so in the story plan, and the plan's spelling is what gets printed.
 - fix: a word that starts in three or more capitals and ends in small letters takes the case of the rest of the name.
 - status: FIXED in code with unit proof; not seen live since.
+
+## PBUG-20261231-08 -- An episode was published with the lines missing that its writer was not there to write
+- evidence: 5080, 2026-12-31, on purpose: the Qwen4 server of a running episode was ended again and again for 40 s. `otr_16gb_low`, three acts: 5 of the 12 character lines were empty, and the run was a success, published as loaded_cylinder_20261231_063528. No other log on this machine shows it (309 with a published episode), and none of 2,588 kept episode records.
+- cause: a line whose request failed was treated like a line nobody can write: left empty, on to the next. That is right for one line the writer refuses, and wrong for a writer that is gone, because every following line fails the same way.
+- fix: after a failed line the writer is asked for one word. If it answers, the line is asked for again and then left out, as before. If not, it is waited for, about a minute, and then the run stops with the writer's own error. A run whose writer failed on more lines than it wrote stops too (060f59518, e9a41452b, 42db662e4).
+- status: FIXED, in 2.3.80. Live the same morning, the same workflow. Writer gone for 40 s: it answered again after 58 s, all 12 character lines were written, published as wax_cylinder_20261231_065035. Writer gone for good: the run stopped after a minute of waiting, said which writer and why, and published nothing.

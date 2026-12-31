@@ -361,6 +361,15 @@ the console for the `[OTR] Downloading` line and its size.
 two model slots name different models. Two different writers means the pack
 swaps them in and out of memory throughout the run. Set them the same.
 
+**"The writer ... stopped answering while writing a line for ...".** The writer
+died or lost its connection in the middle of the script. The pack waited about a
+minute for it to come back (longer if each request takes long to fail), then
+stopped the run, so no half-written episode was published. The end of the message
+is the writer's own last error. For a cloud writer, check your credits and your
+connection; for a local one, close whatever else is using the graphics card. Then
+press Run again. If a writer drops out and comes back within that minute, the
+episode simply goes on.
+
 **Nothing substitutes itself, ever.** If the model you chose cannot load, the
 run stops and says so. It will never quietly write your episode with a different
 model than the one the workflow names.
