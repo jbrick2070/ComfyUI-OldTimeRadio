@@ -83,7 +83,7 @@ Read only when Randomize video is on. Tick the lanes to roll among (or type them
 
 **Still models to roll** (`still_roll_pool`) -- text; starts as empty.
 
-Read only when Randomize stills is on. Tick the image models to roll among (or type them, separated by commas); none rolls among every local model that can run on this machine, one is simply that model. Recorded at meta.still_model_roll.
+Read only when Randomize stills is on. Tick the image models to roll among (or type them, separated by commas); none rolls among every local model that can run on this machine, one is simply that model. On a Mac, MOSS-Image is rolled only when you tick it. Recorded at meta.still_model_roll.
 
 ## Outputs
 

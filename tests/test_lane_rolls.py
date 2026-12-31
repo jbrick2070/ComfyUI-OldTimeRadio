@@ -350,6 +350,9 @@ def test_a_model_this_comfyui_is_too_old_for_is_not_drawn(monkeypatch):
     eligible, left_out = L.still_pool(NVIDIA)
     assert "moss_image" not in eligible and eligible
     assert left_out["moss_image"] == "Update ComfyUI"
+    # Ticking it on a Mac does not get it past the same refusal.
+    with pytest.raises(L.LaneRollError, match="Update ComfyUI"):
+        L._draw("still_model", L.still_pool(MAC), {}, random.Random, ("moss_image",))
 
 
 def test_a_mac_draws_only_lanes_that_list_metal():

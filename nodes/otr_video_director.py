@@ -436,7 +436,8 @@ class OTRVideoDirector:
                                "the image models to roll among (or type them, "
                                "separated by commas); none rolls among every "
                                "local model that can run on this machine, one "
-                               "is simply that model. Recorded at "
+                               "is simply that model. On a Mac, MOSS-Image is "
+                               "rolled only when you tick it. Recorded at "
                                "meta.still_model_roll.",
                     "otr_choices": list(_lane_roll_choices("still")),
                 }),

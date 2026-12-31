@@ -1412,10 +1412,10 @@
     {
       "workflows": "otr_mac24_*",
       "hardware": "Mac mini M6, 24 GB unified, Apple Silicon (MPS)",
-      "episodes": 3,
+      "episodes": 4,
       "date": "2026-12-31",
-      "scope": "otr_mac24_low exactly as shipped, three acts, and otr_mac24_still twice, one act; bank scifi_news_pro; Qwen4-35B-A3B through oMLX 0.8.6rc1 for both writer slots, Kokoro voices, Stable Audio 3. otr_mac24_video was started and stopped: one act made 132 shots at about 97 s each. otr_mac24_animatediff has not been run on 24 GB",
-      "evidence": "low: 397.7 s 1920x1080 h264 + aac, 1,065 words, 1155 s in ComfyUI, lowest free memory 7 %. still: 491.9 s, 1,055 words, SD 1.5 pictures, none black, 979 s in ComfyUI, lowest free memory 11 % (the first still episode, 757.8 s, had two black pictures: PBUG-20261231-03). All obs_publish OK, no traceback"
+      "scope": "otr_mac24_low exactly as shipped, three acts, and otr_mac24_still three times, one act, the last with MOSS-Image pictures; bank scifi_news_pro; Qwen4-35B-A3B through oMLX 0.8.6rc1 for both writer slots, Kokoro voices, Stable Audio 3. otr_mac24_video was started and stopped: one act made 132 shots at about 97 s each. otr_mac24_animatediff has not been run on 24 GB",
+      "evidence": "low: 397.7 s 1920x1080 h264 + aac, 1,065 words, 1155 s in ComfyUI, lowest free memory 7 %. still with MOSS-Image, as it ships: 563.4 s, 1,303 words, 34 pictures at 1472x832, about a minute each, none black, 3090 s in ComfyUI, lowest free memory 7 %. still with SD 1.5, before the switch: 491.9 s, 1,055 words, none black, 979 s in ComfyUI, lowest free memory 11 % (the first still episode, 757.8 s, had two black pictures: PBUG-20261231-03). All obs_publish OK, no traceback"
     }
   ],
   "measurements": [
