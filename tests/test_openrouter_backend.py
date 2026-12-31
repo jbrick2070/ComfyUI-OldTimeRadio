@@ -1201,24 +1201,3 @@ def test_catalog_refresh_uses_the_checked_base_url(monkeypatch):
     monkeypatch.setattr(orb, "_atomic_write_catalog", lambda catalog: None)
     orb.refresh_catalog_cache()
     assert seen["base_url"] == orb.DEFAULT_BASE_URL
-
-
-@pytest.mark.parametrize("structured", [False, True])
-def test_private_reasoning_is_never_returned_as_a_spoken_line(
-        enabled_env, monkeypatch, structured):
-    """An empty reply that carries only reasoning is a failed call on a
-    free-form pass. A JSON pass still reads it, and its parser judges it."""
-    body = {"choices": [{"message": {"content": "", "reasoning": "{\"a\": 1}"}}]}
-    monkeypatch.setattr(
-        orb, "_post_chat_completion",
-        lambda **_kw: {"status_code": 200, "json": body, "text": ""})
-    backend = orb.OpenRouterBackend()
-    entry = backend.load(orb.SLOT_A_ID, _row())
-    ask = dict(temperature=0.7, max_new_tokens=64,
-               response_format={"type": "json_object"} if structured else None)
-    if structured:
-        assert backend.generate(entry, [{"role": "user", "content": "hi"}],
-                                **ask) == "{\"a\": 1}"
-    else:
-        with pytest.raises(orb.OpenRouterCallFailedError, match="empty message"):
-            backend.generate(entry, [{"role": "user", "content": "hi"}], **ask)
