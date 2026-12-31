@@ -571,14 +571,15 @@ class LineCompositionFailedError(RuntimeError):
     Attributes:
         attempts: list of (raw_response, failure_reason) tuples
         request:  the LineRequest that was being processed
-        call_error: what the last request raised; None when the model answered it
+        call_error: what the last request raised, as text (the exception itself would
+            keep the failed call's tensors in memory); "" when the model answered it
     """
 
     def __init__(
         self,
         attempts: list[tuple[str, str]],
         request: LineRequest,
-        call_error: "Exception | None" = None,
+        call_error: str = "",
     ) -> None:
         self.attempts = attempts
         self.request = request
@@ -610,36 +611,33 @@ def _wait(seconds: float) -> None:
         time.sleep(0.5)
 
 
-def _was_away(creative_fn, *, temperature, writer: "str | None", speaker: str,
-              cause: Exception) -> bool:
-    """After a line whose request failed: was it the line, or is the writer gone?
+def _wait_for_the_writer(creative_fn, *, temperature, writer: "str | None",
+                         speaker: str, error: str) -> None:
+    """After a line whose request failed: return once the writer answers.
 
-    The writer is asked for one word. False: it answers, so only that line failed.
-    True: it did not answer at first and does now, so the line is worth asking for
-    again. A writer still silent after WRITER_WAIT_SECONDS raises WriterStoppedError."""
-    began, pause, asks = time.monotonic(), 5.0, 0
+    It is asked for one word, so a line it cannot do is not taken for a writer that is
+    gone. One still silent after WRITER_WAIT_SECONDS raises WriterStoppedError. The
+    wait is longer where a request itself takes longer than that to fail."""
+    began, pause = time.monotonic(), 5.0
     while True:
-        asks += 1
         try:
             # LLM slot: creative -- is the writer still there? The answer is not used.
             creative_fn([{"role": "user", "content": "Reply with one word: ready"}],
                         temperature=temperature, max_new_tokens=16)
         except Exception as exc:  # noqa: BLE001 -- any failure means no answer
-            cause = exc
+            error = f"{type(exc).__name__}: {exc}"
         else:
-            if asks > 1:
-                log.warning("[OTR_LineComposer] the writer answers again after %.0f s",
-                            time.monotonic() - began)
-            return asks > 1
+            log.warning("[OTR_LineComposer] the writer answers (after %.0f s); asking "
+                        "for the line once more", time.monotonic() - began)
+            return
         if time.monotonic() - began >= WRITER_WAIT_SECONDS:
             raise WriterStoppedError(
                 "The writer%s stopped answering while writing a line for %s, so this "
                 "episode was stopped and nothing was published. Check the writer and "
-                "queue it again. Its last error was: %s: %s" % (
-                    f" ({writer})" if writer else "", speaker,
-                    type(cause).__name__, str(cause)[:400])) from cause
-        log.warning("[OTR_LineComposer] the writer does not answer (%s: %s); asking "
-                    "again in %.0f s", type(cause).__name__, str(cause)[:200], pause)
+                "queue it again. Its last error was: %s" % (
+                    f" ({writer})" if writer else "", speaker, error[:400]))
+        log.warning("[OTR_LineComposer] the writer does not answer (%s); asking again "
+                    "in %.0f s", error[:200], pause)
         _wait(pause)
         pause = min(pause * 2, 20.0)
 
@@ -1114,7 +1112,7 @@ def compose_line_draft(
     # model turn to correct and nothing true to say about it.
     ask = messages
     cooled = False
-    call_error: "Exception | None" = None
+    call_error = ""
     for attempt_idx in range(max_attempts):
         if cooled:
             temperature = _STRUCTURAL_RETRY_TEMPERATURE
@@ -1148,9 +1146,9 @@ def compose_line_draft(
             reason = f"generate_fn raised: {type(exc).__name__}: {exc}"
             attempts.append(("", reason))
             log.warning("[OTR_LineComposer] %s", reason)
-            call_error = exc
+            call_error = f"{type(exc).__name__}: {exc}"
             continue
-        call_error = None
+        call_error = ""
 
         roster_names = set(req.allowed_people or ())
         roster_names.update((req.speaker, "ANNOUNCER"))
@@ -1192,11 +1190,11 @@ def compose_line(
 
     Raises LineCompositionFailedError when this one line cannot be had, and
     WriterStoppedError when the writer no longer answers at all."""
-    def _draft() -> str:
+    def _draft(attempts: int) -> str:
         return compose_line_draft(
             creative_fn=creative_fn,
             req=req,
-            max_attempts=max_attempts,
+            max_attempts=attempts,
             base_temperature=base_temperature,
             max_new_tokens_cap=max_new_tokens_cap,
             stop_strings=stop_strings,
@@ -1204,16 +1202,15 @@ def compose_line(
             source_bank_id=source_bank_id,
         )
 
-    cleaned = None
     try:
-        cleaned = _draft()
+        cleaned = _draft(max_attempts)
     except LineCompositionFailedError as exc:
-        if exc.call_error is None or not _was_away(
-                creative_fn, temperature=base_temperature, writer=creative_repo_id,
-                speaker=req.speaker, cause=exc.call_error):
+        if not exc.call_error:
             raise
-    if cleaned is None:
-        cleaned = _draft()
+        _wait_for_the_writer(
+            creative_fn, temperature=base_temperature, writer=creative_repo_id,
+            speaker=req.speaker, error=exc.call_error)
+        cleaned = _draft(1)
     compose_flags: tuple[str, ...] = ()
     validation_findings: tuple[dict, ...] = ()
 

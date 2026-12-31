@@ -5,6 +5,8 @@ episode went on to pictures and sound and was published with its lines missing."
 from __future__ import annotations
 
 import ast
+import gc
+import weakref
 from pathlib import Path
 
 import pytest
@@ -56,7 +58,6 @@ def test_a_dead_writer_stops_the_episode_and_says_why(clock):
     said = str(stopped.value)
     assert "some/writer" in said and "MARA" in said and "device lost" in said
     assert "nothing was published" in said
-    assert stopped.value.__cause__ is GONE
     # Not the error the script loop treats as one missing line.
     assert not isinstance(stopped.value, LC.LineCompositionFailedError)
     assert 60 <= clock[0] - 100 <= 90
@@ -69,10 +70,40 @@ def test_a_writer_that_comes_back_still_writes_the_line(clock):
 
 
 def test_one_line_the_writer_refuses_is_only_one_line(clock):
-    writer = _writer(GONE, GONE, "ready")
+    writer = _writer(GONE, GONE, "ready", GONE)
     with pytest.raises(LC.LineCompositionFailedError):
         _compose(writer)
-    assert len(writer.asked) == 3 and clock[0] == 100
+    assert len(writer.asked) == 4 and clock[0] == 100
+
+
+def test_a_drop_that_is_over_before_the_first_question_costs_no_line(clock):
+    assert _compose(_writer(GONE, GONE, "ready", LINE)).text == LINE
+    assert clock[0] == 100
+
+
+def test_a_failed_request_is_out_of_memory_before_the_next_one(clock):
+    """An error that is kept keeps the tensors of its call, and an out-of-memory
+    retry then has less room than the first try."""
+    class Tensors:
+        pass
+
+    made, alive = [], []
+
+    def creative_fn(messages, *, temperature, max_new_tokens, stop=None):
+        alive.append(sum(ref() is not None for ref in made))
+        tensors = Tensors()
+        made.append(weakref.ref(tensors))
+        if len(messages) == 1:
+            return "ready"
+        raise RuntimeError("out of memory")
+
+    gc.disable()
+    try:
+        with pytest.raises(LC.LineCompositionFailedError):
+            _compose(creative_fn)
+    finally:
+        gc.enable()
+    assert alive == [0, 0, 0, 0]
 
 
 def test_a_writer_that_answers_with_nothing_is_not_asked_whether_it_is_there(clock):
@@ -138,7 +169,14 @@ def test_the_script_loop_counts_its_missing_lines_and_checks_them():
     checks = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
               and getattr(n.func, "attr", "") == "stop_if_most_lines_are_missing"]
     assert len(checks) == 1
-    assert [a.id for a in checks[0].args if isinstance(a, ast.Name)] == ["_missing_lines"]
+    assert [ast.unparse(a) for a in checks[0].args[:2]] == [
+        "_missing_lines", "len(_spoken_lines)"]
+    # Right after the loop over the beats, on every path.
+    bodies = [n.body for n in ast.walk(tree) if isinstance(getattr(n, "body", None), list)]
+    here = next(b for b in bodies if any(
+        isinstance(s, ast.Expr) and s.value is checks[0] for s in b))
+    assert any(isinstance(s, ast.For) and ast.unparse(s.iter) == "enumerate(outline.beats)"
+               for s in here)
     counted = [n for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler)
                and any(isinstance(c, ast.Call) and getattr(c.func, "attr", "") == "append"
                        and getattr(c.func.value, "id", "") == "_missing_lines"
