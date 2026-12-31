@@ -375,18 +375,13 @@ class _Server:
 
 
 def _free_port() -> int:
-    """A loopback port this machine lets a program listen on, below the range Windows
-    hands out. Asked by listening on it for a moment: that sends nothing to another
-    program, and it also finds the ports Windows keeps for itself."""
+    """A port no program on this machine uses, below the range Windows hands out.
+    Read from the system's own list: another program is never sent anything."""
+    import psutil
+    used = {c.laddr.port for c in psutil.net_connections(kind="tcp") if c.laddr}
     for _ in range(50):
         port = random.randint(20_000, 45_000)
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            if os.name == "nt":
-                probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            try:
-                probe.bind(("127.0.0.1", port))
-            except OSError:
-                continue
+        if port not in used:
             return port
     raise SmallTideError("no free local port was found for the Qwen4 writer")
 

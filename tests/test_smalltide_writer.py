@@ -685,12 +685,10 @@ def test_a_start_released_during_the_file_check_leaves_the_card_alone(child, mon
 
 
 def test_a_port_another_program_holds_is_passed_over(monkeypatch):
-    with socket.socket() as other, socket.socket() as spare:
-        other.bind(("127.0.0.1", 0))         # held, and not even listening
-        spare.bind(("127.0.0.1", 0))
-        taken, free = other.getsockname()[1], spare.getsockname()[1]
-        spare.close()
-        ports = iter([taken, free])
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        with socket.create_server(("127.0.0.1", 0)) as spare:
+            free = spare.getsockname()[1]
+        ports = iter([other.getsockname()[1], free])
         monkeypatch.setattr(st.random, "randint", lambda _a, _b: next(ports))
         assert st._free_port() == free
 
