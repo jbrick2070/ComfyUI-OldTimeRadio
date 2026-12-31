@@ -71,9 +71,13 @@ def test_a_machine_that_cannot_run_it_is_told_why_and_downloads_nothing(
         mac.ensure_installed()
 
 
-def test_an_omlx_too_old_for_the_model_is_said_before_the_download(a_mac, monkeypatch):
+@pytest.mark.parametrize("model_is_here", [False, True])
+def test_an_omlx_too_old_for_the_model_is_said_first(a_mac, monkeypatch, model_is_here):
+    """Before the download, and also when there is nothing left to download."""
     monkeypatch.setattr(mac, "program_version", lambda path: (0, 8, 4))
     monkeypatch.setattr(install, "download", lambda *a, **k: pytest.fail("downloaded"))
+    if model_is_here:
+        _put(mac.home(), mac.SERVED_FILES + mac.LICENSE_FILES + mac.TOKENIZER_FILES)
     with pytest.raises(install.SmallTideInstallError, match="0.8.4.*0.8.5.*brew upgrade"):
         mac.ensure_installed()
 
@@ -96,9 +100,25 @@ def test_a_first_use_fetches_the_model_and_a_second_nothing(a_mac, monkeypatch):
     assert asked == [(len(files), a_mac)] and mac.on_disk()
 
 
-def test_a_copy_omlx_already_has_is_read_where_it_is(a_mac, tmp_path):
-    """Its owner should not download 23 GB twice. Only the tokenizer is missing then."""
-    theirs = tmp_path / "user" / ".omlx" / "models" / "any-name"
+def test_asking_omlx_its_version_shows_it_no_key(monkeypatch):
+    from nodes._otr_shared import proc
+    monkeypatch.setenv("HF_TOKEN", "a-secret")
+    seen = []
+
+    def run(argv, **kwargs):
+        seen.append(kwargs["env"])
+        return types.SimpleNamespace(stdout="omlx 0.8.6rc1")
+
+    monkeypatch.setattr(proc, "run", run)
+    assert mac.program_version("omlx") == (0, 8, 6)
+    assert "a-secret" not in seen[0].values()
+
+
+@pytest.mark.parametrize("where", ["any-name", mac.WEIGHTS_REPO])
+def test_a_copy_omlx_already_has_is_read_where_it_is(a_mac, tmp_path, where):
+    """Its owner should not download 23 GB twice. Only the tokenizer is missing then.
+    oMLX's own downloader keeps owner/model; a copy made by hand often has one name."""
+    theirs = tmp_path / "user" / ".omlx" / "models" / where
     _put(theirs, mac.SERVED_FILES)
     assert mac.weights_dir() == theirs
     missing = install._missing_files(mac._groups())
@@ -131,7 +151,7 @@ _CHILD = textwrap.dedent('''
             self._say(200, {"status": "healthy", "pid": os.getpid()})
         def do_POST(self):
             open("asked", "w").write(self.path)
-            if os.path.exists("too_big"): self._say(507, {"error": "does not fit"})
+            if os.path.exists("../too_big"): self._say(507, {"error": "does not fit"})
             else: self._say(200, {"status": "ok"})
     HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
 ''')
@@ -181,9 +201,8 @@ def test_it_is_ready_once_it_says_it_loaded_the_model(child, monkeypatch):
 
 
 def test_a_model_that_does_not_fit_is_said_and_nothing_stays(child):
-    base = mac._base_folder()
-    base.mkdir(parents=True)
-    (base / "too_big").touch()
+    mac._servers_folder().mkdir(parents=True)
+    (mac._servers_folder() / "too_big").touch()
     with pytest.raises(st.SmallTideError, match="could not load.*does not fit"):
         mac._OmlxServer().start()
     assert child[0].poll() is not None
@@ -202,18 +221,38 @@ def test_the_folder_it_serves_has_the_weights_the_tokenizer_and_no_code(child, t
     assert (mac.home() / "config.json").is_file()   # and never the files
 
 
-@pytest.mark.parametrize("parent, same, ended", [(1, True, True), (999, True, False),
-                                                 (1, False, False)])
-def test_only_an_orphan_of_ours_is_ended(monkeypatch, tmp_path, parent, same, ended):
+@pytest.mark.parametrize("parent, same, comfy_runs, ended, cleared", [
+    (1, True, False, True, True),           # its ComfyUI is gone: ended
+    (999, True, True, False, False),        # another ComfyUI is using it
+    (1, False, False, False, True),         # its number belongs to some other program now
+    (1, False, True, False, False),         # another ComfyUI, about to start its server
+])
+def test_only_an_orphan_of_ours_is_ended(
+        a_mac, monkeypatch, parent, same, comfy_runs, ended, cleared):
     killed = []
     process = types.SimpleNamespace(
         create_time=lambda: 100.0 if same else 500.0, ppid=lambda: parent,
         kill=lambda: killed.append(1), wait=lambda timeout: None)
     monkeypatch.setattr(psutil, "Process", lambda pid: process)
-    (tmp_path / "server.json").write_text('{"pid": 4242, "started": 100.0}')
-    mac.end_leftover(tmp_path)
-    assert bool(killed) is ended and not (tmp_path / "server.json").exists()
-    mac.end_leftover(tmp_path)                      # no note: nothing to do
+    monkeypatch.setattr(psutil, "pid_exists", lambda pid: comfy_runs)
+    theirs = mac._servers_folder() / "4141"
+    theirs.mkdir(parents=True)
+    (theirs / "server.json").write_text('{"pid": 4242, "started": 100.0}')
+    mac.end_leftovers()
+    assert bool(killed) is ended and theirs.exists() is not cleared
+
+
+def test_a_leftover_that_will_not_end_stays_noted(a_mac, monkeypatch):
+    def refuse():
+        raise psutil.AccessDenied(4242)
+
+    monkeypatch.setattr(psutil, "Process", lambda pid: types.SimpleNamespace(
+        create_time=lambda: 100.0, ppid=lambda: 1, kill=refuse))
+    theirs = mac._servers_folder() / "4141"
+    theirs.mkdir(parents=True)
+    (theirs / "server.json").write_text('{"pid": 4242, "started": 100.0}')
+    mac.end_leftovers()
+    assert (theirs / "server.json").exists()
 
 
 # --------------------------------------------------------------------------- #

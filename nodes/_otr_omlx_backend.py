@@ -136,12 +136,19 @@ def program() -> "Path | None":
     return None
 
 
+def _environment(**more) -> dict:
+    """What oMLX is told about this computer: no key or token of the user's."""
+    from ._otr_shared import env as otr_env
+    return dict({k: v for k, v in otr_env.snapshot().items()
+                 if k.upper() in shared._PASSED_ON}, **more)
+
+
 def program_version(path) -> tuple:
     """``(0, 8, 9)`` for "0.8.9", or ``()`` when it does not say."""
     from ._otr_shared import proc as otr_proc
     try:
         said = otr_proc.run([str(path), "--version"], capture_output=True, text=True,
-                            timeout=60)
+                            timeout=60, env=_environment())
     except (OSError, otr_proc.TimeoutExpired):
         return ()
     found = re.search(r"(\d+)\.(\d+)\.(\d+)", said.stdout or "")
@@ -177,13 +184,12 @@ def home() -> "Path | None":
 
 def weights_dir() -> "Path | None":
     """The folder holding the weights: a complete one in any LLM folder, one oMLX
-    downloaded for the user (its files are read, never changed), else :func:`home`."""
+    downloaded for the user (its files are read, never changed), else :func:`home`.
+    oMLX keeps a download as owner/model; one put there by hand is often just model."""
     name = WEIGHTS_REPO.split("/", 1)[1]
     places = [root / name for root in install._roots()]
-    try:
-        places += sorted(p for p in (Path.home() / ".omlx" / "models").iterdir())
-    except OSError:
-        pass
+    theirs = Path.home() / ".omlx" / "models"
+    places += sorted(theirs.glob("*")) + sorted(theirs.glob("*/*"))
     for place in places:
         if install._in_place(place, SERVED_FILES):
             return place
@@ -220,15 +226,15 @@ def ensure_installed(device="", *, cancel=None):  # noqa: ARG001 -- the shared c
     if home() is None:
         raise install.SmallTideInstallError(
             "ComfyUI has no LLM model folder to install the Qwen4 writer into")
-    missing = install._missing_files(_groups())
-    if not missing:
-        return
     version = program_version(program())
     if version and version < LEAST_VERSION:
         raise install.SmallTideInstallError(
             "this Mac has oMLX %s, and the Qwen4 writer needs %s or newer: update it (with "
             "Homebrew: brew upgrade omlx), then press Run again"
             % (".".join(map(str, version)), ".".join(map(str, LEAST_VERSION))))
+    missing = install._missing_files(_groups())
+    if not missing:
+        return
     install._check_disk(home(), sum(item[3] for item in missing))
     install.download(missing, home().parent, cancel=cancel)
 
@@ -237,9 +243,15 @@ def ensure_installed(device="", *, cancel=None):  # noqa: ARG001 -- the shared c
 # the server
 # --------------------------------------------------------------------------- #
 
-def _base_folder() -> Path:
-    """The server's own settings and log, apart from the user's ``~/.omlx``."""
+def _servers_folder() -> Path:
+    """Where the pack's servers keep their files, apart from the user's ``~/.omlx``."""
     return Path.home() / "Library" / "Caches" / "ComfyUI-OldTimeRadio" / "omlx"
+
+
+def _base_folder() -> Path:
+    """This ComfyUI's server: its settings, what it serves, its log and its number.
+    Two ComfyUIs can run on one Mac, and each has its own."""
+    return _servers_folder() / str(os.getpid())
 
 
 def prepare_base(base: Path) -> Path:
@@ -261,24 +273,43 @@ def prepare_base(base: Path) -> Path:
     return served
 
 
-def end_leftover(base: Path):
-    """End a server an earlier ComfyUI started and could not stop. A Mac has no way to
-    tie one program's life to another's, so its number is noted when it starts. Only
-    that very process is ended, and only when the ComfyUI that started it is gone."""
+def _noted_server(folder: Path):
+    """The running server ``folder`` belongs to, or None when it has ended."""
     import psutil
-    note = base / "server.json"
     try:
-        said = json.loads(note.read_text(encoding="utf-8"))
+        said = json.loads((folder / "server.json").read_text(encoding="utf-8"))
         process = psutil.Process(int(said["pid"]))
-        orphan = (abs(process.create_time() - float(said["started"])) < 1.0
-                  and process.ppid() <= 1)
-        if orphan:
-            log.info("[OTR.omlx] ending a server an earlier ComfyUI left running")
-            process.kill()
-            process.wait(timeout=20)
-    except (OSError, ValueError, KeyError, TypeError, psutil.Error):
-        pass
-    note.unlink(missing_ok=True)
+        same = abs(process.create_time() - float(said["started"])) < 1.0
+    except (OSError, ValueError, KeyError, TypeError, psutil.NoSuchProcess):
+        return None
+    return process if same else None
+
+
+def end_leftovers():
+    """End the servers earlier ComfyUIs started and could not stop, and clear up after
+    them. A Mac has no way to tie one program's life to another's, so a server's number
+    is noted when it starts. Only that very process is ended, and only when the ComfyUI
+    that started it is gone; one that still has its ComfyUI is left alone."""
+    import psutil
+    for folder in _servers_folder().glob("*"):
+        try:
+            process = _noted_server(folder)
+            if process is not None:
+                if process.ppid() > 1:
+                    continue
+                log.info("[OTR.omlx] ending a server an earlier ComfyUI left running")
+                process.kill()
+                process.wait(timeout=20)
+            elif folder.name != str(os.getpid()) and psutil.pid_exists(int(folder.name)):
+                continue                    # another ComfyUI, between two servers
+        except (ValueError, psutil.Error) as exc:
+            log.debug("[OTR.omlx] %s was left as it is: %s", folder.name, exc)
+            continue
+        try:
+            os.replace(folder / "otr-server.log", _servers_folder() / "previous.log")
+        except OSError:
+            pass
+        shutil.rmtree(folder, ignore_errors=True)       # links: the weights stay
 
 
 class _OmlxServer(shared._Server):
@@ -295,15 +326,14 @@ class _OmlxServer(shared._Server):
         self._load = None
 
     def _launch(self):
-        from ._otr_shared import env as otr_env
         from ._otr_shared import proc as otr_proc
 
         problem = host_problem()
         if problem:
             raise shared.SmallTideError(problem)
+        end_leftovers()
         base = _base_folder()
         base.mkdir(parents=True, exist_ok=True)
-        end_leftover(base)
         served = prepare_base(base)
         if self._stopped:
             raise shared.SmallTideError("the Qwen4 writer was released while it was starting")
@@ -312,13 +342,7 @@ class _OmlxServer(shared._Server):
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
         self._log_path = base / "otr-server.log"
-        try:
-            os.replace(self._log_path, self._log_path.with_suffix(".previous.log"))
-        except OSError:
-            pass
-        environment = {k: v for k, v in otr_env.snapshot().items()
-                       if k.upper() in shared._PASSED_ON}
-        environment.update(OMLX_BASE_PATH=str(base), HF_HUB_OFFLINE="1")
+        environment = _environment(OMLX_BASE_PATH=str(base), HF_HUB_OFFLINE="1")
         log.info("[OTR.omlx] starting on 127.0.0.1:%d with at most %d GB of memory",
                  self.port, MEMORY_LIMIT_GB)
         with self._lock:
