@@ -641,7 +641,7 @@ different proof.
 
 ## 2. CODE -- decided, in order
 
-### 0u. Qwen4-35B-A3B, the 16 GB NVIDIA writer -- code landed 2026-12-30; live proof open
+### 0u. Qwen4-35B-A3B, the 16 GB NVIDIA writer -- landed and proven 2026-12-30; three things open
 
 Operator: "Make Qwen4-35B-A3B the default writer for ALL NVIDIA 16 GB paths."
 Both slots of every `otr_16gb_*` workflow name `smalltide:qwen4-35b-a3b-nvfp4`, and
@@ -656,9 +656,13 @@ It has no schema enforcement and no token mask to reach, so
 asks again from there. A key the model misses three times is written for it; a value
 never is.
 
+**Proven:** `impunity_claim_20261230_185044` (`otr_16gb_low`, three acts, RTX 5080)
+in `otr/obs/`. Both slots were Qwen4, one start served the whole script, and the
+server was gone before the voices. It also found PBUG-20261230-01.
+
 **OWED:**
-1. A published episode through `otr/obs/`, then the catalog row's fit goes from
-   WARN to PASS.
+1. PBUG-20261230-01's fix has unit proof only: one leg on a source bank whose notes
+   Qwen4 finishes.
 2. Linux x86-64: SmallTide publishes no build, so an `otr_16gb_*` workflow stops
    there and asks for another writer.
 3. No comparison of its stories with the native 12B's has been made.

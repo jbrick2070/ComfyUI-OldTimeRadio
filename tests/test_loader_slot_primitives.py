@@ -240,7 +240,6 @@ def test_every_curated_local_row_is_pass_tier():
     # episode. It is measured on the 16 GB card (10.9 GiB, 118 tokens a second),
     # and that is a benchmark, not an episode.
     allowed_warn = {
-        catalog.QWEN4_LLM,
         catalog.QWEN_LLM,
         catalog.DEFAULT_LLM_NF4,
         "unsloth/Llama-3.2-3B-Instruct",

@@ -227,7 +227,7 @@ def build_media_archive_briefs(
     model_id: str = "",
     max_attempts: int = 3,
     base_temperature: float = 0.45,
-    max_new_tokens: int = 520,
+    max_new_tokens: int = _osp.INTERPRETER_MAX_NEW_TOKENS,
 ) -> MediaArchiveBriefs:
     """Run the media-archive source brain through the structured JSON ladder."""
     if max_attempts < 1:

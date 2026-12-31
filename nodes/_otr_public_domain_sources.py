@@ -680,7 +680,7 @@ def build_public_domain_briefs(
     model_id: str = "",
     max_attempts: int = 3,
     base_temperature: float = 0.35,
-    max_new_tokens: int = 520,
+    max_new_tokens: int = _osp.INTERPRETER_MAX_NEW_TOKENS,
 ) -> PublicDomainBriefs:
     """Run the public-domain source brain through the structured JSON ladder."""
     if max_attempts < 1:

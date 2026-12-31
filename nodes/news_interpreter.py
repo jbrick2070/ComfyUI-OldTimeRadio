@@ -369,7 +369,7 @@ def build_news_briefs(
     decoder_profile: str = DEFAULT_DECODER_PROFILE,
     max_attempts: int = 3,
     base_temperature: float = 0.7,
-    max_new_tokens: int = 400,
+    max_new_tokens: int = _osp.INTERPRETER_MAX_NEW_TOKENS,
 ) -> NewsBriefs:
     """End-to-end caller.
 

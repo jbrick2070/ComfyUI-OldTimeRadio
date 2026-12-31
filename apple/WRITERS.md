@@ -46,7 +46,7 @@ opens one int8 file from Comfy-Org and ComfyUI's own generate loop writes the
 script, so ComfyUI loads and unloads it like any other model -- no
 transformers, no bitsandbytes, no Quant choice. All of them fetch themselves the
 first time you press Run, with no token. Measured in canonical episodes, except
-Qwen4, which was measured on its own:
+Qwen4's figures, which were measured on their own:
 
 | writer | RTX 4060 8 GB | RTX 5080 16 GB | peak |
 |---|---|---|---|
@@ -182,6 +182,7 @@ checks every guess. Its thinking is off, like every writer here.
 |---|---|
 | Needs | Windows x64, an NVIDIA RTX 30 series or newer card with 16 GB, about 16 GB of free system memory, about 66 GB of disk |
 | Measured | RTX 5080 with 64 GB of system memory, 2026-12-30: 118 tokens a second, 10.9 GiB on the card, 11.6 GiB of system memory, 15 s to start |
+| In an episode | `otr_16gb_low`, three acts, published 2026-12-30: 17 lines, 968 words, 6.5 minutes of writing. Another program held 3 to 4 GB of the card for part of it; the writer gave memory back, ran slower and finished |
 | First use | Downloads 47.7 GB, then writes an 18.2 GB file of its own beside the model, once |
 
 **The pack downloads the program, runs it and stops it.** You install nothing.

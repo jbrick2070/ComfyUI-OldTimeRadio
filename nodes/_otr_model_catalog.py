@@ -537,10 +537,10 @@ CURATED_LLM_MODELS: tuple[CuratedModel, ...] = (
         repo_id=QWEN4_LLM,
         requires_auth=False,
         loader_backend="smalltide_http",
-        # WARN until a published episode proves it inside OTR. On its own it is
-        # measured (2026-12-30, RTX 5080, 64 GB of system memory): 10.9 GiB of
-        # video memory, 11.6 GiB of system memory, 118 tok/s, a 15 s start.
-        vram_fit_tier="WARN",
+        # PASS on proof: impunity_claim_20261230_185044 (otr_16gb_low, three acts,
+        # RTX 5080, 64 GB of system memory). On its own it measured 10.9 GiB of
+        # video memory, 11.6 GiB of system memory, 118 tok/s and a 15 s start.
+        vram_fit_tier="PASS",
         # The two model repositories, 47,710,773,520 bytes / 2**30. Disk, not
         # VRAM: most of the experts stay in system memory and on disk.
         approx_safetensors_gb=44.43,

@@ -40,6 +40,13 @@ import hashlib
 import re
 from typing import Any, Mapping
 
+#: Room for the source notes every interpreter asks for: three briefs, the terms
+#: and the cast, in one JSON object. A reply cut off is no JSON at all, so all three
+#: tries fail and the episode is written from the plain summary instead. It was 520
+#: (400 for news), and Qwen4 passed it on every try (2026-12-30, The Cask of
+#: Amontillado). A writer that says it in less stops by itself, as before.
+INTERPRETER_MAX_NEW_TOKENS: int = 2048
+
 # ---------------------------------------------------------------------------
 # typed errors (own hierarchy -- deliberately NOT StoryRoutingError subclasses:
 # routing errors are registry-load problems, payload errors are execution

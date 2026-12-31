@@ -1198,3 +1198,53 @@ def test_final_slot_telemetry_uses_source_interpreter_receipt(
         title_source="outline_fallback",
     )
     assert meta["gen_params_by_phase"]["news_interpreter"] == expected
+
+
+# ---------------------------------------------------------------------------
+# room for the notes
+# ---------------------------------------------------------------------------
+
+
+def _news(technical_fn):
+    from nodes import news_interpreter
+    return news_interpreter.build_news_briefs(
+        technical_fn=technical_fn, headline="Signal detected", seed=1,
+        full_text="A signal was detected at the county observatory. " * 20)
+
+
+def _from_payload(module, function):
+    def build(technical_fn):
+        payload = {"headline": "The Cask of Amontillado", "summary": "A revenge.",
+                   "full_text": "The thousand injuries of Fortunato. " * 20,
+                   "source": "Edgar Allan Poe", "date": "1846", "link": "",
+                   "seed_text": "The thousand injuries of Fortunato."}
+        return getattr(importlib.import_module("nodes." + module), function)(
+            technical_fn=technical_fn, payload=payload)
+    return build
+
+
+@pytest.mark.parametrize("build", [
+    _news,
+    _from_payload("_otr_public_domain_sources", "build_public_domain_briefs"),
+    _from_payload("_otr_shakespeare_sources", "build_shakespeare_briefs"),
+    _from_payload("_otr_media_archive_interpreter", "build_media_archive_briefs"),
+], ids=["news", "public_domain", "shakespeare", "media_archive"])
+def test_a_wordy_writer_can_finish_its_source_notes(build):
+    """Live, 2026-12-30: Qwen4's notes were cut off at 520 tokens on all three tries,
+    and the episode was written from the plain summary."""
+    notes = json.dumps({
+        "casting_brief": "Montresor, cold and urbane; Fortunato, proud and drunk. " * 20,
+        "script_brief": "Carnival at dusk, then the vaults, then the wall. " * 60,
+        "news_close_brief": "From The Cask of Amontillado, by Edgar Allan Poe.",
+        "key_terms": ["Amontillado", "catacombs"],
+        "character_names": ["Montresor", "Fortunato"],
+        "upstream_identity_names": []})
+    asked = []
+
+    def writer(messages, *, temperature, max_new_tokens):
+        asked.append(max_new_tokens)
+        return notes[: 4 * max_new_tokens]          # about four characters a token
+
+    brief = build(writer)
+    assert len(asked) == 1 and len(notes) > 4 * 520
+    assert brief.script_brief.startswith("Carnival at dusk")
