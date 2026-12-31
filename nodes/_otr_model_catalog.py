@@ -573,9 +573,9 @@ CURATED_LLM_MODELS: tuple[CuratedModel, ...] = (
         repo_id=QWEN4_MAC_LLM,
         requires_auth=False,
         loader_backend="omlx_http",
-        # WARN until an episode is proven on a Mac. On its own it measured 15 GB of
-        # memory and 40 to 45 tok/s on a 24 GB M6 Mac mini.
-        vram_fit_tier="WARN",
+        # PASS: a three-act episode was published on a 24 GB M6 Mac mini
+        # (2026-12-31). It measured 15 GB of memory and 40 to 45 tok/s there.
+        vram_fit_tier="PASS",
         # The weights, 23,680,867,223 bytes / 2**30. The 8.7 GB of n-gram tables in
         # them are read from the disk, never held in memory.
         approx_safetensors_gb=22.05,

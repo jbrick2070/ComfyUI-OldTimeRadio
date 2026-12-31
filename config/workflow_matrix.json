@@ -1395,6 +1395,14 @@
       "date": "2026-09-14",
       "scope": "otr_amd_still exactly as shipped, no graph edits; Ubuntu 24.04.4 in Docker, ROCm 7.2, PyTorch 2.9.1+rocm7.2.4, ComfyUI 0.35.1, pack 0b38424; an outside tester's box",
       "evidence": "apple/ROCM.md -- script, cast, voices, music, stills, captions, credits, muxed; clean pass, no traceback"
+    },
+    {
+      "workflows": "otr_mac24_*",
+      "hardware": "Mac mini M6, 24 GB unified, Apple Silicon (MPS)",
+      "episodes": 1,
+      "date": "2026-12-31",
+      "scope": "otr_mac24_low exactly as shipped, three acts, bank scifi_news_pro; Qwen4-35B-A3B through oMLX 0.8.6rc1 for both writer slots, Kokoro voices, Stable Audio 3; the still, video and animatediff graphs share the writer and have not been run on 24 GB",
+      "evidence": "397.7 s 1920x1080 h264 + aac, 1,065 words, 1155 s in ComfyUI, lowest free memory 7 %, obs_publish OK, no traceback"
     }
   ],
   "measurements": [
