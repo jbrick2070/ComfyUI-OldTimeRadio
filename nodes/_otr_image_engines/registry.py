@@ -191,7 +191,7 @@ CAPABILITIES = {
     # Qwen3-VL-4B int8 encoder (offloaded before sampling) + 0.25 GB Qwen-Image
     # VAE. Declared cuda only: unmeasured on a Mac (core can unpack int8 there, as
     # MOSS-Image does) and on cpu. Measured on the RTX 5080 16 GB with no
-    # out-of-memory at 1472x832. Needs ComfyUI core >= v0.26.0 (checked by the
+    # out-of-memory at 1472x832. Needs ComfyUI core >= v0.30.0 (checked by the
     # adapter's assert_usable and core_problem).
     "krea2_turbo": {"required_toolchain": None, "requires_sidecar": False,
         "device_backends": ["cuda"], "requires_vendor": None,

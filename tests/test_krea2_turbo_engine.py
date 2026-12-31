@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import sys
+import types
 
 import pytest
 
@@ -86,10 +88,13 @@ def test_a_fresh_install_fetches_exactly_these_three_files(no_krea_env):
 
 
 def test_a_graph_with_klein_too_fetches_the_shared_encoder_once(no_krea_env):
-    both = VA.planned_downloads({"krea2_turbo", "flux3_klein"})
-    assert both == set(_PINS) | VA.planned_downloads({"flux3_klein"})
-    assert ("text_encoders", "qwen3vl_4b_int8_convrot.safetensors") in (
-        VA.planned_downloads({"flux3_klein"}))
+    engines = {"krea2_turbo", "flux3_klein"}
+    # The request LIST, not planned_downloads' set: a set would hide a second fetch.
+    rows = [(r["category"], r["token"]) for r in VA.native_requests(
+        engines, folder_paths=VA._NothingInstalled, env={}, **VA._load_adapters(engines))]
+    assert rows.count(("text_encoders", "qwen3vl_4b_int8_convrot.safetensors")) == 1
+    assert len(rows) == len(set(rows))
+    assert set(rows) == set(_PINS) | VA.planned_downloads({"flux3_klein"})
 
 
 def test_every_fetched_file_is_pinned():
@@ -145,6 +150,28 @@ def test_env_overrides_reach_the_params(monkeypatch, no_krea_env):
     assert (p["width"], p["height"]) == (1024, 1024)
 
 
+def test_one_still_drops_the_encoder_and_keeps_the_model(monkeypatch, no_krea_env):
+    import numpy as np
+    from nodes._otr_video_engines import wrapper_bridge as WB
+    seen = {}
+
+    def run_graph(graph, classes, terminal=None, **kw):
+        seen.update(kw, graph=graph, terminal=terminal)
+        return ("latent images",)
+
+    monkeypatch.setattr(WB, "resolve_graph_classes", lambda table: dict(table))
+    monkeypatch.setattr(WB, "run_graph", run_graph)
+    monkeypatch.setattr(WB, "images_to_uint8",
+                        lambda images: np.zeros((1, 832, 1472, 3), dtype=np.uint8))
+    monkeypatch.setattr(WB, "reclaim_idle_models", lambda **kw: seen.update(kw))
+    still = K2.Krea2TurboEngine().render_image({"prompt": "a fox", "width": 1472, "height": 832})
+    assert still.shape == (832, 1472, 3)
+    assert seen["terminal"] == "decode"
+    assert seen["evict_after_use"] == {"clip"} and seen["keep"] == {"unet"}
+    assert {"clip", "unet"} <= set(seen["graph"])            # real node ids, not typos
+    assert seen["reason"] == "krea2_turbo post-decode"
+
+
 def test_snap_floors_and_rounds_to_16():
     assert [K2._snap(v) for v in (1, 832, 1472, 1015, 1017)] == [256, 832, 1472, 1008, 1024]
 
@@ -170,42 +197,65 @@ def test_unusable_until_the_model_is_installed(monkeypatch, no_krea_env):
     assert _engine().assert_usable({}, {"role": "character_image"}) == "krea2_turbo"
 
 
-def _core(types=("flux2", "krea2"), missing=()):
+def _core(clip_types=("flux2", "krea2"), missing=()):
     class Loader:
         @staticmethod
         def INPUT_TYPES():
-            return {"required": {"type": (list(types),)}}
+            return {"required": {"type": (list(clip_types),)}}
     names = ("CLIPLoader", "UNETLoader", "VAELoader", "CLIPTextEncode",
              "ConditioningZeroOut", "EmptyLatentImage", "KSampler", "VAEDecode")
     return {n: Loader if n == "CLIPLoader" else object for n in names if n not in missing}
 
 
-def test_the_core_probe_is_the_krea2_text_encoder_type():
+@pytest.mark.parametrize("version, refused", [
+    ((0, 26, 0), True),          # lists the krea2 type, cannot read int8 models at all
+    ((0, 29, 0), True),          # reads int8 models, not the encoder's int8 word table
+    ((0, 30, 0), False), ((0, 50, 0), False), ((1, 0, 0), False),
+    (None, False),               # a core that does not say is never refused for it
+])
+def test_the_core_version_decides(monkeypatch, version, refused):
+    monkeypatch.setattr(K2, "_core_version", lambda: version)
+    assert K2._core_problem(_core()) == (K2._CORE_UPDATE_MESSAGE if refused else None)
+
+
+@pytest.mark.parametrize("text, parsed", [
+    ("0.30.0", (0, 30, 0)), ("0.9.12", (0, 9, 12)), ("0.50.1rc1", (0, 50, 1)),
+    ("unknown", None)])
+def test_the_core_version_is_read_from_comfyui(monkeypatch, text, parsed):
+    module = types.ModuleType("comfyui_version")
+    module.__version__ = text
+    monkeypatch.setitem(sys.modules, "comfyui_version", module)
+    assert K2._core_version() == parsed
+
+
+def test_a_core_without_the_krea2_type_or_the_nodes_is_refused(monkeypatch):
+    monkeypatch.setattr(K2, "_core_version", lambda: None)
     assert K2._core_problem(_core()) is None
-    assert K2._core_problem(_core(types=("flux2",))) == K2._CORE_UPDATE_MESSAGE
+    assert K2._core_problem(_core(clip_types=("flux2",))) == K2._CORE_UPDATE_MESSAGE
     assert K2._core_problem(_core(missing=("ConditioningZeroOut",))) == K2._CORE_UPDATE_MESSAGE
     assert K2._core_problem({}) is None                       # no registry: never fail
-    assert "v0.26.0" in K2._CORE_UPDATE_MESSAGE
+    assert "v0.30.0" in K2._CORE_UPDATE_MESSAGE
 
 
 def test_an_old_core_is_refused_at_the_engine_too(monkeypatch, no_krea_env):
     monkeypatch.setattr(K2, "_installed_unets",
                         lambda: ["krea2_turbo_int8_convrot.safetensors"])
     monkeypatch.setattr(K2, "_core_problem", lambda mapping=None: K2._CORE_UPDATE_MESSAGE)
-    with pytest.raises(EngineUnusable, match="v0.26.0"):
+    with pytest.raises(EngineUnusable, match="v0.30.0"):
         _engine().assert_usable({}, {"role": "character_image"})
 
 
-@pytest.mark.parametrize("types, refused", [(("flux2",), True), (("flux2", "krea2"), False)])
-def test_the_queue_time_gate_speaks_before_any_download(monkeypatch, types, refused):
+@pytest.mark.parametrize("version, refused", [((0, 29, 0), True), ((0, 30, 0), False)])
+def test_the_queue_time_gate_speaks_before_any_download(monkeypatch, version, refused):
     from nodes._otr_video_engines import wrapper_bridge as WB
-    mapping = _core(types=types)
+    mapping = _core()
+    monkeypatch.setattr(K2, "_core_version", lambda: version)
     monkeypatch.setattr(WB, "node_class_mappings",
                         lambda m=None: m if m is not None else mapping)
     if not refused:
         VA._refuse_missing_node_packs({"krea2_turbo"})
         return
-    with pytest.raises(VA.VisualAssetError, match="v0.26.0") as err:
+    with pytest.raises(VA.VisualAssetError, match="v0.30.0") as err:
         VA._refuse_missing_node_packs({"krea2_turbo"})
     assert "image engine 'krea2_turbo'" in str(err.value)
     assert "Nothing was downloaded" in str(err.value)

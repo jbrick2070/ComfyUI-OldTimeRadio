@@ -145,7 +145,7 @@ except Exception:  # noqa: BLE001
 # Krea 2 Turbo (LOCAL weights, 2026-12-31) -- OPT-IN (default_roles=()).
 # commercial_clean=False (Krea 2 Community License: commercial use only under US$1M
 # a year; apple/KREA2_LICENSE_ATTESTATION.md). Text-to-image only. Needs ComfyUI
-# >= v0.26.0. Greyed by assert_usable until the diffusion model is installed. Not
+# >= v0.30.0. Greyed by assert_usable until the diffusion model is installed. Not
 # the partner-API `cloud_krea_2_turbo` below. Own guard.
 try:  # pragma: no cover - trivial guard
     from . import krea2_turbo as _krea2_turbo  # noqa: F401

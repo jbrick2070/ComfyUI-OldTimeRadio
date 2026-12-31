@@ -1,10 +1,15 @@
 """Krea 2 Turbo image adapter -- an OPT-IN local still engine (in-process).
 
 Krea's distilled text-to-image model (released 2026-06-22). It runs on stock
-ComfyUI CORE (>= v0.26.0, commit 2a610155 "feat: Support Krea2 (#14589)", which
-added the ``krea2`` CLIPLoader type), so it is an ordinary ``wrapper_bridge``
-split-file graph like ``moss_image``: UNETLoader -> KSampler -> VAEDecode, with
-the Qwen3-VL-4B text encoder and the Qwen-Image VAE.
+ComfyUI CORE (>= v0.30.0), so it is an ordinary ``wrapper_bridge`` split-file
+graph like ``moss_image``: UNETLoader -> KSampler -> VAEDecode, with the
+Qwen3-VL-4B text encoder and the Qwen-Image VAE.
+
+THREE core changes set that floor, and the last one decides it: the ``krea2``
+CLIPLoader type (v0.26.0, commit 2a610155 "feat: Support Krea2 (#14589)"), int8
+model files at all (v0.27.0, commit 1a510f04), and int8 ConvRot EMBEDDING tables,
+which this text encoder file has (v0.30.0, commit 3d41e3ea "Support int8 convrot
+embedding lookup (#15035)").
 
 NOT the cloud engine of the same name: ``cloud_krea_2_turbo`` paints through a
 paid partner API; this one runs the downloaded weights on the user's own card.
@@ -34,6 +39,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 
 from .registry import register, EngineUnusable, EngineUsabilityReason
 from .._otr_shared.role_compat import ROLES
@@ -56,12 +62,14 @@ _DEFAULT_CLIP = "qwen3vl_4b_int8_convrot.safetensors"
 _DEFAULT_VAE = "qwen_image_vae.safetensors"
 _CLIP_TYPE = "krea2"
 
-#: Stock ComfyUI node classes the graph needs. None of them is new: the version
-#: test is the ``krea2`` entry in CLIPLoader's own type list (``_core_problem``).
+#: Stock ComfyUI node classes the graph needs. None of them is new, and nor is the
+#: ``krea2`` CLIPLoader type enough on its own: v0.26.0 to v0.29.x list it and still
+#: cannot read the int8 text encoder. The core's version number is the test.
 _REQUIRED_CORE_NODES = ("CLIPLoader", "ConditioningZeroOut", "EmptyLatentImage")
+_CORE_FLOOR = (0, 30, 0)
 _CORE_UPDATE_MESSAGE = (
-    "Update ComfyUI to v0.26.0 or newer: krea2_turbo needs the CLIPLoader type "
-    "'krea2', which this version does not have")
+    "Update ComfyUI to v0.30.0 or newer: krea2_turbo's model and text encoder are "
+    "int8 files that this version cannot read")
 
 _CANVAS_MULTIPLE = 16           # the VAE's 8 times the model's 2-pixel patch
 _CANVAS_FLOOR = 256
@@ -133,6 +141,17 @@ def _role_of(profile) -> str:
     return str(getattr(profile, "role", "") or "")
 
 
+def _core_version():
+    """The running ComfyUI's version as ``(major, minor, patch)``, or ``None`` when
+    it does not say (``comfyui_version`` is ComfyUI's own top-level module)."""
+    try:
+        import comfyui_version
+        found = re.match(r"(\d+)\.(\d+)\.(\d+)", str(comfyui_version.__version__))
+    except Exception:  # noqa: BLE001
+        return None
+    return tuple(int(part) for part in found.groups()) if found else None
+
+
 def _core_problem(mapping=None):
     """The reason this ComfyUI core cannot run Krea 2, or ``None``.
 
@@ -149,6 +168,9 @@ def _core_problem(mapping=None):
     if not mapping:
         return None
     if not all(n in mapping for n in _REQUIRED_CORE_NODES):
+        return _CORE_UPDATE_MESSAGE
+    version = _core_version()
+    if version is not None and version < _CORE_FLOOR:
         return _CORE_UPDATE_MESSAGE
     try:
         types = mapping["CLIPLoader"].INPUT_TYPES()["required"]["type"][0]
@@ -277,7 +299,7 @@ class Krea2TurboEngine:
 
     def assert_usable(self, host_caps, profile, request_template=None):  # noqa: ARG002
         """Fail closed until the diffusion model is INSTALLED and the running
-        ComfyUI core can load Krea 2 (>= v0.26.0)."""
+        ComfyUI core can load Krea 2 (>= v0.30.0)."""
         problem = _core_problem()
         if problem:
             raise EngineUnusable(
