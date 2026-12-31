@@ -753,3 +753,25 @@ def test_error_snippet_reads_comfy_top_level_message():
         "text": '{"message":"Invalid Comfy API key"}',
     })
     assert snippet == "Invalid Comfy API key"
+
+
+@pytest.mark.parametrize("structured", [False, True])
+def test_private_reasoning_is_never_returned_as_a_spoken_line(
+        comfy_on, monkeypatch, structured):
+    """An empty reply that carries only reasoning is a failed call on a
+    free-form pass. A JSON pass still reads it, and its parser judges it."""
+    body = {"choices": [{"message": {"content": "", "reasoning": "{\"a\": 1}"}}]}
+    monkeypatch.setattr(
+        occ, "_post_comfy_chat_completion",
+        lambda **_kw: {"status_code": 200, "json": body, "text": ""})
+    occ.set_auth(api_key="key-abc")
+    backend = occ.ComfyCreditsBackend()
+    entry = backend.load(occ.SLOT_A_ID, types.SimpleNamespace(context_window=8192))
+    ask = dict(temperature=0.7, max_new_tokens=64,
+               response_format={"type": "json_object"} if structured else None)
+    if structured:
+        assert backend.generate(entry, [{"role": "user", "content": "hi"}],
+                                **ask) == "{\"a\": 1}"
+    else:
+        with pytest.raises(occ.ComfyCreditsCallFailedError, match="empty message"):
+            backend.generate(entry, [{"role": "user", "content": "hi"}], **ask)

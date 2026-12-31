@@ -2104,12 +2104,18 @@ class EpisodeAssembler:
                             segments, opening_theme_audio is not None,
                             xfade_samples)
                         _shift_s = float(_shift_samples) / float(sample_rate)
+                        _shift_known = True
                     except Exception:
                         _shift_s = 0.0
+                        _shift_known = False
 
                     _shifted_lines = 0
                     _shifted_clips = 0
-                    if _shift_s > 0.0:
+                    # A zero shift is promoted too: with no opening theme the
+                    # scene IS the master timeline, and a row left in
+                    # scene_audio space stopped the foley mix after every
+                    # clip had rendered.
+                    if _shift_known:
                         for _ln in (_led.get("lines") or []):
                             # Only shift entries that are in
                             # scene-audio space (set by SceneSequencer

@@ -761,6 +761,7 @@ class ComfyCreditsBackend:
                 self._account_usage(slug, result.get("json") or {})
                 return self._extract_text(
                     result, slug=slug,
+                    structured=payload.get("response_format") is not None,
                     fail_on_output_limit=fail_on_output_limit,
                 )
 
@@ -802,7 +803,8 @@ class ComfyCreditsBackend:
 
     @staticmethod
     def _extract_text(
-        result: dict, *, slug: str, fail_on_output_limit: bool = False,
+        result: dict, *, slug: str, structured: bool = False,
+        fail_on_output_limit: bool = False,
     ) -> str:
         body = result.get("json") or {}
         if otr_env.get("OTR_COMFY_DEBUG_RAW") == "1":
@@ -831,7 +833,10 @@ class ComfyCreditsBackend:
                 p.get("text", "") for p in content
                 if isinstance(p, dict) and p.get("type") in (None, "text")
             )
-        if (not isinstance(content, str) or not content) and message.get("reasoning"):
+        # Only where the reply is parsed as JSON: anywhere else the model's
+        # private reasoning would be spoken as a character's line.
+        if (structured and (not isinstance(content, str) or not content)
+                and message.get("reasoning")):
             content = str(message.get("reasoning"))
         if not isinstance(content, str) or not content:
             raise ComfyCreditsCallFailedError(

@@ -114,6 +114,7 @@ default is what the project develops against.
 
 ## Turning it off
 
-Unset the variable and restart. The dropdowns go back to their `(enable ...)`
-placeholders and the local writer takes over again. Nothing else in the graph
-needs changing.
+Unset the variable, restart, and pick a local writer in both writer dropdowns.
+The slot dropdowns go back to their `(enable ...)` placeholders on their own, but
+a saved workflow keeps the writer you picked: left on an `openrouter:` entry with
+no key, the run stops and says so. It never swaps in another writer for you.

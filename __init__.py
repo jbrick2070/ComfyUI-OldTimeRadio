@@ -507,14 +507,18 @@ if _otr_dup is None:
 # locales/en/main.json maps BOTH folder names -- comfyui-old-time-radio from the
 # Manager, ComfyUI-OldTimeRadio from a git clone -- to "Old-Time Radio", which
 # is what the frontend shows (seen live on 1.52.7, 2026-09-26).
+# A Mac is sent to its own workflow: the canonical's writer runs on the CPU
+# there, at about one token a second (apple/MAC_LESSONS_LEARNED.md).
 if _otr_dup is None:
+    _otr_first = ("otr_mac16_low" if sys.platform == "darwin"
+                  else "otr_canonical")
     print("[OldTimeRadio] Load the show:  Workflow > Browse Templates > "
-          "Extensions > Old-Time Radio > otr_canonical  (runs on any "
-          "machine -- pick it, then press Run; the other entries there are "
-          "the same show preset for a specific card, listed in "
-          "apple/MACHINES.md) -- or drag workflows/otr_canonical.json onto the "
-          "canvas. Nothing needs changing: it resolves your device at run "
-          "time. The finished episode lands in <output>/otr/obs/.")
+          "Extensions > Old-Time Radio > %s  (pick it, then press Run; the "
+          "other entries there are the same show preset for a specific "
+          "machine, listed in apple/MACHINES.md) -- or drag "
+          "workflows/%s.json onto the canvas. Nothing needs changing: it "
+          "resolves your device at run time. The finished episode lands in "
+          "<output>/otr/obs/." % (_otr_first, _otr_first))
     # AnimateDiff-Evolved's red "No motion models found" at every boot until
     # the first AnimateDiff run is expected; say so (2026-09-27). A note only:
     # any failure here is silent, and nothing is downloaded at boot.

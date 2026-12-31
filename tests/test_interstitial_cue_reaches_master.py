@@ -177,6 +177,17 @@ def test_the_mix_never_writes_into_the_upstream_scene_tensor(tmp_path,
     assert got["window_rms"] > 0.05
 
 
+def test_with_no_opening_theme_the_lines_are_still_on_the_master_timeline(
+        tmp_path, monkeypatch):
+    """The foley mix refuses a row still marked scene_audio. With no opening
+    theme the shift is zero, and the rows used to keep that mark."""
+    got = _assemble(tmp_path, monkeypatch, themes=False, policy=FOLEY_POLICY)
+    lines = {ln["line_id"]: ln for ln in got["ledger"]["lines"]}
+    for line_id, start in (("b001", 0.0), ("b003", GAP_START_S + GAP_S)):
+        assert lines[line_id]["start_s_space"] == "master_mix"
+        assert lines[line_id]["start_s"] == pytest.approx(start)
+
+
 def test_the_foley_route_provisional_master_carries_the_cue(tmp_path,
                                                             monkeypatch):
     got = _assemble(tmp_path, monkeypatch, policy=FOLEY_POLICY)

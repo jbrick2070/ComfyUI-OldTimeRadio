@@ -67,8 +67,9 @@ proven on that hardware. Qwen is the writer every Mac episode used, and the AMD
 workflow ships it too -- though [MACHINES.md](MACHINES.md) marks this writer's
 AMD cell `?`, because the Radeon tester's artifacts attest the engines that emit
 their own ids, not the model that wrote the script. On a Mac, open an
-`otr_mac16_*` workflow rather than the canonical: the canonical now ships the
-ComfyUI-native writer, which nobody has run on Apple Silicon yet.
+`otr_mac16_*` workflow rather than the canonical: the canonical ships the
+ComfyUI-native writer, which on Apple Silicon runs on the CPU at about one token a
+second (measured on an M6), where Qwen reaches about seven.
 
 The earlier NVIDIA picks -- Qwen3.5-4B on 8 GB, `gemma-4-12b-it` (NF4) on
 16 GB, `Qwen/Qwen3.8-27B` on 24 GB -- all stay in the dropdown, unchanged.
@@ -97,8 +98,9 @@ headroom for a larger creative one.
 ## The list you see
 
 This is the advertised list, exactly as the dropdown spells it. You can still
-pick any of them -- the ComfyUI-native Gemma 4 E2B is what every NVIDIA
-workflow *ships*, and Qwen 3.5 4B is what the Mac and AMD workflows ship.
+pick any of them. What the workflows *ship*: the ComfyUI-native Gemma 4 E2B on
+8 GB NVIDIA and in the canonical, Qwen4-35B-A3B on 16 GB NVIDIA, the
+ComfyUI-native Gemma 4 12B on 24 GB, and Qwen 3.5 4B on Mac and AMD.
 
 | What the dropdown says | Download | Fits | Licence | Worth knowing |
 |---|---|---|---|---|
@@ -116,9 +118,11 @@ workflow *ships*, and Qwen 3.5 4B is what the Mac and AMD workflows ship.
 
 Every local row downloads itself; none needs a Hugging Face login. (The one gated writer, `google/gemma-2-2b-it`, was removed on 2026-11-20: no gated models.)
 
-If your dropdown also shows `openrouter:`, `comfy:` or `google_api:` entries,
-those are the optional paid cloud writers -- see [CLOUD.md](CLOUD.md). They are
-absent unless you set a key yourself.
+The `openrouter:`, `comfy:` and `google_api:` entries are the optional paid cloud
+writers -- see [CLOUD.md](CLOUD.md). They are always listed, and each one needs
+your own key or Comfy login before it will run. One thing to know: once you set an
+OpenRouter key, a writer node you add yourself starts on `openrouter:slot-a`,
+which is paid. Saved workflows keep the writer they were saved with.
 
 ---
 
@@ -165,7 +169,8 @@ Mac workflow even though the dropdown still lists it.
 
 **On a Mac, use the Mac workflows' writer.** `Qwen/Qwen3.5-4B` is what the Mac
 workflows ship with and what every episode published on an M4 used. The
-canonical's ComfyUI-native writer has not been run on a Mac yet.
+canonical's ComfyUI-native writer does run on a Mac, on the CPU, at about one
+token a second.
 
 ---
 

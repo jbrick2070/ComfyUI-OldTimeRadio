@@ -10,11 +10,11 @@ shows.
 ## Open the workflow
 
 **Workflow → Browse Templates → Extensions → Old-Time Radio**.
-Start with **`otr_canonical`**. That is the canonical workflow, and it is the
-one to start with on any machine: it names no vendor anywhere and resolves your
-GPU at run time, so the same file is correct on NVIDIA, on Apple Silicon and on
-CPU. (Dragging `workflows/otr_canonical.json` onto the canvas loads the same
-file.)
+Start with **`otr_canonical`**. That is the canonical workflow: it names no
+vendor anywhere and resolves your GPU at run time, so the same file is correct on
+NVIDIA, on Apple Silicon and on CPU. **On a Mac, start with `otr_mac16_low`
+instead**: the canonical's writer runs on the CPU there and is very slow.
+(Dragging `workflows/otr_canonical.json` onto the canvas loads the same file.)
 
 If you would rather have a workflow pre-set for your hardware, the other entries in
 the same list are exactly that -- the canonical with its dropdowns set for one

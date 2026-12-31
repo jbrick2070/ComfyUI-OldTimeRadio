@@ -74,7 +74,9 @@ MACHINES = (
     {"key": "nv8", "label": "8 GB NVIDIA", "workflow": "otr_8gb_video",
      "blurb": "RTX 4060 / 3070 / 2080 class"},
     {"key": "nv16", "label": "16 GB+ NVIDIA", "workflow": "otr_16gb_video",
-     "blurb": "RTX 5080 / 4080 / 3090 class"},
+     "blurb": "RTX 5080 / 4080 / 3090 class. On Linux also pick "
+              "`comfy_native:gemma4-12b-int8-convrot` in both writer dropdowns: "
+              "the writer this one ships needs Windows and an RTX 30 series card or newer"},
     {"key": "mac16", "label": "Mac 16 GB", "workflow": "otr_mac16_video",
      "blurb": "Apple Silicon, unified memory"},
     {"key": "amd", "label": "AMD ROCm", "workflow": "otr_amd_still",
@@ -1030,7 +1032,9 @@ def render_apple(rows: list) -> str:
              "anywhere and resolves your device at run time, it is the "
              "otr_canonical entry in Browse Templates, and it fetches no video or "
              "image weights -- "
-             "which is why every machine below can run it. The per-machine "
+             "which is why every machine below can run it. The one exception "
+             "is a Mac: start with `workflows/otr_mac16_low.json`, because the "
+             "canonical's writer runs on the CPU there and is very slow. The per-machine "
              "rows are a STEP UP once that has worked: each one is the canonical "
              "with its dropdowns pinned to heavier lanes, so the first queue on "
              "one of them downloads whatever those lanes need.\n\n")

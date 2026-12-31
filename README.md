@@ -230,7 +230,8 @@ with them) so the default voice is ready before you ever queue -- if the console
 pauses on `[OldTimeRadio]` lines, that is what it is doing.
 
 **Load the show.** **Workflow → Browse Templates → Extensions → Old-Time
-Radio**. Open **`otr_canonical`** and press **Run** -- it runs on any machine. (The other entries are the same show preset
+Radio**. Open **`otr_canonical`** and press **Run** -- it runs on any machine. On a Mac open **`otr_mac16_low`**
+instead: the canonical's writer is very slow there. (The other entries are the same show preset
 for one machine each; see [A workflow pre-set for your
 machine](#a-workflow-pre-set-for-your-machine).) (If the gallery lists it but opening it fails, drag
 `custom_nodes/ComfyUI-OldTimeRadio/workflows/otr_canonical.json` onto the canvas

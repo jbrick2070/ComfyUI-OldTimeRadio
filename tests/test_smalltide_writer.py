@@ -815,6 +815,41 @@ def test_only_what_is_missing_is_fetched(small):
     assert small.fetched == ["config.json"]
 
 
+def test_a_failed_program_download_says_what_to_do(small, monkeypatch):
+    def offline(url, dst, hash_prefix=None, progress=True):
+        raise OSError("getaddrinfo failed")
+
+    monkeypatch.setattr("torch.hub.download_url_to_file", offline)
+    with pytest.raises(install.SmallTideInstallError,
+                       match="getaddrinfo failed.*internet connection"):
+        install.ensure_installed("cuda")
+
+
+@pytest.mark.parametrize("cancelled", [True, False])
+def test_a_program_download_that_stops_does_not_hold_the_queue(
+        small, monkeypatch, cancelled):
+    """torch's downloader has no timeout and never looks at Cancel."""
+    line_is_dead = threading.Event()
+
+    def stalled(url, dst, hash_prefix=None, progress=True):
+        Path(dst).write_bytes(b"half")
+        line_is_dead.wait(30)
+
+    def cancel():
+        if cancelled and (small.root / "smalltide-runtime" / ".download").is_dir():
+            raise KeyboardInterrupt("the run was cancelled")
+
+    monkeypatch.setattr("torch.hub.download_url_to_file", stalled)
+    monkeypatch.setattr(install, "_DOWNLOAD_STALL_S", 30.0 if cancelled else 0.5)
+    try:
+        with pytest.raises(KeyboardInterrupt if cancelled
+                           else install.SmallTideInstallError,
+                           match="cancelled" if cancelled else "stopped sending"):
+            install.ensure_installed("cuda", cancel=cancel)
+    finally:
+        line_is_dead.set()
+
+
 def test_a_file_of_the_wrong_size_is_reported_and_left_alone(small):
     install.ensure_installed("cuda")
     path = small.root / "Qwen4-35B-A3B-NVFP4" / "config.json"

@@ -1496,6 +1496,7 @@ class OpenRouterBackend:
                     )
                 return self._extract_text(
                     result, slug=slug,
+                    structured=payload.get("response_format") is not None,
                     fail_on_output_limit=fail_on_output_limit,
                     receipt_out=receipt_out,
                 )
@@ -1574,7 +1575,8 @@ class OpenRouterBackend:
 
     @staticmethod
     def _extract_text(
-        result: dict, *, slug: str, fail_on_output_limit: bool = False,
+        result: dict, *, slug: str, structured: bool = False,
+        fail_on_output_limit: bool = False,
         receipt_out: dict | None = None,
     ) -> str:
         body = result.get("json") or {}
@@ -1595,13 +1597,15 @@ class OpenRouterBackend:
         # Defect D: content may be a list of typed parts (Anthropic-style
         # content blocks); join their text. Some reasoning models also put
         # the answer only in `reasoning` when `content` is empty -- fall
-        # back to that rather than aborting silently.
+        # back to that where the reply is parsed as JSON. Anywhere else the
+        # private reasoning would be spoken as a character's line.
         if isinstance(content, list):
             content = "".join(
                 p.get("text", "") for p in content
                 if isinstance(p, dict) and p.get("type") in (None, "text")
             )
-        if (not isinstance(content, str) or not content) and message.get("reasoning"):
+        if (structured and (not isinstance(content, str) or not content)
+                and message.get("reasoning")):
             content = str(message.get("reasoning"))
         # Strip thinking-mode reasoning scaffolding (<think>...</think>,
         # harmony channels) so the writer's structured passes parse clean

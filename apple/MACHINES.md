@@ -6,13 +6,13 @@ Three questions, in the order people ask them.
 
 ## Which workflow do I open?
 
-**On a first run, open the canonical.** It names no vendor anywhere and resolves your device at run time, it is the otr_canonical entry in Browse Templates, and it fetches no video or image weights -- which is why every machine below can run it. The per-machine rows are a STEP UP once that has worked: each one is the canonical with its dropdowns pinned to heavier lanes, so the first queue on one of them downloads whatever those lanes need.
+**On a first run, open the canonical.** It names no vendor anywhere and resolves your device at run time, it is the otr_canonical entry in Browse Templates, and it fetches no video or image weights -- which is why every machine below can run it. The one exception is a Mac: start with `workflows/otr_mac16_low.json`, because the canonical's writer runs on the CPU there and is very slow. The per-machine rows are a STEP UP once that has worked: each one is the canonical with its dropdowns pinned to heavier lanes, so the first queue on one of them downloads whatever those lanes need.
 
 | Your machine | Open this | Also install |
 |---|---|---|
 | Anything, to start | `workflows/otr_canonical.json` (Workflow &rarr; Browse Templates &rarr; Extensions &rarr; Old-Time Radio) | nothing |
 | 8 GB NVIDIA -- RTX 4060 / 3070 / 2080 class | `workflows/otr_8gb_video.json` | nothing |
-| 16 GB+ NVIDIA -- RTX 5080 / 4080 / 3090 class | `workflows/otr_16gb_video.json` | nothing |
+| 16 GB+ NVIDIA -- RTX 5080 / 4080 / 3090 class. On Linux also pick `comfy_native:gemma4-12b-int8-convrot` in both writer dropdowns: the writer this one ships needs Windows and an RTX 30 series card or newer | `workflows/otr_16gb_video.json` | nothing |
 | Mac 16 GB -- Apple Silicon, unified memory | `workflows/otr_mac16_video.json` | nothing |
 | AMD ROCm -- Windows or Linux -- and read "What the words mean" at the foot of this page before trusting any AMD cell | `workflows/otr_amd_still.json` | nothing |
 | CPU only -- no GPU at all | `workflows/otr_cloud_low.json` | nothing |

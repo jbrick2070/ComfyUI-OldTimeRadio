@@ -9,7 +9,7 @@ You never need all the weights in this workflow. One workflow ships; the dropdow
 | column | machine | reproduce with |
 |---|---|---|
 | 8 GB NVIDIA | RTX 4060 / 3070 / 2080 class | `workflows/otr_8gb_video.json` |
-| 16 GB+ NVIDIA | RTX 5080 / 4080 / 3090 class | `workflows/otr_16gb_video.json` |
+| 16 GB+ NVIDIA | RTX 5080 / 4080 / 3090 class. On Linux also pick `comfy_native:gemma4-12b-int8-convrot` in both writer dropdowns: the writer this one ships needs Windows and an RTX 30 series card or newer | `workflows/otr_16gb_video.json` |
 | Mac 16 GB | Apple Silicon, unified memory | `workflows/otr_mac16_video.json` |
 | AMD ROCm | Windows or Linux -- and read "What the words mean" at the foot of this page before trusting any AMD cell | `workflows/otr_amd_still.json` |
 | CPU only | no GPU at all | `workflows/otr_cloud_low.json` |

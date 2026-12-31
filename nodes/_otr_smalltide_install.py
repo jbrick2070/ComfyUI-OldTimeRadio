@@ -28,6 +28,7 @@ import os
 import platform
 import shutil
 import sys
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -148,6 +149,7 @@ EXPERT_PACK_BYTES = 18_161_504_256
 DOWNLOAD_BYTES = (RUNTIME_ZIP["size"] + sum(f[1] for f in MODEL_FILES)
                   + sum(f[1] for f in DRAFT_FILES))
 _DISK_MARGIN_BYTES = 2 * 1024 ** 3
+_DOWNLOAD_STALL_S = 60.0
 
 
 class SmallTideInstallError(RuntimeError):
@@ -412,6 +414,60 @@ def _unpack_runtime(archive: Path, target: Path):
         shutil.rmtree(partial, ignore_errors=True)
 
 
+def _bytes_in(folder: Path) -> int:
+    total = 0
+    for path in folder.iterdir():
+        try:
+            total += path.stat().st_size
+        except OSError:                     # renamed between the two calls
+            pass
+    return total
+
+
+def _fetch_runtime(staging: Path, cancel):
+    """torch's downloader, watched. It takes no timeout and never looks at Cancel, so
+    it runs on its own thread and this one stops waiting on a Cancel or a dead line."""
+    def fetch(spec, metadata, progress=None):  # noqa: ARG001
+        from torch.hub import download_url_to_file
+        from ._otr_visual_asset_download import _check_cancel
+        staging.mkdir(parents=True, exist_ok=True)
+        path = staging / spec["filename"]
+        outcome = []
+
+        def transfer():
+            try:
+                download_url_to_file(RUNTIME_ZIP["url"], str(path),
+                                     hash_prefix=metadata["sha256"], progress=False)
+                outcome.append(None)
+            except BaseException as exc:  # noqa: BLE001 -- raised below, by name
+                outcome.append(exc)
+
+        worker = threading.Thread(target=transfer, daemon=True,
+                                  name="otr-smalltide-download")
+        worker.start()
+        size, moved = 0, time.monotonic()
+        while True:
+            worker.join(0.2)
+            if outcome:
+                break
+            _check_cancel(cancel)
+            now = _bytes_in(staging)
+            if now != size:
+                size, moved = now, time.monotonic()
+            elif time.monotonic() - moved > _DOWNLOAD_STALL_S:
+                raise SmallTideInstallError(
+                    "the SmallTide download from github.com stopped sending data for "
+                    "%.0f s; check the internet connection and press Run again"
+                    % _DOWNLOAD_STALL_S)
+        if outcome[0] is not None:
+            raise SmallTideInstallError(
+                "the SmallTide download from github.com failed (%s: %s); check the "
+                "internet connection and press Run again"
+                % (type(outcome[0]).__name__, outcome[0])) from None
+        return path
+    return fetch
+
+
 def _install_runtime(cancel):
     from ._otr_visual_asset_download import fetch_verified
 
@@ -424,14 +480,6 @@ def _install_runtime(cancel):
             "again" % target)
     staging = base / ".download"
 
-    def fetch(spec, metadata, progress=None):  # noqa: ARG001
-        from torch.hub import download_url_to_file
-        staging.mkdir(parents=True, exist_ok=True)
-        path = staging / spec["filename"]
-        download_url_to_file(RUNTIME_ZIP["url"], str(path),
-                             hash_prefix=metadata["sha256"], progress=False)
-        return path
-
     log.info("[OTR.smalltide] downloading the SmallTide %s runtime (%.0f MB, MIT) from %s",
              RUNTIME_VERSION, RUNTIME_ZIP["size"] / 1e6, RUNTIME_ZIP["url"])
     archive = base / RUNTIME_ZIP["filename"]
@@ -439,7 +487,7 @@ def _install_runtime(cancel):
                    archive,
                    {"commit": RUNTIME_ZIP["commit"], "size": RUNTIME_ZIP["size"],
                     "sha256": RUNTIME_ZIP["sha256"]},
-                   fetch=fetch, cancel=cancel)
+                   fetch=_fetch_runtime(staging, cancel), cancel=cancel)
     if _sha256(archive) != RUNTIME_ZIP["sha256"]:   # one that was already there
         raise SmallTideInstallError("%s is not the pinned SmallTide release; delete it and "
                                     "press Run again" % archive)

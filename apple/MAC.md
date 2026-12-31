@@ -13,8 +13,9 @@ workflows/otr_mac16_animatediff.json  SD 1.5 motion from the prompt
 
 Start with `otr_mac16_low` if you want the fastest proof that it works at all.
 Each is the canonical with Mac-appropriate dropdowns already saved. The
-canonical itself also runs — it names no vendor and resolves your device at run
-time — but these pick the lanes that have receipts here.
+canonical itself also runs, but its writer runs on the CPU here, at about one
+token a second against about seven for the writer these ship, so the script alone
+can take an hour or more.
 
 (Each graph is generated from the row of the same name in
 `config/workflow_matrix.json`.)
