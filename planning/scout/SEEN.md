@@ -245,3 +245,7 @@
 2026-12-31 | Video | comfyui-h3-audio-drive-auto (lebao-arch, MIT H3 audio-drive nodes, long-audio windows, lip-sync score, author-measured ~13 min per 27 s on 3090 Ti, no new model) | WATCH | https://github.com/lebao-arch/comfyui-h3-audio-drive-auto
 2026-12-31 | Video | MAGI-2 ComfyUI files (Alissonerdx, 105-128 GiB QTIP for 12-16 GB cards, no int8; update of 12-29 row) | SKIP | https://huggingface.co/Alissonerdx/MAGI-2-ComfyUI
 2026-12-31 | Image | DreamLite2 (ByteDance, 0.39B t2i + edit + multi-ref, 4-step Mobile, bf16, CC BY-NC, diffusers only, no int8) | WATCH | https://huggingface.co/ByteDance/DreamLite2
+2027-01-01 | Voice | Breeze TTS 2 (update of 10-30 SKIP: int8_convrot 4.5 GB and int8-hybrid 4.9 GB ungated repack, node packs, en/zh only, non-commercial) | WATCH | https://huggingface.co/drbaph/Breeze-TTS-2-comfyui
+2027-01-01 | Video | facebook/spacetimer (Meta video reshooting on Cosmos3-Super, needs 180 GB GPU, non-commercial) | SKIP | https://huggingface.co/facebook/spacetimer
+2027-01-01 | Video | MiniMax-H3 Motion LoRAs (kentskooking, MIT, style motion LoRAs for FL2VA and Ref2VA, sizes not read) | WATCH | https://huggingface.co/kentskooking/MiniMax-H3-Motion-LoRAs
+2027-01-01 | Upscale | Wan2.2-Latent-Upscaler (Mamad8, Wan 2.2 / MAGI-2 latents only) | SKIP | https://huggingface.co/Mamad8/Wan2.2-Latent-Upscaler
