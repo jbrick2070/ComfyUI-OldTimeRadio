@@ -34,6 +34,14 @@ One row per model, machine and setting, stating current truth. Edit a row when i
 | Kromoss int8, 8 steps, LoRA 0.70, CFG 1.75 | same | 11.2 s warm | not isolated | skip: gibberish captions | 2027-01-01 |
 | Kromoss int8, 8 steps, LoRA 1.0, CFG 1 | same | 6.9 s warm | not isolated | skip: gibberish captions, weaker faces | 2027-01-01 |
 
+## Picture restorers (368x208 damaged engraving stills)
+
+| Model | Machine | Time | GPU | Verdict | Measured |
+|---|---|---|---|---|---|
+| Ideogram 4.6 int8 + Restore LoRA, 12 steps, to 1472x832 | 5080 | 19.1 to 19.4 s warm | 15.4 GB peak, total card | skip for OTR: loses the pen strokes, shifts the picture; photos untested; non-commercial | 2027-01-01 |
+| same, to 2720x1536 | 5080 | 91.4 s | 15.6 GB peak, total card | same | 2027-01-01 |
+| Ideogram 4.6 int8 without the LoRA, to 1472x832 | 5080 | 21.0 s | 15.5 GB peak, total card | keeps blotches and damage | 2027-01-01 |
+
 ## Voices ("speed" is seconds of speech per second of work, English)
 
 | Model | Machine | File size | Speed | Languages of 8 | Verdict | Measured |
@@ -55,7 +63,6 @@ One row per model, machine and setting, stating current truth. Edit a row when i
 | Reverb-TTS | non-commercial license |
 | EverWorld-Omni | too big for 16 GB without offload |
 | TBDub | no ComfyUI node |
-| Ideogram 4.6 Restore LoRA | its official base model is gated; Jeffrey has to accept the terms |
 | Relic-Y2K 20B | 40.7 GB official download, and it needs the author's own code |
 | SenseNova-Realita | 21 GB, over the day's limit alongside other tests |
 | VoXtream3 | needs extra software |
