@@ -279,6 +279,13 @@
       "note": "16 GB NVIDIA proven 2026-11-22 on a published episode: otr_16gb_still with its three still engines switched to qwen_image_21 in the dropdowns, 1 act, needle_fold_20261122_221816 (qwi2) -- 15 stills at 1472x832, 12 min 55 s for a 227.6 s episode, published to otr/obs, no out-of-memory. The weights were already on disk (installed by that day's probe), so the pack's own first-use download has NOT been run for this engine. 8 GB, Mac and AMD are unmeasured: int8 ConvRot has no Metal kernel here, and the 7.3 GB model plus 9.4 GB encoder were not tried on 8 GB.",
       "size_gb": null
     },
+    "krea2_turbo": {
+      "memory": {
+        "nv16": "proven"
+      },
+      "note": "16 GB NVIDIA proven 2026-12-31 on a published episode: otr_16gb_still with its three still engines switched to krea2_turbo in the dropdowns, 1 act, last_voice_20261231_160300 (kr2t) -- 57 stills at 1472x832 in about 18 minutes (19 s each), a 544.6 s episode, published to otr/obs, no out-of-memory, on ComfyUI 0.50.0. The pack fetched the 0.25 GB VAE itself on first use; the 13.5 GB model and the 4.9 GB encoder were already on disk, so its own download of those two has NOT been run. 8 GB, Mac and AMD are unmeasured.",
+      "size_gb": null
+    },
     "mesh_stage": {
       "memory": {
         "mac16": "fits",
