@@ -24,7 +24,7 @@ One row per model, machine and setting, stating current truth. Edit a row when i
 
 | Model | Machine | Time | GPU | Verdict | Measured |
 |---|---|---|---|---|---|
-| RelayVSR 2x int8 | 5080, card shared with Folding@home | 15.6 s including loading | not isolated | maybe: sharp and steady, but adds contrast and dark lines | 2027-01-01 |
+| RelayVSR 2x int8 | 5080, card shared with Folding@home | 15.6 s including loading | not isolated | skip (Jeffrey's call): sharp and steady, but adds contrast and dark lines | 2027-01-01 |
 
 ## Pictures (1472x832, engraving style)
 
