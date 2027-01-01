@@ -10,6 +10,7 @@ One row per model, machine and setting, stating current truth. Edit a row when i
 |---|---|---|---|---|---|---|
 | MiniMax H3 fl2va pruned int8, 20 steps, no turbo | 5080 | 832x480, 56 frames at 24 fps (2.3 s) | 88 s (warm) | about 15.6 GB total in use | baseline | 2026-12-28 |
 | Same plus ForecastCache (defaults) | 5080 | same | 64 s (warm) | same | use | 2026-12-28 |
+| Same plus DopeRef LoRA (no ForecastCache) | 5080, card shared with Folding@home | same | 110 s, against 113 s without it | about 15.5 GB total in use | skip: no visible gain; not compared with Ref2VA | 2027-01-01 |
 
 ## Upscalers (one still, 832x480 to 1664x960)
 
@@ -18,6 +19,20 @@ One row per model, machine and setting, stating current truth. Edit a row when i
 | Kandinsky ImageSR 2.0 int8, creativity 2 | 5080 | 2 s warm | about 8 GB | use for illustrated stills | 2026-12-28 |
 | SeedVR2 3B int8 | 5080 | 2 s warm | about 4.5 GB | skip for illustrated style | 2026-12-28 |
 | RAVU 2x, radius 3 | 5080 | 1 s | none measurable | maybe (lands half a pixel off) | 2026-12-28 |
+
+## Video upscalers (56 frames, 832x480 to 1664x960)
+
+| Model | Machine | Time | GPU | Verdict | Measured |
+|---|---|---|---|---|---|
+| RelayVSR 2x int8 | 5080, card shared with Folding@home | 15.6 s including loading | not isolated | maybe: sharp and steady, but adds contrast and dark lines | 2027-01-01 |
+
+## Pictures (1472x832, engraving style)
+
+| Model | Machine | Time | GPU | Verdict | Measured |
+|---|---|---|---|---|---|
+| MOSS 4-step int8 (today's picture model) | 5080, card shared with Folding@home | 4.6 s warm | not isolated | baseline | 2027-01-01 |
+| Kromoss int8, 8 steps, LoRA 0.70, CFG 1.75 | same | 11.2 s warm | not isolated | skip: gibberish captions | 2027-01-01 |
+| Kromoss int8, 8 steps, LoRA 1.0, CFG 1 | same | 6.9 s warm | not isolated | skip: gibberish captions, weaker faces | 2027-01-01 |
 
 ## Voices ("speed" is seconds of speech per second of work, English)
 
@@ -40,3 +55,8 @@ One row per model, machine and setting, stating current truth. Edit a row when i
 | Reverb-TTS | non-commercial license |
 | EverWorld-Omni | too big for 16 GB without offload |
 | TBDub | no ComfyUI node |
+| Ideogram 4.6 Restore LoRA | its official base model is gated; Jeffrey has to accept the terms |
+| Relic-Y2K 20B | 40.7 GB official download, and it needs the author's own code |
+| SenseNova-Realita | 21 GB, over the day's limit alongside other tests |
+| VoXtream3 | needs extra software |
+| Steppe-H3-Video | needs a third-party node pack |
