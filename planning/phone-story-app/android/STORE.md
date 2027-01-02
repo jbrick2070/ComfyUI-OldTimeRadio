@@ -35,7 +35,7 @@ Storyster was added to Play Console on December 26, 2026 (free app, com.jbrick20
 
 ## Paragraph to add to the privacy page
 
-> Android: if you send a report about something the AI made, we receive what the report page shows you before you send it: the reason, your words, the app version, the names of the AI models, and the show's title and script if you leave them in. It comes to us through Google Forms. Reports are used only to fix the app. To have one deleted, write to jbrick2070@gmail.com.
+> Android: if you send a report about something the AI made, we receive what the report page shows you before you send it: the reason, your words, the app version, the names of the AI models, and the show's title and script if you leave them in. It also says which page you sent it from and, if the safety filter had just stopped something, the message it showed you. It comes to us through Google Forms. Reports are used only to fix the app. To have one deleted, write to jbrick2070@gmail.com.
 
 ## Data Safety answers
 
