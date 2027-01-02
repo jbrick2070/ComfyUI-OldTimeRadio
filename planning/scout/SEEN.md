@@ -249,3 +249,7 @@
 2027-01-01 | Video | facebook/spacetimer (Meta video reshooting on Cosmos3-Super, needs 180 GB GPU, non-commercial) | SKIP | https://huggingface.co/facebook/spacetimer
 2027-01-01 | Video | MiniMax-H3 Motion LoRAs (kentskooking, MIT, style motion LoRAs for FL2VA and Ref2VA, sizes not read) | WATCH | https://huggingface.co/kentskooking/MiniMax-H3-Motion-LoRAs
 2027-01-01 | Upscale | Wan2.2-Latent-Upscaler (Mamad8, Wan 2.2 / MAGI-2 latents only) | SKIP | https://huggingface.co/Mamad8/Wan2.2-Latent-Upscaler
+2027-01-02 | Voice | ComfyUI-H3-TTS (javawock7618, MIT, MiniMax-H3 speech-only and V2A node with reference-audio cloning, no measurements, no int8 mention) | WATCH | https://github.com/javawock7618/ComfyUI-H3-TTS
+2027-01-02 | Voice | kuln4/berrah (VoxCPM2 fine-tune, Moroccan Darija and French, Apache-2.0) | SKIP | https://huggingface.co/kuln4/berrah
+2027-01-02 | Video | nvidia/ASTER (8B Cosmos 3 robot and hand interaction world simulator) | SKIP | https://huggingface.co/nvidia/ASTER
+2027-01-02 | Video | TenStrip/LTX2.5-10Eros (LTX 2.5 I2V style fine-tune) | SKIP | https://huggingface.co/TenStrip/LTX2.5-10Eros
