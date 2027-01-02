@@ -226,7 +226,7 @@ private class Player(context: Context, app: App, show: Show, private val seconds
         }
         @Composable fun read() = Press(Icon.Page, "Read the script") { player.pause(); app.nav.go(Place.Paper(show.id)) }
         @Composable fun share() = Press(Icon.Share, "Share or save") { player.pause(); app.nav.go(Place.Share(show.id)) }
-        @Composable fun report() = Press(Icon.Flag, "Report a problem", color = if (show.reported == null) Ink.gold else Ink.red) { player.pause(); app.nav.go(Place.Reporting(show.id)) }
+        @Composable fun report() = Press(Icon.Flag, "Report a problem", color = if (show.reported == null) Ink.gold else Ink.red) { player.pause(); app.nav.go(Place.Reporting(show.id, "the show")) }
         @Composable fun delete() = Press(Icon.Bin, "Delete this show") { player.pause(); deleting = true }
         @Composable fun others() { read(); share(); report(); delete() }
         /** Under the buttons where there is room, else at the end of the script. */

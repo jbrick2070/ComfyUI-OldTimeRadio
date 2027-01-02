@@ -36,6 +36,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,7 +81,7 @@ sealed interface Place {
     data class Theater(val show: String) : Place
     data class Paper(val show: String) : Place
     data class Share(val show: String) : Place
-    data class Reporting(val show: String?) : Place
+    data class Reporting(val show: String?, val from: String) : Place
 }
 
 /** The pages on top of each other; the last one is seen. */
@@ -110,7 +113,7 @@ class Nav {
         is Place.Theater -> app.shelf.show(page.show)?.let { TheaterPage(app, it) } ?: LaunchedEffect(page) { nav.home() }
         is Place.Paper -> app.shelf.show(page.show)?.let { PaperPage(app, it) } ?: LaunchedEffect(page) { nav.home() }
         is Place.Share -> app.shelf.show(page.show)?.let { SharePage(app, it) } ?: LaunchedEffect(page) { nav.home() }
-        is Place.Reporting -> ReportPage(app, app.shelf.show(page.show))
+        is Place.Reporting -> ReportPage(app, app.shelf.show(page.show), page.from)
     } }
 }
 
@@ -227,7 +230,7 @@ private enum class Fresh { None, Asking, Today, Saved }
     }
     Small(bank.credit)
     Small("Story by ${if (bank.usesAI) writer?.name else "its author"}. Voices by ${app.models.first(ModelJob.voice)?.name}. Made by AI on this phone.")
-    if (bank.usesAI) Link("Report a problem with AI words", Icon.Flag) { app.nav.go(Place.Reporting(null)) }
+    if (bank.usesAI) Link("Report a problem with AI words", Icon.Flag) { app.nav.go(Place.Reporting(null, "the new show page")) }
     deleting?.let { b -> Sure("Delete ${b.name}? Shows you made from it stay on your shelf.", "Delete", close = { deleting = null }) { app.own.delete(b.id); app.reload() } }
 }
 
@@ -303,7 +306,7 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
     part("Made by AI", "The people, voices and pictures are invented. Any likeness to a real person is chance. AI gets facts wrong, so do not take a story as news.")
     Column {
         Heading("Something wrong?")
-        Link("Report a problem", Icon.Flag) { app.nav.go(Place.Reporting(null)) }
+        Link("Report a problem", Icon.Flag) { app.nav.go(Place.Reporting(null, "the About page")) }
         Link(Release.CONTACT, Icon.Letter) { at.write(Release.line, "") }
         Link("Privacy policy", Icon.Page) { at.open(Release.PRIVACY) }
         Small("Storyster is made by ${Release.MAKER}. Write any time.", color = Ink.cream)
@@ -324,12 +327,12 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
 @Composable private fun PaperPage(app: App, show: Show) = Page {
     Top(app, show.title)
     for (part in show.script.paper.split("\n\n").drop(1)) Words(part)
-    Link("Report a problem with this script", Icon.Flag) { app.nav.go(Place.Reporting(show.id)) }
+    Link("Report a problem with this script", Icon.Flag) { app.nav.go(Place.Reporting(show.id, "the script")) }
 }
 
 /** Tells the maker about something wrong, without leaving the app. Everything that will be sent is on the page. */
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun ReportPage(app: App, show: Show?) = Page {
+@Composable private fun ReportPage(app: App, show: Show?, from: String) = Page {
     val at = LocalContext.current
     var kind by rememberSaveable { mutableStateOf("") }
     var words by rememberSaveable { mutableStateOf("") }
@@ -337,7 +340,8 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
     var state by remember { mutableStateOf("") }
     var sent by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    val report = Report(kind, words.trim(), show?.title ?: "", if (with) show?.script?.paper ?: "" else "", Release.line + if (show == null) "" else ". Made by ${show.writer.ifEmpty { "no AI writer" }}, ${show.voice}")
+    val stopped = rememberSaveable { if (show == null) app.studio.justHeld else "" }   // read once, so what is sent stays what the page shows
+    val report = Report(kind, words.trim(), show?.title ?: "", if (with) show?.script?.paper ?: "" else "", Release.line + if (show == null) "" else ". Made by ${show.writer.ifEmpty { "no AI writer" }}, ${show.voice}", from, stopped)
     Top(app, "Report")
     if (sent) {
         Words("Thank you. ${if (Report.online) "Your report is on its way to the person who makes this app." else "Press Send in your email to finish."}")
@@ -346,7 +350,8 @@ fun Context.write(subject: String, body: String): Boolean = try { startActivity(
     } else {
         Words(if (show == null) "What did the AI make that it should not have?" else "What is wrong with “${show.title}”?")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { for (one in Report.kinds) Choice(one, kind == one) { kind = one } }
-        Field(words, { words = it }, "Anything else that helps (you can leave this out)", "More about it", lines = 3)
+        Field(words, { words = it }, if (kind == Report.CHILD) "What happened, in a few words" else "Anything else that helps (you can leave this out)", "More about it", lines = 3)
+        if (report.asks.isNotEmpty()) Words(report.asks, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.gold)
         if (show != null) Choice(if (with) "The script goes along" else "Send without the script", with, Modifier.fillMaxWidth()) { with = !with }
         if (state.isNotEmpty()) Words(state, color = Ink.red)
         Big("Send the report", Modifier.fillMaxWidth(), Icon.Flag, enabled = kind.isNotEmpty()) {

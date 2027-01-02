@@ -29,7 +29,7 @@ struct ModelCredits: View {
                     }.multilineTextAlignment(.leading).frame(minHeight: 48).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityHint("Tells you about this AI")
             }
-            ReportButton { wrong = .app }.sheet(item: $wrong) { ReportPage(about: $0) }
+            ReportButton { wrong = .app("the AI models page") }.sheet(item: $wrong) { ReportPage(about: $0) }
         }.sheet(item: $reading) { ModelStory(model: $0) }
     }
 }

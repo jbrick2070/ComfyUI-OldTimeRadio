@@ -7,21 +7,31 @@ struct Reported: Identifiable {
     var item: UUID?                 // its place on the shelf, when it has one
     var thing = "Show", title = "", script = "", by = ""
     var open = false                // its words came from an AI or a classic, not from the person, so they go along unless switched off
+    var from = ""                   // the page it was opened on
+    var stopped: String?            // what the filter had just said, when this is not about one show
     var delete: (() -> Void)?       // what throwing it away means where the page was opened
 
     /// The app itself, or words an AI showed anywhere.
-    @MainActor static var app: Reported { Reported() }
-    @MainActor init(_ item: ShelfItem, delete: (() -> Void)? = nil) {
+    @MainActor static func app(_ from: String) -> Reported { var one = Reported(from: from); one.stopped = Stopped.words; return one }
+    @MainActor init(_ item: ShelfItem, from: String, delete: (() -> Void)? = nil) {
         // Only which AI did which job. The rest of the credits names the people in the story, who go only with the script.
         self.init(item: item.id, thing: item.kind == .pictures ? "Picture" : item.kind == .audio ? "Reading" : "Show", title: item.title, script: item.script?.paper ?? "",
-                  by: item.model.map { "Drawn by \($0)" } ?? Shelf.shared.reel(item.id)?.credits.filter { $0.job.hasSuffix(" by") }.map { "\($0.job) \($0.name)" }.joined(separator: ", ") ?? "", open: item.script.map(Self.open) ?? false, delete: delete)
+                  by: item.model.map { "Drawn by \($0)" } ?? Shelf.shared.reel(item.id)?.credits.filter { $0.job.hasSuffix(" by") }.map { "\($0.job) \($0.name)" }.joined(separator: ", ") ?? "", open: item.script.map(Self.open) ?? false, from: from, delete: delete)
     }
     /// A show that was made but could not be kept.
-    @MainActor init(_ script: Script?, title: String) { self.init(title: title, script: script?.paper ?? "", open: script.map(Self.open) ?? false) }
+    @MainActor init(_ script: Script?, title: String, from: String) { self.init(title: title, script: script?.paper ?? "", open: script.map(Self.open) ?? false, from: from); if script == nil { stopped = Stopped.words } }
     @MainActor private static func open(_ script: Script) -> Bool { Banks.shared.bank(script.bank).map { !Banks.shared.isOwn($0) } ?? false }
-    init(item: UUID? = nil, thing: String = "Show", title: String = "", script: String = "", by: String = "", open: Bool = false, delete: (() -> Void)? = nil) {
-        self.item = item; self.thing = thing; self.title = title; self.script = script; self.by = by; self.open = open; self.delete = delete
+    init(item: UUID? = nil, thing: String = "Show", title: String = "", script: String = "", by: String = "", open: Bool = false, from: String = "", delete: (() -> Void)? = nil) {
+        self.item = item; self.thing = thing; self.title = title; self.script = script; self.by = by; self.open = open; self.from = from; self.delete = delete
     }
+}
+
+/// What the filter said last, for ten minutes or until the next try. A report that is not about one show takes it along.
+@MainActor enum Stopped {
+    private static var last: (words: String, at: ContinuousClock.Instant)?
+    static func note(_ words: String) { last = (words, .now) }
+    static func clear() { last = nil }
+    static var words: String? { last.flatMap { ContinuousClock.now - $0.at < .seconds(600) ? $0.words : nil } }
 }
 
 /// The way in to it, the same everywhere.
@@ -48,7 +58,7 @@ struct ReportPage: View {
 
     private var report: Report {
         Report(kind: kind, words: words.trimmingCharacters(in: .whitespacesAndNewlines), thing: about.thing, title: along ? about.title : "", script: along ? String(about.script.prefix(12_000)) : "",
-               app: "\(Release.line), iOS \(UIDevice.current.systemVersion)" + (about.by.isEmpty ? "" : ". \(about.by)"))
+               app: "\(Release.line), iOS \(UIDevice.current.systemVersion)" + (about.by.isEmpty ? "" : ". \(about.by)"), from: about.from.isEmpty ? nil : about.from, stopped: about.stopped)
     }
     private var switching: String { about.script.isEmpty ? "Send its title along" : "Send the title and script along" }
 
@@ -65,6 +75,7 @@ struct ReportPage: View {
         }.foregroundStyle(Ink.cream).tint(Ink.gold).preferredColorScheme(.dark).presentationSizing(.page).interactiveDismissDisabled(sending)   // it is on its way, so closing would not stop it
         #if BENCH
         .task {   // for tests: "sendreport" fills the page in and sends it
+            if Trial.words.contains("childreport") { kind = Report.child }   // and "childreport" only picks that reason
             guard Trial.words.contains("sendreport") else { return }
             kind = "Something else"; words = "This is a test from the maker’s own iPhone."; try? await Task.sleep(for: .seconds(4)); send()
         }
@@ -84,9 +95,10 @@ struct ReportPage: View {
                 }.buttonStyle(.plain).accessibilityAddTraits(kind == one ? .isSelected : [])
             }
         }.sensoryFeedback(.selection, trigger: kind)
-        TextField("More about it", text: $words, prompt: Text("Anything else that helps (you can leave this out)").foregroundStyle(Ink.hint), axis: .vertical)
+        TextField("More about it", text: $words, prompt: Text(kind == Report.child ? "What happened, in a few words" : "Anything else that helps (you can leave this out)").foregroundStyle(Ink.hint), axis: .vertical)
             .lineLimit(3...8).font(Face.text(.body)).focused($typing).padding(14)
             .background(RoundedRectangle(cornerRadius: 14).fill(Ink.panel)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(typing ? Ink.gold : Ink.velvet, lineWidth: 2))
+        if !report.asks.isEmpty { Text(report.asks).font(Face.text(.callout)).foregroundStyle(Ink.gold) }
         if !about.title.isEmpty { Toggle(switching, isOn: $along).font(Face.text(.callout)).frame(minHeight: 44) }
         if !trouble.isEmpty { Text(trouble).font(Face.text(.callout)).foregroundStyle(Ink.red) }
         Button { send() } label: { Text(sending ? "Sending…" : "Send the report").frame(maxWidth: .infinity) }.buttonStyle(Big()).disabled(kind.isEmpty || sending)

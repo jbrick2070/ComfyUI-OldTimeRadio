@@ -84,6 +84,8 @@ Google says apps that generate content with AI need a way to report or flag it t
 Opening a mail app leaves the app, and no page says that is enough, so email alone is a risk.
 
 - Every show has a Report button: pick a reason, add words if you like, see exactly what will be sent, press Send.
+- A report says which page it came from. One that is not about a show also says what the filter had just said, if it stopped something in the last ten minutes. "A child is involved" asks for a few words, and can go without them.
+  The privacy page has to name both before a version with this goes out.
 - What goes: the reason, the words, app version, model name, and the script only if its box is ticked. Never sent by itself.
 - `ReportRoute` is a plug. First: a form on the developer's side that emails him each report, sent from inside the app.
   Fallback, and when offline: a ready-made email. The flag is also kept with the show and offers to delete it.

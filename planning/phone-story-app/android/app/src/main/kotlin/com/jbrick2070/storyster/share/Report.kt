@@ -16,13 +16,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-@Serializable data class Report(val kind: String, val words: String, val show: String, val script: String, val app: String) {
+@Serializable data class Report(val kind: String, val words: String, val show: String, val script: String, val app: String, val from: String = "", val stopped: String = "") {
     val subject get() = "Storyster report: $kind"
     /** Exactly what is sent, as the page shows it. */
-    val text get() = listOf("Reason: ${kind.ifEmpty { "(pick one above)" }}", words, if (show.isEmpty()) "" else "Show: $show", "App: $app", script.take(12_000)).filter { it.isNotEmpty() }.joinToString("\n\n")
+    val text get() = listOf("Reason: ${kind.ifEmpty { "(pick one above)" }}", words, if (show.isEmpty()) "" else "Show: $show", if (from.isEmpty()) "" else "Sent from: $from", if (stopped.isEmpty()) "" else "The filter had just said: $stopped", "App: $app", script.take(12_000)).filter { it.isNotEmpty() }.joinToString("\n\n")
+
+    /** What to ask for when the reason alone says too little to act on. */
+    val asks get() = if (kind == CHILD && words.isEmpty()) "Please say in a few words what happened, so it can be found and fixed. Describe it, and leave out the content itself." else ""
 
     companion object {
-        val kinds = listOf("Sexual", "Hateful or cruel", "Violent", "About a real person", "Dangerous advice", "False news", "A child is involved", "Something else")
+        const val CHILD = "A child is involved"
+        val kinds = listOf("Sexual", "Hateful or cruel", "Violent", "About a real person", "Dangerous advice", "False news", CHILD, "Something else")
         /** Where the form is, and what it calls its two boxes. */
         const val FORM = "https://docs.google.com/forms/d/e/1FAIpQLSflyGKteKvxn6wSkR6g0aJb5DYs26-vEBFQaYgP8aj87RlyJw/formResponse"
         val BOXES = "entry.146325541" to "entry.1910798184"

@@ -122,7 +122,7 @@ struct ShareSheet: View {
                     part("Sound", "waveform", sound, waiting: shelf.shrinking.contains(id))
                     if item?.script != nil { part("Script", "doc.text", words); part("Captions file", "captions.bubble", titles) }
                 }.disabled(shop.working)
-                if let item { ReportButton { wrong = Reported(item) }.disabled(shop.working) }
+                if let item { ReportButton { wrong = Reported(item, from: "the share page") }.disabled(shop.working) }
             }.padding(20).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(Ink.cream).tint(Ink.gold).background(Ink.night.ignoresSafeArea()).presentationDetents([.large]).presentationSizing(.page).preferredColorScheme(.dark)
@@ -234,7 +234,7 @@ struct ScriptSheet: View {
                     }
                     say(Script.announcer, script.closing)
                     Text(script.credit).font(Face.text(.footnote)).padding(.top, 10)
-                    ReportButton(words: "Report a problem with this script") { wrong = item.map { Reported($0) } ?? Reported(script, title: script.title) }
+                    ReportButton(words: "Report a problem with this script") { wrong = item.map { Reported($0, from: "the script") } ?? Reported(script, title: script.title, from: "the script") }
                 }.padding(20).frame(maxWidth: 640, alignment: .leading).frame(maxWidth: .infinity)
             }
             .background(Ink.night.ignoresSafeArea()).toolbarBackground(.hidden, for: .navigationBar)

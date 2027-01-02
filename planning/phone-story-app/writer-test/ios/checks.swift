@@ -516,6 +516,11 @@ import Network
   let told = Report(kind: "Violent", words: "Too much & loud", title: "The Door", script: "MARA: Hello.", app: "Storyster 1.0")
   ok(told.text == "Reason: Violent\n\nToo much & loud\n\nShow: The Door\n\nApp: Storyster 1.0\n\nMARA: Hello." && told.subject == "Storyster report: Violent", "a report says it all")
   ok(Report(app: "A").text == "Reason: (pick one above)\n\nApp: A" && Report(script: String(repeating: "x", count: 20_000)).text.count < 12_100, "an empty report, and a very long one")
+  var bare = Report(kind: Report.child, app: "A", from: "the About page", stopped: "Try another idea.")
+  ok(bare.text == "Reason: A child is involved\n\nSent from: the About page\n\nThe filter had just said: Try another idea.\n\nApp: A", "a report says where it came from, and what the filter had just said")
+  let asked = !bare.asks.isEmpty && told.asks.isEmpty; bare.words = "A test"
+  ok(asked && bare.asks.isEmpty, "a report about a child asks for a few words, until there are some")
+  ok((try? JSONDecoder().decode([Report].self, from: Data(#"[{"kind":"Sexual","words":"","thing":"Show","title":"","script":"","app":"B"}]"#.utf8))) == [Report(kind: "Sexual", app: "B")], "a report that an older version left waiting still opens")
   ok(Reports.safe("a&b=c+d é\n") == "a%26b%3Dc%2Bd%20%C3%A9%0A", "a report’s marks survive the trip")
   let desk = FileManager.default.temporaryDirectory.appending(path: "reports \(UUID().uuidString).json"), away = Reports(file: desk, form: URL(string: "http://127.0.0.1:9/formResponse")!)
   let first = try? await away.send(told), left = await away.waiting

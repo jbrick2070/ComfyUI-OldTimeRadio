@@ -327,7 +327,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
             recording.cancel(); line.finish(); await recording.value
             writing = false
             if let held = Safety.held(error) {   // nothing of it stays, on the screen or on the phone
-                forget(again?.id); log = []; script = nil; title = ""; people = []; show = []; cues = []; onMic = ""; micText = ""; heldBack = true
+                forget(again?.id); log = []; script = nil; title = ""; people = []; show = []; cues = []; onMic = ""; micText = ""; heldBack = true; Stopped.note(held.words)
                 return Task.isCancelled ? home() : fail(held.words)
             }
             return Task.isCancelled ? home() : fail((error as? Banks.Trouble).map(\.words) ?? "The writer got stuck. \(error.localizedDescription)")
@@ -387,7 +387,7 @@ struct Job: Sendable { let row: ScriptRow, voice: KokoroVoice, act: Int, hidden:
     }
 
     private func clearDesk() {
-        heldBack = false
+        heldBack = false; Stopped.clear()
         stop(); stopBand(); stopping = false; shelfID = UUID(); failure = ""; unkept = ""
         // the writing
         log = []; title = ""; flagged = ""; step = 0; stepPart = 0; steps = []; script = nil; people = []; liveID = -1; writtenAt = .distantFuture

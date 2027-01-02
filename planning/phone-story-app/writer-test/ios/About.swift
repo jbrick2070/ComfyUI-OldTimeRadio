@@ -50,7 +50,7 @@ struct AboutPage: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Something wrong?").font(Face.text(.title3, bold: true)).accessibilityAddTraits(.isHeader)
                         Text("\(Release.name) is made by \(Release.maker). Write any time.").font(Face.text(.body))
-                        ReportButton { wrong = .app }
+                        ReportButton { wrong = .app("the About page") }
                         if let letter = Release.letter { Link(destination: letter) { Label(Release.contact, systemImage: "envelope").font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityHint("Starts an email") }
                         Link(destination: Release.privacy) { Label("Privacy policy", systemImage: "hand.raised").font(Face.text(.headline)).foregroundStyle(Ink.gold).frame(minHeight: 44).contentShape(Rectangle()) }.accessibilityHint("Opens the web page")
                     }

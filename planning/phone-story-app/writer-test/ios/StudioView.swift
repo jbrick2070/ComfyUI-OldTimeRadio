@@ -224,7 +224,7 @@ struct StudioView: View {
     }
     /// This show on the shelf, if it could be kept.
     private var kept: ShelfItem? { Shelf.shared.items.first { $0.id == studio.shelfID } }
-    private func report() { wrong = kept.map { item in Reported(item) { Shelf.shared.delete(item.id) } } ?? Reported(studio.script, title: studio.title) }
+    private func report() { wrong = kept.map { item in Reported(item, from: "the show") { Shelf.shared.delete(item.id) } } ?? Reported(studio.script, title: studio.title, from: studio.heldBack ? "the page where the filter stopped a show" : "the show") }
     @ViewBuilder private var extras: some View {
         if studio.script != nil { Button("Script", systemImage: "doc.text") { reading = true } }
         Button("Share", systemImage: "square.and.arrow.up") { studio.pause(); sharing = true }.disabled(studio.mixing || studio.learning != nil || !studio.unkept.isEmpty)

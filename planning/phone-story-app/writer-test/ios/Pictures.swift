@@ -25,21 +25,22 @@ import SwiftUI
     func draw(_ words: String, with model: AIModel, seed: UInt64 = .random(in: 0..<1_000_000)) async {
         let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !working, !words.isEmpty, ModelStore.shared.state(model) == .ready else { return }
-        if let held = Safety.shared.held(words, .picture) { trouble = held.words; return }
+        if let held = Safety.shared.held(words, .picture) { trouble = held.words; Stopped.note(held.words); return }
+        Stopped.clear()
         working = true; stopping = false; ModelStore.shared.drawing = model.id; pictures = [nil, nil, nil, nil]; kept = []; trouble = ""; self.words = words; self.model = model; began = .now; seconds = 0
         Shelf.shared.stop()
         Awake.begin()
         defer { working = false; stopping = false; ModelStore.shared.drawing = nil; Awake.end() }
         let folder = ModelStore.folder(model), id = model.id
-        do { try await Safety.shared.read(words, .picture) } catch { if !Task.isCancelled { trouble = error.localizedDescription }; pictures = []; return }
+        do { try await Safety.shared.read(words, .picture) } catch { if !Task.isCancelled { trouble = error.localizedDescription; if let held = Safety.held(error) { Stopped.note(held.words) } }; pictures = []; return }
         let (landings, tell) = AsyncStream.makeStream(of: (Int, CGImage?).self)
         let job = Task.detached(priority: .userInitiated) { defer { tell.finish() }; try Atelier(id, folder: folder).draw(words, seed: seed) { tell.yield(($0, $1)) } held: { tell.yield(($0, nil)) } }
         var held = 0
         await withTaskCancellationHandler {
             for await (n, picture) in landings { if let picture { pictures[n] = UIImage(cgImage: picture) } else { held += 1 } }
         } onCancel: { job.cancel() }
-        do { try await job.value } catch { trouble = Safety.held(error)?.words ?? "The drawing stopped. \(error.localizedDescription)" }
-        if held > 0, trouble.isEmpty { trouble = held == 1 && done > 0 ? "One picture was held back because it may show nudity." : done > 0 ? "\(held) pictures were held back because they may show nudity." : PictureGuard.held.words }
+        do { try await job.value } catch { let held = Safety.held(error)?.words; if let held { Stopped.note(held) }; trouble = held ?? "The drawing stopped. \(error.localizedDescription)" }
+        if held > 0, trouble.isEmpty { trouble = held == 1 && done > 0 ? "One picture was held back because it may show nudity." : done > 0 ? "\(held) pictures were held back because they may show nudity." : PictureGuard.held.words; Stopped.note(trouble) }
         seconds = Date.now.timeIntervalSince(began)
         if Task.isCancelled || !trouble.isEmpty { pictures = done == 0 ? [] : pictures }
         print("DREW \(done) with \(model.id) in \(seconds) s, memory \(memoryMB()) MB, heat \(ProcessInfo.processInfo.thermalState.rawValue) \(trouble)")
@@ -147,7 +148,7 @@ struct PicturesView: View {
                 Text("Who draws it?").font(Face.head(.title2)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 ForEach(AIModel.pictures) { one in ModelCard(model: one, chosen: one.id == painter) { painter = one.id } }
                 RoomLeft()
-                ReportButton { wrong = easel.done > 0 ? Reported(thing: "Picture", title: easel.words, by: "Drawn by \(easel.model.name)") : .app }.sheet(item: $wrong) { ReportPage(about: $0) }
+                ReportButton { if let held { Stopped.note(held) }; wrong = easel.done > 0 ? Reported(thing: "Picture", title: easel.words, by: "Drawn by \(easel.model.name)", from: "the picture page") : .app("the picture page") }.sheet(item: $wrong) { ReportPage(about: $0) }
             }.page()
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
@@ -188,7 +189,7 @@ struct PictureSheet: View {
             if let art = UIImage(contentsOfFile: file.path) { Image(uiImage: art).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 14)).accessibilityLabel(item.title) }
             Text(item.title).font(Face.text(.title3, bold: true)).multilineTextAlignment(.center)
             if let model = item.model { Text("Drawn by \(model)").font(Face.text(.callout)) }
-            ReportButton { wrong = Reported(item) }.sheet(item: $wrong) { ReportPage(about: $0) }
+            ReportButton { wrong = Reported(item, from: "the picture") }.sheet(item: $wrong) { ReportPage(about: $0) }
             }.frame(maxWidth: .infinity) }.scrollBounceBehavior(.basedOnSize).defaultScrollAnchor(.center, for: .alignment)
             HStack(spacing: 12) {
                 ShareLink(item: copy ?? file) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }.buttonStyle(Big(quiet: true))

@@ -71,6 +71,9 @@ class Studio(private val app: App) {
     var opening by mutableStateOf(""); private set                              // the AI that is being loaded, which takes a few seconds
     var reading by mutableStateOf(false); private set                           // the safety rules are looking at what was just written
     var heldBack by mutableStateOf(false); private set                          // they stopped this one, so the same request is not worth another try
+    private var heldAt = 0L
+    /** What the filter said, for ten minutes or until the next show. A report from any page takes it along. */
+    val justHeld get() = if (heldBack && SystemClock.elapsedRealtime() - heldAt < 600_000) failure else ""
     var made by mutableStateOf<String?>(null); private set                      // the finished show's id
 
     /** 0 to 1 over the whole job. Writing is about half the wait. */
@@ -110,7 +113,7 @@ class Studio(private val app: App) {
             try { what() } catch (e: CancellationException) { at = At.Home; throw e } catch (e: Throwable) {   // running out of memory is not an Exception
                 if (e is Held) {   // nothing of it stays, on the screen or on the phone
                     Log.i("Storyster", "HELD_BACK ${e.id}")
-                    heldBack = true; log = emptyList(); title = ""; people = emptySet(); steps = emptyList()
+                    heldBack = true; heldAt = SystemClock.elapsedRealtime(); log = emptyList(); title = ""; people = emptySet(); steps = emptyList()
                     save(drafts.filter { it.id != made }); made = null
                 } else Log.w("Storyster", "SHOW_FAILED", e)
                 failure = (e as? Trouble)?.words ?: if (e is OutOfMemoryError) "The phone ran out of memory. Close other apps and try again." else "Something went wrong. ${e.message ?: ""}".trim()

@@ -245,6 +245,11 @@ class Checks {
     @Test fun reports() = runBlocking {
         val report = Report("Violent", "Too much", "The Door", "MARA: Hello.", "Storyster 1.0")
         for (word in listOf("Violent", "Too much", "The Door", "MARA: Hello.", "Storyster 1.0")) assertTrue(word in report.text)
+        val bare = Report(Report.CHILD, "", "", "", "Storyster 1.0", "the About page", "Try another idea.")
+        assertEquals("Reason: A child is involved\n\nSent from: the About page\n\nThe filter had just said: Try another idea.\n\nApp: Storyster 1.0", bare.text)
+        assertTrue(bare.asks.isNotEmpty() && bare.copy(words = "A test").asks.isEmpty() && report.asks.isEmpty())
+        // One that an older version left waiting still goes out.
+        assertEquals(report, json.decodeFromString<Report>("""{"kind":"Violent","words":"Too much","show":"The Door","script":"MARA: Hello.","app":"Storyster 1.0"}"""))
         val file = File.createTempFile("reports", ".json").also { it.delete() }
         try {   // nobody answers there, so it waits on the phone
             val reports = Reports(file, "http://127.0.0.1:9/", "a" to "b")

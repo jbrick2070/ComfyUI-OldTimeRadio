@@ -4,12 +4,16 @@ import Foundation
 
 struct Report: Codable, Equatable, Sendable {
     var kind = "", words = "", thing = "Show", title = "", script = "", app = ""
+    var from: String?, stopped: String?   // the page it came from, and what the filter had just said. Optional, so reports that an older version left waiting still open
     var subject: String { "Storyster report: \(kind)" }
     /// Exactly what is sent, as the page shows it.
     var text: String {
-        ["Reason: \(kind.isEmpty ? "(pick one above)" : kind)", words, title.isEmpty ? "" : "\(thing): \(title)", "App: \(app)", String(script.prefix(12_000))].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        ["Reason: \(kind.isEmpty ? "(pick one above)" : kind)", words, title.isEmpty ? "" : "\(thing): \(title)", from.map { "Sent from: \($0)" } ?? "", stopped.map { "The filter had just said: \($0)" } ?? "", "App: \(app)", String(script.prefix(12_000))].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
-    static let kinds = ["Sexual", "Hateful or cruel", "Violent", "About a real person", "Dangerous advice", "False news", "A child is involved", "Something else"]
+    static let kinds = ["Sexual", "Hateful or cruel", "Violent", "About a real person", "Dangerous advice", "False news", child, "Something else"]
+    static let child = "A child is involved"
+    /// What to ask for when the reason alone says too little to act on.
+    var asks: String { kind == Self.child && words.isEmpty ? "Please say in a few words what happened, so it can be found and fixed. Describe it, and leave out the content itself." : "" }
 }
 
 /// Sends reports, and keeps the ones that could not go until there is a connection.

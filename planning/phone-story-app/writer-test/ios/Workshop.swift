@@ -106,7 +106,8 @@ struct Workshop: View {
             } catch { print("FILM_FAILED \(error)") }
             print("TEST_DONE")
         }
-        if let i = words.firstIndex(of: "report"), i + 1 < words.count { wrong = shelf.items.first { $0.title.hasPrefix(words[i + 1]) }.map { Reported($0) } ?? .app }   // "report Macbeth", or "report app"
+        if words.contains("heldback") { Stopped.note(Safety.shared.says("gore")) }   // as if the filter had just stopped a show
+        if let i = words.firstIndex(of: "report"), i + 1 < words.count { wrong = shelf.items.first { $0.title.hasPrefix(words[i + 1]) }.map { Reported($0, from: "a test") } ?? .app("a test") }   // "report Macbeth", or "report app"
         if let i = words.firstIndex(of: "share"), i + 1 < words.count, let item = shelf.items.first(where: { $0.title.hasPrefix(words[i + 1]) }) {   // "share Macbeth tall": opens its Share sheet, and makes that movie when a shape is named
             sharing = item
             if let shape = Shape.allCases.first(where: { words.contains($0.rawValue) }) {
@@ -419,7 +420,7 @@ struct ShelfRow: View {
                 else if shelf.shrinking.contains(item.id) { Text("Getting ready to share") }
                 else if let file { ShareLink(item: file) { Label("Share", systemImage: "square.and.arrow.up") } }
                 if item.script != nil { Button("Read the script", systemImage: "doc.text") { reading = true } }
-                Button("Report a problem", systemImage: "flag") { shelf.stop(); report(Reported(item) { withAnimation(.snappy) { shelf.delete(item.id) } }) }
+                Button("Report a problem", systemImage: "flag") { shelf.stop(); report(Reported(item, from: "the shelf") { withAnimation(.snappy) { shelf.delete(item.id) } }) }
                 Button("Delete", systemImage: "trash", role: .destructive) { asking = true }
             } label: { Image(systemName: "ellipsis").font(.system(size: 20)).foregroundStyle(Ink.gold).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .accessibilityLabel("More for \(item.title)")

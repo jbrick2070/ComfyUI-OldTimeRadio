@@ -84,7 +84,7 @@ import kotlin.math.pow
             if (studio.at == At.Failed) {
                 Words(studio.failure, Modifier.heightIn(max = if (little) 96.dp else 240.dp).verticalScroll(rememberScrollState()), color = Ink.red)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { if (!studio.heldBack) Big("Try again", Modifier.weight(1f)) { studio.again() }; Big("Go back", Modifier.weight(1f), quiet = !studio.heldBack) { studio.home() } }
-                if (studio.heldBack) Link("Report a problem", Icon.Flag) { studio.home(); app.nav.go(Place.Reporting(null)) }
+                if (studio.heldBack) Link("Report a problem", Icon.Flag) { studio.home(); app.nav.go(Place.Reporting(null, "the page where the filter stopped a show")) }
             } else {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Clock(studio); if (studio.making) Link("Stop") { stopping = true } }
                 if (!little) Small("Keep the app open while it works.")
