@@ -91,13 +91,14 @@ struct PicturesView: View {
         Task {
             defer { helping = false }
             if let why = Pen.why { helpless = why; return }
+            Stopped.clear()
             do {
                 try await Safety.shared.read(asked, .picture)
                 let more = try await WriterRoom(banks: .shared) { rules, request, _ in try await LanguageModelSession(model: .default, instructions: rules).respond(to: request).content }.detail(asked)
                 try await Safety.shared.read(more, .picture)
                 if words == asked { words = more; before = (asked, more) }
                 print("DETAIL '\(asked)' became '\(more)'")
-            } catch { helpless = Safety.held(error)?.words ?? "Could not add detail. \(error.localizedDescription)" }
+            } catch { let held = Safety.held(error)?.words; if let held { Stopped.note(held) }; helpless = held ?? "Could not add detail. \(error.localizedDescription)" }
         }
     }
     private var model: AIModel { AIModel.pictures.first { $0.id == painter } ?? .mini }
@@ -148,7 +149,10 @@ struct PicturesView: View {
                 Text("Who draws it?").font(Face.head(.title2)).foregroundStyle(Ink.gold).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 ForEach(AIModel.pictures) { one in ModelCard(model: one, chosen: one.id == painter) { painter = one.id } }
                 RoomLeft()
-                ReportButton { if let held { Stopped.note(held) }; wrong = easel.done > 0 ? Reported(thing: "Picture", title: easel.words, by: "Drawn by \(easel.model.name)", from: "the picture page") : .app("the picture page") }.sheet(item: $wrong) { ReportPage(about: $0) }
+                ReportButton {
+                    var one = easel.done > 0 ? Reported(thing: "Picture", title: easel.words, by: "Drawn by \(easel.model.name)", from: "the picture page") : .app("the picture page")
+                    one.stopped = Stopped.words; wrong = one   // the last try may have been refused while older pictures are still here
+                }.sheet(item: $wrong) { ReportPage(about: $0) }
             }.page()
         }
         .scrollDismissesKeyboard(.interactively).background(Ink.night.ignoresSafeArea())
